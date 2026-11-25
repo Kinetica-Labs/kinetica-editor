@@ -274,4 +274,5 @@ jobs:
           ! git grep -lI 'opencv2/' -- src editor tests || exit 1 # OpenCV only in plugins/vision/opencv
           ! git grep -lIE 'NvInfer|cuda_runtime' -- src editor tests || exit 1 # TensorRT and CUDA only in plugins/infer/tensorrt
           ! git grep -lI 'openvino/' -- src editor tests || exit 1 # OpenVINO only in plugins/infer/openvino
+          ! git grep -lE '#include <(physics\.h|world/|body/|joints/|collision/|dynamics/|math/)' -- src editor tests plugins ':!plugins/physics/kinetica/KpFacade.cpp' || exit 1
           ! git grep -nIE '#include <Q' -- src || exit 1
