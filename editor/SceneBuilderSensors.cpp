@@ -285,6 +285,11 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     sensorDepth_->setToolTip(uiText("Kinetica", "Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает"));
     connect(sensorDepth_, &QPushButton::clicked, this, [this] { emit showStereoRequested(); });
     sensorCard_->body()->addWidget(sensorDepth_);
+    auto* find = new QPushButton(uiText("Kinetica", "К датчику"));
+    find->setObjectName("sensorFrame");
+    find->setToolTip(uiText("Kinetica", "Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью"));
+    connect(find, &QPushButton::clicked, this, [this] { frameSelected(); });
+    sensorCard_->body()->addWidget(find);
     SensorObject& s = sensorDraft_;
     const auto is = [&s](std::vector<SensorKind> kinds) { return [&s, kinds] { return std::count(kinds.begin(), kinds.end(), s.kind) > 0; }; };
     const auto encoder = is({SensorKind::Encoder}), noisy = is({SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar}); // a datasheet's

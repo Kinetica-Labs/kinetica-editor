@@ -7843,5 +7843,15 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Датчик №%1, всё на видеокарте: сеть %2×%3, f = %4 px, база %5 см. Выдача команд %6 мс (%7)%8</source>
         <translation>Sensor #%1, all on the GPU: network %2×%3, f = %4 px, baseline %5 cm. Commands issued in %6 ms (%7)%8</translation>
     </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>К датчику</source>
+        <translation>Go to the sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью</source>
+        <translation>Bring the view to this sensor (the same as F): it is small and sits on a part, a mouse cannot get to it</translation>
+    </message>
 </context>
 </TS>

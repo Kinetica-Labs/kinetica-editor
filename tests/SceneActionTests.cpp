@@ -36,6 +36,18 @@ const Entity& entity(const SceneGraph& g, uint32_t id) { return *static_cast<con
 
 // A group stands at the centre of its members' boxes and they keep their world poses (to rounding);
 // ungrouped, they stand where they stood.
+// A sensor has bounds - the size of its glyph - so that framing it (F, view_frame) comes up to it instead of back to the whole scene.
+void testSensorBounds() {
+    SceneGraph g;
+    SensorObject s;
+    s.id = nextId(g);
+    s.kind = SensorKind::Stereo;
+    s.position = Vector3(1.0_r, 2.0_r, 3.0_r);
+    g.sensors.push_back(s);
+    const AABB box = objectBounds(g, s.id);
+    CHECK(box.valid() && length(box.center() - s.position) < 1e-5_r && box.extent().x > 0.1_r && box.extent().x < 0.3_r, "a sensor's bounds are a box of its glyph's size about it");
+}
+
 void testActionsGroupKeepsPoses() {
     SceneGraph g;
     const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Sphere);

@@ -127,12 +127,13 @@ AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(con
     AABB box;
     for (const Entity& w : worldEntities(g))
         if (w.visible && isInside(g, ownerOf(g, w.id), id)) box.expand(entityBox ? entityBox(w) : entityBounds(g, w));
-    auto mark = [&](const SceneObject& o) { // a light, a camera or a force: about the size of its wireframe
+    auto mark = [&](const SceneObject& o, Real half = 0.3_r) { // a light, a camera or a force: about the size of its wireframe; a sensor: of its glyph
         Vector3 p;
         Quaternion q;
         worldPose(g, o, p, q);
-        if (effectivelyVisible(g, o) && isInside(g, o.id, id)) box.expand(AABB(p - Vector3(0.3_r), p + Vector3(0.3_r)));
+        if (effectivelyVisible(g, o) && isInside(g, o.id, id)) box.expand(AABB(p - Vector3(half), p + Vector3(half)));
     };
+    for (const SensorObject& s : g.sensors) mark(s, 0.08_r); // so that F on a sensor comes up to it, not back to the whole scene
     for (const Light& l : g.lights) mark(l);
     for (const Camera& c : g.cameras) mark(c);
     for (const Force& f : g.forces) mark(f);
