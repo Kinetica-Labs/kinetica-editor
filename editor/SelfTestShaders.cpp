@@ -30,7 +30,9 @@ int runShaderTests(Viewport* viewport) {
     std::printf("  GL renderer: %s\n", reinterpret_cast<const char*>(viewport->context()->extraFunctions()->glGetString(GL_RENDERER)));
     const std::pair<const char*, const char*> pairs[] = {
         {"background.vert", "background.frag"}, {"mesh.vert", "mesh.frag"}, {"lines.vert", "lines.frag"},
-        {"background.vert", "outline.frag"}, {"shadow.vert", "shadow.frag"}, {"shadow-distance.vert", "shadow-distance.frag"}
+        {"background.vert", "outline.frag"}, {"shadow.vert", "shadow.frag"}, {"shadow-distance.vert", "shadow-distance.frag"},
+        {"post.vert", "post-ao.frag"}, {"post.vert", "post-aoblur.frag"}, {"post.vert", "post-bright.frag"}, {"post.vert", "post-blur.frag"},
+        {"post.vert", "post-composite.frag"}, {"post.vert", "post-fxaa.frag"}
     };
     const auto version = viewport->context()->format();
     for (const QString& header : {QString("#version 130\n"), QString("#version 330 core\n")}) {

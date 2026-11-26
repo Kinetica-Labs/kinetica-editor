@@ -20,6 +20,7 @@
 #include "Gizmo.h"
 #include "NavCube.h"
 #include "OrbitCamera.h"
+#include "PostChain.h"
 #include "SceneMarkers.h"
 #include "ViewportTools.h"
 #include "sim/Frame.h"
@@ -236,6 +237,13 @@ public:
     void setOverlayVisible(bool on) { overlayVisible_ = on; update(); }
     // The editor's own marks in the scene - joints and their ties, sensors, lights, cameras, the gizmo, outlines: off, the
     // frame is what a camera would film. What a plugin or an agent drew (view_draw) is the scene's and stays.
+    // How the view is drawn: Quick - the scene as it is, the lightest; Beautiful - the same scene through the chain of passes of PostChain.h (occlusion in the
+    // creases, a glow round highlights, smooth edges), a few milliseconds more on the card. The window's view only: a camera's picture is never touched by it.
+    enum class RenderQuality { Quick, Beautiful };
+    void setRenderQuality(RenderQuality quality) { quality_ = quality, update(); }
+    RenderQuality renderQuality() const { return quality_; }
+    double beautifulMs() const { return post_.passMs(); } // what the chain's passes took on the card last, ms (0: not drawn that way yet)
+    bool beautifulAvailable() const { return post_.ready(); }
     void setMarksVisible(bool on) { marksVisible_ = on; update(); }
     bool marksVisible() const { return marksVisible_; }
     // What plugins and agents draw over the view (view_draw), shown or hidden by kind:
@@ -415,6 +423,7 @@ private:
     void buildShaders();
     void buildMeshShader(const QString& slotKinds);
     void beginFrame();
+    void setFrameState(int pixelsWide, int pixelsHigh);   // the viewport and the GL state a frame is drawn with, nothing cleared
     void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
     // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
@@ -526,6 +535,8 @@ private:
 
     QString renderer_;   // OpenGL renderer (GPU name, or llvmpipe on the CPU)
     bool glOk_ = true;   // OpenGL 3.0 or newer available
+    RenderQuality quality_ = RenderQuality::Quick;
+    PostChain post_;
     QString glslHeader_; // "#version 330 core" on 3.3 core contexts, "#version 130" on 3.0
     OrbitCamera camera_;
     OrbitCamera sceneOrbit_, bodyOrbit_;

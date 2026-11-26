@@ -244,6 +244,7 @@
 | `preset`               | `str`    | имя заготовки                                                                                                                   | stable   |            |
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
+| `quality`              | `str`    | как рисуется вид: quick (быстро, как есть) или beautiful (красиво: цепочка шейдеров) (`view_set_quality`)                           | testing  |            |
 | `quaternion`           | `[4]`    | поворот кватернионом [w, x, y, z]                                                                                               | stable   |            |
 | `quaternions`          | `[[]]`   | повороты кватернионами `[[w, x, y, z], ...]`                                                                                    | stable   |            |
 | `radius`               | `number` | радиус, м                                                                                                                       | stable   |            |
@@ -319,7 +320,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame`
+`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `view_set_quality`
 
 ### obsolete
 
@@ -358,6 +359,7 @@
 | `b` | второе тело контакта | stable |  |
 | `background_tasks` | фоновых задач сейчас: потоки и задачи руки | stable |  |
 | `battery` | батарея | stable |  |
+| `beautiful_ms` | сколько цепочки шейдеров «красиво» заняли на видеокарте в последнем кадре, мс (0: так ещё не рисовали) - `view_set_quality` | testing |  |
 | `blocks` | блоки текста сцены, которые операция сделала бы (предпросмотр: в сцену не вошли) | stable |  |
 | `body` | тело | stable |  |
 | `built` | сустав есть в построенном мире | stable |  |
@@ -460,6 +462,7 @@
 | `presets` | заготовки деталей: `name` и `word` каждой | stable |  |
 | `problem` | неисправность датчика: текст, пусто - нет | stable |  |
 | `protocol_version` | версия протокола в ответе `ops_list`: клиент, собранный под N, работает с программой N и новее; нет поля - 0 | stable |  |
+| `quality` | как рисуется вид сейчас: quick или beautiful - `view_set_quality` | testing |  |
 | `range` | значения кривых секвенсора [низ, верх] | stable |  |
 | `ranges` | дальности лучей лидара по порядку, м (-1: ничего в пределах) | stable  |  |
 | `reading` | показание датчика - в его единице | stable |  |

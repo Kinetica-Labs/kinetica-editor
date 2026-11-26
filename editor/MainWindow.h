@@ -122,6 +122,7 @@ private:
     void showClonePopover(const QPointF& pos);
     // A beginner sees the builder and the 3D view; "Графики" brings the readings and plots at the bottom.
     void buildLayoutActions();
+    void addQualityActions(class QMenu* menu); // the View menu's «Рендер: быстро / красиво»
     void setGraphsVisible(bool on);
     // The layout buttons at the right end of the menu line
     // (MainWindowLayout.cpp): the left, bottom and right dock areas close and open with what was

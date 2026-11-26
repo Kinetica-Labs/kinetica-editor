@@ -96,6 +96,7 @@ Viewport::~Viewport() {
     if (maskFbo_) glDeleteFramebuffers(1, &maskFbo_);
     releaseImageTextures();
     releaseShadowMaps();
+    post_.release();
     meshCache_.clear(); // GL objects must die while the context is current
     for (QOpenGLTimeMonitor*& m : gpuClock_) delete m, m = nullptr; // its queries too: a child QObject would outlive the context
     doneCurrent();
@@ -718,6 +719,9 @@ void Viewport::paintGL() {
     syncLookThrough();
     beginGpuFrame();
     if (snap_) prepareScene();
+    const int pixelsWide = int(width() * devicePixelRatioF()), pixelsHigh = int(height() * devicePixelRatioF());
+    // The beautiful frame draws the scene into the chain's own target and lets the chain write the window's framebuffer; the quick one draws straight into it.
+    const bool beautiful = snap_ && quality_ == RenderQuality::Beautiful && post_.init(glslHeader_) && post_.begin(pixelsWide, pixelsHigh);
     beginFrame();
     if (!snap_) return;
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
@@ -725,6 +729,10 @@ void Viewport::paintGL() {
     drawFloor(vp);
     drawBodies(view, proj);
     drawSeeThrough(view, proj);
+    if (beautiful) {
+        post_.finish(proj, defaultFramebufferObject());
+        setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
+    }
     if (marksVisible_) drawOverlays3D(vp);
     else drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
     drawGlow(vp);              // and so are their glows
@@ -933,7 +941,7 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.
 void Viewport::beginFrame() { beginFrameSized(int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF())); }
 
-void Viewport::beginFrameSized(int pixelsWide, int pixelsHigh) {
+void Viewport::setFrameState(int pixelsWide, int pixelsHigh) {
     glViewport(0, 0, pixelsWide, pixelsHigh);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
@@ -942,6 +950,10 @@ void Viewport::beginFrameSized(int pixelsWide, int pixelsHigh) {
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_STENCIL_TEST);
+}
+
+void Viewport::beginFrameSized(int pixelsWide, int pixelsHigh) {
+    setFrameState(pixelsWide, pixelsHigh);
     glClearColor(0.1f, 0.11f, 0.13f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     drawBackground();

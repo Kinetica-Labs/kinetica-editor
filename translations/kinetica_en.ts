@@ -7853,5 +7853,25 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью</source>
         <translation>Bring the view to this sensor (the same as F): it is small and sits on a part, a mouse cannot get to it</translation>
     </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Рендер: быстро</source>
+        <translation>Render: quick</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Сцена как она есть: самое лёгкое для видеокарты</source>
+        <translation>The scene as it is: the lightest for the card</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Рендер: красиво</source>
+        <translation>Render: beautiful</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху</source>
+        <translation>The same frames through a chain of shaders: shade in the creases, a glow round highlights, smooth edges. A few milliseconds of the card more</translation>
+    </message>
 </context>
 </TS>

@@ -224,6 +224,20 @@ void EditorOps::addViewOps() {
         }
         return ok(answer);
     });
+    addSync("view_set_quality", "How the 3D view is drawn: quick (the scene as it is, the lightest) or beautiful (the same through the chain of shaders: occlusion in the "
+            "creases, a glow round highlights, smooth edges - a few milliseconds of the card more). The window's view only: a camera's picture and sensor_frame are "
+            "never touched by it. Nothing given: only the answer. beautiful_ms: what the chain's passes took on the card last (0: not drawn that way yet)",
+            "{quality?: 'quick'|'beautiful'}", [this](const QJsonObject& a) {
+        if (a.contains("quality")) {
+            const QString word = a.value("quality").toString();
+            if (word != "quick" && word != "beautiful") return error("quality: quick or beautiful");
+            QAction* action = window_->findChild<QAction*>(word == "quick" ? "qualityQuick" : "qualityBeautiful");
+            if (!action) return error("the window has no render quality choice");
+            action->setChecked(true); // the menu's own choice, so the window and the API never disagree
+        }
+        const bool beautiful = view_->renderQuality() == Viewport::RenderQuality::Beautiful;
+        return ok({{"quality", beautiful ? "beautiful" : "quick"}, {"beautiful_ms", view_->beautifulMs()}});
+    });
     addSync("view_frame", "Show the object (selected), or the whole scene without an id", "{id?: int}", [this](const QJsonObject& a) {
         if (a.contains("id")) builder_->select(uint32_t(a.value("id").toInt())), builder_->frameSelected();
         else builder_->frameAll();

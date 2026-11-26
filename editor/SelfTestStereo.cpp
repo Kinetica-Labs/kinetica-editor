@@ -182,6 +182,33 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
             }
         sheet.save(QDir::temp().filePath("kinetica-stereo-check.png"));
     }
+    // «Рендер: красиво»: the same view through the chain of shaders (occlusion, glow, smooth edges) is a picture of its own - drawn, not blank, not the quick one -
+    // chosen through the API as the menu has it, and a camera's own picture is not touched by it.
+    {
+        const auto frame = [&](const char* quality) {
+            call("view_set_quality", {{"quality", quality}});
+            pump(250);
+            return view->grabFramebuffer().convertToFormat(QImage::Format_RGB32);
+        };
+        const QImage quick = frame("quick"), beautiful = frame("beautiful");
+        double different = 0;
+        for (int y = 0; y < std::min(quick.height(), beautiful.height()); y += 2)
+            for (int x = 0; x < std::min(quick.width(), beautiful.width()); x += 2)
+                different += std::abs(qGray(quick.pixel(x, y)) - qGray(beautiful.pixel(x, y)));
+        different /= std::max(1.0, double(quick.width() / 2) * double(quick.height() / 2));
+        std::printf("  the beautiful frame differs from the quick one by %.2f grey levels a pixel; the chain's passes took %.2f ms on the card\n", different, view->beautifulMs());
+        if (view->beautifulAvailable()) {
+            c.check(!MainWindow::looksBlank(beautiful) && different > 0.3, "the beautiful frame is drawn and is not the quick one");
+            c.check(call("view_set_quality", {}).value("quality").toString() == "beautiful", "view_set_quality answers the choice made");
+            const QJsonObject pair = call("sensor_frame", {{"sensor", sensor}, {"file", QDir::temp().filePath("kinetica-selftest-quality")}});
+            QImage inBeautiful(pair.value("left").toString());
+            call("view_set_quality", {{"quality", "quick"}});
+            const QJsonObject again = call("sensor_frame", {{"sensor", sensor}, {"file", QDir::temp().filePath("kinetica-selftest-quality")}});
+            c.check(inBeautiful == QImage(again.value("left").toString()), "a camera's own picture is the same in both qualities");
+            QFile::remove(QDir::temp().filePath("kinetica-selftest-quality_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-quality_right.png"));
+        } else std::printf("  (this GL cannot run the chain: the beautiful frame is skipped)\n");
+        call("view_set_quality", {{"quality", "quick"}});
+    }
     // The panel: the same camera in the «Стерео» dock - the two pictures as textures, the depth coloured by the GPU from the disparity alone.
     if (StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel(); panel && !stereoMatchers().empty()) {
         w.findChild<QDockWidget*>("stereoDock")->show();

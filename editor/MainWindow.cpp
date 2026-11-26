@@ -227,6 +227,7 @@ void MainWindow::buildMenus() {
     auto* viewMenu = menuBar()->addMenu(uiText("Kinetica", "&Вид"));
     viewMenu->setObjectName("viewMenu");
     viewMenu->addSeparator();
+    addQualityActions(viewMenu);
 
     auto* settings = menuBar()->addMenu(uiText("Kinetica", "Настройки"));
     settings->setObjectName("settingsMenu");
@@ -251,6 +252,27 @@ void MainWindow::buildMenus() {
     help->setObjectName("helpMenu");
     help->addAction(uiText("Kinetica", "Управление и методы"), QKeySequence::HelpContents, this, &MainWindow::showHelp);
     help->addAction(uiText("Kinetica", "О программе"), this, &MainWindow::showAbout);
+}
+
+// «Быстро» / «Красиво»: how the 3D view is drawn (Viewport::RenderQuality). A choice of this run: never written to the settings, the view starts quick.
+void MainWindow::addQualityActions(QMenu* menu) {
+    auto* choices = new QActionGroup(menu);
+    const auto add = [&](const char* name, const QString& label, const QString& tip, Viewport::RenderQuality quality, bool checked) {
+        QAction* action = menu->addAction(label);
+        action->setObjectName(name);
+        action->setToolTip(tip);
+        action->setCheckable(true);
+        action->setChecked(checked);
+        choices->addAction(action);
+        connect(action, &QAction::toggled, this, [this, quality](bool on) {
+            if (on && view_) view_->setRenderQuality(quality);
+        });
+    };
+    add("qualityQuick", uiText("Kinetica", "Рендер: быстро"), uiText("Kinetica", "Сцена как она есть: самое лёгкое для видеокарты"), Viewport::RenderQuality::Quick, true);
+    add("qualityBeautiful", uiText("Kinetica", "Рендер: красиво"),
+        uiText("Kinetica", "Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху"),
+        Viewport::RenderQuality::Beautiful, false);
+    menu->addSeparator();
 }
 
 void MainWindow::buildLayoutActions() {
