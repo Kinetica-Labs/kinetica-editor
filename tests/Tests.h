@@ -50,6 +50,8 @@ void testBatteryPolarisation();
 void testBatteryEnergyBooks();
 void testBatteryPack();
 // StereoTests.cpp: the stereo matchers on a pair with a known disparity, once a matcher of the table (stereoMatchers())
+// InferenceTests.cpp: the inference contract on the reference engine
+void testInferenceReference();
 void stereoTestsOn(const std::string& matcher);
 void testStereoMatchesKnownPair();
 void testStereoDepthAndColours();

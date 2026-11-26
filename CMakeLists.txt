@@ -76,6 +76,7 @@ add_library(kecore STATIC
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
   plugins/physics/Engines.cpp
   src/devices/StereoMatcher.h plugins/vision/StereoMatchers.cpp
+  src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
   src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
@@ -107,6 +108,25 @@ if(KE_OPENCV AND OpenCV_FOUND)
   target_compile_definitions(kecore PRIVATE KE_HAVE_OPENCV)
   target_link_libraries(kecore PRIVATE ${OpenCV_LIBS})
   message(STATUS "OpenCV ${OpenCV_VERSION}: the stereo matcher on it is built")
+endif()
+# The inference engines (plugins/infer): the table and the reference engine are always built; TensorRT joins when CMake finds it with a CUDA
+# runtime (KE_TENSORRT_ROOT, else ~/libs/TensorRT-*, else the system's).
+option(KE_TENSORRT "Build the TensorRT inference engine (plugins/infer/tensorrt) when TensorRT and CUDA are found" ON)
+if(KE_TENSORRT)
+  file(GLOB KE_TRT_HINTS "$ENV{HOME}/libs/TensorRT-*")
+  find_path(KE_TRT_INCLUDE NvInfer.h HINTS ${KE_TENSORRT_ROOT}/include ${KE_TRT_HINTS} PATH_SUFFIXES include)
+  find_library(KE_TRT_LIB nvinfer HINTS ${KE_TENSORRT_ROOT}/lib ${KE_TRT_HINTS} PATH_SUFFIXES lib)
+  find_path(KE_CUDA_INCLUDE cuda_runtime_api.h HINTS /usr/local/cuda/include /usr/local/cuda-11.8/include)
+  find_library(KE_CUDART cudart HINTS /usr/local/cuda/lib64 /usr/local/cuda-11.8/lib64)
+endif()
+if(KE_TENSORRT AND KE_TRT_INCLUDE AND KE_TRT_LIB AND KE_CUDA_INCLUDE AND KE_CUDART)
+  target_sources(kecore PRIVATE plugins/infer/tensorrt/TensorrtEngine.cpp)
+  target_include_directories(kecore PRIVATE ${KE_TRT_INCLUDE} ${KE_CUDA_INCLUDE})
+  target_compile_definitions(kecore PRIVATE KE_HAVE_TENSORRT)
+  target_link_libraries(kecore PRIVATE ${KE_TRT_LIB} ${KE_CUDART})
+  get_filename_component(KE_TRT_LIBDIR ${KE_TRT_LIB} DIRECTORY)
+  set_target_properties(kecore PROPERTIES BUILD_RPATH "${KE_TRT_LIBDIR}")
+  message(STATUS "TensorRT (${KE_TRT_LIB}): the inference engine on it is built")
 endif()
 if(MSVC)
   target_compile_options(kecore PRIVATE /W4 /wd4100 /utf-8)
@@ -268,7 +288,7 @@ if(KE_TESTS)
     tests/LiveEditTests.cpp
     tests/CoreTests.cpp
     tests/RuntimePolicyTests.cpp
-    tests/DeviceTests.cpp tests/StereoTests.cpp
+    tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp
     tests/ElectroTests.cpp
     tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp
