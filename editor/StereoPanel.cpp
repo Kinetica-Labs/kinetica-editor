@@ -211,6 +211,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     modelButton_ = new QPushButton(uiText("Kinetica", "Модель…"), this);
     modelButton_->setObjectName("stereoModel");
     modelButton_->setToolTip(uiText("Kinetica", "Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению"));
+    auto* add = new QPushButton(uiText("Kinetica", "＋ Камера"), this);
+    add->setObjectName("stereoAdd");
+    add->setToolTip(uiText("Kinetica", "Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид"));
+    connect(add, &QPushButton::clicked, this, [this] { builder_->addStereoCameraHere(), lastFrame_ = nullptr; }); // the next tick draws it
+    who->addWidget(add);
     who->addWidget(who_, 1);
     who->addWidget(modelButton_);
     box->addLayout(who);
@@ -248,7 +253,7 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     row->addWidget(near_);
     row->addWidget(far_);
     box->addLayout(row);
-    status_ = new QLabel(uiText("Kinetica", "Стереокамеры в сцене нет"), this);
+    status_ = new QLabel(uiText("Kinetica", "В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите."), this);
     status_->setObjectName("stereoStatus");
     status_->setWordWrap(true);
     box->addWidget(status_);
@@ -282,7 +287,7 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
         }
     }
     if (!found) {
-        if (why) *why = uiText("Kinetica", "в сцене нет стереокамеры");
+        if (why) *why = uiText("Kinetica", "В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите.");
         return false;
     }
     QElapsedTimer clock;

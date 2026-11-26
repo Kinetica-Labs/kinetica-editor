@@ -7725,13 +7725,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Стереокамеры в сцене нет</source>
-        <translation>There is no stereo camera in the scene</translation>
-    </message>
-    <message>
-        <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>в сцене нет стереокамеры</source>
-        <translation>there is no stereo camera in the scene</translation>
+        <source>В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите.</source>
+        <translation>No stereo camera in the scene. Press «+ Camera»: it stands where you are looking.</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -7792,6 +7787,21 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
         <source>Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)</source>
         <translation>Models (*.engine *.plan *.onnx *.xml);;All files (*)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Стереокамера стоит там, где вид, и смотрит вперёд; кадры и глубина - во вкладке «Стерео»</source>
+        <translation>The stereo camera stands where the view is and looks ahead; its pictures and depth are in the «Stereo» tab</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>＋ Камера</source>
+        <translation>+ Camera</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид</source>
+        <translation>Place a stereo camera: on the selected body (its face toward the view) or, with nothing selected, where the view stands</translation>
     </message>
 </context>
 </TS>

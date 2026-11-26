@@ -10,6 +10,7 @@
 #include "devices/StereoMatcher.h"
 #include <QAction>
 #include <QDir>
+#include <QPushButton>
 #include <QFileInfo>
 #include <QFile>
 #include <QImage>
@@ -213,6 +214,18 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             c.check(pair.value("ok").toBool() && pair.value("width").toInt() == camera->width, "the camera made from the menu films");
             QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_right.png"));
         }
+    }
+    // The panel's own «＋ Камера»: with nothing selected it stands a free camera where the view is, and that camera films.
+    {
+        b.newScene();
+        pump(100);
+        call("selection_set", {{"ids", QJsonArray{}}});
+        const size_t before = b.graph().sensors.size();
+        QPushButton* add = w.findChild<QPushButton*>("stereoAdd");
+        c.check(add != nullptr, "the stereo panel has the add-camera button");
+        if (add) add->click();
+        pump(150);
+        c.check(b.graph().sensors.size() == before + 1 && b.graph().sensors.back().kind == SensorKind::Stereo, "the panel's button stands a stereo camera in an empty scene");
     }
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;

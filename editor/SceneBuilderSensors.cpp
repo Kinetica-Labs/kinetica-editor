@@ -164,6 +164,24 @@ void SceneBuilder::addSensor(SensorKind kind) {
     if (said[int(kind)]) emit statusMessage(said[int(kind)]);
 }
 
+void SceneBuilder::addStereoCameraHere() {
+    if (selectedEntity()) return addSensor(SensorKind::Stereo);
+    const Vector3 eye = viewEye_ ? viewEye_() : Vector3(0.0f, 1.0f, 0.0f);
+    Vector3 ahead = Vector3(-eye.x, 0.0f, -eye.z); // toward the middle of the scene, level
+    ahead = length(ahead) > 0.1f ? normalize(ahead) : Vector3(1.0f, 0.0f, 0.0f);
+    uint32_t made = 0;
+    std::string error;
+    transact([&](SceneGraph& g, std::string& err) {
+        const PlacedCamera c = addStereoCamera(g, CameraHousing{}, Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
+        if (!c.problem.empty()) return err = c.problem, false;
+        made = c.sensor;
+        return true;
+    }, error);
+    if (!made) return emit statusMessage(QString::fromStdString(error));
+    setSelected(made);
+    emit statusMessage(uiText("Kinetica", "Стереокамера стоит там, где вид, и смотрит вперёд; кадры и глубина - во вкладке «Стерео»"));
+}
+
 QString SceneBuilder::sensorMisfit(SensorKind kind) const {
     const Entity* e = nullptr;
     for (const Entity& x : graph_.entities)
