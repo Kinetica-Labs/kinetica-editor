@@ -36,6 +36,7 @@ struct StereoSettings {
     int maxDisparity = 96;     // the largest disparity looked for, pixels (a matcher may round it up to its step)
     int window = 5;            // the matching window's side, pixels (odd)
     bool fillHoles = true;     // a filter that fills what the matcher did not find from what is around it
+    std::string model;         // the network's file, for a matcher that is one (stereoMatcherNeedsModel); a matcher without one leaves it
 };
 
 class StereoMatcher {
@@ -48,6 +49,9 @@ public:
 
 // The matchers built in, by the word a caller names one with (the first is the default).
 const std::vector<std::string>& stereoMatchers();
+// What a person reads in a list of matchers, and whether the matcher is a network that wants a model file (StereoSettings::model).
+std::string stereoMatcherTitle(const std::string& word);
+bool stereoMatcherNeedsModel(const std::string& word);
 // Null when the word is none of them.
 std::unique_ptr<StereoMatcher> makeStereoMatcher(const std::string& word, const StereoSettings& settings = {});
 

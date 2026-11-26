@@ -18,6 +18,8 @@
 class Viewport;
 class SceneBuilder;
 class QCheckBox;
+class QComboBox;
+class QPushButton;
 class QDoubleSpinBox;
 class QLabel;
 class QTimer;
@@ -42,6 +44,11 @@ public:
     int passes() const { return passes_; } // how many results the panel has shown
     double matchMs() const { return matchMs_; }
     void setRange(double nearMeters, double farMeters);
+    // Who computes the depth: a matcher of the table by its word (stereoMatchers()); false when there is none such. For a network, the model file.
+    bool chooseMatcher(const QString& word);
+    void chooseModel(const QString& file);
+    QString matcherWord() const;
+    QString modelFile() const { return model_; }
 
 private:
     struct Job {
@@ -61,6 +68,10 @@ private:
     QCheckBox* live_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
     QTimer* timer_ = nullptr;
+    QComboBox* who_ = nullptr;
+    QPushButton* modelButton_ = nullptr;
+    QString model_; // the network's file, remembered between runs
+    QString matcherKey_;
     std::shared_ptr<ke::StereoMatcher> matcher_; // one for the passes: a worker uses it alone, one pass at a time
     int matcherDisparities_ = 0;
     std::shared_ptr<ke::StereoMatcher> matcherFor(int disparities);

@@ -6,6 +6,12 @@
 #include "Viewport.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QFileDialog>
+#include <QPushButton>
+#include <QSettings>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
@@ -197,6 +203,34 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     gl_ = new StereoGl(this);
     gl_->setObjectName("stereoGl");
     box->addWidget(gl_, 1);
+    auto* who = new QHBoxLayout;
+    who_ = new QComboBox(this);
+    who_->setObjectName("stereoWho");
+    who_->setToolTip(uiText("Kinetica", "Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра"));
+    for (const std::string& word : ke::stereoMatchers()) who_->addItem(QString::fromStdString(ke::stereoMatcherTitle(word)), QString::fromStdString(word));
+    modelButton_ = new QPushButton(uiText("Kinetica", "Модель…"), this);
+    modelButton_->setObjectName("stereoModel");
+    modelButton_->setToolTip(uiText("Kinetica", "Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению"));
+    who->addWidget(who_, 1);
+    who->addWidget(modelButton_);
+    box->addLayout(who);
+    model_ = QSettings().value("stereo/model").toString();
+    if (model_.isEmpty()) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
+    if (model_.isEmpty()) { // the folder people keep their depth networks in, when it is there
+        const QDir dir(QDir::home().filePath("DATA-MODELS_NN"));
+        const QStringList found = dir.entryList({"lightstereo*576x960*.engine", "lightstereo*.engine"}, QDir::Files);
+        if (!found.isEmpty()) model_ = dir.filePath(found.first());
+    }
+    const auto sync = [this] {
+        modelButton_->setVisible(ke::stereoMatcherNeedsModel(matcherWord().toStdString()));
+        modelButton_->setText(model_.isEmpty() ? uiText("Kinetica", "Модель…") : QFileInfo(model_).fileName());
+    };
+    connect(who_, &QComboBox::currentIndexChanged, this, [this, sync] { matcher_.reset(), lastFrame_ = nullptr, sync(); });
+    connect(modelButton_, &QPushButton::clicked, this, [this, sync] {
+        const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_, uiText("Kinetica", "Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)"));
+        if (!file.isEmpty()) chooseModel(file), sync();
+    });
+    sync();
     auto* row = new QHBoxLayout;
     live_ = new QCheckBox(uiText("Kinetica", "Считать"), this);
     live_->setObjectName("stereoLive");
@@ -265,11 +299,28 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     return true;
 }
 
+QString StereoPanel::matcherWord() const { return who_->currentData().toString(); }
+
+bool StereoPanel::chooseMatcher(const QString& word) {
+    const int i = who_->findData(word);
+    if (i < 0) return false;
+    who_->setCurrentIndex(i);
+    return true;
+}
+
+void StereoPanel::chooseModel(const QString& file) {
+    model_ = file;
+    QSettings().setValue("stereo/model", file);
+    matcher_.reset(), lastFrame_ = nullptr;
+}
+
 std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
     if (!matcher_ || matcherDisparities_ != disparities) {
         ke::StereoSettings settings;
         settings.maxDisparity = disparities;
-        if (!ke::stereoMatchers().empty()) matcher_ = ke::makeStereoMatcher(ke::stereoMatchers().front(), settings);
+        settings.model = model_.toStdString();
+        const QString word = matcherWord();
+        if (!word.isEmpty()) matcher_ = ke::makeStereoMatcher(word.toStdString(), settings);
         matcherDisparities_ = disparities;
     }
     return matcher_;
@@ -309,9 +360,10 @@ void StereoPanel::matchAsync(Job job) {
         const double ms = double(clock.nsecsElapsed()) * 1e-6;
         const QString name = QString::fromStdString(matcher->name());
         if (!self) return;
-        QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok]() mutable {
+        QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
             if (!self) return;
             if (ok) self->shown(job, std::move(disparity), ms, name);
+            else self->status_->setText(QString::fromStdString(error));
             self->busy_ = false;
         }, Qt::QueuedConnection);
     }).detach();

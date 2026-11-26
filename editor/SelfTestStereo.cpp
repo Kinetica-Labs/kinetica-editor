@@ -10,6 +10,7 @@
 #include "devices/StereoMatcher.h"
 #include <QAction>
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
@@ -170,6 +171,22 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         call("sim_step", {{"frames", 2}, {"state", false}});
         const bool timed = waitUntil([&] { return panel->passes() > before; }, 5000);
         c.check(timed, "the panel's timer takes a new frame and its depth comes back from the worker thread");
+        // Who computes it is the panel's choice: the same camera through the neural matcher (when a model file is at hand), the same two colours.
+        if (panel->chooseMatcher("lightstereo") && !panel->modelFile().isEmpty() && QFileInfo::exists(panel->modelFile())) {
+            QString whyNot;
+            const bool shownNet = panel->refreshNow(0, &whyNot);
+            pump(150);
+            const QImage net = panel->grabPicture().convertToFormat(QImage::Format_RGB32);
+            long nwarm = 0, ncool = 0;
+            for (int y = 0; y < net.height(); ++y)
+                for (int x = 0; x < net.width(); ++x) {
+                    const QRgb p = net.pixel(x, y);
+                    nwarm += qRed(p) > 170 && qBlue(p) < 90 && qGreen(p) < 140, ncool += qBlue(p) > 150 && qRed(p) < 100 && qGreen(p) > 120;
+                }
+            std::printf("  the network (%s): %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", panel->modelFile().toUtf8().constData(), nwarm, ncool, panel->matchMs());
+            c.check(shownNet && nwarm > 800 && ncool > 200, ("the panel's chosen network gives the depth the same two colours: " + whyNot.toStdString()).c_str());
+            panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));
+        } else std::printf("  (no network file here: the neural matcher is not run)\n");
         w.findChild<QDockWidget*>("stereoDock")->hide();
     }
     // The Sensor menu offers it: on a selected body the «Стереокамера» entry puts a camera with its housing on the face toward the view, and the

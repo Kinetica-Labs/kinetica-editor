@@ -51,7 +51,8 @@ int main() {
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);
-    for (const std::string& matcher : ke::stereoMatchers()) { // the contract, on every matcher built in
+    for (const std::string& matcher : ke::stereoMatchers()) { // the contract, on every matcher built in that needs no model file
+        if (ke::stereoMatcherNeedsModel(matcher)) continue;
         stereoTestsOn(matcher);
         run(("stereo (" + matcher + "): a textured pair with a known disparity - found, within a pixel, the box told from the wall").c_str(), testStereoMatchesKnownPair);
     }

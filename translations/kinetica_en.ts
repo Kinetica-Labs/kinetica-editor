@@ -7768,5 +7768,30 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»</source>
         <translation>A stereo camera with its housing on the face that looks at the view: two eyes with a baseline and a field of view; their pictures and the depth found from them are in the «Stereo» tab</translation>
     </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра</source>
+        <translation>Who computes the depth from the pair: an algorithm or a neural network; the list is the core's table of matchers</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Модель…</source>
+        <translation>Model…</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению</source>
+        <translation>The network's file (.engine for TensorRT): the engine for it is chosen by the extension</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Файл нейросети</source>
+        <translation>Network file</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)</source>
+        <translation>Models (*.engine *.plan *.onnx *.xml);;All files (*)</translation>
+    </message>
 </context>
 </TS>

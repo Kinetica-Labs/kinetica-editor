@@ -10,19 +10,23 @@ namespace ke {
 #ifdef KE_HAVE_OPENCV
 std::unique_ptr<StereoMatcher> makeOpencvSgbmWls(const StereoSettings& settings);
 #endif
+std::unique_ptr<StereoMatcher> makeNeuralStereo(const StereoSettings& settings);
 
 namespace {
 
 struct Row {
     const char* word;
+    const char* title;
+    bool model; // a network: wants a model file
     std::unique_ptr<StereoMatcher> (*make)(const StereoSettings&);
 };
 
 const Row kRows[] = {
 #ifdef KE_HAVE_OPENCV
-    {"opencv-sgbm-wls", makeOpencvSgbmWls},
+    {"opencv-sgbm-wls", "OpenCV StereoSGBM + WLS", false, makeOpencvSgbmWls},
 #endif
-    {nullptr, nullptr}, // so the table is never empty
+    {"lightstereo", "LightStereo (neural network)", true, makeNeuralStereo}, // runs on whatever inference engine opens its file
+    {nullptr, nullptr, false, nullptr}, // so the table is never empty
 };
 
 } // namespace
@@ -35,6 +39,18 @@ const std::vector<std::string>& stereoMatchers() {
         return out;
     }();
     return words;
+}
+
+std::string stereoMatcherTitle(const std::string& word) {
+    for (const Row& r : kRows)
+        if (r.word && word == r.word) return r.title;
+    return word;
+}
+
+bool stereoMatcherNeedsModel(const std::string& word) {
+    for (const Row& r : kRows)
+        if (r.word && word == r.word) return r.model;
+    return false;
 }
 
 std::unique_ptr<StereoMatcher> makeStereoMatcher(const std::string& word, const StereoSettings& settings) {
