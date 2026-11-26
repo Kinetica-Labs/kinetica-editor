@@ -406,7 +406,10 @@ void StereoPanel::chooseModel(const QString& file) {
 }
 
 std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
-    if (!matcher_ || matcherDisparities_ != disparities) {
+    // One matcher serves every camera of the scene: it is made again only when a camera needs a wider search than it has. (It was made again whenever the camera in turn
+    // changed - each has its own range - and a network model was loaded again and again, 0.7 s a time, while the worker of the pass before still used the old one: the crash.)
+    if (!matcher_ || disparities > matcherDisparities_) {
+        disparities = std::max(disparities, matcherDisparities_);
         ke::StereoSettings settings;
         settings.maxDisparity = disparities;
         settings.model = model_.toStdString();
