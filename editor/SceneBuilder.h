@@ -338,7 +338,7 @@ public:
 
 signals:
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
-    void stereoCameraAdded();                              // the window shows what it sees: the «Стерео» panel comes forward
+    void showStereoRequested();                            // the «Стерео» panel comes forward: a camera was made, or its card's button was pressed
     void modeChanged();                                    // edit / playing / paused
     void editSnapshot(std::shared_ptr<const ke::Frame> s); // edit mode: what to draw
     void highlightBodies(const std::vector<int>& bodies);  // the bodies of the selected thing
@@ -736,6 +736,7 @@ private:
     // The "Датчик" card; the electrics' cards, shown instead of the object's when one is selected
     ComponentCard* sensorCard_ = nullptr;
     QLabel *sensorMount_ = nullptr, *sensorLive_ = nullptr;
+    QPushButton* sensorDepth_ = nullptr; // a stereo camera's card: opens the «Стерео» panel on it
     class FieldForm* sensorFields_ = nullptr;
     ke::SensorObject sensorDraft_; // the sensor the card shows, its edits written here first
     class QFileSystemWatcher* catalogWatch_ = nullptr;

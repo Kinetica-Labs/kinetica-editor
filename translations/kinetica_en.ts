@@ -7813,5 +7813,15 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Движок: авто</source>
         <translation>Engine: auto</translation>
     </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Картинка и глубина…</source>
+        <translation>Picture and depth…</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает</source>
+        <translation>Open the «Stereo» panel on this camera: the left and right pictures and the depth found from them; the choice of who computes it, and on what engine, is there too</translation>
+    </message>
 </context>
 </TS>

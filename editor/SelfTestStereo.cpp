@@ -240,6 +240,23 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_right.png"));
         }
     }
+    // The camera's own card has the way in: «Картинка и глубина…» opens the panel on it, in front.
+    {
+        b.newScene();
+        pump(100);
+        call("assembly_camera", {{"position", QJsonArray{0.0, 0.7, 0.0}}, {"look_at", QJsonArray{3.0, 0.7, 0.0}}, {"housed", false}});
+        const QJsonArray sensors = call("scene_list", {{"kind", "sensor"}}).value("objects").toArray();
+        c.check(!sensors.isEmpty(), "a bare camera is in the scene list");
+        if (!sensors.isEmpty()) call("selection_set", {{"ids", QJsonArray{sensors.first().toObject().value("id").toInt()}}});
+        pump(150);
+        w.findChild<QDockWidget*>("stereoDock")->hide();
+        pump(50);
+        QPushButton* depth = w.findChild<QPushButton*>("sensorDepth");
+        c.check(depth && depth->isVisibleTo(depth->window()), "a stereo camera's card has the button to its picture and depth");
+        if (depth) depth->click();
+        pump(150);
+        c.check(stereoPanelShown(w), "the card's button brings the «Стерео» panel in front");
+    }
     // The panel's own «＋ Камера»: with nothing selected it stands a free camera where the view is, and that camera films.
     {
         b.newScene();

@@ -565,7 +565,7 @@ void MainWindow::buildStereoDock(QDockWidget* inspector) {
     };
     connect(open, &QAction::triggered, this, bringForward);
     menuBar()->findChild<QMenu*>("viewMenu")->addAction(open);
-    connect(builder_, &SceneBuilder::stereoCameraAdded, this, bringForward); // a camera just made: what it sees is the point of making it
+    connect(builder_, &SceneBuilder::showStereoRequested, this, bringForward); // a camera just made: what it sees is the point of making it
 }
 
 void MainWindow::connectSceneBuilder() {

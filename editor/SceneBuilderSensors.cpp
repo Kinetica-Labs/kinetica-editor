@@ -19,6 +19,7 @@
 #include "core/Units.h"
 #include "scene/SensorSpec.h"
 
+#include <QPushButton>
 #include <QBoxLayout>
 #include <QCoreApplication>
 #include <QDir>
@@ -162,7 +163,7 @@ void SceneBuilder::addSensor(SensorKind kind) {
     }, error);
     if (!made) return emit statusMessage(QString::fromStdString(error));
     setSelected(made);
-    if (kind == SensorKind::Stereo) emit stereoCameraAdded();
+    if (kind == SensorKind::Stereo) emit showStereoRequested();
     const char* said[] = {uiText("Kinetica", "Энкодер сел на сочленение: считает его поворот"), uiText("Kinetica", "IMU лёг на верх тела: в покое покажет +g по z, как микросхема на столе"),
                           uiText("Kinetica", "Сонар смотрит из грани к виду; повернуть — гизмо вращения (E)"),
                           uiText("Kinetica", "Касание легло на грань, обращённую к виду: сила контактов через неё, Н"),
@@ -192,7 +193,7 @@ void SceneBuilder::addStereoCameraHere() {
     }, error);
     if (!made) return emit statusMessage(QString::fromStdString(error));
     setSelected(made);
-    emit stereoCameraAdded();
+    emit showStereoRequested();
     emit statusMessage(uiText("Kinetica", "Стереокамера стоит там, где вид, и смотрит на предметы сцены; кадры и глубина - во вкладке «Стерео»"));
 }
 
@@ -279,6 +280,11 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     sensorMount_ = new QLabel;
     sensorMount_->setWordWrap(true);
     sensorCard_->body()->addWidget(sensorMount_);
+    sensorDepth_ = new QPushButton(uiText("Kinetica", "Картинка и глубина…"));
+    sensorDepth_->setObjectName("sensorDepth");
+    sensorDepth_->setToolTip(uiText("Kinetica", "Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает"));
+    connect(sensorDepth_, &QPushButton::clicked, this, [this] { emit showStereoRequested(); });
+    sensorCard_->body()->addWidget(sensorDepth_);
     SensorObject& s = sensorDraft_;
     const auto is = [&s](std::vector<SensorKind> kinds) { return [&s, kinds] { return std::count(kinds.begin(), kinds.end(), s.kind) > 0; }; };
     const auto encoder = is({SensorKind::Encoder}), noisy = is({SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar}); // a datasheet's
@@ -365,6 +371,7 @@ void SceneBuilder::fillSensorCard(const SceneObject& o) {
                      : s->parent == 0 ? QString(uiText("Kinetica", "закреплён в мире")) : QString(uiText("Kinetica", "носитель удалён"));
     sensorMount_->setText(QString(uiText("Kinetica", kSensorNames[int(s->kind)])) + " · " + on + (j ? QString(uiText("Kinetica", " — место задаёт сочленение")) : QString()));
     sensorCard_->setIcon(deviceIcon(DeviceIcon(int(s->kind)), 22));
+    sensorDepth_->setVisible(s->kind == SensorKind::Stereo);
     sensorFields_->fill();
     sensorLive_->setText(editing() ? uiText("Kinetica", "Показания — при пуске сцены: что читает робот и истина физики рядом") : "…");
 }
