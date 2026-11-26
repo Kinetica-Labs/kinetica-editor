@@ -7758,5 +7758,15 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой</source>
         <translation>The left and right eye of the scene's stereo camera and the depth found from them as a heat map</translation>
     </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стереокамера встала на грань, обращённую к виду: база и угол — в карточке, кадры и глубина — во вкладке «Стерео»</source>
+        <translation>The stereo camera stands on the face that looks at the view: its baseline and angle are in the card, its pictures and depth in the «Stereo» tab</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»</source>
+        <translation>A stereo camera with its housing on the face that looks at the view: two eyes with a baseline and a field of view; their pictures and the depth found from them are in the «Stereo» tab</translation>
+    </message>
 </context>
 </TS>

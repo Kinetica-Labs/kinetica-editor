@@ -8,6 +8,7 @@
 #include "StereoPanel.h"
 #include <QDockWidget>
 #include "devices/StereoMatcher.h"
+#include <QAction>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -170,6 +171,31 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         const bool timed = waitUntil([&] { return panel->passes() > before; }, 5000);
         c.check(timed, "the panel's timer takes a new frame and its depth comes back from the worker thread");
         w.findChild<QDockWidget*>("stereoDock")->hide();
+    }
+    // The Sensor menu offers it: on a selected body the «Стереокамера» entry puts a camera with its housing on the face toward the view, and the
+    // camera films at once.
+    {
+        b.newScene();
+        pump(100);
+        box("block", 2.0, 0.5, 0.0, 0.6, 0.6, 0.6, "stone", 6);
+        call("selection_set", {{"ids", QJsonArray{call("scene_list", {{"kind", "entity"}}).value("objects").toArray().first().toObject().value("id").toInt()}}});
+        pump(100);
+        QAction* offered = nullptr;
+        for (QAction* a : w.findChildren<QAction*>("addSensor6")) offered = a;
+        if (!offered) offered = w.findChild<QAction*>("addSensor6");
+        c.check(offered != nullptr, "the Sensor menu offers the stereo camera (addSensor6)");
+        const size_t before = b.graph().sensors.size();
+        if (offered) trigger(w, "addSensor6");
+        pump(150);
+        const SensorObject* camera = nullptr;
+        for (const SensorObject& s : b.graph().sensors)
+            if (s.kind == SensorKind::Stereo) camera = &s;
+        c.check(b.graph().sensors.size() == before + 1 && camera && b.graph().entities.size() >= 2, "the menu entry makes a stereo sensor and its housing on the body");
+        if (camera) {
+            const QJsonObject pair = call("sensor_frame", {{"sensor", int(camera->id)}, {"file", QDir::temp().filePath("kinetica-selftest-menu-stereo")}});
+            c.check(pair.value("ok").toBool() && pair.value("width").toInt() == camera->width, "the camera made from the menu films");
+            QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-menu-stereo_right.png"));
+        }
     }
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;
