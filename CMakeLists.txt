@@ -75,6 +75,7 @@ add_library(kecore STATIC
   src/scene/Animation.h    src/scene/Animation.cpp
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
   plugins/physics/Engines.cpp
+  src/devices/StereoMatcher.h plugins/vision/StereoMatchers.cpp
   plugins/physics/box3d/Box3dWorld.cpp
   src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
@@ -93,6 +94,19 @@ get_target_property(KE_CORE_LIBS kecore LINK_LIBRARIES)
 string(REGEX REPLACE "\\$<LINK_ONLY:([^>]*)>" "\\1" KE_CORE_LIBS "${KE_CORE_LIBS}")
 if(NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d")
   message(FATAL_ERROR "kecore must depend on the C++ standard library and the physics engine only, got: ${KE_CORE_LIBS}")
+endif()
+# The stereo matchers (plugins/vision): the table is always built; the matcher on OpenCV joins it when CMake finds OpenCV with the
+# modules it uses (the system's, 4.x: calib3d for StereoSGBM, contrib's ximgproc for the filter).
+option(KE_OPENCV "Build the OpenCV stereo matcher (plugins/vision/opencv) when OpenCV is found" ON)
+if(KE_OPENCV)
+  find_package(OpenCV QUIET COMPONENTS core imgproc calib3d ximgproc)
+endif()
+if(KE_OPENCV AND OpenCV_FOUND)
+  target_sources(kecore PRIVATE plugins/vision/opencv/OpencvStereo.cpp)
+  target_include_directories(kecore PRIVATE ${OpenCV_INCLUDE_DIRS})
+  target_compile_definitions(kecore PRIVATE KE_HAVE_OPENCV)
+  target_link_libraries(kecore PRIVATE ${OpenCV_LIBS})
+  message(STATUS "OpenCV ${OpenCV_VERSION}: the stereo matcher on it is built")
 endif()
 if(MSVC)
   target_compile_options(kecore PRIVATE /W4 /wd4100 /utf-8)
@@ -253,7 +267,7 @@ if(KE_TESTS)
     tests/LiveEditTests.cpp
     tests/CoreTests.cpp
     tests/RuntimePolicyTests.cpp
-    tests/DeviceTests.cpp
+    tests/DeviceTests.cpp tests/StereoTests.cpp
     tests/ElectroTests.cpp
     tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp

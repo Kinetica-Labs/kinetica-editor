@@ -1,4 +1,5 @@
 // The list of tests, in the order they run. KE_TEST=<substring> runs only the matching ones.
+#include "devices/StereoMatcher.h"
 #include "TestRunner.h"
 #include "Tests.h"
 
@@ -49,6 +50,11 @@ int main() {
     run("devices: an IMU's rate, full scale, counts and filter from its datasheet", testImuSpec);
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
+    run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);
+    for (const std::string& matcher : ke::stereoMatchers()) { // the contract, on every matcher built in
+        stereoTestsOn(matcher);
+        run(("stereo (" + matcher + "): a textured pair with a known disparity - found, within a pixel, the box told from the wall").c_str(), testStereoMatchesKnownPair);
+    }
     run("devices: a lidar's rays where its pattern puts them, a ray's range, millimetres and noise", testLidarPattern);
     run("devices: a sensor's datasheet from its model's table row, kept in the scene file, set by the API", testSensorDatasheet);
     for (const std::string& engine : ke::physicsEngines()) { // the contract, on every engine built in

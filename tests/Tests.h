@@ -49,6 +49,10 @@ void testBatteryConstantDischarge();
 void testBatteryPolarisation();
 void testBatteryEnergyBooks();
 void testBatteryPack();
+// StereoTests.cpp: the stereo matchers on a pair with a known disparity, once a matcher of the table (stereoMatchers())
+void stereoTestsOn(const std::string& matcher);
+void testStereoMatchesKnownPair();
+void testStereoDepthAndColours();
 // DeviceTests.cpp
 void testEncoderQuadrature();
 void testImuSpec();
