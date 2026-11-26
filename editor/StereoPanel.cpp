@@ -97,6 +97,8 @@ public:
         disparity_.assign(d.disparity.begin(), d.disparity.end()), disparityW_ = d.width, disparityH_ = d.height, depthNew_ = true;
         update();
     }
+    // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
+    void setFailure(const QString& why) { failure_ = why, update(); }
     void setScale(double focal, double baseline, double nearMeters, double farMeters) { fb_ = float(focal * baseline), near_ = float(nearMeters), far_ = float(farMeters); update(); }
 
 protected:
@@ -136,7 +138,7 @@ protected:
         for (Slot& s : panels) {
             y += kTitle;
             s.top = y;
-            if (s.texture) {
+            if (s.texture && !(s.mode == 1 && !failure_.isEmpty())) {
                 rect(y, ph);
                 program_.setUniformValue("uMode", s.mode);
                 s.texture->bind(0);
@@ -157,6 +159,11 @@ protected:
         p.setFont(font);
         for (const Slot& s : panels) p.drawText(x0, s.top - 3, s.title);
         if (!pictures_) p.drawText(QRect(x0, panels[0].top, pw, ph), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
+        if (!failure_.isEmpty()) {
+            p.setPen(QColor(240, 120, 110));
+            p.drawText(QRect(x0 + 6, panels[2].top, pw - 12, ph), Qt::AlignCenter | Qt::TextWordWrap, failure_);
+            p.setPen(QColor(200, 205, 215));
+        }
         for (int i = 0; i <= 4; ++i) {
             const double z = near_ + (far_ - near_) * i / 4.0;
             p.drawText(QRect(x0 + int(pw * i / 4.0) - 20, barTop + kBar + 1, 40, kTicks), Qt::AlignHCenter | Qt::AlignTop, QString::number(z, 'f', 1));
@@ -191,6 +198,7 @@ private:
     QOpenGLShaderProgram program_;
     QOpenGLVertexArrayObject vao_;
     bool ok_ = false, pictures_ = false, depthNew_ = false;
+    QString failure_;
     QImage left_, right_;
     std::vector<float> disparity_;
     int disparityW_ = 0, disparityH_ = 0;
@@ -234,7 +242,7 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     if (model_.isEmpty()) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
     if (model_.isEmpty()) { // the folder people keep their depth networks in, when it is there
         const QDir dir(QDir::home().filePath("DATA-MODELS_NN"));
-        const QStringList found = dir.entryList({"lightstereo*576x960*.engine", "lightstereo*.engine"}, QDir::Files);
+        const QStringList found = dir.entryList({"lightstereo_opt_256x512_fp16.engine", "lightstereo*256x512*.engine", "lightstereo*.engine"}, QDir::Files); // the fast one first: a pair in about 4 ms
         if (!found.isEmpty()) model_ = dir.filePath(found.first());
     }
     const auto sync = [this] {
@@ -246,7 +254,7 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(who_, &QComboBox::currentIndexChanged, this, [this, sync] { matcher_.reset(), lastFrame_ = nullptr, sync(); });
     connect(modelButton_, &QPushButton::clicked, this, [this, sync] {
         const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_, uiText("Kinetica", "Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)"));
-        if (!file.isEmpty()) chooseModel(file), sync();
+        if (!file.isEmpty()) chooseModel(file), QSettings().setValue("stereo/model", file), sync(); // a person's choice is remembered; a test's is not
     });
     sync();
     auto* row = new QHBoxLayout;
@@ -335,7 +343,6 @@ bool StereoPanel::chooseMatcher(const QString& word) {
 
 void StereoPanel::chooseModel(const QString& file) {
     model_ = file;
-    QSettings().setValue("stereo/model", file);
     matcher_.reset(), lastFrame_ = nullptr;
 }
 
@@ -390,7 +397,7 @@ void StereoPanel::matchAsync(Job job) {
         QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
             if (!self) return;
             if (ok) self->shown(job, std::move(disparity), ms, name);
-            else self->status_->setText(QString::fromStdString(error));
+            else self->failed(QString::fromStdString(error));
             self->busy_ = false;
             if (self->next_) { // the pair drawn meanwhile goes straight on
                 Job waiting = std::move(*self->next_);
@@ -401,16 +408,27 @@ void StereoPanel::matchAsync(Job job) {
     }).detach();
 }
 
+void StereoPanel::failed(const QString& why) {
+    gl_->setFailure(why);
+    status_->setStyleSheet("color: #f07a6e");
+    status_->setText(why);
+}
+
 void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher) {
+    gl_->setFailure(QString());
+    status_->setStyleSheet(QString());
+    if (!fpsClock_.isValid()) fpsClock_.start();
+    ++fpsPasses_;
+    if (fpsClock_.elapsed() >= 500) fps_ = 1000.0 * fpsPasses_ / double(fpsClock_.restart()), fpsPasses_ = 0; // passes shown a second
     disparity_ = std::move(disparity);
     focal_ = job.focal, baseline_ = job.baseline, matchMs_ = matchMs;
     ++passes_;
     gl_->setPair(job.left, job.right);
     gl_->setDisparity(disparity_);
     gl_->setScale(focal_, baseline_, near_->value(), far_->value());
-    status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)"))
+    status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8). %9 к/с"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
-                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher));
+                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_, 0, 'f', 0));
 }
 
 void StereoPanel::tick() {
@@ -420,7 +438,7 @@ void StereoPanel::tick() {
     Job job;
     QString why;
     if (!capture(0, job, &why)) {
-        status_->setText(why);
+        failed(why);
         return;
     }
     if (busy_) next_ = std::move(job);

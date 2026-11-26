@@ -8,6 +8,7 @@
 #include "devices/StereoMatcher.h"
 #include "scene/Visuals.h"
 
+#include <QElapsedTimer>
 #include <QImage>
 #include <QWidget>
 
@@ -62,6 +63,7 @@ private:
     void matchAsync(Job job);
     void shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher);
     void tick();
+    void failed(const QString& why); // a pass that did not come out: said where the depth would be and in the status, the old depth gone
 
     Viewport* view_;
     SceneBuilder* builder_;
@@ -83,4 +85,7 @@ private:
     ke::DisparityMap disparity_;
     double focal_ = 0, baseline_ = 0, renderMs_ = 0, matchMs_ = 0;
     int passes_ = 0;
+    QElapsedTimer fpsClock_;
+    int fpsPasses_ = 0;
+    double fps_ = 0;
 };

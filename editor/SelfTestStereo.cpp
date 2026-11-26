@@ -7,9 +7,12 @@
 #include "MainWindow.h"
 #include "StereoPanel.h"
 #include <QDockWidget>
+#include "devices/Inference.h"
+#include "devices/ModelRecipe.h"
 #include "devices/StereoMatcher.h"
 #include <QAction>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QPushButton>
 #include <QFileInfo>
 
@@ -39,7 +42,7 @@ GrayImage gray(const QImage& image) {
 
 } // namespace
 
-int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
+int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QString&) {
     Checker c;
     EditorOps& ops = *dynamic_cast<MainWindow&>(w).operators();
     const auto call = [&](const QString& op, const QJsonObject& args) {
@@ -118,7 +121,7 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         std::printf("  %s: the near box, %ld pixels, %ld found, %.1f%% of them within 4%% of the true distance\n", matcher ? matcher->name().c_str() : "-", counted, valid, valid ? 100.0 * within / double(valid) : 0.0);
         c.check(counted > 1000 && valid > 0.8 * double(counted) && within > 0.9 * double(valid), "the matcher finds the box's distance from the pictures alone");
         // The error by distance, where the matcher found one: a pixel of disparity weighs more the farther the point.
-        const auto band = [&](float zLo, float zHi, const char* name) {
+        const auto bandOf = [&](const DisparityMap& found, float zLo, float zHi, const char* name) {
             std::vector<double> errors;
             long all = 0;
             for (int y = 20; y < H - 20; ++y)
@@ -134,9 +137,36 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             std::printf("  %-22s %6ld pixels, %5.1f%% found, relative error: median %.2f%%, 90th percentile %.2f%%\n", name, all, 100.0 * double(errors.size()) / double(all),
                         100.0 * errors[errors.size() / 2], 100.0 * errors[errors.size() * 9 / 10]);
         };
+        const auto band = [&](float zLo, float zHi, const char* name) { bandOf(found, zLo, zHi, name); };
         band(1.5f, 3.0f, "the near box (2.2 m)");
         band(3.0f, 4.6f, "the floor (3 to 4.6 m)");
         band(4.6f, 6.0f, "the far wall (4.9 m)");
+        // Every network that is here, on the same pair, by the same bands: who is how accurate (the matcher, its model, its engine - the choices of the panel).
+        {
+            struct Net { const char* label; const char* file; const char* engine; };
+            const QString folder = QDir::home().filePath("DATA-MODELS_NN");
+            for (const Net& net : {Net{"LightStereo 256x512 fp16 (the fast one)", "lightstereo_opt_256x512_fp16.engine", "tensorrt"}, Net{"LightStereo 576x960", "lightstereo_576x960_rtx3060.engine", "tensorrt"}, Net{"CREStereo 240x320", "crestereo_combined_240x320.engine", "tensorrt"},
+                                   Net{"FFStereo 576x960", "ffstereo_576x960_fp16.engine", "tensorrt"}, Net{"LightStereo 256x512 (OpenVINO)", "lightstereo_opt_256x512.xml", "openvino"}}) {
+                const QString path = folder + "/" + net.file;
+                if (!QFileInfo::exists(path) || (std::string(net.engine) == "tensorrt" ? false : !makeInferenceEngine(net.engine))) continue;
+                if (!makeInferenceEngine(net.engine)) continue;
+                StereoSettings ns;
+                ns.model = path.toStdString(), ns.engine = net.engine;
+                ns.recipe = ModelRecipe::find(ns.model, (QDir(QCoreApplication::applicationDirPath()).filePath("../data/models")).toStdString());
+                if (ns.recipe.empty()) ns.recipe = ModelRecipe::find(ns.model, std::string(KE_SOURCE_DIR) + "/data/models");
+                const auto net_matcher = makeStereoMatcher("neural-stereo", ns);
+                DisparityMap nf;
+                std::string why;
+                if (!net_matcher || !net_matcher->compute(gray(left), gray(right), nf, why)) {
+                    std::printf("  %s: %s\n", net.label, why.c_str());
+                    continue;
+                }
+                std::printf("  -- %s\n", net.label);
+                bandOf(nf, 1.5f, 3.0f, "the near box (2.2 m)");
+                bandOf(nf, 3.0f, 4.6f, "the floor (3 to 4.6 m)");
+                bandOf(nf, 4.6f, 6.0f, "the far wall (4.9 m)");
+            }
+        }
         // A picture to look at: the left eye, the true depth, the matcher's depth, the error - the same scale (1.5 to 5 m, «turbo»), black where none.
         const auto heat = [&](Real z) { const Rgb8 k = z > 0 ? turbo((z - 1.5_r) / 3.5_r) : Rgb8{0, 0, 0}; return qRgb(k.r, k.g, k.b); };
         QImage sheet(W * 2, H * 2, QImage::Format_RGB32);
@@ -184,7 +214,7 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         // code of its own (LightStereo: ImageNet-normalised, one channel; CREStereo: raw 0..255, two channels, four inputs of two sizes) - the same two colours.
         const QString folder = QDir::home().filePath("DATA-MODELS_NN");
         struct Network { const char* file; const char* engine; };
-        for (const Network& net : {Network{"lightstereo_576x960_rtx3060.engine", "tensorrt"}, Network{"crestereo_combined_240x320.engine", "tensorrt"}, Network{"lightstereo_opt_256x512.xml", "openvino"}}) {
+        for (const Network& net : {Network{"lightstereo_576x960_rtx3060.engine", "tensorrt"}, Network{"crestereo_combined_240x320.engine", "tensorrt"}, Network{"lightstereo_opt_256x512.xml", "openvino"}, Network{"ffstereo_576x960_fp16.engine", "tensorrt"}}) {
             const QString file = net.file;
             if (!panel->chooseEngine(net.engine)) {
                 std::printf("  (the %s engine is not built in: %s skipped)\n", net.engine, net.file);
@@ -208,6 +238,31 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
                 }
             std::printf("  %s on %s: %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", net.file, net.engine, nwarm, ncool, panel->matchMs());
             c.check(shownNet && nwarm > 800 && ncool > 200, (std::string("the network ") + net.file + " on " + net.engine + " gives the depth the same two colours: " + whyNot.toStdString()).c_str());
+        }
+        // How fast it runs live: the fast network, the scene playing, the panel drawing and matching every new frame - passes a second.
+        if (QFileInfo::exists(folder + "/lightstereo_opt_256x512_fp16.engine") && panel->chooseEngine("tensorrt")) {
+            panel->chooseMatcher("neural-stereo");
+            panel->chooseModel(folder + "/lightstereo_opt_256x512_fp16.engine");
+            call("sim_play", {});
+            pump(1500); // the model loads, the pipeline warms up
+            const void* lastSnapshot = nullptr;
+            int distinct = 0;
+            QElapsedTimer probe;
+            probe.start();
+            while (probe.elapsed() < 1500) { // how many different frames of the scene the playing simulation gives a second
+                pump(1);
+                const void* now = view->snapshot().get();
+                distinct += now != lastSnapshot, lastSnapshot = now;
+            }
+            std::printf("  the playing scene gives %.0f new frames a second\n", 1000.0 * distinct / double(probe.elapsed()));
+            const int from = panel->passes();
+            QElapsedTimer clock;
+            clock.start();
+            pump(3000);
+            const double fps = 1000.0 * double(panel->passes() - from) / double(clock.elapsed());
+            call("sim_stop", {});
+            std::printf("  the panel live, the fast network: %.0f passes a second (a pair drawn, matched, coloured by the GPU each); drawing the pair %.1f ms, matching it %.1f ms\n", fps, panel->renderMs(), panel->matchMs());
+            c.check(fps > 20, "the panel keeps up with the playing scene on the fast network");
         }
         panel->chooseEngine(QString());
         panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));

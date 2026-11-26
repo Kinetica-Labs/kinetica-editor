@@ -7740,8 +7740,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)</source>
-        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8)</translation>
+        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8). %9 к/с</source>
+        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8). %9 fps</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
