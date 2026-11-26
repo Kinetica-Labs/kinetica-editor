@@ -55,6 +55,9 @@ public:
     QJsonArray list(const ke::Value& families = ke::Value()) const; // name, help, args, schema, kind of every operation (of these families only)
     // What brings the window up to the simulation's newest frame (MainWindow sets it).
     void setRefresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
+    // What measures a body's and a joint's quantities for the plots (MainWindow sets them): each takes an object's id and answers the
+    // name its channels go under, empty when there is no such body or joint.
+    void setWatchers(std::function<QString(int)> body, std::function<QString(int)> joint) { watchBody_ = std::move(body), watchJoint_ = std::move(joint); }
     bool recording() const { return recording_; } // a take runs (sim_record)
     void closeTake(); // the run reached its end while recording: the take closed, the world paused; it comes in with ■ Stop
     void onRecordingChanged(std::function<void()> f) { recordingChanged_ = std::move(f); } // the window's ● follows it
@@ -166,6 +169,7 @@ private:
     std::function<QString(const QString&)> unknownHint_;
     QString unknown(const QString& name) const;
     std::function<void()> refresh_;
+    std::function<QString(int)> watchBody_, watchJoint_;
     QPoint pointer_{-1, -1}; // where ui_pointer last put the hand, in the window's own pixels: the screen picture draws it
     bool recording_ = false;
     std::function<void()> recordingChanged_;

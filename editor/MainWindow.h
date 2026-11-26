@@ -206,6 +206,9 @@ private:
     void updateChannelRequests();             // the scene's channels while the plots or the Laboratory are open
     QString watchLabel(int object) const;     // the name a body's channels go under (by its entity id)
     void watchBody(int object);               // this body's channels measured from the next frame on
+    QString watchBodyNamed(int object);       // the same, for the API: the name its channels go under, empty when no such object
+    QString watchJointNamed(int joint);       // a joint's: each freedom's coordinate, target and effort, measured from the next frame on
+    std::vector<ke::JointChannelRef> watchedJoints_; // the joints asked for by plots_watch
     void updatePlotObjects(const ke::Frame& snapshot);
     void watchSelected();                     // the selected object's body, while the scene runs
     bool watchArm();                          // an IK goal selected: its arm's motors and miss in the plots

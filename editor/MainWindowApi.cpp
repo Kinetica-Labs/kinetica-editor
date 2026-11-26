@@ -47,6 +47,7 @@ void MainWindow::buildOperators() {
     connect(joint_, &JointTool::statusMessage, this, status);
     // An operation that waits for the simulation answers after the window took its newest frame, so a
     // screenshot right after sim_step shows that frame, not the one before.
+    ops_->setWatchers([this](int id) { return watchBodyNamed(id); }, [this](int id) { return watchJointNamed(id); });
     ops_->setRefresh([this] {
         if (auto s = ctrl_->snapshot()) onSnapshot(s);
         view_->update();

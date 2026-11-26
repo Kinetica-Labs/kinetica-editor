@@ -136,6 +136,27 @@ void MainWindow::watchBody(int object) {
     ctrl_->post([ref](ke::Simulation& sim) { sim.channels.objects.push_back(ref); });
 }
 
+// The API's way to watch a body or a joint without selecting it (plots_watch): the name its channels go under, empty for no such object.
+QString MainWindow::watchBodyNamed(int object) {
+    const uint32_t id = uint32_t(object);
+    const ke::SceneGraph& g = builder_->graph();
+    if (!ke::findObject(g, id) && !(ke::isArrayCopyId(id) && ke::findObject(g, ke::arrayOfCopyId(id)))) return QString();
+    watchBody(object);
+    return watchLabel(object);
+}
+
+QString MainWindow::watchJointNamed(int joint) {
+    const ke::JointObject* j = ke::findJoint(builder_->graph(), uint32_t(joint));
+    if (!j || builder_->editing()) return QString();
+    const std::string label = !j->name.empty() ? j->name : uiText("Kinetica", "Шарнир ") + std::to_string(joint);
+    for (const ke::JointChannelRef& w : watchedJoints_)
+        if (w.joint == j->id) return QString::fromStdString(w.label);
+    const ke::JointChannelRef ref{j->id, label};
+    watchedJoints_.push_back(ref);
+    ctrl_->post([ref](ke::Simulation& sim) { sim.channels.joints.push_back(ref); });
+    return QString::fromStdString(label);
+}
+
 // The object selected in the scene: its charts in the plots («Объект: Куб 1»: height, speed), and,
 // while the scene runs, its channels measured. Nothing selected: no object charts. Editing again
 // forgets the watched bodies (the next run builds the bodies anew); the charts keep the last run.
@@ -147,8 +168,9 @@ void MainWindow::watchSelected() {
 }
 
 void MainWindow::forgetWatched() {
-    if (watched_.empty() && !armWatched_) return;
+    if (watched_.empty() && watchedJoints_.empty() && !armWatched_) return;
     watched_.clear();
+    watchedJoints_.clear();
     armWatched_ = false;
     ctrl_->post([](ke::Simulation& sim) { sim.channels.objects.clear(), sim.channels.joints.clear(), sim.channels.goals.clear(); });
 }

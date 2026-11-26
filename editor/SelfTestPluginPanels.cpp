@@ -431,6 +431,23 @@ def train(scene, generations: int = 5, first: int = 0):
         const QString csv = QDir::temp().filePath("kinetica-selftest-plots.csv");
         const QJsonObject saved2 = call("plots_save", {{"file", csv}});
         const QJsonObject cleared = call("plots_clear", {});
+        // plots_watch: bodies measured without being selected - their quantities come after a step, under the names it answered, and an
+        // id that is no body is refused by name.
+        QJsonArray bodies;
+        for (const QJsonValue& o : call("scene_list", {{"kind", "entity"}}).value("objects").toArray())
+            if (bodies.size() < 2) bodies.append(o.toObject().value("id").toInt());
+        const QJsonObject watched = call("plots_watch", {{"objects", bodies}});
+        const QJsonObject nobody = call("plots_watch", {{"objects", QJsonArray{999999}}});
+        call("sim_step", {{"frames", 2}});
+        int measured = 0;
+        for (const QJsonValue& n : watched.value("objects").toArray())
+            for (const QJsonValue& ch : call("plots_get", {}).value("channels").toArray())
+                if (ch.toObject().value("id").toString().startsWith(n.toObject().value("name").toString() + "/")) { ++measured; break; }
+        std::printf("  plots_watch %d bodies: %d with their quantities after a step; an unknown id: %d refused\n", int(bodies.size()), measured,
+                    int(nobody.value("unknown").toArray().size()));
+        c.check(!bodies.isEmpty() && measured == int(watched.value("objects").toArray().size()) && measured == int(bodies.size()) &&
+                    nobody.value("unknown").toArray().size() == 1,
+                "plots_watch measures the bodies asked for, selected or not, and names the ids that are no body");
         call("sim_stop", {});
         std::printf("  plots_show %s off: shown %s, on: shown %s; an unknown one: %s; plots_save %s; plots_clear %s\n", qPrintable(energy),
                     shownOf(off, energy) ? "yes" : "no", shownOf(on, energy) ? "yes" : "no", qPrintable(unknown.value("error").toString()),

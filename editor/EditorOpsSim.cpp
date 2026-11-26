@@ -305,6 +305,26 @@ void EditorOps::addViewOps() {
         }
         return plotsAnswer(plots);
     });
+    addSync("plots_watch", "Bodies and joints whose quantities the plots may show, measured from the next frame on, without selecting "
+            "them: objects - the entity ids of bodies (each gives <name>/speed, centre y, height, contact force ...), joints - ids of joints "
+            "(each freedom's <name>/<tx..rz> coordinate, target and effort). The scene must run (sim_play, then sim_step {frames: 1}); then "
+            "plots_get channels names the quantities and plots_show puts them on a chart. A body or joint watched once stays watched until the "
+            "scene is edited. Answers the names; unknown: ids that are no body or joint", "{objects?: [int], joints?: [int]}",
+            [this](const QJsonObject& a) {
+        if (builder_->editing()) return error("the scene is not running: sim_play first - quantities are measured from a run");
+        QJsonArray objects, joints, unknown;
+        for (const QJsonValue& v : a.value("objects").toArray()) {
+            const QString label = watchBody_ ? watchBody_(v.toInt()) : QString();
+            if (label.isEmpty()) unknown.append(v.toInt());
+            else objects.append(QJsonObject{{"id", v.toInt()}, {"name", label}});
+        }
+        for (const QJsonValue& v : a.value("joints").toArray()) {
+            const QString label = watchJoint_ ? watchJoint_(v.toInt()) : QString();
+            if (label.isEmpty()) unknown.append(v.toInt());
+            else joints.append(QJsonObject{{"id", v.toInt()}, {"name", label}});
+        }
+        return ok({{"objects", objects}, {"joints", joints}, {"unknown", unknown}});
+    });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {
         auto* plots = window_->findChild<PlotPanel*>();
         if (!plots) return error("the window has no plots");
