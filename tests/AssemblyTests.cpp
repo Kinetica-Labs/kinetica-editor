@@ -222,6 +222,26 @@ void testWorldAndKindEdits() {
 // sits at its longest side, its collider its own box (not a cube of that side), and the eyes at hi.x - centre.x + 1 mm
 // = 21 mm. On a moving box's +x face the housing's
 // back meets the face and a weld holds it; on a fixed box it is fixed, no weld. An unreadable model puts nothing.
+void testStereoCameraBare() {
+    SceneGraph g;
+    CameraHousing bare;
+    bare.housed = false;
+    const PlacedCamera free = addStereoCamera(g, bare, {0, 1, 0}, {1, 1, 0});
+    CHECK(free.housing == 0 && free.sensor != 0 && g.entities.empty() && g.sensors.size() == 1 && g.sensors[0].parent == 0, "a bare camera is a sensor alone, no entity, in the world");
+    Vector3 p;
+    Quaternion q;
+    worldPose(g, g.sensors[0], p, q);
+    CHECK(length(p - Vector3(0, 1, 0)) < 1e-5_r && length(q.rotate(Vector3(1, 0, 0)) - Vector3(1, 0, 0)) < 1e-5_r, "it stands where it was put, its +x toward the point");
+    Entity target = block("Тело", Vector3(1.0_r), {3, 0, 0}, false);
+    const uint32_t body = target.id = 100;
+    g.entities.push_back(target);
+    const PlacedCamera on = mountStereoCamera(g, bare, body, snapToFace(g, body, BoxFace::PlusX, Vector3(0.0_r)));
+    const SensorObject& s = g.sensors.back();
+    worldPose(g, s, p, q);
+    CHECK(on.housing == 0 && on.joint == 0 && s.parent == body && g.entities.size() == 1 && length(p - Vector3(3.501_r, 0, 0)) < 1e-4_r && length(q.rotate(Vector3(1, 0, 0)) - Vector3(1, 0, 0)) < 1e-4_r,
+          "on a face it is the child of the body, no housing, looking out of the face");
+}
+
 void testStereoCameraHousing() {
     SceneGraph g;
     CameraHousing box;

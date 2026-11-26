@@ -202,13 +202,13 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         for (QAction* a : w.findChildren<QAction*>("addSensor6")) offered = a;
         if (!offered) offered = w.findChild<QAction*>("addSensor6");
         c.check(offered != nullptr, "the Sensor menu offers the stereo camera (addSensor6)");
-        const size_t before = b.graph().sensors.size();
+        const size_t before = b.graph().sensors.size(), shapes = b.graph().entities.size();
         if (offered) trigger(w, "addSensor6");
         pump(150);
         const SensorObject* camera = nullptr;
         for (const SensorObject& s : b.graph().sensors)
             if (s.kind == SensorKind::Stereo) camera = &s;
-        c.check(b.graph().sensors.size() == before + 1 && camera && b.graph().entities.size() >= 2, "the menu entry makes a stereo sensor and its housing on the body");
+        c.check(b.graph().sensors.size() == before + 1 && camera && camera->parent != 0 && b.graph().entities.size() == shapes, "the menu entry makes a stereo sensor that rides on the body, with no housing of its own");
         if (camera) {
             const QJsonObject pair = call("sensor_frame", {{"sensor", int(camera->id)}, {"file", QDir::temp().filePath("kinetica-selftest-menu-stereo")}});
             c.check(pair.value("ok").toBool() && pair.value("width").toInt() == camera->width, "the camera made from the menu films");
@@ -220,12 +220,18 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         b.newScene();
         pump(100);
         call("selection_set", {{"ids", QJsonArray{}}});
-        const size_t before = b.graph().sensors.size();
+        const size_t before = b.graph().sensors.size(), shapes = b.graph().entities.size();
         QPushButton* add = w.findChild<QPushButton*>("stereoAdd");
         c.check(add != nullptr, "the stereo panel has the add-camera button");
         if (add) add->click();
         pump(150);
-        c.check(b.graph().sensors.size() == before + 1 && b.graph().sensors.back().kind == SensorKind::Stereo, "the panel's button stands a stereo camera in an empty scene");
+        const SensorObject* free = b.graph().sensors.empty() ? nullptr : &b.graph().sensors.back();
+        c.check(b.graph().sensors.size() == before + 1 && free->kind == SensorKind::Stereo && free->parent == 0 && b.graph().entities.size() == shapes, "the panel's button stands a stereo camera in an empty scene: eyes alone, no body");
+        if (free) { // and it films, with nothing in the scene to hold it
+            const QJsonObject pair = call("sensor_frame", {{"sensor", int(free->id)}, {"file", QDir::temp().filePath("kinetica-selftest-free-stereo")}});
+            c.check(pair.value("ok").toBool() && pair.value("width").toInt() == free->width, "a camera with no body films");
+            QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_right.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_depth.f32"));
+        }
     }
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;

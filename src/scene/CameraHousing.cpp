@@ -82,6 +82,19 @@ uint32_t putEyes(SceneGraph& g, const CameraHousing& h, const Measures& m, uint3
     return s.id;
 }
 
+// The eyes alone: the sensor at a pose in the world, the child of `parent` (0: none, it stands in the world) when it has one.
+uint32_t putBareEyes(SceneGraph& g, const CameraHousing& h, uint32_t parent, const Vector3& position, const Quaternion& turn) {
+    SensorObject s;
+    s.id = nextId(g);
+    s.name = h.name + " " + std::to_string(1 + std::count_if(g.sensors.begin(), g.sensors.end(), [](const SensorObject& x) { return x.kind == SensorKind::Stereo; }));
+    s.kind = SensorKind::Stereo;
+    s.parent = parent;
+    s.baseline = h.baseline, s.fovDeg = h.fovDeg, s.width = h.width, s.height = h.height;
+    setWorldPose(g, s, position, turn); // relative to the parent when it has one
+    g.sensors.push_back(s);
+    return s.id;
+}
+
 } // namespace
 
 PlacedCamera addStereoCamera(SceneGraph& g, const CameraHousing& h, const Vector3& position, const Vector3& lookAt) {
@@ -89,6 +102,7 @@ PlacedCamera addStereoCamera(SceneGraph& g, const CameraHousing& h, const Vector
     const Measures m = measure(g, h);
     if (!m.problem.empty() || !m.box.valid()) return out.problem = m.problem.empty() ? "the model has no extent" : m.problem, out;
     if (length(lookAt - position) < 1e-6_r) return out.problem = "look_at is where the camera stands", out;
+    if (!h.housed) return out.sensor = putBareEyes(g, h, 0, position, facing(lookAt - position, Vector3(1.0_r, 0.0_r, 0.0_r))), out;
     out.housing = putHousing(g, h, m, position, facing(lookAt - position, Vector3(1.0_r, 0.0_r, 0.0_r)), true);
     out.sensor = putEyes(g, h, m, out.housing, g.entities.back().name);
     return out;
@@ -102,6 +116,7 @@ PlacedCamera mountStereoCamera(SceneGraph& g, const CameraHousing& h, uint32_t t
     const bool moving = carrier.rigid.enabled && !carrier.rigid.fixed;
     const Measures m = measure(g, h);
     if (!m.problem.empty() || !m.box.valid()) return out.problem = m.problem.empty() ? "the model has no extent" : m.problem, out;
+    if (!h.housed) return out.sensor = putBareEyes(g, h, t->id, at.anchor + normalize(at.normal) * 0.001_r, facing(normalize(at.normal), at.across[0])), out;
     const Vector3 n = normalize(at.normal), position = at.anchor + n * (m.box.center().x - m.box.lo.x); // its back on the face
     out.housing = putHousing(g, h, m, position, facing(n, at.across[0]), !moving);
     out.sensor = putEyes(g, h, m, out.housing, g.entities.back().name);

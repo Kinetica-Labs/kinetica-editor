@@ -132,6 +132,13 @@ SensorObject* SceneBuilder::sensorById(uint32_t id) {
     return nullptr;
 }
 
+// The window's cameras are the eyes alone: a sensor with a pose, no body in the scene (assembly_camera {housed: true} makes one as it is bought).
+static CameraHousing bareEyes() {
+    CameraHousing h;
+    h.housed = false;
+    return h;
+}
+
 void SceneBuilder::addSensor(SensorKind kind) {
     const Entity* e = selectedEntity();
     if (!e) return;
@@ -142,8 +149,8 @@ void SceneBuilder::addSensor(SensorKind kind) {
     transact([&](SceneGraph& g, std::string& err) {
         if (kind == SensorKind::Encoder) made = attachEncoder(g, jointOfLink(g, target.id));
         else if (kind == SensorKind::Wrench || kind == SensorKind::Effort) made = attachJointSensor(g, jointOfLink(g, target.id), kind);
-        else if (kind == SensorKind::Stereo) { // a camera as one is bought: its housing welded to the face that looks at the view, the sensor on its lenses
-            const PlacedCamera c = mountStereoCamera(g, CameraHousing{}, target.id, snapToFace(g, target.id, faceToward(g, target, normalize(eye - worldPositionOf(target.id))), Vector3(0.0f)));
+        else if (kind == SensorKind::Stereo) { // the eyes on the face that looks at the view: the sensor rides on the body, no housing of its own
+            const PlacedCamera c = mountStereoCamera(g, bareEyes(), target.id, snapToFace(g, target.id, faceToward(g, target, normalize(eye - worldPositionOf(target.id))), Vector3(0.0f)));
             if (!c.problem.empty()) return err = c.problem, false;
             made = c.sensor;
         } else {
@@ -172,7 +179,7 @@ void SceneBuilder::addStereoCameraHere() {
     uint32_t made = 0;
     std::string error;
     transact([&](SceneGraph& g, std::string& err) {
-        const PlacedCamera c = addStereoCamera(g, CameraHousing{}, Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
+        const PlacedCamera c = addStereoCamera(g, bareEyes(), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
         if (!c.problem.empty()) return err = c.problem, false;
         made = c.sensor;
         return true;

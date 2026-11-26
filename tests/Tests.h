@@ -161,6 +161,7 @@ void testSceneEditsCore();
 void testPoseJoint();
 void testWorldAndKindEdits();
 void testStereoCameraHousing();
+void testStereoCameraBare();
 void testDescribeScene();
 void testInverseKinematics();
 void testIkGoal();

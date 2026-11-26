@@ -508,6 +508,7 @@ static bool cameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     h.baseline = Real(a["baseline"].number(double(h.baseline)));
     h.fovDeg = Real(a["fov"].number(double(h.fovDeg)));
     h.width = int(a["width"].integer(h.width)), h.height = int(a["height"].integer(h.height));
+    h.housed = a["housed"].truth(true);
     if (!(h.baseline > 0 && h.baseline < 2 && h.fovDeg > 1 && h.fovDeg < 170 && h.width >= 16 && h.height >= 16 && h.width <= 4096 && h.height <= 4096))
         return e = "baseline 0..2 m, fov 1..170 degrees, width and height 16..4096 pixels", false;
     Vector3 position, lookAt;
@@ -701,9 +702,9 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "the mount's frame - +x out of the lenses, +y along the baseline, lenses on its mid-line, metres; none: a "
                                       "box about the lenses) and the stereo sensor its child on the lenses' axis, 1 mm before its front. On a "
                                       "face of a shape: its back on the face, looking out, welded to the shape when that moves. Free: fixed at "
-                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids",
+                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids. housed false: the eyes alone - a sensor with a pose, free in the world or the child of the shape, no housing and no weld (housing 0)",
                    "{target?: int, face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z], position?: [x,y,z], look_at?: [x,y,z], model?: str, "
-                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320), height?: px (240)}", {}, cameraOp});
+                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320), height?: px (240), housed?: bool (true)}", {}, cameraOp});
     ops.push_back(encoderSceneOp());
     ops.push_back(wheelModuleOp());
     ops.push_back(driveSceneOp());
