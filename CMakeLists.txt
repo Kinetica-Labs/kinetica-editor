@@ -213,7 +213,7 @@ if(Qt6_FOUND)
     editor/SelfTestSequencer.cpp editor/SelfTestPlugins.cpp editor/SelfTestPluginPanels.cpp editor/SelfTestScripts.cpp
     editor/SelfTestShadows.cpp editor/SelfTestTextures.cpp editor/SelfTestBump.cpp editor/SelfTestPlay.cpp
     editor/SelfTestLayout.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
-    editor/SelfTestGoal.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
+    editor/SelfTestGoal.cpp editor/SelfTestStereo.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
     editor/SelfTestShaders.cpp editor/SelfTestCreate.cpp
   )
   qt_add_translations(kinetica

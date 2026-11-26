@@ -291,6 +291,7 @@
 | `tool`                 | `str`    | инструмент гизмо: select, move, rotate, scale                                                                                   | stable   |            |
 | `travel`               | `number` | ход схвата от открытого, м                                                                                                      | stable   |            |
 | `trigger`              | `bool`   | форма-датчик: замечает касание, но не толкает                                                                                   | stable   |            |
+| `truth`                | `bool`   | настоящее: вместе с кадрами пишет и истинную глубину рендера - для проверяющего, не для входа робота                            | testing  |            |
 | `turn`                 | `[3]`    | поворот углами Эйлера [x, y, z], градусы                                                                                        | obsolete | `rotation` |
 | `turn_length`          | `number` | сколько метров пути стоит радиан поворота                                                                                       | stable   |            |
 | `turns`                | `[[]]`   | повороты углами Эйлера `[[x, y, z], ...]`, градусы                                                                              | stable   |            |
@@ -317,7 +318,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import`
+`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame`
 
 ### obsolete
 

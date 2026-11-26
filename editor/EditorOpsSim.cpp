@@ -325,6 +325,36 @@ void EditorOps::addViewOps() {
         }
         return ok({{"objects", objects}, {"joints", joints}, {"unknown", unknown}});
     });
+    addSync("sensor_frame", "A stereo camera's pair as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
+            "picture and the right as PNG files (the sensor's width and height, its baseline between the two lenses), and what a matcher needs "
+            "with them: focal_px (pixels), baseline_m, fov_deg. `sensor`: the id of a stereo sensor (scene_list kind sensor). truth: true also writes "
+            "the renderer's true distance of every pixel of the left picture (float32, metres along the camera's axis, rows from the top, 0: nothing "
+            "drawn) - for the one who verifies, never for a robot's input. file: where to put them (prefix; none: the temporary folder)",
+            "{sensor: int, truth?: bool, file?: str}", [this](const QJsonObject& a) {
+        const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+        const int id = a.value("sensor").toInt();
+        const ke::SensorVis* found = nullptr;
+        if (frame)
+            for (const ke::SensorVis& s : frame->sensors)
+                if (int(s.id) == id && s.kind == 6) found = &s;
+        if (!found) return error(QString("no stereo sensor %1 in the scene (scene_list kind sensor names them)").arg(id));
+        QImage left, right;
+        std::vector<float> depth;
+        const bool truth = a.value("truth").toBool(false);
+        if (!view_->renderStereo(*found, left, right, truth ? &depth : nullptr)) return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
+        static int counter = 0;
+        const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
+        QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", found->width}, {"height", found->height},
+                        {"baseline_m", double(found->baseline)}, {"fov_deg", double(found->fovDeg)},
+                        {"focal_px", 0.5 * found->width / std::tan(double(found->fovDeg) * M_PI / 360.0)}};
+        if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);
+        if (truth) {
+            QFile f(base + "_depth.f32");
+            if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(depth.data()), qint64(depth.size() * sizeof(float))) < 0) return error("could not write the depth: " + base);
+            out["depth"] = base + "_depth.f32";
+        }
+        return ok(out);
+    });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {
         auto* plots = window_->findChild<PlotPanel*>();
         if (!plots) return error("the window has no plots");

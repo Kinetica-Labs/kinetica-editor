@@ -8,6 +8,7 @@
 #include "UiLanguage.h"
 
 #include <QRegularExpression>
+#include <QOpenGLFramebufferObject>
 #include <QOpenGLTimeMonitor>
 
 #include "JointGlyphs.h"
@@ -710,14 +711,7 @@ void Viewport::paintGL() {
     painting.start();
     syncLookThrough();
     beginGpuFrame();
-    if (snap_) {
-        pruneMeshCache();
-        renderShadows();
-        markGpuShadows();
-        QString slotKinds; // what each shadow slot holds this frame: the mesh shader compiles only those in
-        for (const ShadowMap& m : shadowMaps_) slotKinds += m.light < 0 ? '-' : m.cube ? 'C' : 'M';
-        if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
-    }
+    if (snap_) prepareScene();
     beginFrame();
     if (!snap_) return;
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
@@ -741,9 +735,68 @@ void Viewport::paintGL() {
     countFrame(painting.nsecsElapsed());
 }
 
+// The frame's meshes on the GPU, the lights' shadow maps and the mesh shader that matches them: before the scene is drawn into any target.
+void Viewport::prepareScene() {
+    pruneMeshCache();
+    renderShadows();
+    markGpuShadows();
+    QString slotKinds; // what each shadow slot holds this frame: the mesh shader compiles only those in
+    for (const ShadowMap& m : shadowMaps_) slotKinds += m.light < 0 ? '-' : m.cube ? 'C' : 'M';
+    if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
+}
+
+QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
+    makeCurrent();
+    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
+    QOpenGLFramebufferObjectFormat format;
+    format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+    QOpenGLFramebufferObject target(w, h, format);
+    target.bind();
+    beginFrameSized(w, h);
+    constexpr float kNear = 0.05f, kFar = 60.0f;
+    QMatrix4x4 view, proj;
+    view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
+    proj.perspective(verticalFovDeg, float(w) / float(h), kNear, kFar);
+    applySceneLights(view);
+    drawFloor(proj * view);
+    drawBodies(view, proj);
+    drawSeeThrough(view, proj);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    QImage picture = target.toImage().convertToFormat(QImage::Format_RGB888);
+    if (depth) {
+        std::vector<float> raw(size_t(w) * size_t(h));
+        glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, raw.data());
+        depth->assign(raw.size(), 0.0f);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)]; // GL's rows start at the bottom
+                if (d >= 1.0f) continue;                                        // nothing was drawn there but the background
+                (*depth)[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
+            }
+    }
+    target.release();
+    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    doneCurrent();
+    return picture;
+}
+
+bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth) {
+    if (s.kind != 6 || s.width <= 0 || s.height <= 0) return false;
+    const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
+    const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
+    const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(s.aspect)) * 180.0f / float(M_PI);
+    left = renderEye(s.position + toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, leftDepth);
+    right = renderEye(s.position - toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height);
+    return !left.isNull() && !right.isNull();
+}
+
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.
-void Viewport::beginFrame() {
-    glViewport(0, 0, int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF()));
+void Viewport::beginFrame() { beginFrameSized(int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF())); }
+
+void Viewport::beginFrameSized(int pixelsWide, int pixelsHigh) {
+    glViewport(0, 0, pixelsWide, pixelsHigh);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);

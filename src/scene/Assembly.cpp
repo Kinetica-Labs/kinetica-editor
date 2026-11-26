@@ -470,7 +470,7 @@ std::vector<SensorVis> sensorVisuals(const SceneGraph& g) {
         v.id = s.id;
         v.kind = int(s.kind);
         v.reading = s.kind == SensorKind::Sonar ? Real(sonarSpec(s).maxM) : 0.0_r;
-        if (s.kind == SensorKind::Stereo) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width);
+        if (s.kind == SensorKind::Stereo) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width), v.width = s.width, v.height = s.height;
         if (s.kind == SensorKind::Lidar) v.lidar = lidarSpec(s);
         if (const JointObject* j = findJoint(g, s.parent)) {
             Vector3 oa, ob;

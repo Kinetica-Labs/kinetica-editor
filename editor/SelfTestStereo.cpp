@@ -1,0 +1,110 @@
+// A stereo camera's pair, from the window to a matcher and back to the truth: a textured scene, a stereo camera looking at it, sensor_frame
+// drawing the two eyes at the camera's size with the renderer's true depth beside the left one; the pair is consistent with that depth
+// (a pixel of the left picture is the right one's d pixels over, d = f B / Z), and a stereo matcher of the table, given only the pictures,
+// finds the depth of the near box within a few per cent.
+#include "SelfTestSupport.h"
+#include "EditorOps.h"
+#include "MainWindow.h"
+#include "devices/StereoMatcher.h"
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonObject>
+using namespace ke;
+using namespace selftest;
+
+namespace {
+
+GrayImage gray(const QImage& image) {
+    const QImage g = image.convertToFormat(QImage::Format_Grayscale8);
+    GrayImage out;
+    out.width = g.width(), out.height = g.height(), out.pixels.resize(size_t(g.width()) * size_t(g.height()));
+    for (int y = 0; y < g.height(); ++y) std::copy(g.constScanLine(y), g.constScanLine(y) + g.width(), out.pixels.begin() + ptrdiff_t(y) * g.width());
+    return out;
+}
+
+} // namespace
+
+int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
+    Checker c;
+    EditorOps& ops = *dynamic_cast<MainWindow&>(w).operators();
+    const auto call = [&](const QString& op, const QJsonObject& args) {
+        QJsonObject answer;
+        ops.run(op, args, [&answer](const QJsonObject& r) { answer = r; }, "ui");
+        waitUntil([&] { return !answer.isEmpty(); }, 5000);
+        return answer;
+    };
+    b.newScene();
+    pump(100);
+    const auto box = [&](const char* name, double x, double y, double z, double sx, double sy, double sz, const char* kind, int repeats) {
+        const QString block = QString("entity \"%1\"\n  object id 0 visible 1 locked 0\n  shape box size %2 %3 %4 position %5 %6 %7 rotation 0 0 0 color 0.8 0.8 0.8\n"
+                                      "  texture kind %8 repeats %9 file \"\"\n  rigid density 1000 friction 0.5 restitution 0 fixed 1 velocity 0 0 0 angular_velocity 0 0 0\n"
+                                      "  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0\nend\n").arg(name).arg(sx).arg(sy).arg(sz).arg(x).arg(y).arg(z).arg(kind).arg(repeats);
+        call("scene_put", {{"block", block}});
+    };
+    box("floor", 3, -0.1, 0, 8, 0.2, 6, "stone", 10);
+    box("wall", 5, 1, 0, 0.2, 3, 6, "speckle", 8);
+    box("cube", 2.5, 0.35, 0.3, 0.7, 0.7, 0.7, "stone", 6);
+    const QJsonObject made = call("assembly_camera", {{"position", QJsonArray{0.0, 0.7, 0.0}}, {"look_at", QJsonArray{4.0, 0.7, 0.0}}, {"width", 640}, {"height", 384}, {"baseline", 0.12}});
+    const int sensor = made.value("sensor").toInt();
+    call("sim_step", {{"frames", 1}, {"state", false}});
+    const QString base = QDir::temp().filePath("kinetica-selftest-stereo");
+    const QJsonObject frame = call("sensor_frame", {{"sensor", sensor}, {"truth", true}, {"file", base}});
+    QImage left(frame.value("left").toString()), right(frame.value("right").toString());
+    const int W = frame.value("width").toInt(), H = frame.value("height").toInt();
+    const double focal = frame.value("focal_px").toDouble(), baseline = frame.value("baseline_m").toDouble();
+    c.check(frame.value("ok").toBool() && left.width() == 640 && left.height() == 384 && right.size() == left.size() && W == 640 && H == 384,
+            "sensor_frame draws the pair at the camera's own size, 640 x 384");
+    QFile depthFile(frame.value("depth").toString());
+    std::vector<float> depth;
+    if (depthFile.open(QIODevice::ReadOnly)) {
+        const QByteArray bytes = depthFile.readAll();
+        depth.assign(reinterpret_cast<const float*>(bytes.constData()), reinterpret_cast<const float*>(bytes.constData()) + bytes.size() / int(sizeof(float)));
+    }
+    c.check(depth.size() == size_t(W) * size_t(H) && focal > 400 && focal < 600 && std::fabs(baseline - 0.12) < 1e-6,
+            "the truth is a float per pixel; the focal length (about 500 px) and the baseline (12 cm) come with the pair");
+    if (depth.size() != size_t(W) * size_t(H) || left.isNull() || right.isNull()) {
+        c.check(false, "the pair and its depth are there to be checked");
+        return c.failures;
+    }
+    // Consistency of the geometry: the right picture at x - d is the left one at x, d = f B / Z, far better than at a shift of 4 px.
+    const QImage L = left.convertToFormat(QImage::Format_Grayscale8), R = right.convertToFormat(QImage::Format_Grayscale8);
+    double exact = 0, shifted = 0;
+    long n = 0;
+    for (int y = 40; y < H - 40; y += 2)
+        for (int x = 80; x < W - 80; x += 2) {
+            const float Z = depth[size_t(y) * size_t(W) + size_t(x)];
+            if (Z <= 0) continue;
+            const int d = int(std::lround(focal * baseline / Z));
+            if (d < 3 || x - d - 4 < 0) continue;
+            exact += std::abs(int(L.constScanLine(y)[x]) - int(R.constScanLine(y)[x - d])), shifted += std::abs(int(L.constScanLine(y)[x]) - int(R.constScanLine(y)[x - d - 4])), ++n;
+        }
+    std::printf("  the pair against the truth: %ld pixels, mean grey difference %.2f at the true disparity, %.2f four pixels off\n", n, exact / double(n), shifted / double(n));
+    c.check(n > 1000 && exact / double(n) < 0.35 * shifted / double(n), "a pixel of the left picture is the right one's d = f B / Z pixels over, far better than four pixels off");
+    // A matcher of the table, given the two pictures alone, finds the near box's depth.
+    if (stereoMatchers().empty()) {
+        std::printf("  no stereo matcher is built in (OpenCV was not found): the matching is skipped\n");
+    } else {
+        StereoSettings settings;
+        settings.maxDisparity = 128;
+        const auto matcher = makeStereoMatcher(stereoMatchers().front(), settings);
+        DisparityMap found;
+        std::string error;
+        c.check(matcher && matcher->compute(gray(left), gray(right), found, error), "the matcher takes the camera's pair");
+        double within = 0;
+        long counted = 0, valid = 0;
+        for (int y = 150; y < 230; ++y)
+            for (int x = 280; x < 360; ++x) { // inside the box's front face, clear of its edges
+                const float Z = depth[size_t(y) * size_t(W) + size_t(x)];
+                if (Z <= 0 || Z > 3.0f) continue;
+                ++counted;
+                const Real z = depthFromDisparity(Real(focal), Real(baseline), found.at(x, y));
+                if (z > 0) ++valid, within += std::fabs(double(z) - double(Z)) < 0.04 * double(Z);
+            }
+        std::printf("  %s: the near box, %ld pixels, %ld found, %.1f%% of them within 4%% of the true distance\n", matcher ? matcher->name().c_str() : "-", counted, valid, valid ? 100.0 * within / double(valid) : 0.0);
+        c.check(counted > 1000 && valid > 0.8 * double(counted) && within > 0.9 * double(valid), "the matcher finds the box's distance from the pictures alone");
+    }
+    QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
+    return c.failures;
+}

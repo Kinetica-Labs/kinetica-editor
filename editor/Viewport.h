@@ -55,6 +55,13 @@ public:
 
     void setSnapshot(std::shared_ptr<const ke::Frame> s);
     const std::shared_ptr<const ke::Frame>& snapshot() const { return snap_; }
+    // The scene as one eye of a camera sees it, into a picture of its own size (not the widget's), no overlays and no editor marks: what
+    // a camera films. `up` turns the picture, `verticalFovDeg` is the lens's. With `depth` also the distance of every pixel along the
+    // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
+    QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
+                     std::vector<float>* depth = nullptr);
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; `leftDepth` as renderEye's.
+    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr);
     void frameScene();
     // What "Показать всё" (F) and a new scene frame: the scene builder's objects instead of the whole
     // world box (an invalid box: the world box again).
@@ -400,6 +407,8 @@ private:
     void buildShaders();
     void buildMeshShader(const QString& slotKinds);
     void beginFrame();
+    void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
+    void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
     void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);
