@@ -162,6 +162,7 @@ void SceneBuilder::addSensor(SensorKind kind) {
     }, error);
     if (!made) return emit statusMessage(QString::fromStdString(error));
     setSelected(made);
+    if (kind == SensorKind::Stereo) emit stereoCameraAdded();
     const char* said[] = {uiText("Kinetica", "Энкодер сел на сочленение: считает его поворот"), uiText("Kinetica", "IMU лёг на верх тела: в покое покажет +g по z, как микросхема на столе"),
                           uiText("Kinetica", "Сонар смотрит из грани к виду; повернуть — гизмо вращения (E)"),
                           uiText("Kinetica", "Касание легло на грань, обращённую к виду: сила контактов через неё, Н"),
@@ -174,7 +175,12 @@ void SceneBuilder::addSensor(SensorKind kind) {
 void SceneBuilder::addStereoCameraHere() {
     if (selectedEntity()) return addSensor(SensorKind::Stereo);
     const Vector3 eye = viewEye_ ? viewEye_() : Vector3(0.0f, 1.0f, 0.0f);
-    Vector3 ahead = Vector3(-eye.x, 0.0f, -eye.z); // toward the middle of the scene, level
+    // It looks at the things of the scene: the middle of the shapes that are not a floor or a wall (none longer than 3 m), else toward the origin.
+    Vector3 middle(0.0f);
+    int counted = 0;
+    for (const Entity& s : graph_.entities)
+        if (maxComp(s.size) < 3.0f) middle = middle + s.position, ++counted;
+    Vector3 ahead = (counted ? middle * (1.0f / float(counted)) : Vector3(0.0f)) - eye;
     ahead = length(ahead) > 0.1f ? normalize(ahead) : Vector3(1.0f, 0.0f, 0.0f);
     uint32_t made = 0;
     std::string error;
@@ -186,7 +192,8 @@ void SceneBuilder::addStereoCameraHere() {
     }, error);
     if (!made) return emit statusMessage(QString::fromStdString(error));
     setSelected(made);
-    emit statusMessage(uiText("Kinetica", "Стереокамера стоит там, где вид, и смотрит вперёд; кадры и глубина - во вкладке «Стерео»"));
+    emit stereoCameraAdded();
+    emit statusMessage(uiText("Kinetica", "Стереокамера стоит там, где вид, и смотрит на предметы сцены; кадры и глубина - во вкладке «Стерео»"));
 }
 
 QString SceneBuilder::sensorMisfit(SensorKind kind) const {

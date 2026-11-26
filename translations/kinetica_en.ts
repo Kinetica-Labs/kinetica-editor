@@ -7790,8 +7790,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Стереокамера стоит там, где вид, и смотрит вперёд; кадры и глубина - во вкладке «Стерео»</source>
-        <translation>The stereo camera stands where the view is and looks ahead; its pictures and depth are in the «Stereo» tab</translation>
+        <source>Стереокамера стоит там, где вид, и смотрит на предметы сцены; кадры и глубина - во вкладке «Стерео»</source>
+        <translation>The stereo camera stands where the view is and looks at the things of the scene; its pictures and depth are in the «Stereo» tab</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>

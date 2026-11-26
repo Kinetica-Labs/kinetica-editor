@@ -321,7 +321,7 @@ public:
     void editEntity(uint32_t id, const std::function<void(ke::Entity&)>& change);
     // The API (EditorOps, SceneBuilderApi.cpp): an edit made of the core's edits (ke::SceneEdits) is one undo
     // step; when `change` fails the graph is put back as it was and no step is left.
-    // A stereo camera on the selected body's face toward the view; with nothing selected, free, standing where the view is and looking level toward the scene's middle.
+    // A stereo camera on the selected body's face toward the view; with nothing selected, free, standing where the view is and looking at the scene's things.
     void addStereoCameraHere();
     bool transact(const std::function<bool(ke::SceneGraph&, std::string&)>& change, std::string& error);
     // The shape under a ray as drawn (not its group: the magnet needs the shape itself) and the point hit.
@@ -338,6 +338,7 @@ public:
 
 signals:
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
+    void stereoCameraAdded();                              // the window shows what it sees: the «Стерео» panel comes forward
     void modeChanged();                                    // edit / playing / paused
     void editSnapshot(std::shared_ptr<const ke::Frame> s); // edit mode: what to draw
     void highlightBodies(const std::vector<int>& bodies);  // the bodies of the selected thing

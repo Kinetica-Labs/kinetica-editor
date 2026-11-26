@@ -12,6 +12,14 @@
 #include <QDir>
 #include <QPushButton>
 #include <QFileInfo>
+
+namespace {
+// In front, not hidden behind the inspector tab it shares a dock with: a tabbed-away widget is not visible.
+bool stereoPanelShown(QMainWindow& w) {
+    StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel();
+    return panel && panel->isVisible();
+}
+} // namespace
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
@@ -211,8 +219,10 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         if (!offered) offered = w.findChild<QAction*>("addSensor6");
         c.check(offered != nullptr, "the Sensor menu offers the stereo camera (addSensor6)");
         const size_t before = b.graph().sensors.size(), shapes = b.graph().entities.size();
+        w.findChild<QDockWidget*>("stereoDock")->hide();
         if (offered) trigger(w, "addSensor6");
         pump(150);
+        c.check(w.findChild<QDockWidget*>("stereoDock")->isVisible() && stereoPanelShown(w), "the Sensor menu's camera brings the «Стерео» panel in front of the inspector");
         const SensorObject* camera = nullptr;
         for (const SensorObject& s : b.graph().sensors)
             if (s.kind == SensorKind::Stereo) camera = &s;
@@ -231,8 +241,11 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         const size_t before = b.graph().sensors.size(), shapes = b.graph().entities.size();
         QPushButton* add = w.findChild<QPushButton*>("stereoAdd");
         c.check(add != nullptr, "the stereo panel has the add-camera button");
+        w.findChild<QDockWidget*>("stereoDock")->hide();
+        pump(50);
         if (add) add->click();
         pump(150);
+        c.check(w.findChild<QDockWidget*>("stereoDock")->isVisible() && stereoPanelShown(w), "a camera just made brings the «Стерео» panel in front of the inspector");
         const SensorObject* free = b.graph().sensors.empty() ? nullptr : &b.graph().sensors.back();
         c.check(b.graph().sensors.size() == before + 1 && free->kind == SensorKind::Stereo && free->parent == 0 && b.graph().entities.size() == shapes, "the panel's button stands a stereo camera in an empty scene: eyes alone, no body");
         if (free) { // and it films, with nothing in the scene to hold it
@@ -241,6 +254,8 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_right.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_depth.f32"));
         }
     }
+    w.findChild<QDockWidget*>("stereoDock")->hide(); // the panels that follow start from a closed one
+    pump(50);
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;
 }

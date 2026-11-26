@@ -554,10 +554,18 @@ void MainWindow::buildStereoDock(QDockWidget* inspector) {
     tabifyDockWidget(inspector, dock);
     inspector->raise();
     dock->hide();
-    QAction* toggle = dock->toggleViewAction();
-    toggle->setObjectName("actionStereo");
-    toggle->setToolTip(uiText("Kinetica", "Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой"));
-    menuBar()->findChild<QMenu*>("viewMenu")->addAction(toggle);
+    // Not a check box: the window brings back its last layout, where the panel may already be open behind the inspector, and a toggle would then close
+    // it. The entry always shows it and brings it to the front; the dock's own cross closes it.
+    QAction* open = new QAction(uiText("Kinetica", "Стерео"), this);
+    open->setObjectName("actionStereo");
+    open->setToolTip(uiText("Kinetica", "Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой"));
+    const auto bringForward = [dock] {
+        dock->show();
+        QTimer::singleShot(0, dock, [dock] { dock->raise(); }); // after the layout has put it among the tabs
+    };
+    connect(open, &QAction::triggered, this, bringForward);
+    menuBar()->findChild<QMenu*>("viewMenu")->addAction(open);
+    connect(builder_, &SceneBuilder::stereoCameraAdded, this, bringForward); // a camera just made: what it sees is the point of making it
 }
 
 void MainWindow::connectSceneBuilder() {
