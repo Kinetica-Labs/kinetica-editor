@@ -509,18 +509,36 @@ void SceneBuilder::frameObjects() {
 void SceneBuilder::sendViewportFlags() {
     std::vector<int> selected, hovered, ghosts;
     std::vector<char> unpickable(bodyEntity_.size(), 0);
-    std::map<uint32_t, const Entity*> drawn;
-    const std::vector<Entity> world = worldEntities(graph_);
-    for (const Entity& w : world) drawn[w.id] = &w;
+    const std::vector<Entity>& world = editView_.world(graph_);
+    // The bodies come in the order of the entities (the snapshot made them so, the invisible left out): the entity of a body is the next in
+    // line - and one that is not (a played array's copies all carry the array's id; a wheel) is looked up in a table built once, on the
+    // first miss. What depends on the owner alone (a whole array's copies) is asked once.
+    size_t next = 0;
+    std::unordered_map<uint32_t, const Entity*> byId;
+    bool tabled = false;
+    const auto entityOf = [&](uint32_t id) -> const Entity* {
+        for (size_t k = next, end = std::min(world.size(), next + 8); k < end; ++k) // a few ahead: the invisible between
+            if (world[k].id == id) return next = k + 1, &world[k];
+        if (!tabled) {
+            byId.reserve(world.size());
+            for (const Entity& w : world) byId.emplace(w.id, &w);
+            tabled = true;
+        }
+        const auto it = byId.find(id);
+        return it == byId.end() ? nullptr : it->second;
+    };
+    struct OwnerInfo { const SceneObject* owner; bool selected, hovered; };
+    std::unordered_map<uint32_t, OwnerInfo> owners;
     for (size_t b = 0; b < bodyEntity_.size(); ++b) {
-        const uint32_t id = bodyEntity_[b];
-        const SceneObject* owner = findObject(graph_, ownerOf(id));
-        if (!owner) continue;
-        if (drawnSelected(id)) selected.push_back(int(b));
-        else if (editing() && isInside(ownerOf(id), hoverId_)) hovered.push_back(int(b));
-        const auto w = drawn.find(id);
-        if (editing() && w != drawn.end() && (entityIsGeometryOnly(*w->second) || (colliderEdit_ && id == colliderEdit_))) ghosts.push_back(int(b));
-        unpickable[b] = w != drawn.end() ? w->second->locked : owner->locked;
+        const uint32_t id = bodyEntity_[b], ownerId = ownerOf(id);
+        auto info = owners.find(ownerId);
+        if (info == owners.end()) info = owners.emplace(ownerId, OwnerInfo{findObject(graph_, ownerId), drawnSelected(id), editing() && isInside(ownerId, hoverId_)}).first;
+        if (!info->second.owner) continue;
+        if (info->second.selected) selected.push_back(int(b));
+        else if (info->second.hovered) hovered.push_back(int(b));
+        const Entity* w = entityOf(id);
+        if (editing() && w && (entityIsGeometryOnly(*w) || (colliderEdit_ && id == colliderEdit_))) ghosts.push_back(int(b));
+        unpickable[b] = w ? w->locked : info->second.owner->locked;
     }
     emit highlightBodies(selected);
     emit hoverBodies(hovered);
@@ -613,7 +631,8 @@ uint32_t SceneBuilder::entityOfBody(int body) const {
 // not see there (a trial). A glyph is the first only where nothing else is; a second click at the spot takes it.
 std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
     if (!editing()) return {};
-    std::vector<PickHit> hits, all = editView_.pickAll(graph_, ray);
+    std::vector<PickHit> hits, all;
+    all = editView_.pickAll(graph_, ray);
     for (const PickHit& h : pickMarkers(ray)) all.push_back(h); // lights and cameras: their wireframes
     std::sort(all.begin(), all.end(), [](const PickHit& a, const PickHit& b) { return a.t < b.t; });
     std::stable_partition(all.begin(), all.end(), [this](const PickHit& h) { return sensorById(h.id) == nullptr; });

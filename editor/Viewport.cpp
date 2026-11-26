@@ -40,10 +40,25 @@ namespace {
 // mesh's box first, then its triangles.
 bool rayBody(const ke::Frame::Body& b, const Ray& ray, float& t) {
     if (!b.mesh || b.mesh->empty()) return false;
+    // A mesh's bounds are read once for a run of bodies of one mesh (a hundred thousand cubes share one), and a body whose bounding
+    // sphere the ray misses is left at once - a pick over the whole frame costs a few instructions a body, not a matrix and a box.
+    thread_local const ke::TriMesh* boundsOf = nullptr;
+    thread_local ke::AABB bounds;
+    thread_local float reach = 0;
+    if (b.mesh.get() != boundsOf) {
+        boundsOf = b.mesh.get(), bounds = b.mesh->bounds();
+        const Vector3 c = 0.5f * (bounds.lo + bounds.hi), e = 0.5f * (bounds.hi - bounds.lo);
+        reach = ke::length(c) + ke::length(e);
+    }
+    {
+        const Vector3 oc = ray.origin - b.pos;
+        const float along = ke::dot(oc, ray.dir), miss2 = ke::dot(oc, oc) - along * along;
+        if (miss2 > reach * reach) return false;
+    }
     const ke::Matrix3x3 Rt = b.rot.toMatrix3x3().transposed();
     const Vector3 o = Rt * (ray.origin - b.pos), d = Rt * ray.dir;
     float tNear, tFar;
-    if (!intersectBox(Ray{o, d}, b.mesh->bounds(), tNear, tFar)) return false;
+    if (!intersectBox(Ray{o, d}, bounds, tNear, tFar)) return false;
     const ke::TriMesh& m = *b.mesh;
     t = ke::kInf;
     for (const auto& tri : m.triangles) {
@@ -199,7 +214,10 @@ bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit) const {
         if (!grabbable(b)) continue;
         const float t = ke::dot(b.pos - ray.origin, ray.dir);
         if (t <= 0) continue;
-        const float radius = 0.5f * ke::length(b.mesh->bounds().extent());
+        thread_local const ke::TriMesh* extentOf = nullptr; // the bounds of one mesh, read once for a run of its bodies
+        thread_local float extentLength = 0;
+        if (b.mesh.get() != extentOf) extentOf = b.mesh.get(), extentLength = ke::length(b.mesh->bounds().extent());
+        const float radius = 0.5f * extentLength;
         const float ratio = ke::length(b.pos - ray.at(t)) / (radius + 15.0f * pixel * t);
         if (ratio >= bestRatio) continue;
         bestRatio = ratio, body = b.body;

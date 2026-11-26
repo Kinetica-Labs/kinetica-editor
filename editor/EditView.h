@@ -40,19 +40,45 @@ public:
     // The snapshot the viewport draws in edit mode; bodyEntity[i] = the drawn id of body i.
     std::shared_ptr<ke::Frame> snapshot(const ke::SceneGraph& g, const std::string& name,
                                                  std::vector<uint32_t>& bodyEntity);
+    // The scene expanded as the last snapshot left it (or now, when it has not seen this graph): what the window's per-move
+    // work reads instead of expanding a hundred thousand copies again.
+    const std::vector<ke::Entity>& world(const ke::SceneGraph& g) {
+        if (worldOf_ != &g) world_ = ke::worldEntities(g), worldOf_ = &g, ++worldStamp_;
+        return world_;
+    }
     // Every visible, unlocked drawn entity the ray passes through, nearest first.
     std::vector<PickHit> pickAll(const ke::SceneGraph& g, const Ray& ray);
     // The box in the world of an entity posed in the world (one of ke::worldEntities).
     ke::AABB worldBounds(const ke::SceneGraph& g, const ke::Entity& world);
 
 private:
+    // The scene as the last snapshot expanded it (arrays into their copies, groups composed): a pick of the mouse reads it, not the graph
+    // again - a hundred thousand copies a mouse move held the window at a second a move. Snapshot() renews it at every change of the scene.
+    std::vector<ke::Entity> world_;
+    const ke::SceneGraph* worldOf_ = nullptr;
+    unsigned worldStamp_ = 0;
+    // What a pick tests first, of the pickable entities only and a few bytes each (an entity is hundreds): where it is, how far it reaches,
+    // and its place in world_. A hundred thousand of them are read in a millisecond; the full test is left to what the ray passes near.
+    struct PickItem { ke::Vector3 position; float reach; uint32_t index; };
+    std::vector<PickItem> pickItems_;
+    unsigned pickStamp_ = ~0u;
+    void buildPickItems(const ke::SceneGraph& g);
     struct Source {
         std::string key; // shape, size and model file: the cache is rebuilt when it changes
         std::shared_ptr<const ke::TriMesh> mesh;
         ke::AABB bounds;
+        float reach = 0;                  // from the entity's origin to the farthest point of its bounds: a sphere the pick tests before any matrix
         std::shared_ptr<ke::MeshBVH> bvh; // big models only
     };
     const Source& source(const ke::SceneGraph& g, const ke::Entity& e);
+    // A run of entities of one shape and size (a hundred thousand copies of one cube) asks source() once: its key is built from text.
+    struct Memo {
+        const Source* source = nullptr;
+        ke::ShapeKind shape = ke::ShapeKind::Box;
+        ke::Vector3 size{0.0f};
+        std::string meshFile;
+    };
+    const Source& source(const ke::SceneGraph& g, const ke::Entity& e, Memo& memo);
     bool raycastLocal(const Source& s, const ke::Vector3& o, const ke::Vector3& d, float& t, int* triangle = nullptr) const;
 
     std::map<std::string, Source> cache_; // by shape, size and model file

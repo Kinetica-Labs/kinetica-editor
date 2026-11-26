@@ -67,6 +67,14 @@ void SceneBuilder::refreshColliderGuides() {
 // builds the body at its entity's pose, the collider in the entity's frame); only the bodies of the
 // selected object unless all are asked for.
 void SceneBuilder::playColliderGuides(const Frame& s) {
+    // Nothing to draw - the wireframes of all bodies are off and nothing is selected: no pass over the bodies. The scene's array
+    // expands to an entity a copy (worldEntities), and a hundred thousand of them a frame held the window at half a frame a second.
+    constexpr size_t kGuidedBodiesMost = 5000; // past it a body's wireframe is no guide, and a pass a frame over them held the window at half a frame a second
+    if ((!showAllColliders_ && selection_.empty()) || s.bodies.size() > kGuidedBodiesMost) {
+        if (guidesDrawn_) guidesDrawn_ = false, emit colliderGuides({});
+        return;
+    }
+    guidesDrawn_ = true;
     std::vector<float> lines;
     std::map<uint32_t, const Entity*> drawn;
     const std::vector<Entity> world = worldEntities(graph_);
