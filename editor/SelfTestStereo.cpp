@@ -104,6 +104,40 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             }
         std::printf("  %s: the near box, %ld pixels, %ld found, %.1f%% of them within 4%% of the true distance\n", matcher ? matcher->name().c_str() : "-", counted, valid, valid ? 100.0 * within / double(valid) : 0.0);
         c.check(counted > 1000 && valid > 0.8 * double(counted) && within > 0.9 * double(valid), "the matcher finds the box's distance from the pictures alone");
+        // The error by distance, where the matcher found one: a pixel of disparity weighs more the farther the point.
+        const auto band = [&](float zLo, float zHi, const char* name) {
+            std::vector<double> errors;
+            long all = 0;
+            for (int y = 20; y < H - 20; ++y)
+                for (int x = 160; x < W - 20; ++x) {
+                    const float Z = depth[size_t(y) * size_t(W) + size_t(x)];
+                    if (Z < zLo || Z >= zHi) continue;
+                    ++all;
+                    const Real z = depthFromDisparity(Real(focal), Real(baseline), found.at(x, y));
+                    if (z > 0) errors.push_back(std::fabs(double(z) - double(Z)) / double(Z));
+                }
+            std::sort(errors.begin(), errors.end());
+            if (errors.empty()) return;
+            std::printf("  %-22s %6ld pixels, %5.1f%% found, relative error: median %.2f%%, 90th percentile %.2f%%\n", name, all, 100.0 * double(errors.size()) / double(all),
+                        100.0 * errors[errors.size() / 2], 100.0 * errors[errors.size() * 9 / 10]);
+        };
+        band(1.5f, 3.0f, "the near box (2.2 m)");
+        band(3.0f, 4.6f, "the floor (3 to 4.6 m)");
+        band(4.6f, 6.0f, "the far wall (4.9 m)");
+        // A picture to look at: the left eye, the true depth, the matcher's depth, the error - the same scale (1.5 to 5 m, «turbo»), black where none.
+        const auto heat = [&](Real z) { const Rgb8 k = z > 0 ? turbo((z - 1.5_r) / 3.5_r) : Rgb8{0, 0, 0}; return qRgb(k.r, k.g, k.b); };
+        QImage sheet(W * 2, H * 2, QImage::Format_RGB32);
+        sheet.fill(Qt::black);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const Real truth = Real(depth[size_t(y) * size_t(W) + size_t(x)]), est = depthFromDisparity(Real(focal), Real(baseline), found.at(x, y));
+                sheet.setPixel(x, y, left.pixel(x, y));
+                sheet.setPixel(W + x, y, heat(truth));
+                sheet.setPixel(x, H + y, heat(est));
+                const Real e = truth > 0 && est > 0 ? std::fabs(est - truth) / truth : Real(-1); // relative error, 0..10 % on the scale
+                sheet.setPixel(W + x, H + y, e < 0 ? qRgb(0, 0, 0) : heat(1.5_r + 3.5_r * std::min<Real>(e / 0.10_r, 1)));
+            }
+        sheet.save(QDir::temp().filePath("kinetica-stereo-check.png"));
     }
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;
