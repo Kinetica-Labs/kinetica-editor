@@ -60,6 +60,14 @@ struct BodyDesc {
     int group = 0;                                    // > 0: the bodies of one group never touch each other (one robot's links)
 };
 
+// What a picture of the world needs of a body - where it is, whether it sleeps and moves - and no more: an engine may answer it
+// far cheaper than a whole BodyState (a snapshot of a hundred thousand bodies reads one a frame).
+struct BodyPose {
+    Vector3 position{0.0_r};      // the body's frame
+    Quaternion rotation;
+    bool awake = true, movable = false; // movable: dynamic (it has a mass)
+};
+
 struct BodyState {
     Vector3 position{0.0_r};      // the body's frame
     Quaternion rotation;
@@ -121,6 +129,10 @@ public:
     virtual void removeBody(int body) = 0; // its joints go with it
     virtual bool alive(int body) const = 0;
     virtual BodyState state(int body) const = 0;
+    virtual BodyPose pose(int body) const { // the engine may override with a cheaper read
+        const BodyState s = state(body);
+        return {s.position, s.rotation, s.awake, s.mass > 0};
+    }
     virtual void setVelocity(int body, const Vector3& velocity, const Vector3& angularVelocity) = 0;
     virtual void setPose(int body, const Vector3& position, const Quaternion& rotation) = 0;
     virtual void wake(int body) = 0;

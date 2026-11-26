@@ -60,6 +60,7 @@ void testLidarPattern();
 void physicsTestsOn(const std::string& engine);
 void testPhysicsEngineNamed();
 void testPhysicsFreeFall();
+void testPhysicsPose();
 void testPhysicsTorque();
 void testPhysicsImpulseAndForce();
 void testPhysicsPendulum();

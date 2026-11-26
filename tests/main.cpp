@@ -56,6 +56,7 @@ int main() {
         const std::string on = "physics (" + engine + "): ";
         run((on + "the world is the named engine's; a scene naming none runs on the first").c_str(), testPhysicsEngineNamed);
         run((on + "a falling ball's speed is g t, its height on the parabola within the integrator's error").c_str(), testPhysicsFreeFall);
+        run((on + "a body's pose - what a picture reads - is its state's place, turn and sleep").c_str(), testPhysicsPose);
         run((on + "a torque spins a box at tau t / I - computed from its volume, and given").c_str(), testPhysicsTorque);
         run((on + "an impulse is momentum at once and wakes a body, a force acts over one step and adds up").c_str(), testPhysicsImpulseAndForce);
         run((on + "a pendulum's period is the compound pendulum's").c_str(), testPhysicsPendulum);

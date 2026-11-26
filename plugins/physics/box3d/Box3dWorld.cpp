@@ -174,6 +174,15 @@ public:
         return s;
     }
 
+    BodyPose pose(int body) const override { // the picture's need alone: no velocity, mass or inertia matrix
+        BodyPose p;
+        if (!alive(body)) return p;
+        const b3BodyId id = bodies_[size_t(body)];
+        p.position = kev(b3Body_GetPosition(id)), p.rotation = keq(b3Body_GetRotation(id));
+        p.awake = b3Body_IsAwake(id), p.movable = b3Body_GetType(id) == b3_dynamicBody;
+        return p;
+    }
+
     void setVelocity(int body, const Vector3& v, const Vector3& w) override {
         if (!alive(body)) return;
         b3Body_SetLinearVelocity(bodies_[size_t(body)], b3v(v));
