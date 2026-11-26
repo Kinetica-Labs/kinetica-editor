@@ -126,7 +126,7 @@ void Viewport::buildMeshShader(const QString& slotKinds) {
     if (!defines.isEmpty()) defines = "#define KE_SHADOWS\n" + defines;
     meshProg_.removeAllShaders();
     buildProgram(meshProg_, glslHeader_ + shaderSource("mesh.vert"), glslHeader_ + defines + shaderSource("mesh.frag"), "mesh",
-                 {"aPos", "aNormal", "aColor", "aUV"});
+                 {"aPos", "aNormal", "aColor", "aUV", "aGloss"});
 }
 
 void Viewport::buildShaders() {
@@ -580,7 +580,8 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
             g.parts.back().count += 3;
         }
     }
-    const int stride = (coloured ? 9 : 6) + (textured ? 2 : 0);
+    const bool glossy = m->hasMaterials() && std::any_of(m->materials.begin(), m->materials.end(), [](const ke::MeshMaterial& mat) { return mat.gloss > 0.0f; });
+    const int stride = (coloured ? 9 : 6) + (textured ? 2 : 0) + (glossy ? 1 : 0);
     std::vector<float> v;
     v.reserve(m->triangles.size() * 3 * size_t(stride));
     for (const size_t t : order)
@@ -590,6 +591,7 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
             v.insert(v.end(), {p.x, p.y, p.z, n.x, n.y, n.z});
             if (coloured) v.insert(v.end(), {m->triangleColors[t].x, m->triangleColors[t].y, m->triangleColors[t].z});
             if (textured) v.insert(v.end(), {m->uvs[3 * t + size_t(k)][0], m->uvs[3 * t + size_t(k)][1]});
+            if (glossy) v.push_back(m->materials[m->triangleMaterials[t]].gloss);
         }
     g.vao = std::make_unique<QOpenGLVertexArrayObject>();
     g.vao->create();
@@ -609,6 +611,10 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
     if (textured) {
         glEnableVertexAttribArray(3);
         glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride * sizeof(float), reinterpret_cast<void*>((coloured ? 9 : 6) * sizeof(float)));
+    }
+    if (glossy) {
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, stride * sizeof(float), reinterpret_cast<void*>(size_t((coloured ? 9 : 6) + (textured ? 2 : 0)) * sizeof(float)));
     }
     g.vao->release();
     g.count = int(v.size() / size_t(stride));
@@ -738,14 +744,17 @@ void Viewport::paintGL() {
 // The frame's meshes on the GPU, the lights' shadow maps and the mesh shader that matches them: before the scene is drawn into any target.
 void Viewport::prepareScene() {
     pruneMeshCache();
-    renderShadows();
+    if (shadowsOf_ != snap_) { // one set of shadow maps for a frame of the scene, whoever draws it first - the window or a camera's pass: they depend on the scene's bodies
+        renderShadows();       // and lights, not on the eye, so the second drawer of the same frame does not pay for them again
+        shadowsOf_ = snap_;    // held, not just pointed to: a freed snapshot's address is not mistaken for a new one
+    }
     markGpuShadows();
     QString slotKinds; // what each shadow slot holds this frame: the mesh shader compiles only those in
     for (const ShadowMap& m : shadowMaps_) slotKinds += m.light < 0 ? '-' : m.cube ? 'C' : 'M';
     if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
 }
 
-QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h) {
     if (!eyeTarget_ || eyeTarget_->width() != w || eyeTarget_->height() != h) { // the target is kept: a pass does not allocate one
         QOpenGLFramebufferObjectFormat format;
         format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
@@ -763,6 +772,11 @@ QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, con
     drawSeeThrough(view, proj);
     glBindVertexArray(0);
     glUseProgram(0);
+}
+
+QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+    paintEye(eye, forward, up, verticalFovDeg, w, h);
+    constexpr float kNear = 0.05f, kFar = 60.0f;
     QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
@@ -804,6 +818,116 @@ bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right,
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
     return !left.isNull() && !right.isNull();
+}
+
+void Viewport::ensureGpuPair(int w, int h) {
+    if (gpuPair_.width == w && gpuPair_.height == h && gpuPair_.normalise) return;
+    for (int e = 0; e < 2; ++e) {
+        if (gpuPair_.inputFbo[e]) glDeleteFramebuffers(1, &gpuPair_.inputFbo[e]);
+        if (gpuPair_.input[e]) glDeleteTextures(1, &gpuPair_.input[e]);
+        glGenTextures(1, &gpuPair_.input[e]);
+        glBindTexture(GL_TEXTURE_2D, gpuPair_.input[e]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, w, 3 * h, 0, GL_RED, GL_FLOAT, nullptr); // three planes, one under the other: an NCHW tensor as it lies in memory
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glGenFramebuffers(1, &gpuPair_.inputFbo[e]);
+        glBindFramebuffer(GL_FRAMEBUFFER, gpuPair_.inputFbo[e]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gpuPair_.input[e], 0);
+    }
+    if (gpuPair_.disparity) glDeleteTextures(1, &gpuPair_.disparity);
+    glGenTextures(1, &gpuPair_.disparity);
+    glBindTexture(GL_TEXTURE_2D, gpuPair_.disparity);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, w, h, 0, GL_RED, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    gpuPair_.width = w, gpuPair_.height = h;
+    if (!gpuPair_.normalise) {
+        gpuPair_.normalise = std::make_unique<QOpenGLShaderProgram>();
+        const QByteArray vertex = glslHeader_.toUtf8() + R"(
+out vec2 vUV;
+void main() {
+    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+    vUV = p;
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+        const QByteArray fragment = glslHeader_.toUtf8() + R"(
+in vec2 vUV;
+out float o;
+uniform sampler2D uEye;
+uniform float uScale, uMean, uDeviation; // of this plane
+void main() {
+    vec3 c = texture(uEye, vec2(vUV.x, 1.0 - vUV.y)).rgb; // GL's rows start at the bottom, the network's at the top
+    float grey = dot(c, vec3(0.34375, 0.5, 0.15625)) * 255.0; // qGray's weights: the same grey the CPU path gives
+    o = (grey * uScale - uMean) / uDeviation;
+}
+)";
+        gpuPair_.normalise->addShaderFromSourceCode(QOpenGLShader::Vertex, vertex);
+        gpuPair_.normalise->addShaderFromSourceCode(QOpenGLShader::Fragment, fragment);
+        gpuPair_.normalise->link();
+    }
+}
+
+bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, const std::function<bool(const StereoTextures&)>& compute, StereoTextures* kept, bool* busy, std::vector<float>* disparity) {
+    if (busy) *busy = false;
+    if (s.kind != 6 || in.width <= 0 || in.height <= 0 || !glOk_ || !snap_) return false;
+    const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
+    const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
+    // The horizontal field of view stays the lens's; the vertical one follows the network's own shape (square pixels).
+    const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(in.height) / float(in.width)) * 180.0f / float(M_PI);
+    makeCurrent();
+    if (gpuFence_) { // the last pass still on the card: this one waits for the next frame, the queue does not grow
+        const GLenum waited = glClientWaitSync(gpuFence_, GL_SYNC_FLUSH_COMMANDS_BIT, 0);
+        if (waited == GL_TIMEOUT_EXPIRED) {
+            if (busy) *busy = true;
+            doneCurrent();
+            return false;
+        }
+        glDeleteSync(gpuFence_);
+        gpuFence_ = nullptr;
+    }
+    prepareScene();
+    ensureGpuPair(in.width, in.height);
+    const ke::Vector3 eyes[2] = {s.position + toLeft * (s.baseline / 2), s.position - toLeft * (s.baseline / 2)};
+    for (int e = 0; e < 2; ++e) {
+        paintEye(eyes[e], ahead, up, vfov, in.width, in.height);
+        glBindFramebuffer(GL_FRAMEBUFFER, gpuPair_.inputFbo[e]);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        gpuPair_.normalise->bind();
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, eyeTarget_->texture());
+        gpuPair_.normalise->setUniformValue("uEye", 0);
+        gpuPair_.normalise->setUniformValue("uScale", in.scale);
+        GLuint vao = 0;
+        if (!glVaoForNormalise_) glGenVertexArrays(1, &glVaoForNormalise_);
+        vao = glVaoForNormalise_;
+        glBindVertexArray(vao);
+        for (int plane = 0; plane < 3; ++plane) { // one pass a plane, each into its band of the texture
+            glViewport(0, plane * in.height, in.width, in.height);
+            gpuPair_.normalise->setUniformValue("uMean", in.mean[plane]);
+            gpuPair_.normalise->setUniformValue("uDeviation", in.deviation[plane]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+        glBindVertexArray(0);
+        gpuPair_.normalise->release();
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    const StereoTextures textures{gpuPair_.input[0], gpuPair_.input[1], gpuPair_.disparity};
+    const bool ok = compute(textures);
+    if (ok && disparity) { // the answer only, a few hundred thousand floats: the pictures never left the card
+        disparity->resize(size_t(in.width) * size_t(in.height));
+        glBindTexture(GL_TEXTURE_2D, textures.disparity);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, disparity->data());
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    if (kept) *kept = textures;
+    gpuFence_ = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    doneCurrent();
+    return ok;
 }
 
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.

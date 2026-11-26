@@ -1,4 +1,4 @@
-// The «Стерео» panel (StereoPanel.h): the GL widget that draws a stereo pair and its depth on the GPU, and the panel's pass - draw the pair,
+// The «Стерео» panel (StereoPanel.h): the widget that shows a stereo pair and its depth, and the panel's pass - draw the pair,
 // match it on a worker thread, show it.
 #include "StereoPanel.h"
 #include "SceneBuilder.h"
@@ -19,60 +19,19 @@
 #include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QOpenGLFunctions>
-#include <QOpenGLShaderProgram>
-#include <QOpenGLTexture>
-#include <QOpenGLVertexArrayObject>
-#include <QOpenGLWidget>
 #include <QPainter>
 #include <QPointer>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <thread>
 
 using ke::Real;
 
 namespace {
-
-// One triangle over the panel's rectangle, three modes: a colour picture, the depth as a heat map (the disparity in, the distance and its
-// colour made here), and the colour bar. The «turbo» polynomial is devices/StereoMatcher.h's.
-const char* kVertex = R"(
-out vec2 vUV;
-void main() {
-    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-    vUV = p;
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-)";
-const char* kFragment = R"(
-in vec2 vUV;
-out vec4 o;
-uniform int uMode;          // 0 a picture, 1 the depth, 2 the bar
-uniform sampler2D uTex;
-uniform float uFB, uNear, uFar; // f B in pixel metres, the scale's ends in metres
-vec3 turbo(float t) {
-    float t2 = t * t, t3 = t2 * t, t4 = t3 * t, t5 = t4 * t;
-    return clamp(vec3(0.13572138 + 4.61539260 * t - 42.66032258 * t2 + 132.13108234 * t3 - 152.94239396 * t4 + 59.28637943 * t5,
-                      0.09140261 + 2.19418839 * t + 4.84296658 * t2 - 14.18503333 * t3 + 4.27729857 * t4 + 2.82956604 * t5,
-                      0.10667330 + 12.64194608 * t - 60.58204836 * t2 + 110.36276771 * t3 - 89.90310912 * t4 + 27.34824973 * t5), 0.0, 1.0);
-}
-void main() {
-    if (uMode == 0) {
-        o = vec4(texture(uTex, vUV).rgb, 1.0);
-    } else if (uMode == 1) {
-        float d = texture(uTex, vec2(vUV.x, 1.0 - vUV.y)).r; // the disparity's rows come from the picture's top
-        if (d <= 0.0) o = vec4(0.06, 0.06, 0.07, 1.0);
-        else o = vec4(turbo(clamp((uFB / d - uNear) / (uFar - uNear), 0.0, 1.0)), 1.0);
-    } else {
-        o = vec4(turbo(vUV.x), 1.0);
-    }
-}
-)";
-
-QImage gl8(const QImage& image) { return image.convertToFormat(QImage::Format_RGBA8888).mirrored(); } // rows from the bottom, as GL has them
 
 ke::GrayImage gray(const QImage& image) {
     const QImage g = image.convertToFormat(QImage::Format_Grayscale8);
@@ -88,90 +47,95 @@ int disparitiesFor(double focal, double baseline) { // down to 0.4 m, in the mat
 
 } // namespace
 
-class StereoGl : public QOpenGLWidget, protected QOpenGLFunctions {
+// What the panel shows: for every stereo camera of the scene its name, its two pictures (when asked for, side by side) and the depth as a heat map on the «turbo»
+// scale - one scale and one bar for all. A plain widget painted with QPainter from pictures made already - not a second OpenGL widget: two of them in one window made
+// Qt compose the window through its own contexts every frame, and with the display on another card than the renderer (PRIME) that took the whole window down to a few
+// frames a second, whatever was drawn in it. The depth is coloured here from the disparity by a table of 256 colours: a fraction of a millisecond for 640 x 384.
+class StereoView : public QWidget {
 public:
-    explicit StereoGl(QWidget* parent) : QOpenGLWidget(parent) { setMinimumSize(220, 300); }
-
-    void setPair(const QImage& left, const QImage& right) { left_ = gl8(left), right_ = gl8(right), pictures_ = true, aspect_ = double(left.height()) / std::max(1, left.width()); update(); }
-    void setDisparity(const ke::DisparityMap& d) {
-        disparity_.assign(d.disparity.begin(), d.disparity.end()), disparityW_ = d.width, disparityH_ = d.height, depthNew_ = true;
+    explicit StereoView(QWidget* parent) : QWidget(parent) {
+        setMinimumSize(220, 300);
+        setAttribute(Qt::WA_OpaquePaintEvent);
+    }
+    void setPair(uint32_t id, const QString& title, const QImage& left, const QImage& right) {
+        Item& c = item(id, title);
+        c.left = left.convertToFormat(QImage::Format_RGB32), c.right = right.convertToFormat(QImage::Format_RGB32);
+        c.aspect = double(left.height()) / std::max(1, left.width());
         update();
     }
-    // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
+    void setDisparity(uint32_t id, const QString& title, const ke::DisparityMap& d, double focalTimesBaseline) {
+        Item& c = item(id, title);
+        c.disparity = d, c.fb = float(focalTimesBaseline);
+        if (d.width > 0) c.aspect = double(d.height) / double(d.width);
+        recolour(c), update();
+    }
+    void forgetExcept(const std::vector<uint32_t>& ids) { // a camera that is gone leaves nothing on the panel
+        const size_t before = items_.size();
+        items_.erase(std::remove_if(items_.begin(), items_.end(), [&](const Item& c) { return std::find(ids.begin(), ids.end(), c.id) == ids.end(); }), items_.end());
+        if (items_.size() != before) update();
+    }
+    void clearAll() { items_.clear(), update(); }
     void setShowEyes(bool on) { showEyes_ = on, update(); } // the two pictures are the network's input; showing them is for a person who wants to see them
+    // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
     void setFailure(const QString& why) { failure_ = why, update(); }
-    void clearPictures() { pictures_ = false, left_ = right_ = QImage(), left_texture_.reset(), right_texture_.reset(), update(); } // a camera that is gone leaves no pictures
-    void setScale(double focal, double baseline, double nearMeters, double farMeters) { fb_ = float(focal * baseline), near_ = float(nearMeters), far_ = float(farMeters); update(); }
-
-protected:
-    void initializeGL() override {
-        initializeOpenGLFunctions();
-        const QSurfaceFormat f = context()->format();
-        const bool core = f.majorVersion() * 10 + f.minorVersion() >= 33 && f.profile() == QSurfaceFormat::CoreProfile;
-        const QByteArray header = core ? "#version 330 core\n" : "#version 130\n";
-        program_.addShaderFromSourceCode(QOpenGLShader::Vertex, header + kVertex);
-        program_.addShaderFromSourceCode(QOpenGLShader::Fragment, header + kFragment);
-        ok_ = program_.link();
-        vao_.create();
+    void setRange(double nearMeters, double farMeters) {
+        near_ = float(nearMeters), far_ = float(farMeters);
+        for (Item& c : items_) recolour(c);
+        update();
     }
 
-    void paintGL() override {
-        const qreal dpr = devicePixelRatioF();
-        glClearColor(0.09f, 0.10f, 0.12f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        if (!ok_) return;
-        upload();
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), QColor(23, 26, 31));
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         const int W = width(), H = height();
         constexpr int kMargin = 8, kTitle = 16, kBar = 12, kTicks = 16, kGap = 6;
-        const double a = pictures_ ? aspect_ : 0.6;
-        const int shown = showEyes_ ? 3 : 1; // the depth alone fills the panel, or the pair above it
-        const int fixed = shown * (kTitle + kGap) + kBar + kTicks + 2 * kMargin;
-        const int pw = std::max(40, std::min(W - 2 * kMargin, int((H - fixed) / (shown * a)))), ph = int(pw * a), x0 = (W - pw) / 2;
-        int y = kMargin;
-        struct Slot { int top; const char* title; QOpenGLTexture* texture; int mode; };
-        const char* titles[3] = {uiText("Kinetica", "Левый глаз"), uiText("Kinetica", "Правый глаз"), uiText("Kinetica", "Глубина, м (оценка матчера)")};
-        Slot panels[3] = {{0, titles[0], left_texture_.get(), 0}, {0, titles[1], right_texture_.get(), 0}, {0, titles[2], disp_texture_.get(), 1}};
-        QOpenGLVertexArrayObject::Binder binder(&vao_);
-        program_.bind();
-        program_.setUniformValue("uTex", 0);
-        program_.setUniformValue("uFB", fb_);
-        program_.setUniformValue("uNear", near_);
-        program_.setUniformValue("uFar", far_);
-        const auto rect = [&](int top, int height) { glViewport(int(x0 * dpr), int((H - top - height) * dpr), int(pw * dpr), int(height * dpr)); };
-        for (Slot& s : panels) {
-            if (!showEyes_ && s.mode == 0) {
-                s.top = -100; // not shown
-                continue;
-            }
-            y += kTitle;
-            s.top = y;
-            if (s.texture && !(s.mode == 1 && !failure_.isEmpty())) {
-                rect(y, ph);
-                program_.setUniformValue("uMode", s.mode);
-                s.texture->bind(0);
-                glDrawArrays(GL_TRIANGLES, 0, 3);
-            }
-            y += ph + kGap;
-        }
-        const int barTop = y + 2;
-        rect(barTop, kBar);
-        program_.setUniformValue("uMode", 2);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        program_.release();
-        glViewport(0, 0, int(W * dpr), int(H * dpr));
-        QPainter p(this); // the words: the titles, the pictures' sizes, the scale's ticks
-        p.setPen(QColor(200, 205, 215));
+        const int n = std::max<int>(1, int(items_.size()));
+        double a = 0.5625;
+        for (const Item& c : items_) a = c.aspect;
+        // A row a camera: its left eye and its depth side by side (the depth alone when the eye is off), as wide as the panel lets it; narrower only when the rows
+        // would not fit the height. No margins to fill by hand: the panel grows with the dock.
+        const int cols = showEyes_ ? 2 : 1;
+        const int usable = W - 2 * kMargin - (cols - 1) * kGap;
+        const int fixed = n * (kTitle + kGap) + (kTitle + kBar + kTicks + kGap) + 2 * kMargin;
+        const int cell = std::max(40, std::min(usable / cols, int((H - fixed) / (n * a))));
+        const int ch = int(cell * a), rowW = cols * cell + (cols - 1) * kGap, x0 = (W - rowW) / 2;
         QFont font = p.font();
         font.setPointSizeF(8.5);
         p.setFont(font);
-        for (const Slot& s : panels)
-            if (s.top > 0) p.drawText(x0, s.top - 3, s.title);
-        if (!pictures_ && showEyes_) p.drawText(QRect(x0, panels[0].top, pw, ph), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
-        if (!failure_.isEmpty()) {
+        p.setPen(QColor(200, 205, 215));
+        int y = kMargin;
+        QRect firstDepth;
+        if (items_.empty()) {
+            p.drawText(QRect(x0, y, rowW, ch), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
+            y += ch + kTitle + kGap;
+        }
+        for (const Item& c : items_) {
+            y += kTitle;
+            p.drawText(x0, y - 3, c.title);
+            int x = x0;
+            if (showEyes_) {
+                const QRect eye(x, y, cell, ch);
+                if (!c.left.isNull()) p.drawImage(eye, c.left);
+                x += cell + kGap;
+            }
+            const QRect depth(x, y, cell, ch);
+            if (firstDepth.isNull()) firstDepth = depth;
+            if (!c.depth.isNull() && failure_.isEmpty()) p.drawImage(depth, c.depth);
+            y += ch + kGap;
+        }
+        if (!failure_.isEmpty() && !firstDepth.isNull()) {
             p.setPen(QColor(240, 120, 110));
-            p.drawText(QRect(x0 + 6, panels[2].top, pw - 12, ph), Qt::AlignCenter | Qt::TextWordWrap, failure_);
+            p.drawText(firstDepth.adjusted(6, 0, -6, 0), Qt::AlignCenter | Qt::TextWordWrap, failure_);
             p.setPen(QColor(200, 205, 215));
         }
+        const int pw = rowW;
+        y += kTitle;
+        p.drawText(x0, y - 3, uiText("Kinetica", "Глубина, м (оценка матчера)"));
+        const int barTop = y + 2;
+        const QRect bar(x0, barTop, pw, kBar);
+        for (int x = 0; x < bar.width(); ++x) p.fillRect(bar.x() + x, bar.y(), 1, bar.height(), turboColor(double(x) / std::max(1, bar.width() - 1)));
         for (int i = 0; i <= 4; ++i) {
             const double z = near_ + (far_ - near_) * i / 4.0;
             p.drawText(QRect(x0 + int(pw * i / 4.0) - 20, barTop + kBar + 1, 40, kTicks), Qt::AlignHCenter | Qt::AlignTop, QString::number(z, 'f', 1));
@@ -179,48 +143,56 @@ protected:
     }
 
 private:
-    void upload() { // the context is current here
-        const auto make = [](const QImage& image) {
-            auto texture = std::make_unique<QOpenGLTexture>(QOpenGLTexture::Target2D);
-            texture->setSize(image.width(), image.height());
-            texture->setFormat(QOpenGLTexture::RGBA8_UNorm);
-            texture->allocateStorage();
-            texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
-            texture->setMinMagFilters(QOpenGLTexture::Linear, QOpenGLTexture::Linear);
-            texture->setWrapMode(QOpenGLTexture::ClampToEdge);
-            return texture;
-        };
-        if (pictures_ && !left_.isNull()) left_texture_ = make(left_), right_texture_ = make(right_), left_ = QImage(), right_ = QImage();
-        if (depthNew_ && disparityW_ > 0) {
-            disp_texture_ = std::make_unique<QOpenGLTexture>(QOpenGLTexture::Target2D);
-            disp_texture_->setSize(disparityW_, disparityH_);
-            disp_texture_->setFormat(QOpenGLTexture::R32F);
-            disp_texture_->allocateStorage(QOpenGLTexture::Red, QOpenGLTexture::Float32);
-            disp_texture_->setData(QOpenGLTexture::Red, QOpenGLTexture::Float32, disparity_.data());
-            disp_texture_->setMinMagFilters(QOpenGLTexture::Nearest, QOpenGLTexture::Nearest);
-            disp_texture_->setWrapMode(QOpenGLTexture::ClampToEdge);
-            depthNew_ = false;
+    struct Item {
+        uint32_t id = 0;
+        QString title;
+        QImage left, right, depth;
+        ke::DisparityMap disparity;
+        float fb = 1;        // f B in pixel metres: the distance of a disparity d is fb / d
+        double aspect = 0.6; // height / width of its pictures
+    };
+    Item& item(uint32_t id, const QString& title) { // by the sensor's id, in the order of the ids: the panel does not reshuffle while the cameras are served in turn
+        auto it = std::find_if(items_.begin(), items_.end(), [id](const Item& c) { return c.id == id; });
+        if (it == items_.end()) {
+            Item c;
+            c.id = id;
+            it = items_.insert(std::upper_bound(items_.begin(), items_.end(), id, [](uint32_t v, const Item& x) { return v < x.id; }), std::move(c));
+        }
+        it->title = title;
+        return *it;
+    }
+    static QRgb turboColor(double t) {
+        const ke::Rgb8 c = ke::turbo(Real(t));
+        return qRgb(c.r, c.g, c.b);
+    }
+    // The depth picture from the disparity: Z = f B / d on the scale from near to far, 256 colours, the dark of "nothing" where the matcher found none.
+    void recolour(Item& c) {
+        if (c.disparity.width <= 0 || c.disparity.height <= 0) return c.depth = QImage(), void();
+        static const std::array<QRgb, 256> table = [] {
+            std::array<QRgb, 256> t{};
+            for (int i = 0; i < 256; ++i) t[size_t(i)] = turboColor(i / 255.0);
+            return t;
+        }();
+        if (c.depth.width() != c.disparity.width || c.depth.height() != c.disparity.height) c.depth = QImage(c.disparity.width, c.disparity.height, QImage::Format_RGB32);
+        const float span = std::max(far_ - near_, 1e-3f);
+        for (int y = 0; y < c.disparity.height; ++y) {
+            QRgb* row = reinterpret_cast<QRgb*>(c.depth.scanLine(y));
+            const Real* d = c.disparity.disparity.data() + size_t(y) * size_t(c.disparity.width);
+            for (int x = 0; x < c.disparity.width; ++x)
+                row[x] = d[x] <= 0 ? qRgb(15, 15, 18) : table[size_t(std::clamp(int((c.fb / float(d[x]) - near_) / span * 255.0f + 0.5f), 0, 255))];
         }
     }
-
-    QOpenGLShaderProgram program_;
-    QOpenGLVertexArrayObject vao_;
-    bool ok_ = false, pictures_ = false, depthNew_ = false;
-    QString failure_;
+    std::vector<Item> items_;
     bool showEyes_ = false;
-    QImage left_, right_;
-    std::vector<float> disparity_;
-    int disparityW_ = 0, disparityH_ = 0;
-    double aspect_ = 0.6;
-    float fb_ = 1, near_ = 0.5f, far_ = 6.0f;
-    std::unique_ptr<QOpenGLTexture> left_texture_, right_texture_, disp_texture_;
+    QString failure_;
+    float near_ = 0.5f, far_ = 6.0f;
 };
 
 StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent) : QWidget(parent), view_(view), builder_(builder) {
     setObjectName("stereoPanel");
     auto* box = new QVBoxLayout(this);
     box->setContentsMargins(4, 4, 4, 4);
-    gl_ = new StereoGl(this);
+    gl_ = new StereoView(this);
     gl_->setObjectName("stereoGl");
     box->addWidget(gl_, 1);
     auto* who = new QHBoxLayout;
@@ -284,9 +256,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     near_->setToolTip(uiText("Kinetica", "Шкала глубины: синий - этот предел, красный - дальний"));
     row->addWidget(live_);
     eyes_ = new QCheckBox(uiText("Kinetica", "Кадры глаз"), this);
+    eyes_->setChecked(true); // the left eye of every camera beside its depth; off: the depths alone
     eyes_->setObjectName("stereoEyes");
     eyes_->setToolTip(uiText("Kinetica", "Показать левый и правый кадры над глубиной. Сети они нужны всегда, смотреть их не обязательно"));
     connect(eyes_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowEyes(on), lastFrame_ = nullptr; });
+    gl_->setShowEyes(true);
     row->addWidget(eyes_);
     row->addStretch(1);
     row->addWidget(new QLabel(uiText("Kinetica", "Шкала:"), this));
@@ -312,10 +286,67 @@ void StereoPanel::setRange(double nearMeters, double farMeters) {
     near_->blockSignals(true), far_->blockSignals(true);
     near_->setValue(nearMeters), far_->setValue(std::max(farMeters, nearMeters + 0.5));
     near_->blockSignals(false), far_->blockSignals(false);
-    gl_->setScale(focal_ > 0 ? focal_ : 1, baseline_ > 0 ? baseline_ : 1, near_->value(), far_->value());
+    gl_->setRange(near_->value(), far_->value());
 }
 
-QImage StereoPanel::grabPicture() { return gl_->grabFramebuffer(); }
+QImage StereoPanel::grabPicture() { return gl_->grab().toImage(); }
+
+// The GPU-resident pass: the pair drawn at the network's size, made its input by a shader, the network run on those textures and its answer a texture the
+// panel draws as it is - nothing read back, nothing uploaded, the window's thread only issues the commands. False when this matcher or this engine has no such
+// way (the caller goes the way of the processor), or when the card is still on the last pass (`why` empty: the next frame).
+bool StereoPanel::gpuPass(int sensorId, QString* why) {
+    if (why) why->clear();
+    const std::shared_ptr<ke::StereoMatcher> matcher = matcherFor(matcherDisparities_ ? matcherDisparities_ : 128);
+    if (!matcher) return false;
+    if (gpu_ == 0) { // asked once a matcher: it opens its model here (the one slow step)
+        std::string error;
+        gpu_ = matcher->gpuInput(gpuInput_, error) ? 1 : 2;
+        if (gpu_ == 2 && why) *why = QString::fromStdString(error);
+    }
+    if (gpu_ != 1) return false;
+    const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+    const ke::SensorVis* found = nullptr;
+    if (frame)
+        for (const ke::SensorVis& s : frame->sensors)
+            if (s.kind == 6 && (sensorId > 0 ? int(s.id) == sensorId : (!found || s.id == builder_->selectedId()))) found = &s;
+    if (!found) return false; // the way of the processor says so
+    Viewport::StereoInput in;
+    in.width = gpuInput_.width, in.height = gpuInput_.height, in.scale = gpuInput_.scale;
+    for (int k = 0; k < 3; ++k) in.mean[k] = gpuInput_.mean[k], in.deviation[k] = gpuInput_.deviation[k];
+    QElapsedTimer clock;
+    clock.start();
+    std::string error;
+    bool busy = false;
+    Viewport::StereoTextures textures;
+    std::vector<float> answer;
+    const bool ok = view_->renderStereoOnGpu(*found, in, [&](const Viewport::StereoTextures& t) { return matcher->computeOnGl(t.left, t.right, t.disparity, error); }, &textures, &busy, &answer);
+    if (busy) return true; // the card is still on the last pass: this frame is let go, not an error
+    if (!ok) {
+        if (why) *why = QString::fromStdString(error.empty() ? "the pair could not be drawn on the GPU" : error);
+        gpu_ = 2; // this matcher goes the way of the processor from now on
+        return false;
+    }
+    lastFrame_ = frame.get();
+    renderMs_ = double(clock.nsecsElapsed()) * 1e-6;
+    stages_ = {renderMs_, 0, 0, 0};
+    focal_ = 0.5 * gpuInput_.width / std::tan(double(found->fovDeg) * M_PI / 360.0), baseline_ = double(found->baseline);
+    ++passes_;
+    gpuClock_.restart(); // the interval counts from the end of this pass
+    gpuShown_ = true;
+    gl_->setFailure(QString());
+    status_->setStyleSheet(QString());
+    ke::DisparityMap map;
+    map.width = in.width, map.height = in.height, map.disparity.resize(answer.size());
+    for (size_t i = 0; i < answer.size(); ++i) map.disparity[i] = answer[i] > 0.1f ? Real(answer[i]) : ke::DisparityMap::kNone;
+    gl_->setDisparity(found->id, titleOf(found->id), map, focal_ * baseline_);
+    if (!fpsClock_.isValid()) fpsClock_.start();
+    ++fpsPasses_;
+    if (fpsClock_.elapsed() >= 500) fps_ = 1000.0 * fpsPasses_ / double(fpsClock_.restart()), fpsPasses_ = 0;
+    status_->setText(QString(uiText("Kinetica", "Датчик №%1, всё на видеокарте: сеть %2×%3, f = %4 px, база %5 см. Выдача команд %6 мс (%7)%8"))
+                         .arg(found->id).arg(gpuInput_.width).arg(gpuInput_.height).arg(focal_, 0, 'f', 0).arg(baseline_ * 100, 0, 'f', 1).arg(renderMs_, 0, 'f', 1)
+                         .arg(QString::fromStdString(matcher->name())).arg(fps_ >= 1 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
+    return true;
+}
 
 bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
@@ -337,11 +368,18 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
         return false;
     }
     renderMs_ = double(clock.nsecsElapsed()) * 1e-6;
+    gpuClock_.restart(); // the interval of the limiter in tick() counts from the end of a pass, either way
     job.sensor = *found;
     job.focal = 0.5 * found->width / std::tan(double(found->fovDeg) * M_PI / 360.0);
     job.baseline = double(found->baseline);
     lastFrame_ = frame.get();
     return true;
+}
+
+QString StereoPanel::titleOf(uint32_t sensor) const {
+    for (const ke::SensorObject& s : builder_->graph().sensors)
+        if (s.id == sensor) return QString::fromStdString(s.name);
+    return QString("#%1").arg(sensor);
 }
 
 void StereoPanel::showEyes(bool on) { eyes_->setChecked(on); }
@@ -376,6 +414,7 @@ std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
         settings.recipe = ke::ModelRecipe::find(settings.model, resourceDir("data").toStdString() + "/models");
         const QString word = matcherWord();
         if (!word.isEmpty()) matcher_ = ke::makeStereoMatcher(word.toStdString(), settings);
+        gpu_ = 0;
         matcherDisparities_ = disparities;
     }
     return matcher_;
@@ -450,12 +489,11 @@ void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double match
     focal_ = job.focal, baseline_ = job.baseline, matchMs_ = matchMs;
     ++passes_;
     stages_.draw = renderMs_, stages_.grey = job.greyMs, stages_.match = matchMs;
-    if (eyes_->isChecked()) gl_->setPair(job.left, job.right); // the pictures go to the screen only when they are shown
-    gl_->setDisparity(disparity_);
-    gl_->setScale(focal_, baseline_, near_->value(), far_->value());
+    if (eyes_->isChecked()) gl_->setPair(job.sensor.id, titleOf(job.sensor.id), job.left, job.right); // the pictures go to the screen only when they are shown
+    gl_->setDisparity(job.sensor.id, titleOf(job.sensor.id), disparity_, job.focal * job.baseline);
     status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
-                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ > 0 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
+                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ >= 1 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
     stages_.show = double(showClock.nsecsElapsed()) * 1e-6;
 }
 
@@ -463,10 +501,34 @@ void StereoPanel::tick() {
     if (!live_->isChecked() || !isVisible() || (busy_ && next_)) return;
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
     if (!frame || frame.get() == lastFrame_) return; // nothing new to look at
+    // The window's thread draws the scene too, and a pass reads the picture back from the card, which stops the card's queue until it is read: so a pass is let go when
+    // the last was too near - not before 1/20 s (20 passes a second is what a robot needs of its depth) and not before four times what the last pass took - and the panel never takes more than a fifth of the thread,
+    // however many frames the scene gives (before this, the window fell to a frame a second with the panel open, whatever drew the depth).
+    if (gpuClock_.isValid() && gpuClock_.elapsed() < std::max(50.0, 4.0 * renderMs_)) return;
+    // The GPU-resident way is experimental: it shares OpenGL's textures with CUDA on the window's thread, and measured live (PRIME, a display on another card) it
+    // stalls the window for a second at a time and once brought it down; the self-tests, with no display, run it clean. Off until it has a context and a thread of its own.
+    static const bool gpuWay = qEnvironmentVariableIntValue("KE_GPU_STEREO") != 0;
+    if (gpuWay && !eyes_->isChecked() && !busy_) { // the pictures of the eyes are asked for: the processor's way, they are read back; else the card does it all
+        QString reason;
+        if (gpuPass(0, &reason)) return;
+        if (gpu_ == 2 && !reason.isEmpty() && !gpuWhyShown_) gpuWhyShown_ = true, status_->setToolTip(reason); // why this matcher is not on the GPU, for the curious
+    }
+    // Every stereo camera of the scene is served in turn, one pass each, so all their depths stand on the panel together.
+    std::vector<uint32_t> cameras;
+    for (const ke::SensorVis& s : frame->sensors)
+        if (s.kind == 6) cameras.push_back(s.id);
+    std::sort(cameras.begin(), cameras.end());
+    gl_->forgetExcept(cameras);
     Job job;
     QString why;
-    if (!capture(0, job, &why)) {
-        gl_->clearPictures();
+    if (cameras.empty()) {
+        gl_->clearAll();
+        capture(0, job, &why); // says why there is nothing to show
+        failed(why);
+        return;
+    }
+    const uint32_t id = cameras[turn_++ % cameras.size()];
+    if (!capture(int(id), job, &why)) {
         failed(why);
         return;
     }

@@ -26,7 +26,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QTimer;
 
-class StereoGl; // the OpenGL widget that draws the three pictures (StereoPanel.cpp)
+class StereoView; // the widget that paints the pictures (StereoPanel.cpp)
 
 class StereoPanel : public QWidget {
     Q_OBJECT
@@ -37,6 +37,8 @@ public:
     // One pass now, for the panel's timer and for the tests: the pair of the stereo sensor `sensor` (0: the selected one, else the first) drawn
     // and matched here, shown. False and `why` when the scene has no stereo camera or no matcher is built in.
     bool refreshNow(int sensor, QString* why = nullptr);
+    // One GPU-resident pass now, for the tests (see gpuPass); `ran` tells whether the matcher has that way at all.
+    bool gpuPassNow(int sensor, QString* why = nullptr) { return gpuPass(sensor, why); }
     // The newest result as the panel shows it (for the self-test: what the picture was made from).
     const ke::DisparityMap& disparity() const { return disparity_; }
     double focalPixels() const { return focal_; }
@@ -64,6 +66,13 @@ private:
         double focal = 0, baseline = 0, greyMs = 0;
     };
     bool capture(int sensor, Job& job, QString* why);
+    // The GPU-resident pass (StereoPanel.cpp): true when it ran or let the frame go (the card is busy), false when the way of the processor is to be taken.
+    bool gpuPass(int sensor, QString* why);
+    ke::StereoMatcher::GpuInput gpuInput_;
+    size_t turn_ = 0; // which camera is served next
+    QString titleOf(uint32_t sensor) const; // a sensor's name in the scene
+    int gpu_ = 0; // of the current matcher: 0 not asked, 1 it has the GPU-resident way, 2 it has not
+    bool gpuShown_ = false, gpuWhyShown_ = false;
     void matchAsync(Job job);
     void shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher);
     void tick();
@@ -71,7 +80,7 @@ private:
 
     Viewport* view_;
     SceneBuilder* builder_;
-    StereoGl* gl_ = nullptr;
+    StereoView* gl_ = nullptr;
     QLabel* status_ = nullptr;
     QCheckBox *live_ = nullptr, *eyes_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
@@ -90,7 +99,7 @@ private:
     double focal_ = 0, baseline_ = 0, renderMs_ = 0, matchMs_ = 0;
     int passes_ = 0;
     Stages stages_;
-    QElapsedTimer fpsClock_;
+    QElapsedTimer fpsClock_, gpuClock_; // gpuClock_: since the last GPU-resident pass
     int fpsPasses_ = 0;
     double fps_ = 0;
 };

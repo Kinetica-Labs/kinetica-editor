@@ -4,11 +4,13 @@
 #include "devices/Inference.h"
 
 #include <NvInfer.h>
+#include <cuda_gl_interop.h> // the OpenGL textures of the window's share group, as CUDA arrays: the GPU-resident path
 #include <cuda_runtime_api.h>
 
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 
 namespace ke {
 
@@ -46,6 +48,7 @@ struct Slot {
 class TensorrtModel final : public InferenceModel {
 public:
     ~TensorrtModel() override {
+        for (auto& [id, r] : registered_) cudaGraphicsUnregisterResource(r);
         for (Slot& s : in_) cudaFree(s.device);
         for (Slot& s : out_) cudaFree(s.device);
         if (stream_) cudaStreamDestroy(stream_);
@@ -107,7 +110,61 @@ public:
         return true;
     }
 
+    // The GPU-resident path: each input texture is copied device to device into the input's buffer (a tensor [1, C, H, W] is a texture W wide and C*H high),
+    // the network runs, and the first output's first plane goes the same way into the output texture. Nothing is waited for: the one stream orders the copies,
+    // the run and the unmap, and OpenGL draws after the unmap.
+    bool supportsGl() const override { return true; }
+    bool runOnGl(const std::vector<GlTensor>& inputs, uint32_t outputTexture, std::string& error) override {
+        std::vector<cudaGraphicsResource_t> mapped;
+        const auto fail = [&](const std::string& why) {
+            if (!mapped.empty()) cudaGraphicsUnmapResources(int(mapped.size()), mapped.data(), stream_);
+            return error = why, false;
+        };
+        for (Slot& s : in_) {
+            const GlTensor* g = nullptr;
+            for (const GlTensor& x : inputs)
+                if (x.name == s.spec.name) g = &x;
+            if (!g) return fail("input «" + s.spec.name + "» has no texture");
+            if (s.spec.type != TensorType::Float32 || s.spec.shape.size() != 4) return fail("input «" + s.spec.name + "» is not a float picture");
+            cudaGraphicsResource_t r = nullptr;
+            if (!registered(g->texture, cudaGraphicsRegisterFlagsReadOnly, r)) return fail("CUDA cannot take the texture of «" + s.spec.name + "»: " + lastError_ + " (the window's OpenGL must run on the NVIDIA card)");
+            if (cudaGraphicsMapResources(1, &r, stream_) != cudaSuccess) return fail("CUDA cannot map the texture of «" + s.spec.name + "»");
+            mapped.push_back(r);
+            cudaArray_t array = nullptr;
+            const size_t row = size_t(s.spec.shape[3]) * sizeof(float), rows = size_t(s.spec.shape[1]) * size_t(s.spec.shape[2]);
+            if (cudaGraphicsSubResourceGetMappedArray(&array, r, 0, 0) != cudaSuccess || cudaMemcpy2DFromArrayAsync(s.device, row, array, 0, 0, row, rows, cudaMemcpyDeviceToDevice, stream_) != cudaSuccess)
+                return fail("CUDA cannot copy the texture of «" + s.spec.name + "»");
+        }
+        if (out_.empty() || out_[0].spec.type != TensorType::Float32 || out_[0].spec.shape.size() < 2) return fail("the output is not a float map");
+        if (!context_->enqueueV3(stream_)) return fail("TensorRT could not run the model");
+        cudaGraphicsResource_t r = nullptr;
+        if (!registered(outputTexture, cudaGraphicsRegisterFlagsWriteDiscard, r) || cudaGraphicsMapResources(1, &r, stream_) != cudaSuccess) return fail("CUDA cannot take the output texture");
+        mapped.push_back(r);
+        const std::vector<int64_t>& os = out_[0].spec.shape;
+        const size_t row = size_t(os[os.size() - 1]) * sizeof(float), rows = size_t(os[os.size() - 2]); // the first plane
+        cudaArray_t array = nullptr;
+        if (cudaGraphicsSubResourceGetMappedArray(&array, r, 0, 0) != cudaSuccess || cudaMemcpy2DToArrayAsync(array, 0, 0, out_[0].device, row, row, rows, cudaMemcpyDeviceToDevice, stream_) != cudaSuccess)
+            return fail("CUDA cannot write the output texture");
+        cudaGraphicsUnmapResources(int(mapped.size()), mapped.data(), stream_);
+        return true;
+    }
+
 private:
+    // A texture registered once and kept (registering is slow); the OpenGL context that owns it is current.
+    bool registered(uint32_t texture, unsigned flags, cudaGraphicsResource_t& out) {
+        auto it = registered_.find(texture);
+        if (it == registered_.end()) {
+            cudaGraphicsResource_t r = nullptr;
+            if (const cudaError_t e = cudaGraphicsGLRegisterImage(&r, texture, GL_TEXTURE_2D, flags); e != cudaSuccess) {
+                lastError_ = cudaGetErrorString(e); // typically: the window's OpenGL runs on another card than CUDA's
+                return false;
+            }
+            it = registered_.emplace(texture, r).first;
+        }
+        return out = it->second, true;
+    }
+    std::map<uint32_t, cudaGraphicsResource_t> registered_;
+    std::string lastError_;
     static std::vector<TensorSpec> specs(const std::vector<Slot>& v) {
         std::vector<TensorSpec> r;
         for (const Slot& s : v) r.push_back(s.spec);

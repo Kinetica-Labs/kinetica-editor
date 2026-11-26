@@ -72,6 +72,14 @@ public:
     // `in`: a tensor for every input, by name, of the shape and type the model asks. `out`: filled in the model's outputs' order, each
     // with its name, type and shape. False and `error` when an input is missing or of another shape, or the run failed.
     virtual bool run(const std::vector<Tensor>& in, std::vector<Tensor>& out, std::string& error) = 0;
+
+    // The optional way that never leaves the GPU: the inputs are OpenGL textures (R32F, the tensor's floats as they are: an NCHW tensor of C planes is a
+    // texture W wide and C*H high, plane after plane), the first output is written into another. Only an engine that shares memory with OpenGL has it
+    // (TensorRT through CUDA); the others say so and the caller goes the way of run(). The call returns once the work is issued, not done: the texture
+    // is ready for whatever OpenGL draws after it, in the same share group. Textures are named by their OpenGL ids; the context that owns them is current.
+    struct GlTensor { std::string name; uint32_t texture; };
+    virtual bool supportsGl() const { return false; }
+    virtual bool runOnGl(const std::vector<GlTensor>& inputs, uint32_t outputTexture, std::string& error) { return error = "this engine has no GPU-resident path", (void)inputs, (void)outputTexture, false; }
 };
 
 // A runtime that opens model files.

@@ -63,6 +63,13 @@ public:
                      std::vector<float>* depth = nullptr);
     // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; `leftDepth` as renderEye's.
     bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr);
+    // The pair for a network that never leaves the GPU: both eyes drawn at the network's own size (the lens's horizontal field of view as it is), made the
+    // network's input by a shader (grey, then (x * scale - mean) / deviation, three planes one under the other, rows from the picture's top) into two R32F
+    // textures, and `compute` called with them and a third R32F texture for the answer - all with the window's context current, so the texture ids are
+    // good for CUDA and for the panel. Nothing is read back. False and `why` when it could not be drawn or `compute` said no.
+    struct StereoTextures { uint32_t left = 0, right = 0, disparity = 0; };
+    struct StereoInput { int width = 0, height = 0; float scale = 1.0f / 255.0f, mean[3] = {0, 0, 0}, deviation[3] = {1, 1, 1}; };
+    bool renderStereoOnGpu(const ke::SensorVis& sensor, const StereoInput& input, const std::function<bool(const StereoTextures&)>& compute, StereoTextures* kept = nullptr, bool* busy = nullptr, std::vector<float>* disparity = nullptr);
     void frameScene();
     // What "Показать всё" (F) and a new scene frame: the scene builder's objects instead of the whole
     // world box (an invalid box: the world box again).
@@ -412,7 +419,18 @@ private:
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
     // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
     QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth);
+    std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
     std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
+    void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h); // into eyeTarget_
+    // The GPU-resident pair's targets (renderStereoOnGpu), kept: the network's input planes of each eye and the answer, with the shader that fills them.
+    struct GpuPair {
+        int width = 0, height = 0;
+        GLuint input[2] = {0, 0}, inputFbo[2] = {0, 0}, disparity = 0;
+        std::unique_ptr<QOpenGLShaderProgram> normalise;
+    } gpuPair_;
+    void ensureGpuPair(int w, int h);
+    GLuint glVaoForNormalise_ = 0;
+    GLsync gpuFence_ = nullptr; // the last GPU-resident pass's end: the next is not started before it (`busy`)
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
     void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);

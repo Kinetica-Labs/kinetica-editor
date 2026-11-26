@@ -7838,5 +7838,10 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Показать левый и правый кадры над глубиной. Сети они нужны всегда, смотреть их не обязательно</source>
         <translation>Show the left and right pictures above the depth. The network always needs them; looking at them is optional</translation>
     </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Датчик №%1, всё на видеокарте: сеть %2×%3, f = %4 px, база %5 см. Выдача команд %6 мс (%7)%8</source>
+        <translation>Sensor #%1, all on the GPU: network %2×%3, f = %4 px, baseline %5 cm. Commands issued in %6 ms (%7)%8</translation>
+    </message>
 </context>
 </TS>

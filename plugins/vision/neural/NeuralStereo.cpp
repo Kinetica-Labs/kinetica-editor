@@ -85,6 +85,28 @@ public:
         return true;
     }
 
+    // The GPU-resident path (StereoMatcher::gpuInput): a model whose inputs are all one picture size, on an engine that shares memory with OpenGL.
+    bool gpuInput(GpuInput& out, std::string& error) override {
+        if (!model_ && !open(error)) return false;
+        if (!model_->supportsGl()) return error = "the engine " + model_->describe() + " has no GPU-resident path", false;
+        const std::vector<TensorSpec> specs = model_->inputs();
+        if (specs.empty()) return error = "the model has no inputs", false;
+        for (const TensorSpec& s : specs) {
+            if (s.shape.size() != 4 || s.shape[1] != 3 || s.shape[2] != specs[0].shape[2] || s.shape[3] != specs[0].shape[3]) return error = "the model's inputs are not all one picture size", false;
+            (s.name.find("right") != std::string::npos ? out.rightName : out.leftName) = s.name;
+        }
+        out.width = int(specs[0].shape[3]), out.height = int(specs[0].shape[2]);
+        out.scale = recipe_.scale;
+        for (int c = 0; c < 3; ++c) out.mean[c] = recipe_.mean[c], out.deviation[c] = recipe_.deviation[c];
+        return true;
+    }
+    bool computeOnGl(uint32_t leftTexture, uint32_t rightTexture, uint32_t outputTexture, std::string& error) override {
+        if (!model_ && !open(error)) return false;
+        std::vector<InferenceModel::GlTensor> in;
+        for (const TensorSpec& s : model_->inputs()) in.push_back({s.name, s.name.find("right") != std::string::npos ? rightTexture : leftTexture});
+        return model_->runOnGl(in, outputTexture, error);
+    }
+
 private:
     bool open(std::string& error) {
         if (path_.empty()) return error = "no model file: choose one in the panel or set KE_STEREO_MODEL", false;

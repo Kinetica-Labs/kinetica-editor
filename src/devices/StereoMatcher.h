@@ -48,6 +48,20 @@ public:
     virtual std::string name() const = 0; // "OpenCV StereoSGBM 3-way + WLS 4.5.4"
     // `error` says why not: the pictures differ in size or are empty. The disparity is of the left picture.
     virtual bool compute(const GrayImage& left, const GrayImage& right, DisparityMap& out, std::string& error) = 0;
+
+    // The optional way that never leaves the GPU (devices/Inference.h, InferenceModel::runOnGl): a network that takes its input as textures. The caller draws the
+    // pair at `width` x `height` (the network's own size, known only once the model is open: that is what this asks), and the matcher's recipe -
+    // how the picture becomes the input - is `normalise`, for the shader that fills the input textures. The disparity comes back in the texture `output`
+    // (R32F, `width` x `height`, rows from the picture's top), in pixels of that size.
+    struct GpuInput {
+        int width = 0, height = 0;
+        float scale = 1.0f / 255.0f, mean[3] = {0, 0, 0}, deviation[3] = {1, 1, 1};
+        std::string leftName, rightName; // the model's inputs that take the left picture and the right
+    };
+    virtual bool gpuInput(GpuInput& out, std::string& error) { return error = "this matcher has no GPU-resident path", (void)out, false; }
+    virtual bool computeOnGl(uint32_t leftTexture, uint32_t rightTexture, uint32_t outputTexture, std::string& error) {
+        return error = "this matcher has no GPU-resident path", (void)leftTexture, (void)rightTexture, (void)outputTexture, false;
+    }
 };
 
 // The matchers built in, by the word a caller names one with (the first is the default).
