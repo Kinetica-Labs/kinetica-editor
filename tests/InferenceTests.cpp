@@ -3,6 +3,7 @@
 #include "Tests.h"
 
 #include "devices/Inference.h"
+#include "devices/ModelRecipe.h"
 #include "TestRunner.h"
 
 #include <cstdio>
@@ -30,4 +31,16 @@ void testInferenceReference() {
     CHECK(!loadModel("/tmp/ke-no-such.kmodel", "", {}, why) && !why.empty(), "a file that is not there is refused with a reason");
     CHECK(!loadModel(path, "no-such-engine", {}, why) && !why.empty(), "an unknown engine word is refused");
     std::remove(path.c_str());
+}
+
+void testModelRecipe() {
+    ModelRecipe r;
+    std::string error;
+    CHECK(ModelRecipe::parse(R"({"task": "stereo", "normalise": {"scale": 0.5, "mean": [1, 2, 3], "deviation": [4, 5, 6]}, "output": {"channel": 1}})", r, error), "a recipe parses: %s", error.c_str());
+    CHECK(r.task == "stereo" && r.scale == 0.5f && r.mean[2] == 3.0f && r.deviation[0] == 4.0f && r.channel == 1, "its numbers are read");
+    CHECK(ModelRecipe::parse(R"({"task": "stereo"})", r, error) && r.deviation[1] == 1.0f && r.mean[0] == 0.0f && r.channel == 0, "what it leaves out is the identity: no mean, deviation 1, channel 0");
+    CHECK(!ModelRecipe::parse(R"({"normalise": {}})", r, error) && !error.empty(), "a recipe names its task");
+    CHECK(!ModelRecipe::parse(R"({"task": "stereo", "normalise": {"deviation": [1, 0, 1]}})", r, error), "a deviation of zero is refused");
+    CHECK(!ModelRecipe::parse("not json", r, error), "text that is not JSON is refused");
+    CHECK(ModelRecipe::find("/no/such/dir/lightstereo_x.engine", "").empty(), "no recipe beside a file that is not there, none in no folder");
 }

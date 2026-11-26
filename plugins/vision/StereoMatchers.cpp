@@ -25,7 +25,7 @@ const Row kRows[] = {
 #ifdef KE_HAVE_OPENCV
     {"opencv-sgbm-wls", "OpenCV StereoSGBM + WLS", false, makeOpencvSgbmWls},
 #endif
-    {"lightstereo", "LightStereo (neural network)", true, makeNeuralStereo}, // runs on whatever inference engine opens its file
+    {"neural-stereo", "Neural network (a model file)", true, makeNeuralStereo}, // any stereo network and its recipe, on whatever inference engine opens the file
     {nullptr, nullptr, false, nullptr}, // so the table is never empty
 };
 

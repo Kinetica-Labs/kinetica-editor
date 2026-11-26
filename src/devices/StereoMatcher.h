@@ -37,6 +37,7 @@ struct StereoSettings {
     int window = 5;            // the matching window's side, pixels (odd)
     bool fillHoles = true;     // a filter that fills what the matcher did not find from what is around it
     std::string model;         // the network's file, for a matcher that is one (stereoMatcherNeedsModel); a matcher without one leaves it
+    std::string recipe;        // ... and its recipe (devices/ModelRecipe.h; ModelRecipe::find)
 };
 
 class StereoMatcher {

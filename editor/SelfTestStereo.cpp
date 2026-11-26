@@ -172,8 +172,16 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         call("sim_step", {{"frames", 2}, {"state", false}});
         const bool timed = waitUntil([&] { return panel->passes() > before; }, 5000);
         c.check(timed, "the panel's timer takes a new frame and its depth comes back from the worker thread");
-        // Who computes it is the panel's choice: the same camera through the neural matcher (when a model file is at hand), the same two colours.
-        if (panel->chooseMatcher("lightstereo") && !panel->modelFile().isEmpty() && QFileInfo::exists(panel->modelFile())) {
+        // Who computes it is the panel's choice: the same camera through every network of the folder that has a recipe - each a file and its recipe, no
+        // code of its own (LightStereo: ImageNet-normalised, one channel; CREStereo: raw 0..255, two channels, four inputs of two sizes) - the same two colours.
+        const QString folder = QDir::home().filePath("DATA-MODELS_NN");
+        for (const QString& file : {"lightstereo_576x960_rtx3060.engine", "crestereo_combined_240x320.engine"}) {
+            if (!QFileInfo::exists(folder + "/" + file)) {
+                std::printf("  (%s is not here: skipped)\n", file.toUtf8().constData());
+                continue;
+            }
+            panel->chooseMatcher("neural-stereo");
+            panel->chooseModel(folder + "/" + file);
             QString whyNot;
             const bool shownNet = panel->refreshNow(0, &whyNot);
             pump(150);
@@ -184,10 +192,10 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
                     const QRgb p = net.pixel(x, y);
                     nwarm += qRed(p) > 170 && qBlue(p) < 90 && qGreen(p) < 140, ncool += qBlue(p) > 150 && qRed(p) < 100 && qGreen(p) > 120;
                 }
-            std::printf("  the network (%s): %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", panel->modelFile().toUtf8().constData(), nwarm, ncool, panel->matchMs());
-            c.check(shownNet && nwarm > 800 && ncool > 200, ("the panel's chosen network gives the depth the same two colours: " + whyNot.toStdString()).c_str());
-            panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));
-        } else std::printf("  (no network file here: the neural matcher is not run)\n");
+            std::printf("  %s: %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", file.toUtf8().constData(), nwarm, ncool, panel->matchMs());
+            c.check(shownNet && nwarm > 800 && ncool > 200, ("the network " + file.toStdString() + " gives the depth the same two colours: " + whyNot.toStdString()).c_str());
+        }
+        panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));
         w.findChild<QDockWidget*>("stereoDock")->hide();
     }
     // The Sensor menu offers it: on a selected body the «Стереокамера» entry puts a camera with its housing on the face toward the view, and the

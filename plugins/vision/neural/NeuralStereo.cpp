@@ -1,8 +1,10 @@
-// A stereo matcher that is a neural network: the pair is resized to the model's input, normalised the way the network was trained
-// (ImageNet mean and deviation on three channels - a grey picture is given to all three), run on an inference engine of src/devices/Inference.h,
-// and the model's disparity is brought back to the pair's own pixels (resized, and multiplied by the width ratio). It knows nothing of the
-// engine under the model: TensorRT, ONNX Runtime or whatever the table of engines has opens the file. The model loads on the first pair.
+// A stereo matcher that is a neural network - any: the network is a file, how to feed it and read it is its recipe (devices/ModelRecipe.h,
+// data beside the file), and the engine that runs it is whatever opens the file (devices/Inference.h). Every picture is resized to the input
+// it feeds (a model's input named «right» gets the right one, the others the left) and normalised by the recipe; the answer is the recipe's
+// channel of the model's first output, in the model's own pixels, brought back to the pair's (resized, times the width ratio). Nothing here
+// is of one model. The model loads on the first pair.
 #include "devices/Inference.h"
+#include "devices/ModelRecipe.h"
 #include "devices/StereoMatcher.h"
 
 #include <algorithm>
@@ -31,26 +33,31 @@ void resample(const std::vector<float>& src, int sw, int sh, std::vector<float>&
 
 class NeuralStereo final : public StereoMatcher {
 public:
-    explicit NeuralStereo(std::string model) : path_(std::move(model)) {}
-    std::string name() const override { return model_ ? "LightStereo, " + model_->describe() : "LightStereo (" + path_ + ")"; }
+    NeuralStereo(std::string model, std::string recipe) : path_(std::move(model)), recipePath_(std::move(recipe)) {}
+    std::string name() const override { return model_ ? "Neural stereo, " + model_->describe() : "Neural stereo (" + path_ + ")"; }
 
     bool compute(const GrayImage& left, const GrayImage& right, DisparityMap& out, std::string& error) override {
         if (left.width <= 0 || left.width != right.width || left.height != right.height) return error = "the pictures differ in size or are empty", false;
         if (!model_ && !open(error)) return false;
-        const std::vector<TensorSpec> specs = model_->inputs();
-        if (specs.size() != 2 || specs[0].shape.size() != 4) return error = "the model is not a stereo network of two pictures", false;
-        const int mh = int(specs[0].shape[2]), mw = int(specs[0].shape[3]);
-        std::vector<Tensor> in = {Tensor::zeros(specs[0].name, TensorType::Float32, specs[0].shape), Tensor::zeros(specs[1].name, TensorType::Float32, specs[1].shape)};
-        feed(left, mw, mh, in[0]);
-        feed(right, mw, mh, in[1]);
+        std::vector<Tensor> in;
+        for (const TensorSpec& spec : model_->inputs()) {
+            if (spec.shape.size() != 4 || spec.shape[1] != 3) return error = "the input " + spec.name + " is not a picture [1, 3, H, W]", false;
+            Tensor t = Tensor::zeros(spec.name, TensorType::Float32, spec.shape);
+            feed(spec.name.find("right") != std::string::npos ? right : left, int(spec.shape[3]), int(spec.shape[2]), t);
+            in.push_back(std::move(t));
+        }
         std::vector<Tensor> result;
         if (!model_->run(in, result, error)) return false;
-        if (result.empty() || result[0].type != TensorType::Float32 || result[0].count() < size_t(mw) * size_t(mh)) return error = "the model's output is not a disparity map", false;
-        const float* d = result[0].f32() + (result[0].count() - size_t(mw) * size_t(mh)); // the last H*W floats: [1,1,H,W] or [1,H,W]
-        const std::vector<float> small(d, d + size_t(mw) * size_t(mh));
+        if (result.empty() || result[0].type != TensorType::Float32 || result[0].shape.size() < 3) return error = "the model's output is not a disparity map", false;
+        const std::vector<int64_t>& shape = result[0].shape;
+        const int oh = int(shape[shape.size() - 2]), ow = int(shape[shape.size() - 1]);
+        const size_t channels = shape.size() == 4 ? size_t(shape[1]) : 1, plane = size_t(oh) * size_t(ow);
+        if (size_t(recipe_.channel) >= channels) return error = "the recipe asks for output channel " + std::to_string(recipe_.channel) + ", the model has " + std::to_string(channels), false;
+        const float* d = result[0].f32() + size_t(recipe_.channel) * plane;
+        const std::vector<float> small(d, d + plane);
         std::vector<float> big;
-        resample(small, mw, mh, big, left.width, left.height);
-        const float scale = float(left.width) / float(mw); // the model's pixels are wider or narrower than the pair's
+        resample(small, ow, oh, big, left.width, left.height);
+        const float scale = float(left.width) / float(ow); // the model's pixels are wider or narrower than the pair's
         out.width = left.width, out.height = left.height;
         out.disparity.resize(big.size());
         for (size_t i = 0; i < big.size(); ++i) out.disparity[i] = big[i] > 0.1f ? Real(big[i] * scale) : DisparityMap::kNone;
@@ -60,24 +67,27 @@ public:
 private:
     bool open(std::string& error) {
         if (path_.empty()) return error = "no model file: choose one in the panel or set KE_STEREO_MODEL", false;
+        if (recipePath_.empty()) return error = "no recipe for " + path_ + ": put <model>.json beside it (devices/ModelRecipe.h)", false;
+        if (!ModelRecipe::read(recipePath_, recipe_, error)) return false;
+        if (recipe_.task != "stereo") return error = "the recipe " + recipePath_ + " is for «" + recipe_.task + "», not stereo", false;
         model_ = loadModel(path_, "", {}, error);
         return model_ != nullptr;
     }
-    // x' = (x / 255 - mean) / deviation, the grey value in all three channels.
-    static void feed(const GrayImage& g, int mw, int mh, Tensor& t) {
+    // x' = (x * scale - mean) / deviation, the grey value in all three channels.
+    void feed(const GrayImage& g, int mw, int mh, Tensor& t) const {
         std::vector<float> plane(g.pixels.begin(), g.pixels.end()), scaled;
         resample(plane, g.width, g.height, scaled, mw, mh);
-        static const float mean[3] = {0.485f, 0.456f, 0.406f}, deviation[3] = {0.229f, 0.224f, 0.225f};
         float* p = t.f32();
         for (int c = 0; c < 3; ++c)
-            for (size_t i = 0; i < scaled.size(); ++i) p[size_t(c) * scaled.size() + i] = (scaled[i] / 255.0f - mean[c]) / deviation[c];
+            for (size_t i = 0; i < scaled.size(); ++i) p[size_t(c) * scaled.size() + i] = (scaled[i] * recipe_.scale - recipe_.mean[c]) / recipe_.deviation[c];
     }
-    std::string path_;
+    std::string path_, recipePath_;
+    ModelRecipe recipe_;
     std::unique_ptr<InferenceModel> model_;
 };
 
 } // namespace
 
-std::unique_ptr<StereoMatcher> makeNeuralStereo(const StereoSettings& settings) { return std::make_unique<NeuralStereo>(settings.model); }
+std::unique_ptr<StereoMatcher> makeNeuralStereo(const StereoSettings& settings) { return std::make_unique<NeuralStereo>(settings.model, settings.recipe); }
 
 } // namespace ke

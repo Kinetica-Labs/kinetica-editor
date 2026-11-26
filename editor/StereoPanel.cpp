@@ -3,7 +3,9 @@
 #include "StereoPanel.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
+#include "Resources.h"
 #include "Viewport.h"
+#include "devices/ModelRecipe.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -324,6 +326,7 @@ std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
         ke::StereoSettings settings;
         settings.maxDisparity = disparities;
         settings.model = model_.toStdString();
+        settings.recipe = ke::ModelRecipe::find(settings.model, resourceDir("data").toStdString() + "/models");
         const QString word = matcherWord();
         if (!word.isEmpty()) matcher_ = ke::makeStereoMatcher(word.toStdString(), settings);
         matcherDisparities_ = disparities;

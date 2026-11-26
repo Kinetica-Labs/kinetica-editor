@@ -56,6 +56,7 @@ int main() {
         stereoTestsOn(matcher);
         run(("stereo (" + matcher + "): a textured pair with a known disparity - found, within a pixel, the box told from the wall").c_str(), testStereoMatchesKnownPair);
     }
+    run("inference: a network's recipe is read from JSON, what it leaves out is the identity, a wrong one is refused", testModelRecipe);
     run("inference: a model file opens by its extension, named tensors in and out, wrong inputs refused", testInferenceReference);
     run("devices: a lidar's rays where its pattern puts them, a ray's range, millimetres and noise", testLidarPattern);
     run("devices: a sensor's datasheet from its model's table row, kept in the scene file, set by the API", testSensorDatasheet);

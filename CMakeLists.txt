@@ -76,6 +76,7 @@ add_library(kecore STATIC
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
   plugins/physics/Engines.cpp
   src/devices/StereoMatcher.h plugins/vision/StereoMatchers.cpp plugins/vision/neural/NeuralStereo.cpp
+  src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
   src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
