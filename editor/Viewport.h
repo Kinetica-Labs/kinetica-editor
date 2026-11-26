@@ -31,6 +31,7 @@
 #include <QMatrix4x4>
 #include <QOpenGLBuffer>
 #include <QOpenGLExtraFunctions>
+#include <QOpenGLFramebufferObject>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
 #include <QOpenGLWidget>
@@ -409,6 +410,9 @@ private:
     void beginFrame();
     void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
+    // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
+    QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth);
+    std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
     void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);

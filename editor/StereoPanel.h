@@ -52,6 +52,7 @@ public:
     // Who computes the depth: a matcher of the table by its word (stereoMatchers()); false when there is none such. For a network, the model file.
     bool chooseMatcher(const QString& word);
     void chooseModel(const QString& file);
+    void showEyes(bool on); // the two pictures above the depth (off by default)
     bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
@@ -72,7 +73,7 @@ private:
     SceneBuilder* builder_;
     StereoGl* gl_ = nullptr;
     QLabel* status_ = nullptr;
-    QCheckBox* live_ = nullptr;
+    QCheckBox *live_ = nullptr, *eyes_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
     QTimer* timer_ = nullptr;
     QComboBox *who_ = nullptr, *engine_ = nullptr;

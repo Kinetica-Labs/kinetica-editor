@@ -745,14 +745,13 @@ void Viewport::prepareScene() {
     if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
 }
 
-QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
-    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
-    makeCurrent();
-    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
-    QOpenGLFramebufferObjectFormat format;
-    format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
-    QOpenGLFramebufferObject target(w, h, format);
-    target.bind();
+QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+    if (!eyeTarget_ || eyeTarget_->width() != w || eyeTarget_->height() != h) { // the target is kept: a pass does not allocate one
+        QOpenGLFramebufferObjectFormat format;
+        format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+        eyeTarget_ = std::make_unique<QOpenGLFramebufferObject>(w, h, format);
+    }
+    eyeTarget_->bind();
     beginFrameSized(w, h);
     constexpr float kNear = 0.05f, kFar = 60.0f;
     QMatrix4x4 view, proj;
@@ -764,31 +763,46 @@ QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, c
     drawSeeThrough(view, proj);
     glBindVertexArray(0);
     glUseProgram(0);
-    QImage picture = target.toImage().convertToFormat(QImage::Format_RGB888);
+    QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
+    picture = picture.mirrored(false, true); // GL's rows start at the bottom
     if (depth) {
         std::vector<float> raw(size_t(w) * size_t(h));
         glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, raw.data());
         depth->assign(raw.size(), 0.0f);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
-                const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)]; // GL's rows start at the bottom
-                if (d >= 1.0f) continue;                                        // nothing was drawn there but the background
+                const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)];
+                if (d >= 1.0f) continue; // nothing was drawn there but the background
                 (*depth)[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
             }
     }
-    target.release();
+    eyeTarget_->release();
+    return picture;
+}
+
+QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
+    makeCurrent();
+    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
+    const QImage picture = drawEye(eye, forward, up, verticalFovDeg, w, h, depth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
     return picture;
 }
 
 bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth) {
-    if (s.kind != 6 || s.width <= 0 || s.height <= 0) return false;
+    if (s.kind != 6 || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_) return false;
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
     const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(s.aspect)) * 180.0f / float(M_PI);
-    left = renderEye(s.position + toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, leftDepth);
-    right = renderEye(s.position - toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height);
+    makeCurrent();
+    prepareScene(); // once for the pair: the shadow maps and the meshes are the same for both eyes
+    left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, leftDepth);
+    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, nullptr);
+    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    doneCurrent();
     return !left.isNull() && !right.isNull();
 }
 

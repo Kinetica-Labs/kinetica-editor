@@ -7828,5 +7828,15 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>%1 к/с</source>
         <translation>%1 fps</translation>
     </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Кадры глаз</source>
+        <translation>Eye pictures</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Показать левый и правый кадры над глубиной. Сети они нужны всегда, смотреть их не обязательно</source>
+        <translation>Show the left and right pictures above the depth. The network always needs them; looking at them is optional</translation>
+    </message>
 </context>
 </TS>

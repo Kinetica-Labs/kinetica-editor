@@ -98,6 +98,7 @@ public:
         update();
     }
     // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
+    void setShowEyes(bool on) { showEyes_ = on, update(); } // the two pictures are the network's input; showing them is for a person who wants to see them
     void setFailure(const QString& why) { failure_ = why, update(); }
     void clearPictures() { pictures_ = false, left_ = right_ = QImage(), left_texture_.reset(), right_texture_.reset(), update(); } // a camera that is gone leaves no pictures
     void setScale(double focal, double baseline, double nearMeters, double farMeters) { fb_ = float(focal * baseline), near_ = float(nearMeters), far_ = float(farMeters); update(); }
@@ -123,8 +124,9 @@ protected:
         const int W = width(), H = height();
         constexpr int kMargin = 8, kTitle = 16, kBar = 12, kTicks = 16, kGap = 6;
         const double a = pictures_ ? aspect_ : 0.6;
-        const int fixed = 3 * (kTitle + kGap) + kBar + kTicks + 2 * kMargin;
-        const int pw = std::max(40, std::min(W - 2 * kMargin, int((H - fixed) / (3 * a)))), ph = int(pw * a), x0 = (W - pw) / 2;
+        const int shown = showEyes_ ? 3 : 1; // the depth alone fills the panel, or the pair above it
+        const int fixed = shown * (kTitle + kGap) + kBar + kTicks + 2 * kMargin;
+        const int pw = std::max(40, std::min(W - 2 * kMargin, int((H - fixed) / (shown * a)))), ph = int(pw * a), x0 = (W - pw) / 2;
         int y = kMargin;
         struct Slot { int top; const char* title; QOpenGLTexture* texture; int mode; };
         const char* titles[3] = {uiText("Kinetica", "Левый глаз"), uiText("Kinetica", "Правый глаз"), uiText("Kinetica", "Глубина, м (оценка матчера)")};
@@ -137,6 +139,10 @@ protected:
         program_.setUniformValue("uFar", far_);
         const auto rect = [&](int top, int height) { glViewport(int(x0 * dpr), int((H - top - height) * dpr), int(pw * dpr), int(height * dpr)); };
         for (Slot& s : panels) {
+            if (!showEyes_ && s.mode == 0) {
+                s.top = -100; // not shown
+                continue;
+            }
             y += kTitle;
             s.top = y;
             if (s.texture && !(s.mode == 1 && !failure_.isEmpty())) {
@@ -158,8 +164,9 @@ protected:
         QFont font = p.font();
         font.setPointSizeF(8.5);
         p.setFont(font);
-        for (const Slot& s : panels) p.drawText(x0, s.top - 3, s.title);
-        if (!pictures_) p.drawText(QRect(x0, panels[0].top, pw, ph), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
+        for (const Slot& s : panels)
+            if (s.top > 0) p.drawText(x0, s.top - 3, s.title);
+        if (!pictures_ && showEyes_) p.drawText(QRect(x0, panels[0].top, pw, ph), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
         if (!failure_.isEmpty()) {
             p.setPen(QColor(240, 120, 110));
             p.drawText(QRect(x0 + 6, panels[2].top, pw - 12, ph), Qt::AlignCenter | Qt::TextWordWrap, failure_);
@@ -200,6 +207,7 @@ private:
     QOpenGLVertexArrayObject vao_;
     bool ok_ = false, pictures_ = false, depthNew_ = false;
     QString failure_;
+    bool showEyes_ = false;
     QImage left_, right_;
     std::vector<float> disparity_;
     int disparityW_ = 0, disparityH_ = 0;
@@ -275,6 +283,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     near_->setObjectName("stereoNear"), far_->setObjectName("stereoFar");
     near_->setToolTip(uiText("Kinetica", "Шкала глубины: синий - этот предел, красный - дальний"));
     row->addWidget(live_);
+    eyes_ = new QCheckBox(uiText("Kinetica", "Кадры глаз"), this);
+    eyes_->setObjectName("stereoEyes");
+    eyes_->setToolTip(uiText("Kinetica", "Показать левый и правый кадры над глубиной. Сети они нужны всегда, смотреть их не обязательно"));
+    connect(eyes_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowEyes(on), lastFrame_ = nullptr; });
+    row->addWidget(eyes_);
     row->addStretch(1);
     row->addWidget(new QLabel(uiText("Kinetica", "Шкала:"), this));
     row->addWidget(near_);
@@ -330,6 +343,8 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     lastFrame_ = frame.get();
     return true;
 }
+
+void StereoPanel::showEyes(bool on) { eyes_->setChecked(on); }
 
 bool StereoPanel::chooseEngine(const QString& word) {
     const int i = engine_->findData(word);
@@ -435,7 +450,7 @@ void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double match
     focal_ = job.focal, baseline_ = job.baseline, matchMs_ = matchMs;
     ++passes_;
     stages_.draw = renderMs_, stages_.grey = job.greyMs, stages_.match = matchMs;
-    gl_->setPair(job.left, job.right);
+    if (eyes_->isChecked()) gl_->setPair(job.left, job.right); // the pictures go to the screen only when they are shown
     gl_->setDisparity(disparity_);
     gl_->setScale(focal_, baseline_, near_->value(), far_->value());
     status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
