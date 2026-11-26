@@ -228,6 +228,9 @@ void testSceneApiBuiltWorld() {
     CHECK(stepped["ok"].truth() && stepped["frame"].integer() == 3 && scene.mode() == PlayMode::Paused && scene.simulation(), "a step builds the world and steps it in place");
     const Value state = call(scene, "sim_state");
     CHECK(state["mode"].text() == "paused" && state["frame"].integer() == 3 && !state.has("frame_timing"), "sim_state says its mode and keeps no frame timing");
+    const std::string only = "{\"ids\": [" + id + "]}";
+    const Value few = call(scene, "sim_state", only.c_str());
+    CHECK(few["shapes"].size() == 1 && few["shapes"].items()[0]["id"].integer() == box["id"].integer() && !few.has("sensors") && !few.has("joints"), "sim_state with ids is those bodies' poses alone");
 
     const double was = scene.graph().lights.front().intensity;
     const Value taken = call(scene, "scene_set", ("{\"id\": " + lightId + ", \"line\": \"kind\", \"key\": \"intensity\", \"values\": [7]}").c_str());

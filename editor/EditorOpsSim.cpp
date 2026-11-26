@@ -434,10 +434,12 @@ void EditorOps::addStepOp() {
 
 void EditorOps::addStateOp() {
     addHost("sim_state",
-        [this](const QJsonObject&, const Reply& reply) {
+        [this](const QJsonObject& a, const Reply& reply) {
         if (builder_->mode() == SceneBuilder::Mode::Edit) return reply(ok({{"mode", "edit"}}));
-        ctrl_->post([this, reply](Simulation& s) {
-            QJsonObject state = coreAnswerJson(liveState(s));
+        Value ids = Value::list();
+        for (const QJsonValue& v : a.value("ids").toArray()) ids.push(v.toInt());
+        ctrl_->post([this, reply, ids](Simulation& s) {
+            QJsonObject state = coreAnswerJson(liveState(s, ids));
             QMetaObject::invokeMethod(this, [this, reply, state]() mutable {
                 state.insert("mode", modeWord(builder_->mode()));
                 const auto t = ctrl_->timing();

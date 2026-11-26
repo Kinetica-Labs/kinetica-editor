@@ -72,7 +72,8 @@ const std::vector<HostOp>& hostOps() {
          "frame_timing: the last 120 frames' mean wall ms in posted commands, the wait for the plugins' on_tick (controllers_ms), the step "
          "and the snapshot, and the window's painting - its "
          "frames a second, one frame's ms and the renderer, a GPU or llvmpipe (the scene runs slower than "
-         "the wall clock when they pass frame_dt_ms). The physics engine's truth, for checks - not a robot's sensors", "{}", "query"},
+         "the wall clock when they pass frame_dt_ms). ids: only those bodies' poses and velocities (shapes) - no joints, sensors or "
+         "contacts, a cheap read each frame. The physics engine's truth, for checks - not a robot's sensors", "{ids?: [int]}", "query"},
         {"ops_list", "Every operation of the editor: name, help, arguments, their JSON Schema, and kind - query (reads), edit (the "
                      "scene, one undo step), window (the selection, the view, play and pause: never the authored scene) or "
                      "action (files, plugins, the program). families: only the operations whose names begin so - "
@@ -241,7 +242,7 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         if (doc_.mode != PlayMode::Edit) stopWorld(false);
         answer.set("mode", modeWord(doc_.mode));
     } else { // sim_state
-        if (doc_.mode != PlayMode::Edit) answer = liveState(*sim_);
+        if (doc_.mode != PlayMode::Edit) answer = liveState(*sim_, args["ids"]);
         answer.set("mode", modeWord(doc_.mode));
     }
     return true;

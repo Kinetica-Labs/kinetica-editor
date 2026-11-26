@@ -9,6 +9,7 @@
 #include "scene/SceneGraph.h"
 #include "scene/SensorSpec.h"
 
+#include <set>
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -403,16 +404,18 @@ Value bodyStates(const Simulation& s) {
 // The live state on the simulation's thread: the time, every body's pose and velocity, every joint's
 // coordinates and drive, every sensor's reading (and its truth), which entities touch, and what the world could
 // not build.
-Value liveState(const Simulation& s) {
+Value liveState(const Simulation& s, const Value& ids) {
     Value out = Value::map();
     out.set("time", double(s.time())), out.set("frame", double(s.frame()));
     const RobotWorld* robot = s.robot();
     const PhysicsWorld* physics = s.physics();
     if (!robot || !physics) return out;
     Value shapes = Value::list(), joints = Value::list(), contacts = Value::list(), notes = Value::list();
+    std::set<uint32_t> only;
+    for (const Value& v : qtItems(ids)) only.insert(uint32_t(qtInt(v, 0)));
     for (const Entity& e : robot->graph().entities) {
         const int b = robot->bodyOf(e.id);
-        if (b < 0 || !physics->alive(b)) continue;
+        if (b < 0 || !physics->alive(b) || (!only.empty() && !only.count(e.id))) continue;
         const BodyState st = physics->state(b);
         Value shape = Value::map();
         shape.set("id", e.id), shape.set("name", e.name), shape.set("position", listOf(st.position));
@@ -423,6 +426,7 @@ Value liveState(const Simulation& s) {
         else if (st.mass <= 0) shape.set("kinematic", true); // led - by its own velocity or by a sequence: it moves, forces do not move it
         shapes.push(shape);
     }
+    if (!only.empty()) return out.set("shapes", shapes), out;
     for (const JointObject& j : robot->graph().joints) joints.push(jointState(s, j));
     // The contact points of the last substep by the pair of entities they join (0: the floor), their normal
     // force (the impulse over that substep) and the deepest overlap.
