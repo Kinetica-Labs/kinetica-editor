@@ -1,0 +1,72 @@
+#pragma once
+// The «Стерео» panel: what a stereo camera of the scene sees - its left picture, its right one, and the depth a matcher finds from the two,
+// as a heat map - in a dock beside the inspector. The window draws the pair with its own renderer (Viewport::renderStereo) at the sensor's size;
+// a matcher of src/devices (the first of the table: OpenCV's SGBM and WLS) gives the disparity on a worker thread, so the window is never held by
+// it; and the picture is the GPU's: the two pictures are textures, the disparity a float texture whose shader turns it into a distance
+// (Z = f B / d) and the distance into a colour on the «turbo» scale - no pixel is coloured by the processor. The depth is the matcher's
+// estimate, what a robot may read; the renderer's true depth is for sensor_frame's verifier, not for this panel.
+#include "devices/StereoMatcher.h"
+#include "scene/Visuals.h"
+
+#include <QImage>
+#include <QWidget>
+
+#include <atomic>
+#include <memory>
+#include <vector>
+
+class Viewport;
+class SceneBuilder;
+class QCheckBox;
+class QDoubleSpinBox;
+class QLabel;
+class QTimer;
+
+class StereoGl; // the OpenGL widget that draws the three pictures (StereoPanel.cpp)
+
+class StereoPanel : public QWidget {
+    Q_OBJECT
+public:
+    StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent = nullptr);
+    ~StereoPanel() override;
+
+    // One pass now, for the panel's timer and for the tests: the pair of the stereo sensor `sensor` (0: the selected one, else the first) drawn
+    // and matched here, shown. False and `why` when the scene has no stereo camera or no matcher is built in.
+    bool refreshNow(int sensor, QString* why = nullptr);
+    // The newest result as the panel shows it (for the self-test: what the picture was made from).
+    const ke::DisparityMap& disparity() const { return disparity_; }
+    double focalPixels() const { return focal_; }
+    double baseline() const { return baseline_; }
+    QImage grabPicture(); // the GL widget's picture as it is on the screen (the panel's own three views)
+    double renderMs() const { return renderMs_; }
+    int passes() const { return passes_; } // how many results the panel has shown
+    double matchMs() const { return matchMs_; }
+    void setRange(double nearMeters, double farMeters);
+
+private:
+    struct Job {
+        QImage left, right;
+        ke::SensorVis sensor;
+        double focal = 0, baseline = 0;
+    };
+    bool capture(int sensor, Job& job, QString* why);
+    void matchAsync(Job job);
+    void shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher);
+    void tick();
+
+    Viewport* view_;
+    SceneBuilder* builder_;
+    StereoGl* gl_ = nullptr;
+    QLabel* status_ = nullptr;
+    QCheckBox* live_ = nullptr;
+    QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
+    QTimer* timer_ = nullptr;
+    std::shared_ptr<ke::StereoMatcher> matcher_; // one for the passes: a worker uses it alone, one pass at a time
+    int matcherDisparities_ = 0;
+    std::shared_ptr<ke::StereoMatcher> matcherFor(int disparities);
+    std::atomic<bool> busy_{false};
+    const void* lastFrame_ = nullptr;
+    ke::DisparityMap disparity_;
+    double focal_ = 0, baseline_ = 0, renderMs_ = 0, matchMs_ = 0;
+    int passes_ = 0;
+};

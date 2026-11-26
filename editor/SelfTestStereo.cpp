@@ -5,6 +5,8 @@
 #include "SelfTestSupport.h"
 #include "EditorOps.h"
 #include "MainWindow.h"
+#include "StereoPanel.h"
+#include <QDockWidget>
 #include "devices/StereoMatcher.h"
 #include <QDir>
 #include <QFile>
@@ -138,6 +140,36 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
                 sheet.setPixel(W + x, H + y, e < 0 ? qRgb(0, 0, 0) : heat(1.5_r + 3.5_r * std::min<Real>(e / 0.10_r, 1)));
             }
         sheet.save(QDir::temp().filePath("kinetica-stereo-check.png"));
+    }
+    // The panel: the same camera in the «Стерео» dock - the two pictures as textures, the depth coloured by the GPU from the disparity alone.
+    if (StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel(); panel && !stereoMatchers().empty()) {
+        w.findChild<QDockWidget*>("stereoDock")->show();
+        pump(100);
+        panel->setRange(0.5, 6.0);
+        QString why;
+        const bool shown = panel->refreshNow(0, &why);
+        pump(150);
+        const QImage picture = panel->grabPicture().convertToFormat(QImage::Format_RGB32);
+        c.check(shown && panel->disparity().width == 640 && panel->focalPixels() > 400, "the panel draws the camera's pair and matches it");
+        // What the shader made of the scene: the wall (4.9 m) is the scale's red-orange, the box (2.2 m) its cyan, and the wall stands above the box,
+        // as in the picture (an upside-down depth would put it below).
+        long warm = 0, cool = 0;
+        double warmY = 0, coolY = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) {
+                const QRgb p = picture.pixel(x, y);
+                const bool isWarm = qRed(p) > 170 && qBlue(p) < 90 && qGreen(p) < 140, isCool = qBlue(p) > 150 && qRed(p) < 100 && qGreen(p) > 120;
+                warm += isWarm, cool += isCool, warmY += isWarm ? y : 0, coolY += isCool ? y : 0;
+            }
+        std::printf("  the panel %dx%d: %ld pixels of the wall's colour, %ld of the box's; the wall's mean row %.0f, the box's %.0f; %.1f ms to draw the pair, %.0f ms to match it\n",
+                    picture.width(), picture.height(), warm, cool, warm ? warmY / double(warm) : 0.0, cool ? coolY / double(cool) : 0.0, panel->renderMs(), panel->matchMs());
+        c.check(warm > 1500 && cool > 500 && warmY / double(warm) < coolY / double(cool), "the GPU colours the depth: the wall is the scale's red, the box its cyan, the wall above the box");
+        // The timer's own way: a new frame of the scene is drawn here and matched on a worker thread, the window kept going meanwhile.
+        const int before = panel->passes();
+        call("sim_step", {{"frames", 2}, {"state", false}});
+        const bool timed = waitUntil([&] { return panel->passes() > before; }, 5000);
+        c.check(timed, "the panel's timer takes a new frame and its depth comes back from the worker thread");
+        w.findChild<QDockWidget*>("stereoDock")->hide();
     }
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
     return c.failures;

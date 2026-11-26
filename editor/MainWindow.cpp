@@ -18,6 +18,7 @@
 #include "SceneBuilder.h"
 #include "SequencerPanel.h"
 #include "Viewport.h"
+#include "StereoPanel.h"
 
 #include "core/Probe.h"
 
@@ -540,6 +541,23 @@ void MainWindow::buildSceneBuilderDock() {
     dock->setWidget(inspectorTabs_);
     addDockWidget(Qt::RightDockWidgetArea, dock);
     menuBar()->findChild<QMenu*>("viewMenu")->addAction(dock->toggleViewAction());
+    buildStereoDock(dock);
+}
+
+// «Стерео»: what a stereo camera of the scene sees and the depth found from it (StereoPanel.h), a tab beside the inspector, closed until asked for.
+void MainWindow::buildStereoDock(QDockWidget* inspector) {
+    stereo_ = new StereoPanel(view_, builder_, this);
+    auto* dock = new QDockWidget(uiText("Kinetica", "Стерео"), this);
+    dock->setObjectName("stereoDock");
+    dock->setWidget(stereo_);
+    addDockWidget(Qt::RightDockWidgetArea, dock);
+    tabifyDockWidget(inspector, dock);
+    inspector->raise();
+    dock->hide();
+    QAction* toggle = dock->toggleViewAction();
+    toggle->setObjectName("actionStereo");
+    toggle->setToolTip(uiText("Kinetica", "Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой"));
+    menuBar()->findChild<QMenu*>("viewMenu")->addAction(toggle);
 }
 
 void MainWindow::connectSceneBuilder() {

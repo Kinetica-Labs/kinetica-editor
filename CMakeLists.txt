@@ -176,6 +176,7 @@ if(Qt6_FOUND)
     editor/ClonePopover.h    editor/ClonePopover.cpp
     editor/ColliderGuides.h  editor/ColliderGuides.cpp
     editor/WorldPanel.h      editor/WorldPanel.cpp
+    editor/StereoPanel.h     editor/StereoPanel.cpp
     editor/TexturePanel.h    editor/TexturePanel.cpp editor/TextureBumpPanel.cpp
     editor/MagnetController.h editor/MagnetController.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
     editor/PieMenu.h         editor/PieMenu.cpp

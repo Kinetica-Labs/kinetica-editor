@@ -7681,5 +7681,82 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>сейчас</source>
         <translation>now</translation>
     </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый глаз</source>
+        <translation>Left eye</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Правый глаз</source>
+        <translation>Right eye</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Глубина, м (оценка матчера)</source>
+        <translation>Depth, m (the matcher's estimate)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>В сцене нет стереокамеры
+(добавьте её: assembly_camera)</source>
+        <translation>No stereo camera in the scene
+(add one: assembly_camera)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Считать</source>
+        <translation>Compute</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Пара рисуется и сопоставляется несколько раз в секунду, пока панель открыта</source>
+        <translation>The pair is drawn and matched several times a second while the panel is open</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала глубины: синий - этот предел, красный - дальний</source>
+        <translation>The depth scale: blue is this limit, red the far one</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала:</source>
+        <translation>Scale:</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Стереокамеры в сцене нет</source>
+        <translation>There is no stereo camera in the scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>в сцене нет стереокамеры</source>
+        <translation>there is no stereo camera in the scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>картинку не удалось нарисовать</source>
+        <translation>the picture could not be drawn</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>ни один матчер не собран (нужен OpenCV)</source>
+        <translation>no matcher is built in (OpenCV is needed)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)</source>
+        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Стерео</source>
+        <translation>Stereo</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой</source>
+        <translation>The left and right eye of the scene's stereo camera and the depth found from them as a heat map</translation>
+    </message>
 </context>
 </TS>
