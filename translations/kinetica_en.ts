@@ -7740,8 +7740,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8). %9 к/с</source>
-        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8). %9 fps</translation>
+        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9</source>
+        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8)%9</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -7822,6 +7822,11 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
         <source>Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает</source>
         <translation>Open the «Stereo» panel on this camera: the left and right pictures and the depth found from them; the choice of who computes it, and on what engine, is there too</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>%1 к/с</source>
+        <translation>%1 fps</translation>
     </message>
 </context>
 </TS>

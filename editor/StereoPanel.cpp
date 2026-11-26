@@ -99,6 +99,7 @@ public:
     }
     // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
     void setFailure(const QString& why) { failure_ = why, update(); }
+    void clearPictures() { pictures_ = false, left_ = right_ = QImage(), left_texture_.reset(), right_texture_.reset(), update(); } // a camera that is gone leaves no pictures
     void setScale(double focal, double baseline, double nearMeters, double farMeters) { fb_ = float(focal * baseline), near_ = float(nearMeters), far_ = float(farMeters); update(); }
 
 protected:
@@ -242,8 +243,13 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     if (model_.isEmpty()) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
     if (model_.isEmpty()) { // the folder people keep their depth networks in, when it is there
         const QDir dir(QDir::home().filePath("DATA-MODELS_NN"));
-        const QStringList found = dir.entryList({"lightstereo_opt_256x512_fp16.engine", "lightstereo*256x512*.engine", "lightstereo*.engine"}, QDir::Files); // the fast one first: a pair in about 4 ms
-        if (!found.isEmpty()) model_ = dir.filePath(found.first());
+        for (const char* pattern : {"lightstereo_opt_256x512_fp16.engine", "lightstereo*256x512*.engine", "lightstereo*.engine"}) { // the fast one first (a pair in about 4 ms): in this order, not the folder's
+            const QStringList found = dir.entryList({pattern}, QDir::Files);
+            if (!found.isEmpty()) {
+                model_ = dir.filePath(found.first());
+                break;
+            }
+        }
     }
     const auto sync = [this] {
         const bool network = ke::stereoMatcherNeedsModel(matcherWord().toStdString());
@@ -426,9 +432,9 @@ void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double match
     gl_->setPair(job.left, job.right);
     gl_->setDisparity(disparity_);
     gl_->setScale(focal_, baseline_, near_->value(), far_->value());
-    status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8). %9 к/с"))
+    status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
-                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_, 0, 'f', 0));
+                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ > 0 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
 }
 
 void StereoPanel::tick() {
@@ -438,6 +444,7 @@ void StereoPanel::tick() {
     Job job;
     QString why;
     if (!capture(0, job, &why)) {
+        gl_->clearPictures();
         failed(why);
         return;
     }
