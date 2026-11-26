@@ -86,6 +86,9 @@ public:
 
 // The engines built in, by the word a caller names one with (the first is the default).
 const std::vector<std::string>& inferenceEngines();
+// What a person reads in a list of engines, and whether the list offers it (the reference engine is for the tests, not for a person).
+std::string inferenceEngineTitle(const std::string& word);
+bool inferenceEngineListed(const std::string& word);
 // Null when the word is none of them.
 std::unique_ptr<InferenceEngine> makeInferenceEngine(const std::string& word);
 // A model from a file: by the engine named, else by the file's extension, else by the first engine that opens it.

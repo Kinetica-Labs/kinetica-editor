@@ -183,7 +183,13 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
         // Who computes it is the panel's choice: the same camera through every network of the folder that has a recipe - each a file and its recipe, no
         // code of its own (LightStereo: ImageNet-normalised, one channel; CREStereo: raw 0..255, two channels, four inputs of two sizes) - the same two colours.
         const QString folder = QDir::home().filePath("DATA-MODELS_NN");
-        for (const QString& file : {"lightstereo_576x960_rtx3060.engine", "crestereo_combined_240x320.engine"}) {
+        struct Network { const char* file; const char* engine; };
+        for (const Network& net : {Network{"lightstereo_576x960_rtx3060.engine", "tensorrt"}, Network{"crestereo_combined_240x320.engine", "tensorrt"}, Network{"lightstereo_opt_256x512.xml", "openvino"}}) {
+            const QString file = net.file;
+            if (!panel->chooseEngine(net.engine)) {
+                std::printf("  (the %s engine is not built in: %s skipped)\n", net.engine, net.file);
+                continue;
+            }
             if (!QFileInfo::exists(folder + "/" + file)) {
                 std::printf("  (%s is not here: skipped)\n", file.toUtf8().constData());
                 continue;
@@ -193,16 +199,17 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&) {
             QString whyNot;
             const bool shownNet = panel->refreshNow(0, &whyNot);
             pump(150);
-            const QImage net = panel->grabPicture().convertToFormat(QImage::Format_RGB32);
+            const QImage shot = panel->grabPicture().convertToFormat(QImage::Format_RGB32);
             long nwarm = 0, ncool = 0;
-            for (int y = 0; y < net.height(); ++y)
-                for (int x = 0; x < net.width(); ++x) {
-                    const QRgb p = net.pixel(x, y);
+            for (int y = 0; y < shot.height(); ++y)
+                for (int x = 0; x < shot.width(); ++x) {
+                    const QRgb p = shot.pixel(x, y);
                     nwarm += qRed(p) > 170 && qBlue(p) < 90 && qGreen(p) < 140, ncool += qBlue(p) > 150 && qRed(p) < 100 && qGreen(p) > 120;
                 }
-            std::printf("  %s: %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", file.toUtf8().constData(), nwarm, ncool, panel->matchMs());
-            c.check(shownNet && nwarm > 800 && ncool > 200, ("the network " + file.toStdString() + " gives the depth the same two colours: " + whyNot.toStdString()).c_str());
+            std::printf("  %s on %s: %ld pixels of the wall's colour, %ld of the box's; %.0f ms\n", net.file, net.engine, nwarm, ncool, panel->matchMs());
+            c.check(shownNet && nwarm > 800 && ncool > 200, (std::string("the network ") + net.file + " on " + net.engine + " gives the depth the same two colours: " + whyNot.toStdString()).c_str());
         }
+        panel->chooseEngine(QString());
         panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));
         w.findChild<QDockWidget*>("stereoDock")->hide();
     }

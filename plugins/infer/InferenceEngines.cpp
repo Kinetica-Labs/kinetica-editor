@@ -12,20 +12,28 @@ std::unique_ptr<InferenceEngine> makeReferenceEngine();
 #ifdef KE_HAVE_TENSORRT
 std::unique_ptr<InferenceEngine> makeTensorrtEngine();
 #endif
+#ifdef KE_HAVE_OPENVINO
+std::unique_ptr<InferenceEngine> makeOpenvinoEngine();
+#endif
 
 namespace {
 
 struct Row {
     const char* word;
+    const char* title;
+    bool listed;
     std::unique_ptr<InferenceEngine> (*make)();
 };
 
 const Row kRows[] = {
 #ifdef KE_HAVE_TENSORRT
-    {"tensorrt", makeTensorrtEngine},
+    {"tensorrt", "TensorRT (NVIDIA GPU)", true, makeTensorrtEngine},
 #endif
-    {"reference", makeReferenceEngine}, // always there: the contract's tests need an engine on a machine with no GPU
-    {nullptr, nullptr},
+#ifdef KE_HAVE_OPENVINO
+    {"openvino", "OpenVINO (CPU, Intel GPU)", true, makeOpenvinoEngine},
+#endif
+    {"reference", "reference (tests)", false, makeReferenceEngine}, // always there: the contract's tests need an engine on a machine with no GPU
+    {nullptr, nullptr, false, nullptr},
 };
 
 std::string lower(std::string s) {
@@ -43,6 +51,18 @@ const std::vector<std::string>& inferenceEngines() {
         return out;
     }();
     return words;
+}
+
+std::string inferenceEngineTitle(const std::string& word) {
+    for (const Row& r : kRows)
+        if (r.word && word == r.word) return r.title;
+    return word;
+}
+
+bool inferenceEngineListed(const std::string& word) {
+    for (const Row& r : kRows)
+        if (r.word && word == r.word) return r.listed;
+    return false;
 }
 
 std::unique_ptr<InferenceEngine> makeInferenceEngine(const std::string& word) {

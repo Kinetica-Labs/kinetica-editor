@@ -7803,5 +7803,15 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <source>Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид</source>
         <translation>Place a stereo camera: on the selected body (its face toward the view) or, with nothing selected, where the view stands</translation>
     </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Чем запускать нейросеть: движок инференса (по умолчанию - тот, что читает файл модели); список - движки, собранные в программу</source>
+        <translation>What runs the network: the inference engine (by default the one that reads the model file); the list is the engines built into the program</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Движок: авто</source>
+        <translation>Engine: auto</translation>
+    </message>
 </context>
 </TS>

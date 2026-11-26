@@ -13,6 +13,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class Viewport;
@@ -47,6 +48,7 @@ public:
     // Who computes the depth: a matcher of the table by its word (stereoMatchers()); false when there is none such. For a network, the model file.
     bool chooseMatcher(const QString& word);
     void chooseModel(const QString& file);
+    bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
 
@@ -68,7 +70,7 @@ private:
     QCheckBox* live_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
     QTimer* timer_ = nullptr;
-    QComboBox* who_ = nullptr;
+    QComboBox *who_ = nullptr, *engine_ = nullptr;
     QPushButton* modelButton_ = nullptr;
     QString model_; // the network's file, remembered between runs
     QString matcherKey_;
@@ -76,6 +78,7 @@ private:
     int matcherDisparities_ = 0;
     std::shared_ptr<ke::StereoMatcher> matcherFor(int disparities);
     std::atomic<bool> busy_{false};
+    std::optional<Job> next_; // the pair drawn while the worker still matches the one before: a pipeline one deep, drawing and matching overlap
     const void* lastFrame_ = nullptr;
     ke::DisparityMap disparity_;
     double focal_ = 0, baseline_ = 0, renderMs_ = 0, matchMs_ = 0;

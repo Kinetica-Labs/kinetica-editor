@@ -38,6 +38,8 @@ struct StereoSettings {
     bool fillHoles = true;     // a filter that fills what the matcher did not find from what is around it
     std::string model;         // the network's file, for a matcher that is one (stereoMatcherNeedsModel); a matcher without one leaves it
     std::string recipe;        // ... and its recipe (devices/ModelRecipe.h; ModelRecipe::find)
+    std::string engine;        // ... and the inference engine that runs it (devices/Inference.h; "": by the file's extension)
+    std::string device;        // ... and where: "auto", "cpu", "GPU"
 };
 
 class StereoMatcher {

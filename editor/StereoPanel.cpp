@@ -5,6 +5,7 @@
 #include "UiLanguage.h"
 #include "Resources.h"
 #include "Viewport.h"
+#include "devices/Inference.h"
 #include "devices/ModelRecipe.h"
 
 #include <QCheckBox>
@@ -219,6 +220,14 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(add, &QPushButton::clicked, this, [this] { builder_->addStereoCameraHere(), lastFrame_ = nullptr; }); // the next tick draws it
     who->addWidget(add);
     who->addWidget(who_, 1);
+    engine_ = new QComboBox(this);
+    engine_->setObjectName("stereoEngine");
+    engine_->setToolTip(uiText("Kinetica", "Чем запускать нейросеть: движок инференса (по умолчанию - тот, что читает файл модели); список - движки, собранные в программу"));
+    engine_->addItem(uiText("Kinetica", "Движок: авто"), QString());
+    for (const std::string& word : ke::inferenceEngines())
+        if (ke::inferenceEngineListed(word)) engine_->addItem(QString::fromStdString(ke::inferenceEngineTitle(word)), QString::fromStdString(word));
+    who->addWidget(engine_);
+    connect(engine_, &QComboBox::currentIndexChanged, this, [this] { matcher_.reset(), lastFrame_ = nullptr; });
     who->addWidget(modelButton_);
     box->addLayout(who);
     model_ = QSettings().value("stereo/model").toString();
@@ -229,7 +238,9 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
         if (!found.isEmpty()) model_ = dir.filePath(found.first());
     }
     const auto sync = [this] {
-        modelButton_->setVisible(ke::stereoMatcherNeedsModel(matcherWord().toStdString()));
+        const bool network = ke::stereoMatcherNeedsModel(matcherWord().toStdString());
+        modelButton_->setVisible(network);
+        engine_->setVisible(network);
         modelButton_->setText(model_.isEmpty() ? uiText("Kinetica", "Модель…") : QFileInfo(model_).fileName());
     };
     connect(who_, &QComboBox::currentIndexChanged, this, [this, sync] { matcher_.reset(), lastFrame_ = nullptr, sync(); });
@@ -263,7 +274,7 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(near_, &QDoubleSpinBox::valueChanged, this, rescale);
     connect(far_, &QDoubleSpinBox::valueChanged, this, rescale);
     timer_ = new QTimer(this);
-    timer_->setInterval(200);
+    timer_->setInterval(4); // polled fast: a pass starts as soon as the last is done and the scene has a new frame; nothing runs while nothing changes
     connect(timer_, &QTimer::timeout, this, &StereoPanel::tick);
     timer_->start();
 }
@@ -306,6 +317,13 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     return true;
 }
 
+bool StereoPanel::chooseEngine(const QString& word) {
+    const int i = engine_->findData(word);
+    if (i < 0) return false;
+    engine_->setCurrentIndex(i);
+    return true;
+}
+
 QString StereoPanel::matcherWord() const { return who_->currentData().toString(); }
 
 bool StereoPanel::chooseMatcher(const QString& word) {
@@ -326,6 +344,7 @@ std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
         ke::StereoSettings settings;
         settings.maxDisparity = disparities;
         settings.model = model_.toStdString();
+        settings.engine = engine_->currentData().toString().toStdString();
         settings.recipe = ke::ModelRecipe::find(settings.model, resourceDir("data").toStdString() + "/models");
         const QString word = matcherWord();
         if (!word.isEmpty()) matcher_ = ke::makeStereoMatcher(word.toStdString(), settings);
@@ -373,6 +392,11 @@ void StereoPanel::matchAsync(Job job) {
             if (ok) self->shown(job, std::move(disparity), ms, name);
             else self->status_->setText(QString::fromStdString(error));
             self->busy_ = false;
+            if (self->next_) { // the pair drawn meanwhile goes straight on
+                Job waiting = std::move(*self->next_);
+                self->next_.reset();
+                self->matchAsync(std::move(waiting));
+            }
         }, Qt::QueuedConnection);
     }).detach();
 }
@@ -390,7 +414,7 @@ void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double match
 }
 
 void StereoPanel::tick() {
-    if (!live_->isChecked() || !isVisible() || busy_) return;
+    if (!live_->isChecked() || !isVisible() || (busy_ && next_)) return;
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
     if (!frame || frame.get() == lastFrame_) return; // nothing new to look at
     Job job;
@@ -399,5 +423,6 @@ void StereoPanel::tick() {
         status_->setText(why);
         return;
     }
-    matchAsync(std::move(job));
+    if (busy_) next_ = std::move(job);
+    else matchAsync(std::move(job));
 }
