@@ -233,11 +233,15 @@ static std::vector<MeshMaterial> readMaterials(const std::filesystem::path& libr
         std::string key;
         ss >> key;
         if (key == "newmtl") {
-            out.push_back({restOf(line, 6), Vector3(0.8_r), ""});
+            out.push_back({restOf(line, 6), Vector3(0.8_r), "", 0.0f});
         } else if (out.empty()) {
             continue;
         } else if (key == "Kd") {
             ss >> out.back().color.x >> out.back().color.y >> out.back().color.z;
+        } else if (key == "Ns") {
+            float ns = 0;
+            ss >> ns;
+            out.back().gloss = std::clamp(ns / 1000.0f, 0.0f, 1.0f);
         } else if (key == "map_Kd") {
             std::string word, file;
             while (ss >> word) file = word;

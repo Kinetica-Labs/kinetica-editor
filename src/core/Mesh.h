@@ -17,6 +17,7 @@ struct MeshMaterial {
     std::string name;
     Vector3 color{0.8_r}; // sRGB 0..1, as colours are picked (an MTL's Kd); 0.8 - the usual default
     std::string picture;  // an MTL's map_Kd, a full path; empty: the colour alone
+    float gloss = 0;      // how mirror-like: an MTL's Ns (the specular exponent, 0..1000) over 1000; 0: matte, the surface does not reflect its surroundings
 };
 
 struct TriMesh {

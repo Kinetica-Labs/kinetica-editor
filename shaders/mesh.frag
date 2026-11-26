@@ -5,6 +5,7 @@ in vec3 vN;
 in vec3 vPosV;
 in vec3 vColor;
 in vec2 vUV;
+in float vGloss;
 uniform int uUvMap; // 1: a picture (uTextureKind 2) is laid by the mesh's own UV, not by the world
 in vec3 vMaterialPos, vMaterialNormal;
 uniform int uTextureKind;
@@ -154,7 +155,7 @@ float litByMap(sampler2D map, int s) {
     if (h.w <= 0.0 || p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
     bool spot = uShadowLens[s].y > 0.0;
     float here = spot ? linearDepth(p.z, uShadowLens[s]) : p.z;
-    float bias = spot ? 0.01 + 0.01 * here : 0.003;
+    float bias = spot ? 0.003 + 0.004 * here : 0.003; // a spot's bias grows with its distance, but small: a large one detached the shadows of low things from the floor (a robot's base seemed to float)
     float lit = 0.0;
     for (int i = -1; i <= 1; ++i)
         for (int j = -1; j <= 1; ++j) {
@@ -252,6 +253,18 @@ vec3 sceneLights(vec3 base, vec3 n, vec3 v) {
     }
     return c;
 }
+// What a mirror-like surface sees: a studio around the scene - a dim sky growing lighter overhead, a dark floor, a big warm softbox up and to the left, a cool
+// strip light to the right, a thin back light - in the world's directions (y up). Not the scene's own things (a reflection of those would want a ray tracer);
+// it gives glass and polished parts their highlights and the look of a lit room.
+vec3 studio(vec3 d) {
+    vec3 sky = mix(vec3(0.045, 0.05, 0.075), vec3(0.20, 0.23, 0.32), smoothstep(0.0, 1.0, d.y));
+    vec3 floorTone = mix(vec3(0.05, 0.055, 0.07), vec3(0.015, 0.017, 0.025), smoothstep(0.0, -0.8, d.y));
+    vec3 c = d.y >= 0.0 ? sky : floorTone;
+    c += vec3(5.0, 4.5, 3.9) * smoothstep(0.90, 0.975, dot(d, normalize(vec3(-0.45, 0.75, 0.5))));      // the key softbox
+    c += vec3(2.2, 2.8, 4.0) * smoothstep(0.955, 0.985, dot(d, normalize(vec3(0.85, 0.30, -0.45))));    // the cool strip
+    c += vec3(1.6, 1.7, 2.0) * smoothstep(0.975, 0.995, dot(d, normalize(vec3(-0.2, 0.35, -0.9))));     // a back light
+    return c;
+}
 void main() {
     vec3 n = normalize(vN);
     vec3 v = normalize(-vPosV);
@@ -266,6 +279,13 @@ void main() {
     float spec = pow(max(dot(n, h), 0.0), 48.0) * 0.3;
     vec3 c = base * (0.04 + 0.75 * diff + 0.25 * fill) + vec3(spec); // a key light above, a soft one from the eye
     if (uLightCount > 0) c = sceneLights(base, n, v);
+    if (vGloss > 0.0) { // Schlick's Fresnel over the studio: a face-on lens reflects a few percent, a rim nearly all, and the more polished, the sharper
+        float cosv = max(dot(n, v), 0.0);
+        float f0 = 0.04 + 0.30 * (1.0 - vGloss);
+        float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosv, 5.0);
+        vec3 world = transpose(mat3(uView)) * reflect(-v, n);
+        c += studio(normalize(world)) * fresnel * vGloss * vGloss * 2.4;
+    }
     // Glass: the rim (grazing view) is brighter, the face almost clear (Schlick's Fresnel).
     float alpha = uAlpha < 1.0 ? uAlpha + (1.0 - uAlpha) * pow(1.0 - max(dot(n, v), 0.0), 4.0) : 1.0;
     o = vec4(srgbFromLinear(toneMapped(c)), alpha);

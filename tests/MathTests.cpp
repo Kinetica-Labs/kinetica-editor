@@ -129,7 +129,7 @@ void testMeshMaterials() {
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ke_materials";
     std::filesystem::create_directories(dir);
     const char* square = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n";
-    std::ofstream(dir / "box.mtl") << "newmtl wood\nKd 0.6 0.4 0.2\nmap_Kd -s 1 1 1 pictures\\wood.png\n\nnewmtl steel\nKd 0.7 0.7 0.75\n";
+    std::ofstream(dir / "box.mtl") << "newmtl wood\nKd 0.6 0.4 0.2\nmap_Kd -s 1 1 1 pictures\\wood.png\n\nnewmtl steel\nKd 0.7 0.7 0.75\nNs 900\n";
     std::ofstream(dir / "box.obj") << "mtllib box.mtl\n" << square << "usemtl wood\nf 1/1 2/2 3/3\nf 1/1 1/1 2/2\nusemtl steel\nf 1/1 3/3 4/4\n";
     std::ofstream(dir / "lost.obj") << "mtllib nowhere.mtl\n" << square << "usemtl wood\nf 1/1 2/2 3/3\n";
     TriMesh box, lost;
@@ -144,6 +144,7 @@ void testMeshMaterials() {
         CHECK(box.coloured() && length(box.triangleColors[0] - Vector3(0.6_r, 0.4_r, 0.2_r)) < 1e-6_r &&
                   length(box.triangleColors[1] - Vector3(0.7_r, 0.7_r, 0.75_r)) < 1e-6_r,
               "a material's colour becomes its triangles' own");
+        CHECK(box.materials[0].gloss == 0.0f && std::fabs(box.materials[1].gloss - 0.9f) < 1e-6f, "a material's Ns, over 1000, is how mirror-like it is; none: matte");
     }
     CHECK(loadMesh((dir / "lost.obj").u8string(), lost, error) && !lost.hasMaterials() && !lost.coloured(),
           "a library that cannot be read leaves the object's own surface");
