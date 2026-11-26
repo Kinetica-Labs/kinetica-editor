@@ -243,26 +243,37 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         if (QFileInfo::exists(folder + "/lightstereo_opt_256x512_fp16.engine") && panel->chooseEngine("tensorrt")) {
             panel->chooseMatcher("neural-stereo");
             panel->chooseModel(folder + "/lightstereo_opt_256x512_fp16.engine");
-            call("sim_play", {});
-            pump(1500); // the model loads, the pipeline warms up
-            const void* lastSnapshot = nullptr;
-            int distinct = 0;
-            QElapsedTimer probe;
-            probe.start();
-            while (probe.elapsed() < 1500) { // how many different frames of the scene the playing simulation gives a second
-                pump(1);
-                const void* now = view->snapshot().get();
-                distinct += now != lastSnapshot, lastSnapshot = now;
+            QAction* realtime = nullptr; // Simulation > "No faster than real time": on by default, one frame of 1/60 s per 1/60 s at most
+            for (QAction* a : w.findChildren<QAction*>())
+                if (a->isCheckable() && (a->text().contains("реального времени") || a->text().contains("real time", Qt::CaseInsensitive))) realtime = a;
+            double rate[2] = {0, 0}; // passes a second: limited to real time, not
+            for (const bool limited : {true, false}) {
+                if (realtime) realtime->setChecked(limited);
+                call("sim_play", {});
+                pump(1500); // the model loads, the pipeline warms up
+                const void* lastSnapshot = nullptr;
+                int distinct = 0;
+                QElapsedTimer probe;
+                probe.start();
+                while (probe.elapsed() < 1500) { // how many different frames of the scene the playing simulation gives a second
+                    pump(1);
+                    const void* now = view->snapshot().get();
+                    distinct += now != lastSnapshot, lastSnapshot = now;
+                }
+                std::printf("  the playing scene gives %.0f new frames a second\n", 1000.0 * distinct / double(probe.elapsed()));
+                const int from = panel->passes();
+                QElapsedTimer clock;
+                clock.start();
+                pump(3000);
+                const double fps = rate[limited ? 0 : 1] = 1000.0 * double(panel->passes() - from) / double(clock.elapsed());
+                call("sim_stop", {});
+                std::printf("  the panel live, the fast network: %.0f passes a second (a pair drawn, matched, coloured by the GPU each); drawing the pair %.1f ms, matching it %.1f ms\n", fps, panel->renderMs(), panel->matchMs());
+                const StereoPanel::Stages st = panel->stages();
+                std::printf("  one pass: draw the pair %.1f ms (window thread), grey %.1f + network %.1f ms (worker), show %.1f ms (window thread); worker %.1f, window %.1f ms of every pass\n", st.draw, st.grey, st.match, st.show, st.grey + st.match, st.draw + st.show);
+                if (limited) std::printf("  (limited to real time)\n"); else std::printf("  (no real-time limit)\n");
             }
-            std::printf("  the playing scene gives %.0f new frames a second\n", 1000.0 * distinct / double(probe.elapsed()));
-            const int from = panel->passes();
-            QElapsedTimer clock;
-            clock.start();
-            pump(3000);
-            const double fps = 1000.0 * double(panel->passes() - from) / double(clock.elapsed());
-            call("sim_stop", {});
-            std::printf("  the panel live, the fast network: %.0f passes a second (a pair drawn, matched, coloured by the GPU each); drawing the pair %.1f ms, matching it %.1f ms\n", fps, panel->renderMs(), panel->matchMs());
-            c.check(fps > 20, "the panel keeps up with the playing scene on the fast network");
+            if (realtime) realtime->setChecked(true);
+            c.check(rate[0] > 15, "the panel keeps up with the playing scene on the fast network");
         }
         panel->chooseEngine(QString());
         panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));

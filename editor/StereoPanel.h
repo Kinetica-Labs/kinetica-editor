@@ -45,6 +45,9 @@ public:
     double renderMs() const { return renderMs_; }
     int passes() const { return passes_; } // how many results the panel has shown
     double matchMs() const { return matchMs_; }
+    // Where a live pass spends its time, the last one, ms: drawing the pair (the window's thread), turning it grey and the matcher (the worker), showing the result (the window's thread).
+    struct Stages { double draw = 0, grey = 0, match = 0, show = 0; };
+    Stages stages() const { return stages_; }
     void setRange(double nearMeters, double farMeters);
     // Who computes the depth: a matcher of the table by its word (stereoMatchers()); false when there is none such. For a network, the model file.
     bool chooseMatcher(const QString& word);
@@ -57,7 +60,7 @@ private:
     struct Job {
         QImage left, right;
         ke::SensorVis sensor;
-        double focal = 0, baseline = 0;
+        double focal = 0, baseline = 0, greyMs = 0;
     };
     bool capture(int sensor, Job& job, QString* why);
     void matchAsync(Job job);
@@ -85,6 +88,7 @@ private:
     ke::DisparityMap disparity_;
     double focal_ = 0, baseline_ = 0, renderMs_ = 0, matchMs_ = 0;
     int passes_ = 0;
+    Stages stages_;
     QElapsedTimer fpsClock_;
     int fpsPasses_ = 0;
     double fps_ = 0;

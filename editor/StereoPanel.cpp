@@ -396,8 +396,11 @@ void StereoPanel::matchAsync(Job job) {
         std::string error;
         QElapsedTimer clock;
         clock.start();
-        const bool ok = matcher->compute(gray(job.left), gray(job.right), disparity, error);
-        const double ms = double(clock.nsecsElapsed()) * 1e-6;
+        const ke::GrayImage grayLeft = gray(job.left), grayRight = gray(job.right);
+        const double greyMs = double(clock.nsecsElapsed()) * 1e-6;
+        const bool ok = matcher->compute(grayLeft, grayRight, disparity, error);
+        const double ms = double(clock.nsecsElapsed()) * 1e-6 - greyMs; // the matcher's own time, the grey conversion apart
+        job.greyMs = greyMs;
         const QString name = QString::fromStdString(matcher->name());
         if (!self) return;
         QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
@@ -421,6 +424,8 @@ void StereoPanel::failed(const QString& why) {
 }
 
 void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher) {
+    QElapsedTimer showClock;
+    showClock.start();
     gl_->setFailure(QString());
     status_->setStyleSheet(QString());
     if (!fpsClock_.isValid()) fpsClock_.start();
@@ -429,12 +434,14 @@ void StereoPanel::shown(const Job& job, ke::DisparityMap disparity, double match
     disparity_ = std::move(disparity);
     focal_ = job.focal, baseline_ = job.baseline, matchMs_ = matchMs;
     ++passes_;
+    stages_.draw = renderMs_, stages_.grey = job.greyMs, stages_.match = matchMs;
     gl_->setPair(job.left, job.right);
     gl_->setDisparity(disparity_);
     gl_->setScale(focal_, baseline_, near_->value(), far_->value());
     status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
                          .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ > 0 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
+    stages_.show = double(showClock.nsecsElapsed()) * 1e-6;
 }
 
 void StereoPanel::tick() {
