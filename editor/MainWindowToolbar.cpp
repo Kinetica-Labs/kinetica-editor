@@ -23,6 +23,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLayout>
+#include <QActionGroup>
 #include <QMenu>
 #include <QMenuBar>
 #include <QProxyStyle>
@@ -83,6 +84,8 @@ void MainWindow::buildMainToolbar() {
     addSensorButton(tb);
     tb->addSeparator();
     for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) addRun(a);
+    tb->addSeparator();
+    addRenderButton(tb);
     auto* spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tb->addWidget(spacer);
@@ -295,6 +298,58 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     sensors->setMenu(menu);
     tb->addWidget(sensors);
     createButtons_.push_back(sensors);
+}
+
+// "Рендер ▾": how the 3D view is drawn while a person works - «Быстро» or «Красиво», the picture on the button is the one that is on - and, below, the pictures made for
+// output: the traced snapshot and the animation. A choice of this run: never written to the settings, the view starts quick.
+void MainWindow::addRenderButton(QToolBar* tb) {
+    auto* render = new QToolButton;
+    render->setObjectName("renderButton");
+    render->setText(uiText("Kinetica", "Рендер ▾"));
+    render->setIconSize(tb->iconSize());
+    render->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    render->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(render);
+    menu->setToolTipsVisible(true);
+    auto* icons = new MenuIcons(28); // as the sensors' menu: a picture at 16 px is a smudge
+    icons->setParent(menu);
+    menu->setStyle(icons);
+    auto* choices = new QActionGroup(this);
+    const auto add = [&](const char* name, RenderIcon icon, const QString& text, const QString& tip, Viewport::RenderQuality quality, bool checked) {
+        QAction* action = menu->addAction(renderIcon(icon, 28), text);
+        action->setObjectName(name);
+        action->setToolTip(tip);
+        action->setCheckable(true);
+        action->setChecked(checked);
+        choices->addAction(action);
+        const auto show = [render, icon, text] { // the button says which way is on
+            render->setIcon(renderIcon(icon, 48));
+            render->setToolTip(QString(uiText("Kinetica", "Рендер: %1. Как рисуется вид, пока вы работаете; ниже - картинки для вывода лучами")).arg(text.toLower()));
+        };
+        if (checked) show();
+        connect(action, &QAction::toggled, this, [this, quality, show](bool on) {
+            if (!on) return;
+            if (view_) view_->setRenderQuality(quality);
+            show();
+        });
+    };
+    menu->addSection(uiText("Kinetica", "Для работы"));
+    add("qualityQuick", RenderIcon::Quick, uiText("Kinetica", "Быстро"), uiText("Kinetica", "Сцена как она есть: самое лёгкое для видеокарты"), Viewport::RenderQuality::Quick, true);
+    add("qualityBeautiful", RenderIcon::Beautiful, uiText("Kinetica", "Красиво"),
+        uiText("Kinetica", "Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты свыше"),
+        Viewport::RenderQuality::Beautiful, false);
+    menu->addSection(uiText("Kinetica", "На выход"));
+    QAction* traced = menu->addAction(renderIcon(RenderIcon::Output, 28), uiText("Kinetica", "Снимок «точно»…"));
+    traced->setObjectName("tracedPicture");
+    traced->setToolTip(uiText("Kinetica", "Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт"));
+    connect(traced, &QAction::triggered, this, &MainWindow::tracedPicture);
+    QAction* animation = menu->addAction(renderIcon(RenderIcon::Output, 28), uiText("Kinetica", "Анимация…"));
+    animation->setObjectName("animationRender");
+    animation->setToolTip(uiText("Kinetica", "Активная секвенция по кадрам в файлы frame_0001.png и дальше: лучами - точно и долго, или как в окне - быстро. Видео из них собирают потом"));
+    connect(animation, &QAction::triggered, this, &MainWindow::animationRender);
+    render->setMenu(menu);
+    tb->addWidget(render);
+    createButtons_.push_back(render); // narrows with the shapes on a narrow window
 }
 
 // "Сила ▾": the four forces, each added at once (over the selection, else at the scene's centre), like a sensor.

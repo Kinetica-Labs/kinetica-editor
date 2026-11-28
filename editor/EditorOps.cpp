@@ -30,6 +30,7 @@ EditorOps::EditorOps(SceneBuilder* builder, Viewport* view, SimController* ctrl,
     addRuntimeOps(); // before the operations that ask it whether the session is stopping
     addSimOps();
     addViewOps();
+    addRenderOps();
     addNoteOp();
     addInputOps();
     addJournalOps();

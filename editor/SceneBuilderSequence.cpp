@@ -31,6 +31,8 @@ void SceneBuilder::endSequencePreview() {
     if (!previewFrom_) return;
     graph_ = std::move(*previewFrom_);
     previewFrom_.reset();
+    refreshView();
+    refreshLightsAndCameras();
 }
 
 // The key points: each key of the selected object's track where the world has it (its parent's pose applied), and a

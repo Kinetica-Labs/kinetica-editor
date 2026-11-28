@@ -213,6 +213,7 @@ int runBumpTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
 // The «Мир» tab: the world's settings through the panel, undo and the scene file (SelfTestWorld.cpp).
 int runWorldTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
 int runStereoTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
+int runAnimationTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
 // The core's JSON text against Qt's, byte for byte and tree for tree (SelfTestHosts.cpp).
 int runWireParityTests();
 

@@ -35,6 +35,7 @@ namespace ke { struct SceneGraph; struct SceneOp; }
 class SimController;
 class Viewport;
 class EditorRuntime;
+class AnimationRender;
 
 QJsonObject coreAnswerJson(const ke::Value& answer); // a core answer as the API's: its keys and ok true (EditorOpsCore.cpp)
 ke::Value coreValue(const QJsonValue& v);            // a JSON value as the core's arguments take it
@@ -55,6 +56,7 @@ public:
     QJsonArray list(const ke::Value& families = ke::Value()) const; // name, help, args, schema, kind of every operation (of these families only)
     // What brings the window up to the simulation's newest frame (MainWindow sets it).
     void setRefresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
+    AnimationRender* animationRender() const { return render_; } // the animation render's job, for the window's progress dialog
     // What measures a body's and a joint's quantities for the plots (MainWindow sets them): each takes an object's id and answers the
     // name its channels go under, empty when there is no such body or joint.
     void setWatchers(std::function<QString(int)> body, std::function<QString(int)> joint) { watchBody_ = std::move(body), watchJoint_ = std::move(joint); }
@@ -146,6 +148,7 @@ private:
     void stopRuntime(const QString& reason, std::function<void()> done);
     void addNoteOp();       // EditorOpsSim.cpp: an agent's line of reasoning in the console
     void addViewOps();      // EditorOpsSim.cpp: screenshot, frame, the buttons of the window
+    void addRenderOps();    // EditorOpsRender.cpp: sequence_render, the animation into numbered pictures
     void addInputOps();     // EditorOpsInput.cpp: a world point's pixel, the mouse and keys in the 3D view
     void addJournalOps();   // EditorJournal.cpp: the journal's last lines
     void addCoreOps();      // EditorOpsCore.cpp: the core's operations (ke::sceneOps) - queries, edits, actions, assembly
@@ -163,6 +166,7 @@ private:
     SceneBuilder* builder_;
     Viewport* view_;
     EditorRuntime* runtime_ = nullptr;
+    AnimationRender* render_ = nullptr; // the animation render's one job (a child of this)
     SimController* ctrl_;
     QWidget* window_;
     std::map<QString, Op> ops_;

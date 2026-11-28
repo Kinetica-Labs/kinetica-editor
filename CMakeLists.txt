@@ -192,7 +192,7 @@ if(Qt6_FOUND)
     editor/EditorRuntime.h   editor/EditorRuntime.cpp editor/EditorOpsRuntime.cpp editor/EditorOpsAssistants.cpp
     editor/AgentInstanceGuard.h editor/AgentInstanceGuard.cpp
     editor/EditorOps.h       editor/EditorOps.cpp editor/EditorOpsCore.cpp editor/EditorOpsAssembly.cpp
-    editor/EditorOpsState.cpp editor/EditorOpsInput.cpp editor/EditorOpsSim.cpp
+    editor/EditorOpsState.cpp editor/EditorOpsInput.cpp editor/EditorOpsSim.cpp editor/EditorOpsRender.cpp
     editor/EditorJournal.cpp editor/EditorJournalRestore.cpp
     editor/EditorServer.h    editor/EditorServer.cpp
     editor/ApiConsole.h      editor/ApiConsole.cpp
@@ -237,7 +237,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
-    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
+    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
     editor/ControlScheme.h   editor/ControlScheme.cpp
@@ -253,7 +253,7 @@ if(Qt6_FOUND)
     editor/SelfTestSequencer.cpp editor/SelfTestPlugins.cpp editor/SelfTestPluginPanels.cpp editor/SelfTestScripts.cpp
     editor/SelfTestShadows.cpp editor/SelfTestTextures.cpp editor/SelfTestBump.cpp editor/SelfTestPlay.cpp
     editor/SelfTestLayout.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
-    editor/SelfTestGoal.cpp editor/SelfTestStereo.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
+    editor/SelfTestGoal.cpp editor/SelfTestStereo.cpp editor/SelfTestAnimation.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
     editor/SelfTestShaders.cpp editor/SelfTestCreate.cpp
   )
   qt_add_translations(kinetica

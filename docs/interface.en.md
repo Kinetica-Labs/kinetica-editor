@@ -570,14 +570,16 @@ real time.
 
 ### Pictures and the view's quality
 
-View → Render: quick / beautiful - how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
+The «Render ▾» button on the top bar, after Undo and Redo - how the view is drawn: «Quick» (the default, a bolt on the button) and «Beautiful» (a sphere with a spark); the button's picture shows the one that is on. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
 the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change.
 
 File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»
-(without the editor's marks, the gizmo and plates; the floor grid stays) and «Whole window» (panels too). The picture is taken the moment the item is chosen and the file name is asked after: a running scene does not move on meanwhile. View → Traced
+(without the editor's marks, the gizmo and plates; the floor grid stays) and «Whole window» (panels too). The picture is taken the moment the item is chosen and the file name is asked after: a running scene does not move on meanwhile. Render ▾ → For output → Traced
 picture… asks the width (1280, 1920 or 3840 px) and the quality (8, 32 or 128 rays a pixel) and draws the view by tracing rays: soft
 shadows, reflections in lenses and on polished parts. It takes seconds to minutes a picture: the window does not wait, and the status
 line says when it is done.
+
+Render ▾ → For output → Animation… renders the active sequence frame by frame into files `frame_0001.png`, `frame_0002.png` and on in a folder you choose: lossless pictures, and any program makes the video of them. A crash loses one frame, not the whole clip. The window asks the folder, the method - «By rays» (exact, seconds to minutes a frame) or «As in the window» (fast, at the view's size) -, the width and quality, frames per second, and «Do not redo the frames already in the folder» (to go on after a break). Then a window shows the frame number, the time left and «Cancel»: while it is open the scene cannot be edited, and when it ends the scene is as it was. What is filmed is the view you have now: to have the frames come from a scene camera, look through it («Looking through»).
 
 <a id="anim"></a>
 

@@ -1,9 +1,8 @@
 // Time and the view in the API (EditorOps.h): play, pause, stop, N frames stepped, the live state and the world's
 // own operations (src/sim/WorldOps.h) put on the simulation's thread; a screenshot, framing, an agent's note in the
 // console, and every button of the window by its text (what the UI can do, a script can).
-#include "render/RayTracer.h"
+#include "TracedFrame.h"
 
-#include <QImageReader>
 #include <QThreadPool>
 #include "EditorOps.h"
 #include "ApiConsole.h"
@@ -69,43 +68,17 @@ static QString shotFile(const QJsonObject& a) {
     return a.contains("file") ? a.value("file").toString() : QDir::tempPath() + QString("/kinetica-shot-%1-%2.png").arg(QCoreApplication::applicationPid()).arg(++shots);
 }
 
-// A picture a surface names, read as the view reads it (at most 2048 px a side) into the core's own plain pixels.
-static std::shared_ptr<const ke::Picture> readPicture(const std::string& file) {
-    QImageReader reader(QString::fromStdString(file));
-    reader.setAutoTransform(true);
-    if (const QSize size = reader.size(); size.isValid() && (size.width() > 2048 || size.height() > 2048)) reader.setScaledSize(size.scaled(2048, 2048, Qt::KeepAspectRatio));
-    const QImage image = reader.read().convertToFormat(QImage::Format_RGB888);
-    if (image.isNull()) return nullptr;
-    auto out = std::make_shared<ke::Picture>();
-    out->width = image.width(), out->height = image.height();
-    for (int y = 0; y < image.height(); ++y) out->rgb.insert(out->rgb.end(), image.constScanLine(y), image.constScanLine(y) + 3 * image.width());
-    return out;
-}
-
-// The 3D view as the reference render draws it (render/RayTracer.h): the frame the view shows now and the eye the view has now, traced at the size asked on a thread
+// The 3D view as the reference render draws it (render/RayTracer.h, TracedFrame.h): the frame the view shows now and the eye the view has now, traced at the size asked on a thread
 // of the pool - the window goes on meanwhile - and the answer comes when the picture is saved.
 void EditorOps::tracedPicture(const QJsonObject& a, const QString& file, const Reply& reply) {
-    std::shared_ptr<const ke::Frame> frame = view_->snapshot();
-    if (!frame) return reply(error("nothing to trace yet: the scene has not been shown"));
-    const OrbitCamera& c = view_->camera();
-    ke::TraceCamera eye;
-    const QVector3D position = c.eye(), ahead = (c.target() - position).normalized();
-    eye.eye = ke::Vector3(position.x(), position.y(), position.z()), eye.forward = ke::Vector3(ahead.x(), ahead.y(), ahead.z());
-    eye.up = ke::Vector3(0.0f, 1.0f, 0.0f), eye.verticalFovDeg = c.fovDeg();
-    ke::TraceSettings settings;
-    settings.width = a.contains("width") ? std::clamp(a.value("width").toInt(), 16, 8192) : std::max(16, int(view_->width() * view_->devicePixelRatioF()));
-    settings.height = std::max(9, int(double(settings.width) * double(view_->height()) / double(std::max(1, view_->width()))));
-    settings.samples = a.contains("samples") ? std::clamp(a.value("samples").toInt(), 1, 4096) : 16;
-    QThreadPool::globalInstance()->start([this, frame = std::move(frame), eye, settings, file, reply] {
-        QElapsedTimer clock;
-        clock.start();
-        const ke::LinearImage picture = ke::RayTracer(*frame, readPicture).render(eye, settings);
-        const std::vector<uint8_t> bytes = ke::toSrgb8(picture);
-        const QImage image(bytes.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888);
-        const QJsonObject answer = file.isEmpty() || !image.save(file)
-                                       ? error("cannot save '" + file + "'")
-                                       : ok({{"file", file}, {"width", picture.width}, {"height", picture.height}, {"samples", settings.samples}, {"traced", true},
-                                             {"seconds", double(clock.elapsed()) / 1000.0}});
+    const TracedFrame job = tracedFrame(*view_, a.value("width").toInt(0), a.contains("samples") ? a.value("samples").toInt() : 16);
+    if (!job.frame) return reply(error("nothing to trace yet: the scene has not been shown"));
+    QThreadPool::globalInstance()->start([this, job, file, reply] {
+        double seconds = 0;
+        QString why;
+        const QJsonObject answer = traceToFile(job, file, &seconds, &why)
+                                       ? ok({{"file", file}, {"width", job.settings.width}, {"height", job.settings.height}, {"samples", job.settings.samples}, {"traced", true}, {"seconds", seconds}})
+                                       : error(why);
         QMetaObject::invokeMethod(this, [reply, answer] { reply(answer); }, Qt::QueuedConnection);
     });
 }

@@ -35,7 +35,7 @@ QPixmap render(int size, qreal scale, const Draw& draw) {
 
 // An icon of a family (the functions below), painted once and kept: the scene's list asks for the same dozen at every
 // refresh, and painting them anew was a sixth of an API edit's time (7 of 40 samples of scene_move).
-enum class Family { Scene, Device, Object, Shape, Role, Control, Collider, Link };
+enum class Family { Scene, Device, Object, Shape, Role, Control, Collider, Link, Render };
 
 QIcon makeIcon(Family family, int kind, int size, const Draw& draw) {
     static std::map<std::tuple<Family, int, int>, QIcon> kept;
@@ -988,8 +988,61 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 
 } // namespace
 
+// ---------------------------------------------------------------------------
+// The render: a bolt (quick), a glossy sphere with a spark (beautiful), a clapper (output)
+// ---------------------------------------------------------------------------
+void drawSpark(QPainter& p, qreal cx, qreal cy, qreal r, const QColor& c) {
+    const QPointF star[] = {{cx, cy - r}, {cx + r * 0.22, cy - r * 0.22}, {cx + r, cy}, {cx + r * 0.22, cy + r * 0.22},
+                            {cx, cy + r}, {cx - r * 0.22, cy + r * 0.22}, {cx - r, cy}, {cx - r * 0.22, cy - r * 0.22}};
+    p.setPen(outline(c));
+    p.setBrush(c);
+    p.drawPolygon(star, 8);
+}
+
+void drawRenderIcon(QPainter& p, RenderIcon kind) {
+    if (kind == RenderIcon::Quick) {
+        const QColor c(244, 168, 52);
+        shadow(p, 52, 92, 26);
+        QLinearGradient g(QPointF(30, 6), QPointF(70, 94));
+        g.setColorAt(0, shade(QColor(255, 226, 110), 105));
+        g.setColorAt(1, shade(c, 80));
+        const QPointF bolt[] = {{60, 5}, {22, 55}, {44, 55}, {34, 95}, {80, 38}, {57, 38}, {73, 5}};
+        p.setPen(outline(c));
+        p.setBrush(g);
+        p.drawPolygon(bolt, 7);
+    } else if (kind == RenderIcon::Beautiful) {
+        drawSphere(p, QColor(78, 150, 235));
+        drawSpark(p, 79, 22, 15, QColor(255, 218, 96));
+    } else {
+        const QColor body(98, 108, 124), dark(62, 68, 80);
+        shadow(p, 50, 90, 38);
+        QLinearGradient g(QPointF(0, 40), QPointF(0, 86));
+        g.setColorAt(0, shade(body, 125));
+        g.setColorAt(1, shade(body, 70));
+        p.setPen(outline(body));
+        p.setBrush(g);
+        p.drawRoundedRect(QRectF(12, 38, 76, 48), 6, 6);
+        p.setBrush(dark);
+        p.drawRoundedRect(QRectF(10, 20, 80, 18), 4, 4);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(236, 240, 246));
+        for (int i = 0; i < 4; ++i) { // the diagonal stripes of the clapper's bar
+            const qreal x = 16 + i * 19;
+            const QPointF stripe[] = {{x, 38}, {x + 9, 38}, {x + 15, 20}, {x + 6, 20}};
+            p.drawPolygon(stripe, 4);
+        }
+        const QPointF play[] = {{42, 52}, {42, 74}, {62, 63}};
+        p.setBrush(QColor(96, 165, 250));
+        p.drawPolygon(play, 3);
+    }
+}
+
 QIcon sceneIcon(SceneIcon kind, int size) {
     return makeIcon(Family::Scene, int(kind), size, [kind](QPainter& p) { drawSceneIcon(p, kind); });
+}
+
+QIcon renderIcon(RenderIcon kind, int size) {
+    return makeIcon(Family::Render, int(kind), size, [kind](QPainter& p) { drawRenderIcon(p, kind); });
 }
 
 QIcon deviceIcon(DeviceIcon kind, int size) {

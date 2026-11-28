@@ -43,6 +43,10 @@ QIcon sceneIcon(SceneIcon kind, int size = 28);
 enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, Battery, Driver, Joint, Controller, Sensor, Count }; // ke::SensorKind first
 QIcon deviceIcon(DeviceIcon kind, int size = 28);
 
+// The render: the quick way (a bolt), the beautiful way (a glossy sphere with a spark) - the toolbar's «Рендер ▾» shows the one that is on - and the pictures made for output (a clapper).
+enum class RenderIcon { Quick, Beautiful, Output, Count };
+QIcon renderIcon(RenderIcon kind, int size = 28);
+
 // The layout buttons of the window: the left side bar, the layout menu,
 // the bottom panel, the right side bar. The area is filled while it is open (the icon's On state).
 // The magnet's elements (ke::kMagnetPresets): a turn, a travel, a wheel, a weld, a ball.

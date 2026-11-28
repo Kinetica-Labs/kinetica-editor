@@ -305,7 +305,8 @@ public:
     bool endUndoGroup(bool keep = true);
     void beginSequencePreview();
     void previewSequence(double time);
-    void endSequencePreview();
+    void endSequencePreview();         // the graph as it was before the preview, the view with it
+    bool previewing() const { return previewFrom_.has_value(); }
     // The selected object's keys as points on its motion path, a smooth key's two Bezier handles beside it (After
     // Effects' position path): published with the view's other points when they changed (the Sequencer asks after each
     // change of the scene).

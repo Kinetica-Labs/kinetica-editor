@@ -107,7 +107,7 @@
 Второе слово имени новой операции. Стандартные - как в API, которые живут десятилетиями: `get` - одно, `list` -
 много, `add` - создать, `set` - изменить, `remove` и `delete` - убрать. Остальные - действия своих областей.
 
-`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
+`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
 
 ## 6. Словарь аргументов
 
@@ -142,6 +142,7 @@
 | `by`                   | `[3]`    | на сколько сдвинуть по x, y, z, м                                                                                               | stable   |            |
 | `by`                   | `any`    | во сколько раз: число или по осям [x, y, z]                                                                                     | stable   |            |
 | `camera`               | `int`    | камера сцены                                                                                                                    | stable   |            |
+| `cancel`               | `bool`   | остановить работу, которая идёт (`sequence_render`)                                                                              | testing  |            |
 | `cards`                | `bool`   | карточки поверх вида показаны: плашки шагов, титры, свечение детали (`view_show`)                                               | stable   |            |
 | `circle`               | `{}`     | окружность рисунка `{centre, radius, axis}`, м                                                                                  | stable   |            |
 | `clean`                | `bool`   | снимок без надписей и куба поверх вида                                                                                          | stable   |            |
@@ -173,6 +174,7 @@
 | `fill`                 | `[]`     | контуры заливки: строки `M x y L x y C x1 y1 x2 y2 x y Z`                                                                       | stable   |            |
 | `fit`                  | `bool`   | показать всё целиком, как F                                                                                                     | stable   |            |
 | `fixed`                | `bool`   | тело стоит на месте, физика его не двигает                                                                                      | stable   |            |
+| `fps`                  | `number` | кадров в секунду анимации (`sequence_render`)                                                                                    | testing  |            |
 | `from`                 | `int`    | объект, от которого идёт связь                                                                                                  | stable   |            |
 | `flip`                 | `bool`   | развернуть заготовку по нормали                                                                                                 | stable   |            |
 | `folder`               | `str`    | путь к папке                                                                                                                    | stable   |            |
@@ -180,7 +182,7 @@
 | `fov`                  | `number` | угол обзора камеры по вертикали, градусы                                                                                        | stable   |            |
 | `frames`               | `int`    | кадров симуляции - её шагов                                                                                                     | stable   |            |
 | `free`                 | `bool`   | камера снова свободная - не следит за объектом                                                                                  | stable   |            |
-| `from`                 | `number` | начало показанного времени секвенсора, с                                                                                        | stable   |            |
+| `from`                 | `number` | начало отрезка времени секвенции, с: у `sequence_frame` показанного, у `sequence_render` выводимого                                                                                        | stable   |            |
 | `glide`                | `number` | перелёт камеры вида, с: плавно, с разгоном и торможением (smooth view)                                                          | stable   |            |
 | `glow`                 | `number` | свечение рисунка 0..1: ореол его цвета вокруг слов, выноски, картинки; рисунок из одного объекта - светится сама деталь         | stable   |            |
 | `goal`                 | `int`    | цель обратной кинематики                                                                                                        | stable   |            |
@@ -243,6 +245,7 @@
 | `power`                | `bool`   | у колеса есть мотор                                                                                                             | stable   |            |
 | `preset`               | `str`    | имя заготовки                                                                                                                   | stable   |            |
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
+| `resume`               | `bool`   | не делать заново кадры, чьи файлы уже есть (`sequence_render`)                                                                   | testing  |            |
 | `samples`              | `int`    | лучей на пиксель у снимка «точно»: больше - тише шум и дольше счёт (`view_screenshot`)                                          | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
 | `quality`              | `str`    | как рисуется вид: quick (быстро, как есть) или beautiful (красиво: цепочка шейдеров) (`view_set_quality`)                           | testing  |            |
@@ -290,9 +293,9 @@
 | `time`                 | `number` | время, с                                                                                                                        | stable   |            |
 | `to`                   | `int`    | объект, к которому идёт связь; 0 - мир                                                                                          | stable   |            |
 | `to`                   | `[3]`    | вторая точка мира - конец отрезка, м                                                                                            | stable   |            |
-| `to`                   | `number` | конец показанного времени секвенсора, с                                                                                         | stable   |            |
+| `to`                   | `number` | конец отрезка времени секвенции, с: у `sequence_frame` показанного, у `sequence_render` выводимого                                                                                         | stable   |            |
 | `tool`                 | `str`    | инструмент гизмо: select, move, rotate, scale                                                                                   | stable   |            |
-| `traced`               | `bool`   | снимок вида «точно»: лучами, с мягкими тенями и отражениями (`view_screenshot`)                                                 | stable   |            |
+| `traced`               | `bool`   | снимок вида «точно»: лучами, с мягкими тенями и отражениями (`view_screenshot`); у `sequence_render` - кадры лучами (по умолчанию) или кадры вида окна                                                 | stable   |            |
 | `travel`               | `number` | ход схвата от открытого, м                                                                                                      | stable   |            |
 | `trigger`              | `bool`   | форма-датчик: замечает касание, но не толкает                                                                                   | stable   |            |
 | `truth`                | `bool`   | настоящее: вместе с кадрами пишет и истинную глубину рендера - для проверяющего, не для входа робота                            | testing  |            |
@@ -322,7 +325,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `sequence_preview` `view_set_quality`
+`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `sequence_preview` `sequence_render` `view_set_quality`
 
 ### obsolete
 
@@ -458,6 +461,7 @@
 | `perception_workers` | работников восприятия сейчас | stable |  |
 | `play_stopped` | правка остановила мир и сохранена | stable |  |
 | `playing` | идёт ли просмотр секвенции - `sequence_preview` | testing |  |
+| `done` | сделано кадров анимации - `sequence_render` | testing |  |
 | `points` | сколько точек касания | obsolete | `count` |
 | `position` | где стоит, м | stable |  |
 | `power` | мощность мотора, Вт | stable |  |
@@ -478,6 +482,7 @@
 | `renderer` | чем рисует окно: видеокарта или процессор | stable |  |
 | `requested_frames` | сколько кадров просили | stable |  |
 | `resources` | чем занят хозяин сейчас: потоки, задачи руки, работники, очередь | stable |  |
+| `running` | идёт ли вывод анимации - `sequence_render` | testing |  |
 | `rotation` | поворот углами Эйлера [x, y, z], градусы | stable |  |
 | `sample_ns` | время отсчёта датчика, нс; -1 - отсчёта не было | stable |  |
 | `samples` | лучей на пиксель у снимка «точно» - `view_screenshot` | stable |  |
@@ -502,6 +507,7 @@
 | `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с | stable |  |
 | `tool` | инструмент гизмо: select, move, rotate, scale | stable |  |
 | `traced` | снимок сделан «точно»: лучами - `view_screenshot` | stable |  |
+| `total` | всего кадров анимации - `sequence_render` | testing |  |
 | `travel` | ход сустава, м или рад | stable |  |
 | `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления | stable |  |
 | `type` | тип компонента `плагин.компонент` | stable |  |

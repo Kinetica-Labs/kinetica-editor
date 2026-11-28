@@ -1,6 +1,7 @@
 // The «Стерео» panel (StereoPanel.h): the widget that shows a stereo pair and its depth, and the panel's pass - draw the pair,
 // match it on a worker thread, show it.
 #include "StereoPanel.h"
+#include "Icons.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "Resources.h"
@@ -340,6 +341,7 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     row->addWidget(eyes_);
     auto* save = new QPushButton(uiText("Kinetica", "Сохранить кадр…"), this);
     save->setObjectName("stereoSave");
+    save->setIcon(svgIcon("render/save-frame", 16));
     save->setToolTip(uiText("Kinetica", "Левый и правый кадры камеры в PNG: для своей сети или проверки. Фокус и базу скажет строка состояния"));
     connect(save, &QPushButton::clicked, this, &StereoPanel::saveClicked);
     row->addWidget(save);

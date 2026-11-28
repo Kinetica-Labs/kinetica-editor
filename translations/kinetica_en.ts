@@ -7838,8 +7838,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
-        <source>Рендер: быстро</source>
-        <translation>Render: quick</translation>
+        <source>Быстро</source>
+        <translation>Quick</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
@@ -7848,8 +7848,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
-        <source>Рендер: красиво</source>
-        <translation>Render: beautiful</translation>
+        <source>Красиво</source>
+        <translation>Beautiful</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
@@ -8007,6 +8007,126 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/MainWindowShots.cpp" line="1"/>
         <source>Сохранено: %3_left.png и %3_right.png; фокус %1 px, база %2 см</source>
         <translation>Saved: %3_left.png and %3_right.png; focal length %1 px, baseline %2 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Анимация…</source>
+        <translation>Animation…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Активная секвенция по кадрам в файлы frame_0001.png и дальше: лучами - точно и долго, или как в окне - быстро. Видео из них собирают потом</source>
+        <translation>The active sequence frame by frame into files frame_0001.png and on: by rays - exact and slow, or as the window draws it - fast. The video is made of them afterwards</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация</source>
+        <translation>Animation</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Нужна секвенция с ключами: поставьте их в «Секвенсоре»</source>
+        <translation>A sequence with keys is needed: set them in the Sequencer</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Папка кадров</source>
+        <translation>Frames folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Папка:</source>
+        <translation>Folder:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Лучами: точно, долго</source>
+        <translation>By rays: exact, slow</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Как в окне: быстро, размером вида</source>
+        <translation>As in the window: fast, the view&apos;s size</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Способ:</source>
+        <translation>Method:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадров в секунду:</source>
+        <translation>Frames per second:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Не считать заново кадры, которые уже есть в папке</source>
+        <translation>Do not redo the frames already in the folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Секвенция «%1»: %2 с, %3 кадров. Лучами это секунды и минуты на кадр.</source>
+        <translation>Sequence «%1»: %2 s, %3 frames. By rays it is seconds to minutes a frame.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Считаю кадры…</source>
+        <translation>Rendering the frames…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадр %1 из %2</source>
+        <translation>Frame %1 of %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source> · осталось примерно %1</source>
+        <translation> · about %1 left</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 ч %2 мин</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 мин</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 с</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация готова: %1 кадров в %2</source>
+        <translation>Animation done: %1 frames in %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация остановлена: готово %1 из %2 кадров</source>
+        <translation>Animation stopped: %1 of %2 frames done</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Рендер ▾</source>
+        <translation>Render ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Для работы</source>
+        <translation>For work</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>На выход</source>
+        <translation>For output</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Рендер: %1. Как рисуется вид, пока вы работаете; ниже - картинки для вывода лучами</source>
+        <translation>Render: %1. How the view is drawn while you work; below - pictures for output by rays</translation>
     </message>
 </context>
 </TS>
