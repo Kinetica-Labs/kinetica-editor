@@ -186,7 +186,7 @@ if(Qt6_FOUND)
     editor/main.cpp
     editor/UiLanguage.h editor/UiLanguage.cpp
     editor/MainWindow.h      editor/MainWindow.cpp editor/MainWindowStart.cpp editor/MainWindowControls.cpp
-    editor/MainWindowToolbar.cpp editor/MainWindowLayout.cpp editor/MainWindowPlay.cpp editor/MainWindowApi.cpp
+    editor/MainWindowToolbar.cpp editor/MainWindowLayout.cpp editor/MainWindowPlay.cpp editor/MainWindowApi.cpp editor/MainWindowShots.cpp
     editor/MainWindowPlots.cpp editor/MainWindowLab.cpp
     editor/UiWindowSpace.h   editor/KeyPlace.h editor/RuPlural.h
     editor/EditorRuntime.h   editor/EditorRuntime.cpp editor/EditorOpsRuntime.cpp editor/EditorOpsAssistants.cpp

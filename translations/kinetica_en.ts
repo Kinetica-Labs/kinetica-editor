@@ -820,11 +820,6 @@ The picture is being prepared…</translation>
         <translation>Interrupt the script that is running: everything it has done is undone</translation>
     </message>
     <message>
-        <location filename="../editor/MainWindow.cpp" line="194"/>
-        <source>Скриншот…</source>
-        <translation>Screenshot…</translation>
-    </message>
-    <message>
         <location filename="../editor/MainWindow.cpp" line="197"/>
         <source>Экспорт всех каналов CSV…</source>
         <translation>Export All Channels to CSV…</translation>
@@ -1313,11 +1308,6 @@ The picture is being prepared…</translation>
         <location filename="../editor/MainWindowPlots.cpp" line="202"/>
         <source>Не удалось записать файл.</source>
         <translation>Could not write the file.</translation>
-    </message>
-    <message>
-        <location filename="../editor/MainWindow.cpp" line="832"/>
-        <source>Сохранить скриншот</source>
-        <translation>Save Screenshot</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="841"/>
@@ -7698,13 +7688,6 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>В сцене нет стереокамеры
-(добавьте её: assembly_camera)</source>
-        <translation>No stereo camera in the scene
-(add one: assembly_camera)</translation>
-    </message>
-    <message>
-        <location filename="../editor/StereoPanel.cpp" line="1"/>
         <source>Считать</source>
         <translation>Compute</translation>
     </message>
@@ -7907,6 +7890,123 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
         <source>Шкала каждой камеры - по тому, что она видит (запястная смотрит на 0,2-0,5 м, стойка - на 1-6 м). Выключено: одна шкала для всех, её пределы - справа</source>
         <translation>Each camera's scale follows what it sees (a wrist camera looks at 0.2-0.5 m, a stand's at 1-6 m). Off: one scale for all, its limits to the right</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Скриншот</source>
+        <translation>Screenshot</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Вид как на экране…</source>
+        <translation>View as on screen…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>3D-вид с метками, надписями и гизмо, как он сейчас стоит</source>
+        <translation>The 3D view with its marks, labels and gizmo, as it stands now</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Окно целиком…</source>
+        <translation>Whole window…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Всё окно: панели, графики, секвенсор</source>
+        <translation>The whole window: panels, plots, the Sequencer</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Ширина:</source>
+        <translation>Width:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Качество:</source>
+        <translation>Quality:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Черновик: 8 лучей на пиксель</source>
+        <translation>Draft: 8 rays per pixel</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Обычное: 32 луча</source>
+        <translation>Normal: 32 rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Чистое: 128 лучей</source>
+        <translation>Clean: 128 rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Лучи считаются на потоках пула, окно не ждёт. Чем шире и чище снимок, тем дольше счёт.</source>
+        <translation>The rays are traced on the thread pool, the window does not wait. The wider and cleaner the picture, the longer it takes.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадр стереокамеры</source>
+        <translation>A stereo camera&apos;s frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Сохранить кадр…</source>
+        <translation>Save the frame…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Плашка «Агент управляет»</source>
+        <translation>«Agent manages the editor» plate</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже</source>
+        <translation>The orange plate over the view, the console and «[AGENT]» in the title while an agent or a script drives the editor through the API. Turn it off to record the screen: the plate will not be in the frame, and neither will the warning</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Глубина в панели «Стерео»</source>
+        <translation>Depth in the «Stereo» panel</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Камера выводит в панель «Стерео» свои кадры и найденную по ним глубину, по одному выводу на камеру. Выключите - панель её не считает</source>
+        <translation>The camera sends its pictures and the depth found from them to the «Stereo» panel, one output per camera. Turn it off and the panel does not compute it</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Глубина выключена у всех стереокамер сцены. Включите её в инспекторе камеры: «Глубина в панели «Стерео»».</source>
+        <translation>Depth is off on every stereo camera of the scene. Turn it on in the camera&apos;s inspector: «Depth in the «Stereo» panel».</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Нет стереокамеры с включённой глубиной
+(«＋ Камера» или «Глубина» в инспекторе камеры)</source>
+        <translation>No stereo camera with its depth on
+(«+ Camera», or «Depth in the «Stereo» panel» in the camera&apos;s inspector)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Вид без меток…</source>
+        <translation>View without marks…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>3D-вид без меток редактора, гизмо и плашек; сетка пола и сама сцена остаются</source>
+        <translation>The 3D view without the editor&apos;s marks, the gizmo and plates; the floor grid and the scene itself stay</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый и правый кадры камеры в PNG: для своей сети или проверки. Фокус и базу скажет строка состояния</source>
+        <translation>The camera&apos;s left and right pictures as PNG: for your own network or a check. The focal length and baseline are said in the status line</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Сохранено: %3_left.png и %3_right.png; фокус %1 px, база %2 см</source>
+        <translation>Saved: %3_left.png and %3_right.png; focal length %1 px, baseline %2 cm</translation>
     </message>
 </context>
 </TS>

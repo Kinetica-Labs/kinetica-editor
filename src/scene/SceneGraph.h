@@ -389,6 +389,7 @@ struct SensorObject : SceneObject {
     Real fovDeg = 65;                   // ... its horizontal field of view
     Real baseline = 0.10_r;             // ... the distance between its two cameras, m (a ZED-like rig: 65 degrees, 10 cm)
     bool projector = true;              // ... its pattern of dots on
+    bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
 };
 
 // A wheel as a point of its body - the fast model of a wheel module (Assembly.h): no body of

@@ -319,6 +319,10 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     }, [&s] { return s.against; }, [&s](double v) { s.against = uint32_t(v); })
         .name("sensorAgainst").shown([this, &s, encoder] { return encoder() && !findJoint(graph_, s.parent); })
         .tip(uiText("Kinetica", "Относительно чего мерить поворот или ход: другого тела или мира"));
+    // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
+    f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
+        .name("sensorDepthOn").shown(is({SensorKind::Stereo}))
+        .tip(uiText("Kinetica", "Камера выводит в панель «Стерео» свои кадры и найденную по ним глубину, по одному выводу на камеру. Выключите - панель её не считает"));
     // The datasheet: a model of the kind's table, its numbers into the sensor, each to be typed over.
     const auto models = [&s] { return sensorCatalog().models(s.kind); };
     f.choice(uiText("Kinetica", "Модель"), [&s, models] {
@@ -377,6 +381,7 @@ void SceneBuilder::fillSensorCard(const SceneObject& o) {
     sensorMount_->setText(QString(uiText("Kinetica", kSensorNames[int(s->kind)])) + " · " + on + (j ? QString(uiText("Kinetica", " — место задаёт сочленение")) : QString()));
     sensorCard_->setIcon(deviceIcon(DeviceIcon(int(s->kind)), 22));
     sensorDepth_->setVisible(s->kind == SensorKind::Stereo);
+    sensorDepth_->setEnabled(s->depth); // a camera whose output is off has no row to open it on
     sensorFields_->fill();
     sensorLive_->setText(editing() ? uiText("Kinetica", "Показания — при пуске сцены: что читает робот и истина физики рядом") : "…");
 }

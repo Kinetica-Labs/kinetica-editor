@@ -14,6 +14,7 @@ std::string devicesText(const SceneGraph& g, bool duties) {
         for (DriverObject& d : devices.drivers) d.duty = 0;
     devices.controllers = g.controllers;
     devices.sensors = g.sensors;
+    for (SensorObject& s : devices.sensors) s.depth = true; // a stereo camera's output is the panel's matter, not what the world is built of
     devices.wheels = g.wheels;
     return devices.save();
 }

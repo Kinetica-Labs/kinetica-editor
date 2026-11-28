@@ -83,7 +83,9 @@ void MainWindow::buildConsoleDock() {
 // person's tab or comes back after they closed it - a person scrubbing the Sequencer while an agent works
 // had the console thrown over it at every call.
 void MainWindow::showDrivenByApi() {
-    if (qEnvironmentVariableIsSet("KE_NO_AGENT_BANNER")) return; // a recording of the bare view: no plate, no console, no changed title
+    // A recording of the bare view: no plate, no console, no changed title - the switch of «Настройки» or, for a script that launches the editor, KE_NO_AGENT_BANNER.
+    const QAction* plateSwitch = findChild<QAction*>("agentPlate");
+    if (qEnvironmentVariableIsSet("KE_NO_AGENT_BANNER") || (plateSwitch && !plateSwitch->isChecked())) return;
     static bool opened = false;
     if (auto* console = findChild<QDockWidget*>("consoleDock"); console && !opened) {
         opened = true;

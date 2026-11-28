@@ -3,6 +3,7 @@
 #include "TestRunner.h"
 
 #include "scene/Assembly.h"
+#include "scene/LiveEdit.h"
 #include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
 #include "scene/SceneFiles.h"
@@ -122,14 +123,33 @@ void testSceneOpacity() {
           "an opacity outside 0 .. 1 is refused");
 }
 
+// A stereo camera's output (SensorObject::depth): on unless the file says `depth 0`, which is written for a camera turned off only; the world does not read
+// it, so turning it over a running scene is no reason to restart it.
+void testStereoDepthOutput() {
+    SceneGraph g;
+    SensorObject camera;
+    camera.id = 2, camera.name = "Камера", camera.kind = SensorKind::Stereo;
+    SensorObject off = camera;
+    off.id = 3, off.name = "Выключена", off.depth = false;
+    g.sensors.push_back(camera), g.sensors.push_back(off);
+    const std::string text = g.save();
+    SceneGraph back;
+    std::string error;
+    CHECK(back.load(text, error) && back.save() == text && back.sensors[0].depth && !back.sensors[1].depth, "the depth output comes back from the file: %s", error.c_str());
+    CHECK(text.find("depth 0") != std::string::npos && text.find("depth 1") == std::string::npos, "the word is written for an output turned off only");
+    SceneGraph flipped = back;
+    flipped.sensors[0].depth = false;
+    CHECK(liveEdit(back, flipped).reload == LiveEdit::Reload::None, "turning a camera's output off does not ask for a restart of the running scene");
+}
+
 void testSceneFormatOnlyGrows() {
     std::string error;
     // 2: what the format gained after 1 - kinematic, tags; 3: a plugin's component on what is no shape; 4: a given mass;
     // 5: a shape's opacity; 6: a body's own gravity and damping; 7: what a collider touches - trigger, ignores; 8: the force block;
-    // 9: the world line's play range end, duration; 10: a texture's normal map; 11: the take's start, record_from; 12: a lidar; 13: a mesh collider; 14: a picture laid by the mesh's own UV, uv
+    // 9: the world line's play range end, duration; 10: a texture's normal map; 11: the take's start, record_from; 12: a lidar; 13: a mesh collider; 14: a picture laid by the mesh's own UV, uv; 15: a stereo camera's output turned off, depth 0
     for (const char* name : {"scene-format-1.kscene", "scene-format-2.kscene", "scene-format-3.kscene", "scene-format-4.kscene",
                              "scene-format-5.kscene", "scene-format-6.kscene", "scene-format-7.kscene", "scene-format-8.kscene",
-                             "scene-format-9.kscene", "scene-format-10.kscene", "scene-format-11.kscene", "scene-format-12.kscene", "scene-format-13.kscene", "scene-format-14.kscene"}) {
+                             "scene-format-9.kscene", "scene-format-10.kscene", "scene-format-11.kscene", "scene-format-12.kscene", "scene-format-13.kscene", "scene-format-14.kscene", "scene-format-15.kscene"}) {
         std::ifstream file(std::string(KE_TEST_DATA) + "/" + name, std::ios::binary);
         std::stringstream sample;
         sample << file.rdbuf();

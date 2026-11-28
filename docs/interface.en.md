@@ -485,6 +485,11 @@ One ray is a range finder; 360 rays over 360° - a ring around the robot; layers
 in a narrow field - a flashlight. Each ray sees a surface at any angle, unlike a sonar, which a slanted wall does not
 answer. On a side face its ring lies level; in play the rays reach what they hit.
 
+**Stereo camera** - two lenses on one baseline: put on a face of a body or free where you look («+ Camera» in the Stereo panel, the
+Sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
+View → Stereo shows a row for every camera with that box on - its left and right pictures and the depth found from them as a heat map;
+a camera without it has no row and no depth is computed. «Save the frame…» in the panel writes the camera's left and right pictures as PNG, and the status line says its focal length and baseline. Who computes the depth - an algorithm or a neural network - is chosen at the panel's top.
+
 > A robot's control reads only such sensors - with noise, quantisation and delay, as a real device has.
 
 <a id="run"></a>
@@ -562,6 +567,17 @@ The plate (`F3`) writes frames per second, the time of a frame and of a physics 
 real time.
 
 ![The performance plate](images/ui/en/hud.png)
+
+### Pictures and the view's quality
+
+View → Render: quick / beautiful - how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
+the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change.
+
+File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»
+(without the editor's marks, the gizmo and plates; the floor grid stays) and «Whole window» (panels too). The picture is taken the moment the item is chosen and the file name is asked after: a running scene does not move on meanwhile. View → Traced
+picture… asks the width (1280, 1920 or 3840 px) and the quality (8, 32 or 128 rays a pixel) and draws the view by tracing rays: soft
+shadows, reflections in lenses and on polished parts. It takes seconds to minutes a picture: the window does not wait, and the status
+line says when it is done.
 
 <a id="anim"></a>
 
@@ -687,7 +703,8 @@ Examples opens the gallery of scenes: a click on a picture opens the scene, and 
 ### Language and settings
 
 Settings → Language switches the window between Russian and English. The mouse scheme and Software Rendering
-(requires a restart) are there too.
+(requires a restart) are there too. «Agent manages the editor» plate - the orange plate over the view, the console and «[AGENT]» in the title
+while an agent or a script drives the editor through the API; to record the screen, turn it off - the warning will not show either.
 
 ![The window in Russian](images/ui/en/language.png)
 

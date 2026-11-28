@@ -584,6 +584,7 @@ by Kinetica X, newer than this program (Y)…».
 | `damping` | drive, spring | демпфирование, Н·м·с/рад или Н·с/м | stable |  |
 | `dcmotor` | часть | мотор постоянного тока | stable |  |
 | `density` | rigid | плотность, кг/м³ | stable |  |
+| `depth` | stereo | выход камеры включён: её кадры и глубина в панели «Стерео»; пишется как `depth 0` у выключенной | testing |  |
 | `directional` | effect | поле одного направления | stable |  |
 | `dof` | sensor, bridge, action | степень свободы: tx, ty, tz, rx, ry, rz | stable |  |
 | `drive` | часть; action | привод степени сустава; у действия - как оно ведёт привод | stable |  |

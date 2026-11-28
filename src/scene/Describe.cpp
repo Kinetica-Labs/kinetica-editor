@@ -146,7 +146,7 @@ std::string sensors(const SceneGraph& g) {
         if (s.kind == SensorKind::Stereo) {
             const SceneObject* on = findObject(g, s.parent);
             out += "стереокамера " + std::to_string(s.width) + "×" + std::to_string(s.height) + ", база " + format("%.0f мм", double(s.baseline) * 1000) +
-                   (s.projector ? ", с проектором" : "") + (on ? " на " + quoted(on->name) : std::string(" в мире")) + ", смотрит " +
+                   (s.projector ? ", с проектором" : "") + (s.depth ? "" : ", выход выключен") + (on ? " на " + quoted(on->name) : std::string(" в мире")) + ", смотрит " +
                    direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
             continue;
         }

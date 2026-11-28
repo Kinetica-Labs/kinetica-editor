@@ -102,6 +102,7 @@ public:
         if (items_.size() != before) update();
     }
     void clearAll() { items_.clear(), update(); }
+    size_t count() const { return items_.size(); } // the rows on the panel
     void setShowEyes(bool on) { showEyes_ = on, update(); } // the two pictures are the network's input; showing them is for a person who wants to see them
     // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
     void setFailure(const QString& why) { failure_ = why, update(); }
@@ -142,7 +143,7 @@ protected:
         int y = kMargin;
         QRect firstDepth;
         if (items_.empty()) {
-            p.drawText(QRect(x0, y, rowW, ch), Qt::AlignCenter, uiText("Kinetica", "В сцене нет стереокамеры\n(добавьте её: assembly_camera)"));
+            p.drawText(QRect(x0, y, rowW, ch), Qt::AlignCenter, uiText("Kinetica", "Нет стереокамеры с включённой глубиной\n(«＋ Камера» или «Глубина» в инспекторе камеры)"));
             y += ch + kTitle + kGap;
         }
         for (const Item& c : items_) {
@@ -337,6 +338,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(eyes_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowEyes(on), lastFrame_ = nullptr; });
     gl_->setShowEyes(true);
     row->addWidget(eyes_);
+    auto* save = new QPushButton(uiText("Kinetica", "Сохранить кадр…"), this);
+    save->setObjectName("stereoSave");
+    save->setToolTip(uiText("Kinetica", "Левый и правый кадры камеры в PNG: для своей сети или проверки. Фокус и базу скажет строка состояния"));
+    connect(save, &QPushButton::clicked, this, &StereoPanel::saveClicked);
+    row->addWidget(save);
     row->addStretch(1);
     row->addWidget(fit_);
     row->addWidget(new QLabel(uiText("Kinetica", "Шкала:"), this));
@@ -358,6 +364,12 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
 }
 
 StereoPanel::~StereoPanel() = default;
+
+int StereoPanel::pickedSensor() const {
+    const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+    const ke::SensorVis* found = frame ? pick(*frame, 0) : nullptr;
+    return found ? int(found->id) : 0;
+}
 
 void StereoPanel::setRange(double nearMeters, double farMeters) {
     fit_->setChecked(false); // a scale asked for is the scale for all
@@ -401,7 +413,7 @@ bool StereoPanel::gpuPass(int sensorId, QString* why) {
         gpu_ = 2; // this matcher goes the way of the processor from now on
         return false;
     }
-    lastFrame_ = frame.get();
+    took(frame.get(), found->id);
     renderMs_ = double(clock.nsecsElapsed()) * 1e-6;
     stages_ = {renderMs_, 0, 0, 0};
     focal_ = 0.5 * gpuInput_.width / std::tan(double(found->fovDeg) * M_PI / 360.0), baseline_ = double(found->baseline);
@@ -425,10 +437,17 @@ bool StereoPanel::gpuPass(int sensorId, QString* why) {
     return true;
 }
 
+// Why the panel has nothing to show: the scene has no stereo camera, or the output of every one is turned off (the inspector's «Глубина»).
+static QString nothingToShow(const ke::Frame* frame) {
+    const bool cameras = frame && std::any_of(frame->sensors.begin(), frame->sensors.end(), [](const ke::SensorVis& s) { return s.kind == 6; });
+    return cameras ? QString(uiText("Kinetica", "Глубина выключена у всех стереокамер сцены. Включите её в инспекторе камеры: «Глубина в панели «Стерео»»."))
+                   : QString(uiText("Kinetica", "В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите."));
+}
+
 const ke::SensorVis* StereoPanel::pick(const ke::Frame& frame, int sensorId) const {
     const ke::SensorVis* found = nullptr;
     for (const ke::SensorVis& s : frame.sensors)
-        if (s.kind == 6 && (sensorId > 0 ? int(s.id) == sensorId : (!found || s.id == builder_->selectedId()))) found = &s;
+        if (s.kind == 6 && serves(s.id) && (sensorId > 0 ? int(s.id) == sensorId : (!found || s.id == builder_->selectedId()))) found = &s; // by id: asked for; else the selected one or the first
     return found;
 }
 
@@ -436,7 +455,7 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
     const ke::SensorVis* found = frame ? pick(*frame, sensorId) : nullptr;
     if (!found) {
-        if (why) *why = uiText("Kinetica", "В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите.");
+        if (why) *why = nothingToShow(frame.get());
         return false;
     }
     QElapsedTimer clock;
@@ -450,7 +469,7 @@ bool StereoPanel::capture(int sensorId, Job& job, QString* why) {
     job.sensor = *found;
     job.focal = 0.5 * found->width / std::tan(double(found->fovDeg) * M_PI / 360.0);
     job.baseline = double(found->baseline);
-    lastFrame_ = frame.get();
+    took(frame.get(), found->id);
     return true;
 }
 
@@ -458,14 +477,14 @@ bool StereoPanel::beginPair(int sensorId, QString* why) {
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
     const ke::SensorVis* found = frame ? pick(*frame, sensorId) : nullptr;
     if (!found) {
-        if (why) *why = uiText("Kinetica", "В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите.");
+        if (why) *why = nothingToShow(frame.get());
         return false;
     }
     pair_ = Job();
     pair_.sensor = *found;
     pair_.focal = 0.5 * found->width / std::tan(double(found->fovDeg) * M_PI / 360.0);
     pair_.baseline = double(found->baseline);
-    lastFrame_ = frame.get(); // this scene is the pair's: the next pair waits for a newer one
+    took(frame.get(), found->id);
     pairing_ = true;
     pairTicket_ = view_->requestStereo(pair_.sensor);
     return true;
@@ -474,6 +493,7 @@ bool StereoPanel::beginPair(int sensorId, QString* why) {
 void StereoPanel::pairArrived(quint64 ticket, QImage left, QImage right, double ms) {
     if (!pairing_ || ticket != pairTicket_) return; // a pair of a request let go, or of an earlier one
     pairing_ = false;
+    if (!serves(pair_.sensor.id)) return; // its output was turned off while the card drew the pair
     if (left.isNull() || right.isNull()) {
         failed(uiText("Kinetica", "картинку не удалось нарисовать"));
         return;
@@ -489,6 +509,33 @@ QString StereoPanel::titleOf(uint32_t sensor) const {
     for (const ke::SensorObject& s : builder_->graph().sensors)
         if (s.id == sensor) return QString::fromStdString(s.name);
     return QString("#%1").arg(sensor);
+}
+
+size_t StereoPanel::rows() const { return gl_->count(); }
+
+bool StereoPanel::serves(uint32_t sensor) const {
+    for (const ke::SensorObject& s : builder_->graph().sensors)
+        if (s.id == sensor) return s.kind == ke::SensorKind::Stereo && s.depth;
+    return false;
+}
+
+std::vector<uint32_t> StereoPanel::servedCameras(const ke::Frame& frame) const {
+    std::vector<uint32_t> out;
+    for (const ke::SensorVis& s : frame.sensors)
+        if (s.kind == 6 && serves(s.id)) out.push_back(s.id);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+void StereoPanel::took(const ke::Frame* frame, uint32_t sensor) {
+    if (frame != lastFrame_) lastFrame_ = frame, served_.clear();
+    served_.insert(sensor);
+}
+
+void StereoPanel::saveClicked() {
+    const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+    if (const int sensor = pickedSensor()) emit saveRequested(sensor);
+    else status_->setText(nothingToShow(frame.get()));
 }
 
 void StereoPanel::showEyes(bool on) { eyes_->setChecked(on); }
@@ -598,6 +645,7 @@ void StereoPanel::failed(const QString& why) {
 }
 
 void StereoPanel::shown(Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher) {
+    if (!serves(job.sensor.id)) return; // a result that came after its camera's output was turned off: no row comes back for it
     QElapsedTimer showClock;
     showClock.start();
     gl_->setFailure(QString());
@@ -625,7 +673,11 @@ void StereoPanel::tick() {
     }
     if (pairing_ || (busy_ && next_)) return;
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
-    if (!frame || frame.get() == lastFrame_) return; // nothing new to look at
+    if (!frame) return;
+    const std::vector<uint32_t> cameras = servedCameras(*frame);
+    const bool sameFrame = frame.get() == lastFrame_;
+    const auto waiting = std::find_if(cameras.begin(), cameras.end(), [&](uint32_t id) { return !sameFrame || !served_.count(id); });
+    if (sameFrame && (cameras.empty() || waiting == cameras.end())) return; // nothing new to look at: every camera has had this frame
     // A pass is let go when the last was too near: not before 1/20 s (20 passes a second is what a robot needs of its depth) and not before four times what the window's thread spent on the last
     // one - the pair costs the card two draws of the scene, and the network the card's time too, so the panel keeps to its share however many frames the scene gives.
     if (gpuClock_.isValid() && gpuClock_.elapsed() < std::max(50.0, 4.0 * renderMs_)) return;
@@ -637,19 +689,15 @@ void StereoPanel::tick() {
         if (gpuPass(0, &reason)) return;
         if (gpu_ == 2 && !reason.isEmpty() && !gpuWhyShown_) gpuWhyShown_ = true, status_->setToolTip(reason); // why this matcher is not on the GPU, for the curious
     }
-    // Every stereo camera of the scene is served in turn, one pass each, so all their depths stand on the panel together.
-    std::vector<uint32_t> cameras;
-    for (const ke::SensorVis& s : frame->sensors)
-        if (s.kind == 6) cameras.push_back(s.id);
-    std::sort(cameras.begin(), cameras.end());
     gl_->forgetExcept(cameras);
-    Job job;
     QString why;
     if (cameras.empty()) {
+        Job job;
         gl_->clearAll();
         capture(0, job, &why); // says why there is nothing to show
         failed(why);
+        took(frame.get(), 0);
         return;
     }
-    if (!beginPair(int(cameras[turn_++ % cameras.size()]), &why)) failed(why);
+    if (!beginPair(int(*waiting), &why)) failed(why);
 }

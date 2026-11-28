@@ -15,6 +15,8 @@
 #include <QListWidget>
 #include <QTimer>
 #include <QDockWidget>
+#include <QRegularExpression>
+#include <QFile>
 #include <QMenu>
 #include <QStatusBar>
 #include <QToolBar>
@@ -160,6 +162,29 @@ void testGallery(Checker& c, QMainWindow& w) {
     c.check(tiles >= 3, "«Примеры» shows the example scenes (examples/scenes), a tile each");
 }
 
+// The contract's table of names (docs/contracts/ui.md, «Путь для руки»): every element it names - the last cell of a row - is in the window, so the document and the window
+// cannot part.
+void testContractNames(Checker& c, QMainWindow& w) {
+    QFile doc(QStringLiteral(KE_SOURCE_DIR) + "/docs/contracts/ui.md");
+    QStringList missing;
+    int names = 0;
+    if (doc.open(QIODevice::ReadOnly)) {
+        const QString text = QString::fromUtf8(doc.readAll());
+        const int from = text.indexOf("<!-- ui-names -->"), to = text.indexOf("<!-- /ui-names -->");
+        static const QRegularExpression cell("`([A-Za-z][A-Za-z0-9_]*)`");
+        for (const QString& row : (from >= 0 && to > from ? text.mid(from, to - from) : QString()).split('\n')) {
+            if (!row.startsWith("| ")) continue;
+            for (QRegularExpressionMatchIterator m = cell.globalMatch(row.section('|', -2, -2)); m.hasNext();) {
+                const QString name = m.next().captured(1);
+                ++names;
+                if (!w.findChild<QObject*>(name)) missing << name;
+            }
+        }
+    }
+    std::printf("  the contract's table names %d elements of the window; missing: %s\n", names, missing.isEmpty() ? "none" : qPrintable(missing.join(' ')));
+    c.check(names > 15 && missing.isEmpty(), "every element the UI contract's table names is in the window");
+}
+
 } // namespace
 
 int runLayoutTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
@@ -170,5 +195,6 @@ int runLayoutTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     testDrawingsEye(c, w, v);
     testTornOff(c, w);
     testGallery(c, w);
+    testContractNames(c, w);
     return c.failures;
 }

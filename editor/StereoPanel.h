@@ -16,6 +16,7 @@
 #include <atomic>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 class Viewport;
@@ -62,6 +63,12 @@ public:
     bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
+    size_t rows() const; // the cameras on the panel now, a row each
+    bool serves(uint32_t sensor) const; // the one rule of what the panel shows: a stereo camera of the scene whose output is on (SensorObject::depth)
+    int pickedSensor() const; // the camera the panel serves first: the selected one, else the first; 0 when it serves none
+
+signals:
+    void saveRequested(int sensor); // «Сохранить кадр…»: the window asks where to put the pair (sensor_frame) of this camera
 
 private:
     struct Job {
@@ -84,7 +91,11 @@ private:
     // The GPU-resident pass (StereoPanel.cpp): true when it ran or let the frame go (the card is busy), false when the way of the processor is to be taken.
     bool gpuPass(int sensor, QString* why);
     ke::StereoMatcher::GpuInput gpuInput_;
-    size_t turn_ = 0; // which camera is served next
+    // Each frame of the scene is taken once by every camera served, in turn; a scene that stands still is shown whole, then the panel waits for a newer frame.
+    std::set<uint32_t> served_;
+    std::vector<uint32_t> servedCameras(const ke::Frame& frame) const; // the cameras in the frame that the panel serves, by id
+    void took(const ke::Frame* frame, uint32_t sensor);               // `sensor` has had `frame`
+    void saveClicked();                                                // «Сохранить…»: asks the window to save the camera in turn, or says why there is none
     QString titleOf(uint32_t sensor) const; // a sensor's name in the scene
     int gpu_ = 0; // of the current matcher: 0 not asked, 1 it has the GPU-resident way, 2 it has not
     bool gpuShown_ = false, gpuWhyShown_ = false;

@@ -24,7 +24,6 @@
 
 #include <QActionGroup>
 #include <QApplication>
-#include <QDateTime>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QLabel>
@@ -37,6 +36,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QScrollArea>
+#include <QSettings>
 #include <QDir>
 #include <QStatusBar>
 #include <QStyle>
@@ -192,9 +192,6 @@ void MainWindow::buildMenus() {
     stopScriptAct->setToolTip(uiText("Kinetica", "Прервать скрипт, который сейчас идёт: всё, что он успел сделать, отменяется"));
     stopScriptAct->setEnabled(false); // lit while a script runs (ScriptRunner::running)
     connect(stopScriptAct, &QAction::triggered, this, [this] { ops_->run("script_stop", {}, [](const QJsonObject&) {}, "ui"); });
-    auto* shotAct = new QAction(uiText("Kinetica", "Скриншот…"), this);
-    shotAct->setShortcut(QKeySequence("Ctrl+P"));
-    connect(shotAct, &QAction::triggered, this, &MainWindow::screenshot);
     auto* csvAct = new QAction(uiText("Kinetica", "Экспорт всех каналов CSV…"), this);
     csvAct->setToolTip(uiText("Kinetica", "Всё, что записано за прогон, по столбцу на канал; только нарисованное — «Сохранить CSV» под графиками"));
     csvAct->setShortcut(QKeySequence("Ctrl+E"));
@@ -207,7 +204,7 @@ void MainWindow::buildMenus() {
     file->addAction(scriptAct);
     file->addAction(stopScriptAct);
     file->addAction(csvAct);
-    file->addAction(shotAct);
+    addScreenshotActions(file);
     file->addSeparator();
     // Kinetica as a tool of an AI assistant of this computer - Claude, ChatGPT and Codex: found and connected here.
     auto* assistants = file->addAction(uiText("Kinetica", "Подключить ИИ-ассистентов…"), this, &MainWindow::openAssistants);
@@ -247,6 +244,14 @@ void MainWindow::buildMenus() {
     };
     addLanguage("ru", "Русский");
     addLanguage("en", "English");
+    // The orange plate and the console that open while an agent or a script drives the window (showDrivenByApi): a person recording the screen turns them off.
+    auto* plate = settings->addAction(uiText("Kinetica", "Плашка «Агент управляет»"));
+    plate->setObjectName("agentPlate");
+    plate->setCheckable(true);
+    plate->setChecked(QSettings().value("ui/agentPlate", true).toBool());
+    plate->setToolTip(uiText("Kinetica", "Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. "
+                                         "Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже"));
+    connect(plate, &QAction::toggled, this, [](bool on) { QSettings().setValue("ui/agentPlate", on); });
 
     auto* help = menuBar()->addMenu(uiText("Kinetica", "&Справка"));
     help->setObjectName("helpMenu");
@@ -275,15 +280,7 @@ void MainWindow::addQualityActions(QMenu* menu) {
     QAction* traced = menu->addAction(uiText("Kinetica", "Снимок «точно»…"));
     traced->setObjectName("tracedPicture");
     traced->setToolTip(uiText("Kinetica", "Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт"));
-    connect(traced, &QAction::triggered, this, [this] {
-        const QString path = QFileDialog::getSaveFileName(this, uiText("Kinetica", "Снимок «точно»"), "traced.png", "PNG (*.png)");
-        if (path.isEmpty()) return;
-        statusBar()->showMessage(uiText("Kinetica", "Считаю снимок «точно»…"));
-        ops_->run("view_screenshot", {{"traced", true}, {"file", path}, {"width", 1920}, {"samples", 32}}, [this](const QJsonObject& r) {
-            statusBar()->showMessage(r.value("ok").toBool() ? QString(uiText("Kinetica", "Снимок готов за %1 с: %2")).arg(r.value("seconds").toDouble(), 0, 'f', 1).arg(r.value("file").toString())
-                                                            : r.value("error").toString(), 15000);
-        }, "ui");
-    });
+    connect(traced, &QAction::triggered, this, &MainWindow::tracedPicture);
     menu->addSeparator();
 }
 
@@ -580,6 +577,7 @@ void MainWindow::buildSceneBuilderDock() {
 // «Стерео»: what a stereo camera of the scene sees and the depth found from it (StereoPanel.h), a tab beside the inspector, closed until asked for.
 void MainWindow::buildStereoDock(QDockWidget* inspector) {
     stereo_ = new StereoPanel(view_, builder_, this);
+    connect(stereo_, &StereoPanel::saveRequested, this, &MainWindow::saveStereoFrame);
     auto* dock = new QDockWidget(uiText("Kinetica", "Стерео"), this);
     dock->setObjectName("stereoDock");
     dock->setWidget(stereo_);
@@ -886,13 +884,6 @@ void MainWindow::exportCsv() {
     if (path.isEmpty()) return;
     if (!plots_->writeCsv(path)) QMessageBox::warning(this, uiText("Kinetica", "Экспорт"), uiText("Kinetica", "Не удалось записать файл."));
     else statusBar()->showMessage(uiText("Kinetica", "Сохранено: ") + path, 4000);
-}
-
-void MainWindow::screenshot() {
-    QImage img = view_->grabFramebuffer();
-    QString def = QString("kinetica_%1.png").arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
-    QString path = QFileDialog::getSaveFileName(this, uiText("Kinetica", "Сохранить скриншот"), def, "PNG (*.png)");
-    if (!path.isEmpty() && img.save(path)) statusBar()->showMessage(uiText("Kinetica", "Сохранено: ") + path, 4000);
 }
 
 void MainWindow::showHelp() {

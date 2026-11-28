@@ -497,7 +497,7 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     }
     if (s.kind == SensorKind::Stereo) {
         o << "  stereo width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " baseline " << num(s.baseline) << " projector "
-          << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
+          << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << (s.depth ? "" : " depth 0"); // the word only for an output turned off
         o << "\nend\n";
         return;
     }
@@ -857,6 +857,7 @@ static const Key<SensorObject> kStereoKeys[] = {
     {"projector", "flag", "", flag<SensorObject, &SensorObject::projector>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"depth", "flag: its pictures and depth are shown", "", flag<SensorObject, &SensorObject::depth>},
 };
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},

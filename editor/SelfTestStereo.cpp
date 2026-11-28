@@ -11,9 +11,15 @@
 #include "devices/ModelRecipe.h"
 #include "devices/StereoMatcher.h"
 #include <QAction>
+#include <QCheckBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QPushButton>
+#include <QTimer>
+#include <QFileDialog>
+#include <QApplication>
+#include <QSettings>
+#include <QMenu>
 #include <QFileInfo>
 
 namespace {
@@ -429,6 +435,75 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
             c.check(pair.value("ok").toBool() && pair.value("width").toInt() == free->width, "a camera with no body films");
             QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_right.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-free-stereo_depth.f32"));
         }
+    }
+    // What a person has by hand of all this: the panel's «Сохранить кадр…» asks the window for the camera it serves; File ▸ Скриншот holds three kinds of one picture
+    // (each the operation view_screenshot); «Настройки» has the switch of the agent plate.
+    {
+        auto* panel = w.findChild<StereoPanel*>();
+        auto* save = w.findChild<QPushButton*>("stereoSave");
+        int asked = -1;
+        const QMetaObject::Connection listen = QObject::connect(panel, &StereoPanel::saveRequested, [&asked](int s) { asked = s; });
+        // The click opens the window's file dialog, a modal loop: cancelled by a timer, as the gallery test does; where a dialog answers at once with its default name, the pair goes to the temporary folder, then gone.
+        QTimer::singleShot(150, [] {
+            if (auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) dialog->reject();
+        });
+        const QString here = QDir::currentPath();
+        QDir::setCurrent(QDir::tempPath());
+        if (save) save->click();
+        pump(300);
+        QDir::setCurrent(here);
+        QObject::disconnect(listen);
+        for (const QString& f : QDir::temp().entryList({"kinetica_stereo_2*.png"}, QDir::Files)) QFile::remove(QDir::temp().filePath(f));
+        c.check(save && panel->pickedSensor() != 0 && asked == panel->pickedSensor(), "«Сохранить кадр…» in the panel asks the window to save the camera the panel serves");
+        // The depth is the camera's own: the inspector's switch takes its row off the panel and puts it back; the camera the panel serves is never one that is off.
+        int cam = 0; // a stereo camera of the scene as it stands now
+        for (const ke::SensorObject& s : b.graph().sensors)
+            if (s.kind == ke::SensorKind::Stereo) cam = int(s.id);
+        b.select(uint32_t(cam));
+        pump(100);
+        QWidget* inspector = b.inspectorPanel();
+        auto* output = inspector->findChild<QCheckBox*>("sensorDepthOn");
+        const auto depthOf = [&b, &cam] {
+            for (const ke::SensorObject& s : b.graph().sensors)
+                if (int(s.id) == cam) return s.depth;
+            return false;
+        };
+        const QJsonObject second = call("assembly_camera", {{"position", QJsonArray{1.0, 0.8, 1.5}}, {"look_at", QJsonArray{3.0, 0.5, 0.0}}, {"width", 320}, {"height", 240}});
+        size_t cameras = 0; // the cameras whose output is on: a scene that stands still shows each of them, not the first only
+        for (const ke::SensorObject& s : b.graph().sensors) cameras += s.kind == ke::SensorKind::Stereo && s.depth;
+        pump(1500);
+        const bool offered = output && output->isVisibleTo(inspector) && output->isChecked() && depthOf() && panel->pickedSensor() == cam && panel->rows() == cameras;
+        if (output) output->setChecked(false);
+        pump(1200);
+        const bool turnedOff = !depthOf() && !panel->serves(uint32_t(cam)) && panel->pickedSensor() != cam && panel->rows() == cameras - 1;
+        QString why;
+        const bool none = !panel->refreshNow(1 << 30, &why) && !why.isEmpty(); // a camera that is not there: the reason is said
+        if (output) output->setChecked(true);
+        pump(1500);
+        std::printf("  the camera's depth output: %zu cameras, offered %d, turned off %d, reason said %d, back on %d (served %d, camera %d, rows %zu)\n", cameras, offered, turnedOff, none, depthOf(), panel->pickedSensor(), cam, panel->rows());
+        c.check(cameras >= 2 && offered && turnedOff && none && depthOf() && panel->pickedSensor() == cam && panel->rows() == cameras,
+                "the inspector's «Глубина в панели «Стерео»» is the camera's own switch: off, the panel serves another camera; on, this one is back");
+        call("scene_delete", {{"ids", QJsonArray{second.value("sensor").toInt()}}});
+        pump(100);
+        auto* menu = w.findChild<QMenu*>("screenshotMenu");
+        QStringList kinds;
+        if (menu)
+            for (const QAction* a : menu->actions()) kinds << a->objectName();
+        const QAction* shown = w.findChild<QAction*>("screenshotView");
+        c.check(kinds == QStringList({"screenshotView", "screenshotCamera", "screenshotWindow"}) && shown && shown->shortcut() == QKeySequence("Ctrl+P"),
+                "File ▸ Скриншот: the view as it stands (Ctrl+P), without the editor's marks, the whole window");
+        const QString asIs = QDir::temp().filePath("kinetica-selftest-shot-view.png"), camera = QDir::temp().filePath("kinetica-selftest-shot-camera.png"),
+                      whole = QDir::temp().filePath("kinetica-selftest-shot-window.png");
+        const bool made = call("view_screenshot", {{"file", asIs}}).value("ok").toBool() && call("view_screenshot", {{"file", camera}, {"clean", true}, {"marks", false}}).value("ok").toBool() &&
+                          call("view_screenshot", {{"file", whole}, {"window", true}}).value("ok").toBool();
+        c.check(made && !QImage(asIs).isNull() && !QImage(camera).isNull() && !QImage(whole).isNull(), "the three kinds of screenshot each write a picture");
+        QFile::remove(asIs), QFile::remove(camera), QFile::remove(whole);
+        auto* plate = w.findChild<QAction*>("agentPlate");
+        const bool before = QSettings().value("ui/agentPlate", true).toBool();
+        if (plate) plate->setChecked(!before);
+        const bool turned = plate && QSettings().value("ui/agentPlate", true).toBool() == !before;
+        if (plate) plate->setChecked(before);
+        c.check(plate && plate->isCheckable() && turned && QSettings().value("ui/agentPlate", true).toBool() == before, "«Настройки» has the agent plate's switch: it is remembered, and turned back");
     }
     w.findChild<QDockWidget*>("stereoDock")->hide(); // the panels that follow start from a closed one
     pump(50);

@@ -130,6 +130,7 @@ void testConvexParts();
 void testSceneGraphRoundTrip();
 void testSceneFormatOnlyGrows();
 void testSceneOpacity();
+void testStereoDepthOutput();
 void testScenePhysicsLine();
 void testSceneGraphLocale();
 void testSceneForceFile();

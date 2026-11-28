@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <map>
+#include <QJsonObject>
 #include <QMainWindow>
 #include <QStringList>
 
@@ -149,7 +150,11 @@ private:
     void importFile(const QString& path); // ... that file: by its extension
     void runScript();                     // «Выполнить скрипт…»: a Python file that builds or changes the scene, once
     void exportCsv();
-    void screenshot();
+    // The pictures a person asks for (MainWindowShots.cpp): File ▸ Скриншот, «Снимок «точно»…», the «Стерео» panel's saved pair; each calls the operation of its kind.
+    void addScreenshotActions(class QMenu* file);
+    void screenshot(QJsonObject how, const QString& title);
+    void tracedPicture();
+    void saveStereoFrame(int sensor);
     void showHelp();
     void showAbout();
     QImage windowImage(); // the window with the 3D view's overlay, for screenshots
