@@ -231,7 +231,8 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         QFile::remove(file);
     }
     // The panel: the same camera in the «Стерео» dock - the two pictures as textures, the depth coloured by the GPU from the disparity alone.
-    if (StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel(); panel && !stereoMatchers().empty()) {
+    if (StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel(); panel && !plain.empty()) { // a matcher that needs no model file: the table's first row may be a network, and then there is no depth to draw
+        panel->chooseMatcher(QString::fromStdString(plain));
         w.findChild<QDockWidget*>("stereoDock")->show();
         pump(100);
         panel->setRange(0.5, 6.0);
@@ -478,16 +479,16 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         size_t cameras = 0; // the cameras whose output is on: a scene that stands still shows each of them, not the first only
         for (const ke::SensorObject& s : b.graph().sensors) cameras += s.kind == ke::SensorKind::Stereo && s.depth;
         pump(1500);
-        const bool offered = output && output->isVisibleTo(inspector) && output->isChecked() && depthOf() && panel->pickedSensor() == cam && panel->rows() == cameras;
+        const bool offered = output && output->isVisibleTo(inspector) && output->isChecked() && depthOf() && panel->pickedSensor() == cam && (plain.empty() || panel->rows() == cameras);
         if (output) output->setChecked(false);
         pump(1200);
-        const bool turnedOff = !depthOf() && !panel->serves(uint32_t(cam)) && panel->pickedSensor() != cam && panel->rows() == cameras - 1;
+        const bool turnedOff = !depthOf() && !panel->serves(uint32_t(cam)) && panel->pickedSensor() != cam && (plain.empty() || panel->rows() == cameras - 1);
         QString why;
         const bool none = !panel->refreshNow(1 << 30, &why) && !why.isEmpty(); // a camera that is not there: the reason is said
         if (output) output->setChecked(true);
         pump(1500);
         std::printf("  the camera's depth output: %zu cameras, offered %d, turned off %d, reason said %d, back on %d (served %d, camera %d, rows %zu)\n", cameras, offered, turnedOff, none, depthOf(), panel->pickedSensor(), cam, panel->rows());
-        c.check(cameras >= 2 && offered && turnedOff && none && depthOf() && panel->pickedSensor() == cam && panel->rows() == cameras,
+        c.check(cameras >= 2 && offered && turnedOff && none && depthOf() && panel->pickedSensor() == cam && (plain.empty() || panel->rows() == cameras),
                 "the inspector's «Глубина в панели «Стерео»» is the camera's own switch: off, the panel serves another camera; on, this one is back");
         call("scene_delete", {{"ids", QJsonArray{second.value("sensor").toInt()}}});
         pump(100);
