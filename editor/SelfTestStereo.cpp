@@ -209,6 +209,15 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         } else std::printf("  (this GL cannot run the chain: the beautiful frame is skipped)\n");
         call("view_set_quality", {{"quality", "quick"}});
     }
+    // «Точно»: the view traced by rays - a picture of its own, saved, of the size asked and not blank; the answer comes from the pool's thread when it is done.
+    {
+        const QString file = QDir::temp().filePath("kinetica-selftest-traced.png");
+        const QJsonObject r = call("view_screenshot", {{"traced", true}, {"width", 192}, {"samples", 4}, {"file", file}});
+        const QImage image = QImage(file).convertToFormat(QImage::Format_RGB32);
+        std::printf("  the traced picture: %dx%d, %.2f s\n", image.width(), image.height(), r.value("seconds").toDouble());
+        c.check(r.value("ok").toBool() && r.value("traced").toBool() && image.width() == 192 && !MainWindow::looksBlank(image), "view_screenshot {traced} draws the view by tracing rays");
+        QFile::remove(file);
+    }
     // The panel: the same camera in the «Стерео» dock - the two pictures as textures, the depth coloured by the GPU from the disparity alone.
     if (StereoPanel* panel = dynamic_cast<MainWindow&>(w).stereoPanel(); panel && !stereoMatchers().empty()) {
         w.findChild<QDockWidget*>("stereoDock")->show();

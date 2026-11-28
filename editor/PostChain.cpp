@@ -39,7 +39,41 @@ void PostChain::destroy(Target& t) {
     t = Target();
 }
 
+void PostChain::destroyMultisampled() {
+    if (msaaFbo_) glDeleteFramebuffers(1, &msaaFbo_);
+    if (msaaColour_) glDeleteRenderbuffers(1, &msaaColour_);
+    if (msaaDepth_) glDeleteRenderbuffers(1, &msaaDepth_);
+    msaaFbo_ = msaaColour_ = msaaDepth_ = 0;
+}
+
+// The scene's edges: the window's own multisampling is lost the moment the scene goes into a target of its own, and the edge smoothing of the
+// chain works from the picture alone, so a thin silhouette still stepped. The scene is drawn into a four-sample twin of the target and
+// resolved into it before the passes. The processor (llvmpipe) draws without: four samples there cost four times the work.
+void PostChain::makeMultisampled(int w, int h) {
+    destroyMultisampled();
+    const QByteArray renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    if (renderer.contains("llvmpipe") || renderer.contains("softpipe")) return;
+    GLint most = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &most);
+    const int samples = std::min(4, int(most));
+    if (samples < 2) return;
+    glGenRenderbuffers(1, &msaaColour_);
+    glBindRenderbuffer(GL_RENDERBUFFER, msaaColour_);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, w, h);
+    glGenRenderbuffers(1, &msaaDepth_);
+    glBindRenderbuffer(GL_RENDERBUFFER, msaaDepth_);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, w, h);
+    glGenFramebuffers(1, &msaaFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, msaaFbo_);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaaColour_);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, msaaDepth_);
+    const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    if (!ok) destroyMultisampled();
+}
+
 void PostChain::release() {
+    destroyMultisampled();
     for (Target* t : {&scene_, &ao_[0], &ao_[1], &bright_, &glow_[0], &glow_[1], &composite_}) destroy(*t);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (query_) glDeleteQueries(1, &query_);
@@ -76,13 +110,14 @@ bool PostChain::begin(int w, int h) {
     if (w != w_ || h != h_) {
         const int hw = std::max(1, w / 2), hh = std::max(1, h / 2), qw = std::max(1, w / 4), qh = std::max(1, h / 4);
         make(scene_, w, h, true, false);
-        make(ao_[0], hw, hh, false, true), make(ao_[1], hw, hh, false, true);
+        make(ao_[0], w, h, false, true), make(ao_[1], w, h, false, true);
         make(bright_, hw, hh, false, true);
         make(glow_[0], qw, qh, false, true), make(glow_[1], qw, qh, false, true);
         make(composite_, w, h, false, true);
+        makeMultisampled(w, h);
         w_ = w, h_ = h;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, scene_.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, msaaFbo_ ? msaaFbo_ : scene_.fbo);
     return true;
 }
 
@@ -157,11 +192,13 @@ void PostChain::glow() {
 }
 
 void PostChain::composite() {
-    sample(0, scene_.tex), sample(1, ao_[1].tex), sample(2, glow_[1].tex);
+    sample(0, scene_.tex), sample(1, ao_[1].tex), sample(2, glow_[1].tex), sample(3, scene_.depth);
     compositeProg_.bind();
     compositeProg_.setUniformValue("uScene", 0);
     compositeProg_.setUniformValue("uAo", 1);
     compositeProg_.setUniformValue("uGlow", 2);
+    compositeProg_.setUniformValue("uDepth", 3);
+    compositeProg_.setUniformValue("uAoTexel", QVector2D(1.0f / float(ao_[1].w), 1.0f / float(ao_[1].h)));
     compositeProg_.setUniformValue("uAoStrength", kOcclusionShare);
     compositeProg_.setUniformValue("uGlowStrength", kGlowShare);
     draw(compositeProg_, composite_);
@@ -188,6 +225,11 @@ void PostChain::finish(const QMatrix4x4& proj, unsigned framebuffer) {
     glDepthMask(GL_FALSE);
     glBindVertexArray(vao_);
 
+    if (msaaFbo_) { // the samples of the scene into its single-sample target, where the passes read it
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, msaaFbo_);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_.fbo);
+        glBlitFramebuffer(0, 0, w_, h_, 0, 0, w_, h_, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    }
     occlusion(proj);
     blurOcclusion();
     glow();

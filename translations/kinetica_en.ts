@@ -1079,8 +1079,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="495"/>
-        <source>Метки редактора: суставы и их связи, датчики, свет, камеры, гизмо, обводка выбранного, каркасы коллайдеров — показать или скрыть (Shift+Alt+Z); все три глаза закрыты — вид как в кадре камеры</source>
-        <translation>Editor marks: joints and their ties, sensors, lights, cameras, the gizmo, the selection&apos;s outline, collider wireframes - show or hide (Shift+Alt+Z); all three eyes closed - the view as a camera films it</translation>
+        <source>Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры</source>
+        <translation>Editor marks: joints and their ties, sensors, lights, cameras, the selection&apos;s outline, collider wireframes - show or hide (the gizmo stays: it is for the hand); all three eyes closed - the view as a camera films it</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="532"/>
@@ -7872,6 +7872,41 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/MainWindow.cpp" line="1"/>
         <source>Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху</source>
         <translation>The same frames through a chain of shaders: shade in the creases, a glow round highlights, smooth edges. A few milliseconds of the card more</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок «точно»…</source>
+        <translation>Traced picture…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт</source>
+        <translation>The view drawn by tracing rays: soft shadows, reflections in lenses and on polished parts. Seconds a frame, the window does not wait; not for the live view</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок «точно»</source>
+        <translation>Traced picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Считаю снимок «точно»…</source>
+        <translation>Tracing the picture…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок готов за %1 с: %2</source>
+        <translation>Picture ready in %1 s: %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Авто</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала каждой камеры - по тому, что она видит (запястная смотрит на 0,2-0,5 м, стойка - на 1-6 м). Выключено: одна шкала для всех, её пределы - справа</source>
+        <translation>Each camera's scale follows what it sees (a wrist camera looks at 0.2-0.5 m, a stand's at 1-6 m). Off: one scale for all, its limits to the right</translation>
     </message>
 </context>
 </TS>

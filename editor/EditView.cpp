@@ -76,9 +76,10 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
         if (s.mesh->triangles.empty()) continue; // an unreadable model file
         Frame::Body b;
         b.object = e.id;
-        // The sphere gets smooth normals; everything else, models included, keeps its facets - a
-        // low-poly model smoothed looks like a blob (MeshNormals.h).
+        // The sphere gets smooth normals, a cylinder or cone smooth along its side; everything else, models included, keeps its
+        // facets - a low-poly model smoothed looks like a blob (MeshNormals.h).
         b.smooth = e.shape == ShapeKind::Sphere;
+        b.rounded = isRoundedShape(e.shape);
         b.pos = e.position;
         b.rot = entityRotation(e);
         b.color = displayColor(e);

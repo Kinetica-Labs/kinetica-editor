@@ -114,6 +114,7 @@ public:
     QString restore(const QString& session, int line, const QString& journal = {});
 
     static QJsonObject ok(QJsonObject fields = {});
+    void tracedPicture(const QJsonObject& args, const QString& file, const Reply& reply); // view_screenshot {traced}: the view by tracing rays, answered when made
     static QJsonObject error(const QString& why);
 
 private:

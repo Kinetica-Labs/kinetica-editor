@@ -366,6 +366,9 @@ bool SequencerPanel::eventFilter(QObject* watched, QEvent* event) {
     return true;
 }
 
+void SequencerPanel::setPreview(bool on) { play_->setChecked(on); }
+bool SequencerPanel::previewing() const { return previewTimer_ && previewTimer_->isActive(); }
+
 void SequencerPanel::togglePreview(bool on) {
     if (on == previewTimer_->isActive()) return;
     if (on) {

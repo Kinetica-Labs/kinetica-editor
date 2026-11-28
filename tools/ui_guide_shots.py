@@ -508,7 +508,7 @@ def forces(s):
     """«Сила»: its menu; a blast beside a barrel before ▶ and half a second after; a push applied to a cube with its
     orange point, and its card."""
     s.new([5.2, 4.0, 7.2], [0.1, 0.5, 0.5])
-    barrel = s.add("cylinder", "barrel", position=[0.9, 0.56, 0.9], size=[0.87, 1.08, 0.87], role="rigid")
+    s.add("cylinder", "barrel", position=[0.9, 0.56, 0.9], size=[0.87, 1.08, 0.87], role="rigid")
     cube = s.add("box", "cube", position=[-1.1, 0.52, 0.9], size=[1.0, 1.0, 1.0], role="rigid")
     s.add("box", "brick", position=[0.2, 0.17, -0.6], size=[0.3, 0.3, 0.3], role="rigid")
     s.ed.selection_set(ids=[])

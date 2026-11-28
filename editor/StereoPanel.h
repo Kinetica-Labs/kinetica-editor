@@ -1,12 +1,13 @@
 #pragma once
 // The «Стерео» panel: what a stereo camera of the scene sees - its left picture, its right one, and the depth a matcher finds from the two,
-// as a heat map - in a dock beside the inspector. The window draws the pair with its own renderer (Viewport::renderStereo) at the sensor's size;
+// as a heat map - in a dock beside the inspector. The window draws the pair with its own renderer at the sensor's size - the live panel's pair with one of the window's frames and collected by a later one (Viewport::requestStereo), so nothing waits for the card;
 // a matcher of src/devices (the first of the table: OpenCV's SGBM and WLS) gives the disparity on a worker thread, so the window is never held by
-// it; and the picture is the GPU's: the two pictures are textures, the disparity a float texture whose shader turns it into a distance
-// (Z = f B / d) and the distance into a colour on the «turbo» scale - no pixel is coloured by the processor. The depth is the matcher's
+// it; the same worker turns the disparity into a distance (Z = f B / d) and the distance into a colour on the «turbo» scale and gives the pictures the size they are painted at, so the window's
+// thread only paints them. The depth is the matcher's
 // estimate, what a robot may read; the renderer's true depth is for sensor_frame's verifier, not for this panel.
 #include "devices/StereoMatcher.h"
 #include "scene/Visuals.h"
+#include "sim/Frame.h"
 
 #include <QElapsedTimer>
 #include <QImage>
@@ -27,6 +28,9 @@ class QLabel;
 class QTimer;
 
 class StereoView; // the widget that paints the pictures (StereoPanel.cpp)
+
+// The scale a camera's depth is coloured on: the fixed one, or (fit) the one fitted to what the camera saw last, moving a quarter of the way to each new picture's.
+struct DepthScale { bool fit = true, fitted = false; float near = 0.5f, far = 6.0f; };
 
 class StereoPanel : public QWidget {
     Q_OBJECT
@@ -64,8 +68,19 @@ private:
         QImage left, right;
         ke::SensorVis sensor;
         double focal = 0, baseline = 0, greyMs = 0;
+        QImage depth; // the depth coloured, by the worker (a pass done whole here has none yet: shown() makes it)
+        QSize cell;   // the size the panel paints a picture at, when it is known: the worker scales the pictures to it, the window's thread only copies them
+        DepthScale scale;
     };
-    bool capture(int sensor, Job& job, QString* why);
+    bool capture(int sensor, Job& job, QString* why); // the pair drawn whole, here and now (refreshNow)
+    const ke::SensorVis* pick(const ke::Frame& frame, int sensor) const; // the stereo sensor asked for (0: the selected one, else the first), or null
+    // The live pair: asked of the window for a camera (Viewport::requestStereo), which draws it with one of its frames and collects it with a later one; it arrives here (pairArrived) and goes
+    // to the worker.
+    bool beginPair(int sensor, QString* why);
+    void pairArrived(quint64 ticket, QImage left, QImage right, double ms);
+    bool pairing_ = false;
+    Job pair_;
+    quint64 pairTicket_ = 0;
     // The GPU-resident pass (StereoPanel.cpp): true when it ran or let the frame go (the card is busy), false when the way of the processor is to be taken.
     bool gpuPass(int sensor, QString* why);
     ke::StereoMatcher::GpuInput gpuInput_;
@@ -74,7 +89,7 @@ private:
     int gpu_ = 0; // of the current matcher: 0 not asked, 1 it has the GPU-resident way, 2 it has not
     bool gpuShown_ = false, gpuWhyShown_ = false;
     void matchAsync(Job job);
-    void shown(const Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher);
+    void shown(Job& job, ke::DisparityMap disparity, double matchMs, const QString& matcher);
     void tick();
     void failed(const QString& why); // a pass that did not come out: said where the depth would be and in the status, the old depth gone
 
@@ -84,6 +99,7 @@ private:
     QLabel* status_ = nullptr;
     QCheckBox *live_ = nullptr, *eyes_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
+    QCheckBox* fit_ = nullptr; // each camera on a scale of its own, fitted to what it sees
     QTimer* timer_ = nullptr;
     QComboBox *who_ = nullptr, *engine_ = nullptr;
     QPushButton* modelButton_ = nullptr;

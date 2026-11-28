@@ -610,6 +610,7 @@ Quaternion lookTurn(const Vector3& eye, const Vector3& target);
 // ---------------------------------------------------------------------------
 // The entity's orientation: yaw about y, then pitch about x, then roll about z (degrees).
 Quaternion entityRotation(const Entity& e);
+inline bool isRoundedShape(ShapeKind s) { return s == ShapeKind::Cylinder || s == ShapeKind::Cone; } // drawn smooth along its side, edges kept
 // The shape as a closed mesh in the entity's own frame, at its size, centred on the origin. A model
 // file is read once and cached; an unreadable file gives an empty mesh (and `error`, if asked).
 TriMesh entityLocalMesh(const Entity& e, const std::string& baseDirectory = std::string(), std::string* error = nullptr);

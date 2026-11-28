@@ -153,6 +153,9 @@ int main() {
     run("assembly: posing a joint turns the chain that hangs on it, within its limits", testPoseJoint);
     run("assembly: the world through the edits core, a joint's label follows its kind", testWorldAndKindEdits);
     run("assembly: a stereo camera with its housing looks where it is told, its eyes before its front, welded to what moves", testStereoCameraHousing);
+    run("render: the reference render's picture is not a thing of the threads, a shadow is darker than the open", testRayTracerShadowsAndThreads);
+    run("render: a polished sphere takes the studio's highlights, a matte one does not", testRayTracerPolish);
+    run("render: the surface patterns are the shader's - a checker alternates, a granite is stable", testSurfacePatterns);
     run("scene: a sensor has bounds the size of its glyph, so that framing it comes up to it", testSensorBounds);
     run("assembly: a stereo camera without a housing is a sensor with a pose, in the world or on a body", testStereoCameraBare);
     run("assembly: the scene in words - the tree of joints, axes in the carrier's frame, drivers, sensors", testDescribeScene);

@@ -11,6 +11,10 @@ using ke::Vector3;
 
 namespace {
 
+// A mesh with this many triangles is a model whose facets are the tessellation of a smooth surface (a CAD export, a scan): flat, each tiny face lights on its own and the
+// part looks hammered. Below it the facets are the design.
+constexpr size_t kDenseTriangles = 2500;
+
 // For every vertex, the one index all vertices at the same place share (the first of them).
 std::vector<uint32_t> weldByPosition(const ke::TriMesh& m) {
     std::map<std::array<float, 3>, uint32_t> first;
@@ -53,7 +57,7 @@ std::vector<Vector3> autoSmoothNormals(const ke::TriMesh& m, float creaseDegrees
 }
 
 std::vector<Vector3> meshNormals(const ke::TriMesh& m, bool smooth) {
-    if (smooth) return autoSmoothNormals(m);
+    if (smooth || m.triangles.size() >= kDenseTriangles) return autoSmoothNormals(m);
     std::vector<Vector3> normals(3 * m.triangles.size());
     for (size_t t = 0; t < m.triangles.size(); ++t) normals[3 * t] = normals[3 * t + 1] = normals[3 * t + 2] = m.faceNormal(t);
     return normals;

@@ -38,7 +38,7 @@ CI проверяет абляцию тремя `git grep` (задача `ablati
 ## Устройство
 
 - **`src/` — `kecore`**, C++17 без Qt; слои снизу вверх: `math`, `core`, `spatial`, `devices`, `electro`, `scene`,
-  `physics` (контракт движка), `sim`. Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
+  `physics` (контракт движка), `sim`, `render` (снимок «точно» лучами). Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
 - **`editor/` — окно `kinetica`** (Qt 6), клиент API операций; `MainWindow*`, `Viewport*`, `SceneBuilder*` разрезаны
   по темам: метод ищется по теме файла. Симуляция крутится в потоке `SimController`: окно шлёт `post()` и читает
   неизменяемые `Frame`; такт плагинов (`RunHooks`) идёт мимо потока окна - через него не идёт ничего, чего ждёт шаг.

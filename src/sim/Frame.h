@@ -38,6 +38,7 @@ struct Frame {
         SurfaceTexture texture{};
         Real opacity = 1;                    // < 1: see-through, drawn blended over the rest
         bool smooth = false;                 // drawn with smooth normals (a sphere), else faceted
+        bool rounded = false;                // a cylinder or cone: the viewer smooths its side and keeps the cap edges (the ray tracer keeps facets)
         bool sleeping = false;
         bool movable = true;                 // a dynamic body the mouse may grab
         bool marker = false;                 // an editor's mark (an IK goal: intent), not matter: no sensor sees it
