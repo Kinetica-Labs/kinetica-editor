@@ -33,6 +33,8 @@ private:
     bool build(QOpenGLShaderProgram& program, const QString& header, const char* fragment, const char* label);
     void make(Target& target, int w, int h, bool withDepth, bool linear);
     void destroy(Target& target);
+    void makeMultisampled(int w, int h);  // the scene is drawn into this (4 samples a pixel) and resolved into scene_; none where the card cannot or the processor draws
+    void destroyMultisampled();
 
     // The passes, in the order `finish` runs them: each reads textures and draws one triangle over its target.
     void occlusion(const QMatrix4x4& proj);   // half size, from the depth
@@ -52,6 +54,7 @@ private:
     bool ready_ = false;
     int w_ = 0, h_ = 0;
     Target scene_, ao_[2], bright_, glow_[2], composite_;
+    unsigned msaaFbo_ = 0, msaaColour_ = 0, msaaDepth_ = 0; // the multisampled twin of scene_ (0: the scene is drawn into scene_ itself)
     QOpenGLShaderProgram aoProg_, aoBlurProg_, brightProg_, blurProg_, compositeProg_, fxaaProg_;
     unsigned vao_ = 0, query_ = 0;
     bool queryPending_ = false, timing_ = false;

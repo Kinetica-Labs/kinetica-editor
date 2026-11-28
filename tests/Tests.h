@@ -164,6 +164,10 @@ void testWorldAndKindEdits();
 void testStereoCameraHousing();
 void testStereoCameraBare();
 void testSensorBounds();
+// RenderTests.cpp: the reference render - shadows, threads, polish, the surface patterns
+void testRayTracerShadowsAndThreads();
+void testRayTracerPolish();
+void testSurfacePatterns();
 void testDescribeScene();
 void testInverseKinematics();
 void testIkGoal();

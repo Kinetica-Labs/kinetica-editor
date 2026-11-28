@@ -37,6 +37,8 @@ public:
     SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* parent = nullptr);
     void sync();                    // the sequences as the scene has them now
     void setPlayTime(double time);  // in play: where the world is (its newest frame)
+    void setPreview(bool on);       // the transport's ▶ and ■ (sequence_preview), the panel shown or not
+    bool previewing() const;
     double atLeast() const;         // the views' span: in a run, past the world's time; the play range's end in sight
     // The views' time axis, one for the tracks and the curves: the whole sequence, or the part zoomed into - the wheel
     // (over the tracks' ruler or with Ctrl), the middle button moves it, F over the Sequencer shows the whole again.

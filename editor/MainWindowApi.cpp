@@ -83,6 +83,7 @@ void MainWindow::buildConsoleDock() {
 // person's tab or comes back after they closed it - a person scrubbing the Sequencer while an agent works
 // had the console thrown over it at every call.
 void MainWindow::showDrivenByApi() {
+    if (qEnvironmentVariableIsSet("KE_NO_AGENT_BANNER")) return; // a recording of the bare view: no plate, no console, no changed title
     static bool opened = false;
     if (auto* console = findChild<QDockWidget*>("consoleDock"); console && !opened) {
         opened = true;

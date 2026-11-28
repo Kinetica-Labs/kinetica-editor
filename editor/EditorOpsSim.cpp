@@ -1,6 +1,10 @@
 // Time and the view in the API (EditorOps.h): play, pause, stop, N frames stepped, the live state and the world's
 // own operations (src/sim/WorldOps.h) put on the simulation's thread; a screenshot, framing, an agent's note in the
 // console, and every button of the window by its text (what the UI can do, a script can).
+#include "render/RayTracer.h"
+
+#include <QImageReader>
+#include <QThreadPool>
 #include "EditorOps.h"
 #include "ApiConsole.h"
 #include "EditorRuntime.h"
@@ -9,6 +13,7 @@
 #include "UiWindowSpace.h"
 #include "PlotPanel.h"
 #include "SequencerPanel.h"
+#include "scene/Animation.h"
 #include "SequencerViews.h"
 #include "Viewport.h"
 #include "api/Scene.h"
@@ -57,6 +62,53 @@ QJsonObject worldAnswer(bool done, const Value& value, const std::string& why) {
 }
 
 } // namespace
+
+// Where a screenshot goes: the file asked for, or a numbered one in the temporary folder.
+static QString shotFile(const QJsonObject& a) {
+    static int shots = 0;
+    return a.contains("file") ? a.value("file").toString() : QDir::tempPath() + QString("/kinetica-shot-%1-%2.png").arg(QCoreApplication::applicationPid()).arg(++shots);
+}
+
+// A picture a surface names, read as the view reads it (at most 2048 px a side) into the core's own plain pixels.
+static std::shared_ptr<const ke::Picture> readPicture(const std::string& file) {
+    QImageReader reader(QString::fromStdString(file));
+    reader.setAutoTransform(true);
+    if (const QSize size = reader.size(); size.isValid() && (size.width() > 2048 || size.height() > 2048)) reader.setScaledSize(size.scaled(2048, 2048, Qt::KeepAspectRatio));
+    const QImage image = reader.read().convertToFormat(QImage::Format_RGB888);
+    if (image.isNull()) return nullptr;
+    auto out = std::make_shared<ke::Picture>();
+    out->width = image.width(), out->height = image.height();
+    for (int y = 0; y < image.height(); ++y) out->rgb.insert(out->rgb.end(), image.constScanLine(y), image.constScanLine(y) + 3 * image.width());
+    return out;
+}
+
+// The 3D view as the reference render draws it (render/RayTracer.h): the frame the view shows now and the eye the view has now, traced at the size asked on a thread
+// of the pool - the window goes on meanwhile - and the answer comes when the picture is saved.
+void EditorOps::tracedPicture(const QJsonObject& a, const QString& file, const Reply& reply) {
+    std::shared_ptr<const ke::Frame> frame = view_->snapshot();
+    if (!frame) return reply(error("nothing to trace yet: the scene has not been shown"));
+    const OrbitCamera& c = view_->camera();
+    ke::TraceCamera eye;
+    const QVector3D position = c.eye(), ahead = (c.target() - position).normalized();
+    eye.eye = ke::Vector3(position.x(), position.y(), position.z()), eye.forward = ke::Vector3(ahead.x(), ahead.y(), ahead.z());
+    eye.up = ke::Vector3(0.0f, 1.0f, 0.0f), eye.verticalFovDeg = c.fovDeg();
+    ke::TraceSettings settings;
+    settings.width = a.contains("width") ? std::clamp(a.value("width").toInt(), 16, 8192) : std::max(16, int(view_->width() * view_->devicePixelRatioF()));
+    settings.height = std::max(9, int(double(settings.width) * double(view_->height()) / double(std::max(1, view_->width()))));
+    settings.samples = a.contains("samples") ? std::clamp(a.value("samples").toInt(), 1, 4096) : 16;
+    QThreadPool::globalInstance()->start([this, frame = std::move(frame), eye, settings, file, reply] {
+        QElapsedTimer clock;
+        clock.start();
+        const ke::LinearImage picture = ke::RayTracer(*frame, readPicture).render(eye, settings);
+        const std::vector<uint8_t> bytes = ke::toSrgb8(picture);
+        const QImage image(bytes.data(), picture.width, picture.height, picture.width * 3, QImage::Format_RGB888);
+        const QJsonObject answer = file.isEmpty() || !image.save(file)
+                                       ? error("cannot save '" + file + "'")
+                                       : ok({{"file", file}, {"width", picture.width}, {"height", picture.height}, {"samples", settings.samples}, {"traced", true},
+                                             {"seconds", double(clock.elapsed()) / 1000.0}});
+        QMetaObject::invokeMethod(this, [reply, answer] { reply(answer); }, Qt::QueuedConnection);
+    });
+}
 
 void EditorOps::addSimOps() {
     auto mode = [this] { return ok({{"mode", modeWord(builder_->mode())}}); };
@@ -175,13 +227,14 @@ void EditorOps::addViewOps() {
                                "a picture for the documentation; marks: false - without the editor's own marks in the scene either (joints and their ties, "
                                "sensors, lights, cameras, the gizmo, the selection's outline): what a camera would film - what a plugin or an agent drew (view_draw) stays in both; view_frame {id} first puts an object in the middle of it; file: where to save it - none, a new file in the temporary folder, "
                                "named in the answer; a picture of the window answers where the view stands in it, `view` in its pixels; "
-                               "part: one part of the window - the 3D view, the top bar, the tool shelf, a panel -, cut out of the window's picture)",
+                               "part: one part of the window - the 3D view, the top bar, the tool shelf, a panel -, cut out of the window's picture; "
+                               "traced: the 3D view as the reference render draws it - by tracing rays (soft shadows, the sky in the creases, mirrors on polished parts), "
+                               "from the view's own eye, `width` across (the view's size if none), `samples` rays a pixel (16): seconds, not a frame; no marks, no overlay, "
+                               "the window's own GL frame is not what it is made from)",
             "{file?: str, window?: bool, screen?: bool, width?: int, clean?: bool, marks?: bool, "
-            "part?: 'view'|'toolbar'|'tools'|'inspector'|'sequencer'|'plots'|'console'|'laboratory'}",
+            "part?: 'view'|'toolbar'|'tools'|'inspector'|'sequencer'|'plots'|'console'|'laboratory', traced?: bool, samples?: int}",
             [this](const QJsonObject& a) {
-        static int shots = 0;
-        const QString file = a.contains("file") ? a.value("file").toString()
-                                                : QDir::tempPath() + QString("/kinetica-shot-%1-%2.png").arg(QCoreApplication::applicationPid()).arg(++shots);
+        const QString file = shotFile(a);
         if (refresh_) refresh_();
         const bool clean = a.value("clean").toBool();
         std::vector<QWidget*> over; // the bar «an agent drives» and «Смотрю через»: words over the view, out of a clean picture
@@ -190,7 +243,7 @@ void EditorOps::addViewOps() {
         const bool marks = a.value("marks").toBool(true);
         if (clean) view_->setOverlayVisible(false);
         const bool hadMarks = view_->marksVisible(); // the person's own switch (view_show marks) comes back as it was
-        if (!marks) view_->setMarksVisible(false);
+        if (!marks) view_->setMarksVisible(false), view_->setGizmoHidden(true);
         for (QWidget* w : over) w->hide();
         QWidget* part = nullptr; // one part of the window: cut out of its picture, the 3D view in it as it is drawn
         if (const QString want = a.value("part").toString(); !want.isEmpty()) {
@@ -199,7 +252,7 @@ void EditorOps::addViewOps() {
             if (!part || !part->isVisible()) {
                 for (QWidget* w : over) w->show();
                 if (clean) view_->setOverlayVisible(true);
-                if (!marks) view_->setMarksVisible(hadMarks);
+                if (!marks) view_->setMarksVisible(hadMarks), view_->setGizmoHidden(false);
                 return error("the " + want + " is not shown now: open it first (ui_trigger its tab or button)");
             }
         }
@@ -210,7 +263,7 @@ void EditorOps::addViewOps() {
             image = image.copy(QRect(int(r["x"].toDouble()), int(r["y"].toDouble()), int(r["width"].toDouble()), int(r["height"].toDouble())));
         }
         if (clean) view_->setOverlayVisible(true);
-        if (!marks) view_->setMarksVisible(hadMarks);
+        if (!marks) view_->setMarksVisible(hadMarks), view_->setGizmoHidden(false);
         for (QWidget* w : over) w->show();
         const double logical = image.width() / image.devicePixelRatio(); // the window's own pixels: the view stands in them
         if (const int width = a.value("width").toInt(); width > 0 && width < image.width())
@@ -224,6 +277,12 @@ void EditorOps::addViewOps() {
         }
         return ok(answer);
     });
+    // A traced picture takes seconds: the same op, answering when the picture is made, rather than holding the window.
+    Op& screenshot = ops_["view_screenshot"];
+    screenshot.run = [this, grab = screenshot.run](const QJsonObject& a, const Reply& reply) {
+        if (a.value("traced").toBool()) tracedPicture(a, shotFile(a), reply);
+        else grab(a, reply);
+    };
     addSync("view_set_quality", "How the 3D view is drawn: quick (the scene as it is, the lightest) or beautiful (the same through the chain of shaders: occlusion in the "
             "creases, a glow round highlights, smooth edges - a few milliseconds of the card more). The window's view only: a camera's picture and sensor_frame are "
             "never touched by it. Nothing given: only the answer. beautiful_ms: what the chain's passes took on the card last (0: not drawn that way yet)",
@@ -242,6 +301,16 @@ void EditorOps::addViewOps() {
         if (a.contains("id")) builder_->select(uint32_t(a.value("id").toInt())), builder_->frameSelected();
         else builder_->frameAll();
         return ok();
+    });
+    // The transport of the Sequencer, ▶ and ■: reachable with its panel hidden, which a recording of the bare view needs.
+    addSync("sequence_preview", "The Sequencer's preview, as its ▶ and ■: the active sequence played in the edit - its objects led along their tracks, a camera's place and "
+            "lens too, the physics off. on: true plays from the playhead (from the start when it stands at the end), false stops; the panel may be hidden. Nothing given: only "
+            "the answer - playing, and the playhead's time, s", "{on?: bool}", [this](const QJsonObject& a) {
+        auto* panel = window_->findChild<SequencerPanel*>();
+        if (!panel) return error("the window has no Sequencer");
+        if (a.contains("on")) panel->setPreview(a.value("on").toBool());
+        const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
+        return ok({{"playing", panel->previewing()}, {"time", q ? double(q->time) : 0.0}});
     });
     // The Sequencer's view, as the wheel, the middle button and F set it: the window's state, no change of the scene.
     addSync("sequence_frame", "The Sequencer's view, as F, the wheel and the middle button set it, answered as it stands: from, to - the "
@@ -396,8 +465,8 @@ void EditorOps::addViewOps() {
     addSync("view_show", "What the view shows besides the scene, by kind: cards - what plugins and "
                          "agents stand in the frame (view_draw: a step's card, a title, an object's glow); labels - what they stand in "
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "
-                         "own marks (joints and their ties, sensors, lights, cameras, the gizmo, the selection's outline, colliders' "
-                         "wireframes): off, the view is what a camera would film. The ruler and motion paths always shown. The tool "
+                         "own marks (joints and their ties, sensors, lights, cameras, the selection's outline, colliders' "
+                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's). The ruler and motion paths always shown. The tool "
                          "shelf's three eyes. Answers what shows",
             "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool}", [this](const QJsonObject& a) {
         if (a.contains("drawings")) view_->setCardsShown(a.value("drawings").toBool()), view_->setLabelsShown(a.value("drawings").toBool());

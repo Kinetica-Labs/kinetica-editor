@@ -243,6 +243,7 @@
 | `power`                | `bool`   | у колеса есть мотор                                                                                                             | stable   |            |
 | `preset`               | `str`    | имя заготовки                                                                                                                   | stable   |            |
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
+| `samples`              | `int`    | лучей на пиксель у снимка «точно»: больше - тише шум и дольше счёт (`view_screenshot`)                                          | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
 | `quality`              | `str`    | как рисуется вид: quick (быстро, как есть) или beautiful (красиво: цепочка шейдеров) (`view_set_quality`)                           | testing  |            |
 | `quaternion`           | `[4]`    | поворот кватернионом [w, x, y, z]                                                                                               | stable   |            |
@@ -291,6 +292,7 @@
 | `to`                   | `[3]`    | вторая точка мира - конец отрезка, м                                                                                            | stable   |            |
 | `to`                   | `number` | конец показанного времени секвенсора, с                                                                                         | stable   |            |
 | `tool`                 | `str`    | инструмент гизмо: select, move, rotate, scale                                                                                   | stable   |            |
+| `traced`               | `bool`   | снимок вида «точно»: лучами, с мягкими тенями и отражениями (`view_screenshot`)                                                 | stable   |            |
 | `travel`               | `number` | ход схвата от открытого, м                                                                                                      | stable   |            |
 | `trigger`              | `bool`   | форма-датчик: замечает касание, но не толкает                                                                                   | stable   |            |
 | `truth`                | `bool`   | настоящее: вместе с кадрами пишет и истинную глубину рендера - для проверяющего, не для входа робота                            | testing  |            |
@@ -320,7 +322,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `view_set_quality`
+`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `sequence_preview` `view_set_quality`
 
 ### obsolete
 
@@ -455,6 +457,7 @@
 | `pending_jobs` | работ в очереди сейчас | stable |  |
 | `perception_workers` | работников восприятия сейчас | stable |  |
 | `play_stopped` | правка остановила мир и сохранена | stable |  |
+| `playing` | идёт ли просмотр секвенции - `sequence_preview` | testing |  |
 | `points` | сколько точек касания | obsolete | `count` |
 | `position` | где стоит, м | stable |  |
 | `power` | мощность мотора, Вт | stable |  |
@@ -477,6 +480,7 @@
 | `resources` | чем занят хозяин сейчас: потоки, задачи руки, работники, очередь | stable |  |
 | `rotation` | поворот углами Эйлера [x, y, z], градусы | stable |  |
 | `sample_ns` | время отсчёта датчика, нс; -1 - отсчёта не было | stable |  |
+| `samples` | лучей на пиксель у снимка «точно» - `view_screenshot` | stable |  |
 | `schema` | JSON Schema аргументов операции - слова внутри по стандарту JSON Schema | stable |  |
 | `sensor` | датчик, который сделала операция - id | stable |  |
 | `sensors` | датчики и их показания | stable |  |
@@ -497,6 +501,7 @@
 | `time` | время мира, с | stable |  |
 | `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с | stable |  |
 | `tool` | инструмент гизмо: select, move, rotate, scale | stable |  |
+| `traced` | снимок сделан «точно»: лучами - `view_screenshot` | stable |  |
 | `travel` | ход сустава, м или рад | stable |  |
 | `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления | stable |  |
 | `type` | тип компонента `плагин.компонент` | stable |  |

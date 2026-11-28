@@ -64,6 +64,11 @@ public:
                      std::vector<float>* depth = nullptr);
     // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; `leftDepth` as renderEye's.
     bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr);
+    // The pair the live panel's way: asked for here, drawn by the next frame of the window (both eyes into buffers the card fills while the window goes on) and collected by a later one when
+    // the card is through (a whole pair in one call stops the window's thread on the card: each read of a picture waits for every command before it, the window's own frame among them).
+    // It comes by `stereoPair` with the ticket of the request, rows from the top, and the window's thread's time over it, ms; empty pictures when it could not be drawn.
+    quint64 requestStereo(const ke::SensorVis& sensor); // the ticket of the request
+    void dropStereoRequest(); // a request not yet drawn is let go
     // The pair for a network that never leaves the GPU: both eyes drawn at the network's own size (the lens's horizontal field of view as it is), made the
     // network's input by a shader (grey, then (x * scale - mean) / deviation, three planes one under the other, rows from the picture's top) into two R32F
     // textures, and `compute` called with them and a third R32F texture for the answer - all with the window's context current, so the texture ids are
@@ -245,6 +250,7 @@ public:
     double beautifulMs() const { return post_.passMs(); } // what the chain's passes took on the card last, ms (0: not drawn that way yet)
     bool beautifulAvailable() const { return post_.ready(); }
     void setMarksVisible(bool on) { marksVisible_ = on; update(); }
+    void setGizmoHidden(bool on) { gizmoHidden_ = on; } // a picture of what a camera would film (view_screenshot marks: false): no gizmo in it either
     bool marksVisible() const { return marksVisible_; }
     // What plugins and agents draw over the view (view_draw), shown or hidden by kind:
     // the cards (what stands in the frame - a step's card, a title - and an object's glow) and the labels (what stands in
@@ -332,6 +338,7 @@ public:
     const std::vector<int>& lightsWithoutShadow() const { return shadowLess_; }
 
 signals:
+    void stereoPair(quint64 ticket, QImage left, QImage right, double ms); // a pair asked for by requestStereo, from a frame of the window: connect it queued
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
     void grabReleased();
@@ -410,6 +417,8 @@ private:
         std::unique_ptr<QOpenGLVertexArrayObject> vao;
         std::unique_ptr<QOpenGLBuffer> vbo;
         int count = 0;
+        float radius = 0;   // the farthest vertex from the body's origin, m: the sphere that holds it
+        bool slab = false;  // a large flat thing (a floor, a wall): it takes no part in fitting a sun's shadow map to what casts
         // A model with pictures of its own: its triangles in runs, one a material, each with its picture laid by UV
         // (a submesh). Empty: the mesh is drawn whole.
         struct Part { int first = 0, count = 0; ke::SurfaceTexture surface; };
@@ -438,6 +447,18 @@ private:
         std::unique_ptr<QOpenGLShaderProgram> normalise;
     } gpuPair_;
     void ensureGpuPair(int w, int h);
+    // The live pair (requestStereo): the sensor asked for, whether it is waiting to be drawn or drawn and waiting for the card, a buffer and a fence each eye.
+    struct LivePair {
+        bool requested = false, waiting = false;
+        int width = 0, height = 0;
+        quint64 ticket = 0, drawn = 0;
+        double ms = 0;
+        ke::SensorVis sensor;
+        GLuint buffer[2] = {0, 0};
+        GLsync fence[2] = {nullptr, nullptr};
+    } livePair_;
+    quint64 stereoTickets_ = 0;
+    void stepLivePair();
     GLuint glVaoForNormalise_ = 0;
     GLsync gpuFence_ = nullptr; // the last GPU-resident pass's end: the next is not started before it (`busy`)
     void drawBackground();
@@ -476,6 +497,7 @@ private:
     void drawShadowCasters(QOpenGLShaderProgram& program);
     void bindShadowMaps(const QMatrix4x4& view); // the maps and their matrices, into the mesh shader
     void releaseShadowMaps();
+    int depthMapSize() const; // a sun's or a spotlight's map, texels a side: fine on a card, coarse on the processor
     void drawEditLabel(class QPainter& p); // the live amount of a drag next to the cursor
     bool modalKey(QKeyEvent* e);
     void dragKey(QKeyEvent* e);        // X / Y / Z during a handle drag
@@ -564,7 +586,7 @@ private:
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
     std::vector<int> hoverBodies_, ghostBodies_;
-    bool overlayVisible_ = true, marksVisible_ = true, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
+    bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
     QColor runFrame_;                   // the frame round the view while the scene runs (invalid: none)
     std::vector<char> unpickable_;          // per body: the mouse passes through
     std::vector<float> colliderGuides_;     // x y z state per point, two points a segment
@@ -638,6 +660,7 @@ private:
         ke::Vector3 lampAt;               // a lamp's position
         GLuint fbo = 0, depth = 0;        // the depth map
         GLuint cubeFbo = 0, cubeTex = 0, cubeDepth = 0; // the cube of distances and its depth buffer
+            float texelWorld = 0; // a sun's map: one texel in metres; a spotlight's: one texel in metres at a metre from the light (the shader scales it by the distance)
     };
     ShadowMap shadowMaps_[kMaxShadowLights];
     std::vector<int> shadowLess_;              // ticked, but over the budget in the last frame

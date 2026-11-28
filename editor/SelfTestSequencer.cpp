@@ -761,6 +761,16 @@ int runSequencerTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
                 "sequence_frame fit shows the whole, as F; a time backwards is refused and says why");
     }
 
+    { // The transport as an operation: sequence_preview {on} is ▶ and ■, nothing given only answers.
+        const QJsonObject idle = ops->runNow("sequence_preview", {});
+        const QJsonObject playing = ops->runNow("sequence_preview", {{"on", true}});
+        const QJsonObject stopped = ops->runNow("sequence_preview", {{"on", false}});
+        std::printf("  sequence_preview: asked - playing %s; on - %s; off - %s\n", idle.value("playing").toBool() ? "yes" : "no",
+                    playing.value("playing").toBool() ? "yes" : "no", stopped.value("playing").toBool() ? "yes" : "no");
+        c.check(idle.value("ok").toBool() && !idle.value("playing").toBool() && playing.value("playing").toBool() && !stopped.value("playing").toBool(),
+                "sequence_preview plays the sequence like ▶, stops it like ■, and asked alone answers whether it plays");
+    }
+
     { // A model's eyes and hands without guessing pixels: ui_actions says where «Кривые» stands, a click there turns the curves
       // off and back on; view_screenshot part cuts the Sequencer out of the window's picture; a misspelt part says the right word.
         const QJsonArray all = ops->runNow("ui_actions", {}).value("actions").toArray();

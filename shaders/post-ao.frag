@@ -1,6 +1,6 @@
 // Ambient occlusion in screen space, at half size: how much of the hemisphere above a point is blocked by what the depth buffer holds around it.
 // The point comes back from the depth by the inverse of the projection, its normal from the depths beside it, twelve samples turned by a per-pixel noise
-// (interleaved gradient noise - the blur pass takes the noise out) and spread on a radius that grows with the distance: the same look at a wrist and at a table.
+// (a hash of the pixel - the blur pass takes the noise out; the interleaved gradient noise made diagonal stripes that showed as a dashed line along a crease seen at a low angle) and spread on a radius that grows with the distance: the same look at a wrist and at a table.
 in vec2 vUV;
 out vec4 o;
 uniform sampler2D uDepth;
@@ -13,7 +13,7 @@ vec3 viewPos(vec2 uv) {
     vec4 h = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
     return h.xyz / h.w;
 }
-float gradientNoise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float gradientNoise(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
     float d = texture(uDepth, vUV).r;
     if (d >= 1.0) { o = vec4(1.0); return; } // the sky occludes nothing

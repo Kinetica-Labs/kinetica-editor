@@ -75,6 +75,7 @@ add_library(kecore STATIC
   src/scene/Animation.h    src/scene/Animation.cpp
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
   plugins/physics/Engines.cpp
+  src/render/RayTracer.h src/render/RayTracer.cpp src/render/SurfacePattern.h src/render/SurfacePattern.cpp
   src/devices/StereoMatcher.h plugins/vision/StereoMatchers.cpp plugins/vision/neural/NeuralStereo.cpp
   src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
@@ -236,7 +237,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
-    editor/ViewportPlay.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
+    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
     editor/ControlScheme.h   editor/ControlScheme.cpp
@@ -307,7 +308,7 @@ if(KE_TESTS)
     tests/LiveEditTests.cpp
     tests/CoreTests.cpp
     tests/RuntimePolicyTests.cpp
-    tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp
+    tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp tests/RenderTests.cpp
     tests/ElectroTests.cpp
     tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp

@@ -900,6 +900,7 @@ void RobotWorld::findDrawn() const {
         b.robot = robotOf_.count(source.id) > 0;
         b.opacity = source.goalOf ? 0.1_r : source.targetOf ? 0.35_r : source.opacity;
         b.smooth = source.shape == ShapeKind::Sphere;
+        b.rounded = isRoundedShape(source.shape);
         b.pos = source.position, b.rot = entityRotation(source);
         b.movable = false;
         if (k < live_.entities.size()) d.entity = k; // worldEntities: the graph's entities in their order, then the arrays' copies

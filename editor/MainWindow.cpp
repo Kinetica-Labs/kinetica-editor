@@ -272,6 +272,18 @@ void MainWindow::addQualityActions(QMenu* menu) {
     add("qualityBeautiful", uiText("Kinetica", "Рендер: красиво"),
         uiText("Kinetica", "Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху"),
         Viewport::RenderQuality::Beautiful, false);
+    QAction* traced = menu->addAction(uiText("Kinetica", "Снимок «точно»…"));
+    traced->setObjectName("tracedPicture");
+    traced->setToolTip(uiText("Kinetica", "Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт"));
+    connect(traced, &QAction::triggered, this, [this] {
+        const QString path = QFileDialog::getSaveFileName(this, uiText("Kinetica", "Снимок «точно»"), "traced.png", "PNG (*.png)");
+        if (path.isEmpty()) return;
+        statusBar()->showMessage(uiText("Kinetica", "Считаю снимок «точно»…"));
+        ops_->run("view_screenshot", {{"traced", true}, {"file", path}, {"width", 1920}, {"samples", 32}}, [this](const QJsonObject& r) {
+            statusBar()->showMessage(r.value("ok").toBool() ? QString(uiText("Kinetica", "Снимок готов за %1 с: %2")).arg(r.value("seconds").toDouble(), 0, 'f', 1).arg(r.value("file").toString())
+                                                            : r.value("error").toString(), 15000);
+        }, "ui");
+    });
     menu->addSeparator();
 }
 
@@ -486,7 +498,7 @@ void MainWindow::buildToolShelf() {
     });
     // The three eyes (view_show); the scene is untouched: the cards plugins and agents stand
     // in the frame (a film's step cards, titles, a part's glow), their labels in the scene (formulas, leaders, words over
-    // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, the gizmo, outlines, colliders) marked
+    // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, outlines, colliders; the gizmo is not one of them) marked
     // with the axes - all three off, the view is what a camera films.
     tb->addSeparator();
     enum class Eye { Cards, Labels, Marks };
@@ -515,15 +527,14 @@ void MainWindow::buildToolShelf() {
         {Eye::Labels, "toolLabels", "labels", QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи"),
          QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи в сцене: выноски, формулы, подписи над деталями, линии плагинов — показать или скрыть")},
         {Eye::Marks, "toolMarks", "marks", QT_TRANSLATE_NOOP("Kinetica", "Метки редактора"),
-         QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, гизмо, обводка выбранного, каркасы коллайдеров — "
-                                       "показать или скрыть (Shift+Alt+Z); все три глаза закрыты — вид как в кадре камеры")}};
+         QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — "
+                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")}};
     for (const Switch& sw : switches) {
         QAction* a = tb->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
         a->setObjectName(sw.name);
         a->setCheckable(true);
         a->setChecked(true);
         a->setToolTip(uiText("Kinetica", sw.tip));
-        if (sw.kind == Eye::Marks) a->setShortcut(QKeySequence(Qt::SHIFT | Qt::ALT | Qt::Key_Z));
         const Eye kind = sw.kind;
         const QString word = sw.word;
         connect(a, &QAction::toggled, this, [a, eye, kind](bool on) { a->setIcon(eye(on, kind)); });
