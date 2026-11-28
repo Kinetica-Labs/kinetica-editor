@@ -7,12 +7,14 @@
 #include "TestRunner.h"
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 
 using namespace ke;
 
 void testInferenceReference() {
-    const std::string path = "/tmp/ke-test-affine.kmodel";
+    const std::filesystem::path temp = std::filesystem::temp_directory_path(); // not /tmp: Windows has none
+    const std::string path = (temp / "ke-test-affine.kmodel").string();
     { std::ofstream(path) << "affine x y 2 1 1 3 2 2\n"; }
     std::string error;
     auto model = loadModel(path, "", {}, error); // by the extension
@@ -28,7 +30,7 @@ void testInferenceReference() {
     CHECK(!model->run({wrong}, out, error) && !error.empty(), "an input of another shape is refused with a reason");
     CHECK(!model->run({}, out, error), "a missing input is refused");
     std::string why;
-    CHECK(!loadModel("/tmp/ke-no-such.kmodel", "", {}, why) && !why.empty(), "a file that is not there is refused with a reason");
+    CHECK(!loadModel((temp / "ke-no-such.kmodel").string(), "", {}, why) && !why.empty(), "a file that is not there is refused with a reason");
     CHECK(!loadModel(path, "no-such-engine", {}, why) && !why.empty(), "an unknown engine word is refused");
     std::remove(path.c_str());
 }
