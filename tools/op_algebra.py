@@ -189,7 +189,7 @@ def canonical(text, made):
 
 def run(sample=None, seed=1):
     bench = Bench()
-    ed, ops, p = bench.ed, bench.ops, bench.pools
+    ops, p = bench.ops, bench.pools
     laws, singles = [], {}
 
     def law(kind, what, detail):
@@ -210,7 +210,7 @@ def run(sample=None, seed=1):
         if not bench.back():
             law("inverse", [op["name"]], "undo did not give the scene back")
             bench = Bench()
-            ed, p = bench.ed, bench.pools
+            p = bench.pools
     usable = [o for o in ops if singles[o["name"]]["ok"]]
 
     # ---- pairs: inverse of the pair, words, the commutator
@@ -233,7 +233,7 @@ def run(sample=None, seed=1):
             if not bench.back():
                 law("inverse", [first["name"], second["name"]], "undo of the pair did not give the scene back")
                 bench = Bench()
-                ed, p = bench.ed, bench.pools
+                p = bench.pools
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
         commute[a["name"] + " " + b["name"]] = canonical(seen[0], made) == canonical(seen[1], made)
     bench.scene.close()

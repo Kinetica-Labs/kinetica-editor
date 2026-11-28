@@ -31,7 +31,7 @@ import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYERS = ["math", "core", "spatial", "devices", "electro", "scene", "physics", "sim", "api", "host"]  # bottom-up
+LAYERS = ["math", "core", "spatial", "devices", "electro", "scene", "physics", "sim", "render", "api", "host"]  # bottom-up
 BUDGET_LINES = 1600
 BUDGET_CHARS = {"CLAUDE.md": 12000}  # read at the start of every session: its size is paid each time
 CODE = (".cpp", ".h", ".py")
@@ -228,7 +228,7 @@ def build():
     return {
         "rules": {"layers": layer_breaks(texts), "budgets": budget_breaks(texts), "readers": sorted(set(paths) - set(read))},
         "report": {
-            "files": len(paths), "code_lines": lines(CODE), "doc_lines": lines((".md",)),
+            "file_count": len(paths), "code_lines": lines(CODE), "doc_lines": lines((".md",)),
             "code_gzip_ratio": round(len(zlib.compress(code, 9)) / max(1, len(code)), 3),
             "week": week(), "repeated": repeated_sentences(texts), "untested_ops": untested_ops(texts),
             "largest": sorted(((t.count("\n"), p) for p, t in texts.items() if p.endswith(CODE)), reverse=True)[:5],
@@ -247,7 +247,7 @@ def show(m):
     print(f"  бюджеты: {len(r['budgets'])} сверх" + "".join(f"\n    {p}: {n} {u} при {b}" for p, n, b, u in r["budgets"]))
     print(f"  читатели: {len(r['readers'])} файлов без читателя" + "".join(f"\n    {p}" for p in r["readers"]))
     w = rep["week"]
-    print(f"\nЭнтропия: файлов {rep['files']}, строк кода {rep['code_lines']}, документов {rep['doc_lines']} "
+    print(f"\nЭнтропия: файлов {rep['file_count']}, строк кода {rep['code_lines']}, документов {rep['doc_lines']} "
           f"(на строку кода {rep['doc_lines'] / max(1, rep['code_lines']):.2f}); код сжимается до {rep['code_gzip_ratio']}")
     print(f"  за {w['days']} дней: +{w['added']} −{w['deleted']} строк, удалено на добавленную {w['deleted_per_added']}")
     print("  крупнейшие: " + ", ".join(f"{p} {n}" for n, p in rep["largest"]))

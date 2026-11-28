@@ -20,7 +20,6 @@ are written to and read from (a temporary one here).
 import argparse
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
