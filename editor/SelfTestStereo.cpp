@@ -104,16 +104,21 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         }
     std::printf("  the pair against the truth: %ld pixels, mean grey difference %.2f at the true disparity, %.2f four pixels off\n", n, exact / double(n), shifted / double(n));
     c.check(n > 1000 && exact / double(n) < 0.35 * shifted / double(n), "a pixel of the left picture is the right one's d = f B / Z pixels over, far better than four pixels off");
-    // A matcher of the table, given the two pictures alone, finds the near box's depth.
-    if (stereoMatchers().empty()) {
-        std::printf("  no stereo matcher is built in (OpenCV was not found): the matching is skipped\n");
+    // A matcher of the table that needs no model file (OpenCV's, when it is built in; the table's first row may be a network), given the two pictures alone, finds the near box's depth.
+    std::string plain;
+    for (const std::string& word : stereoMatchers())
+        if (!stereoMatcherNeedsModel(word)) { plain = word; break; }
+    if (plain.empty()) {
+        std::printf("  no stereo matcher without a model file is built in (OpenCV was not found): the matching is skipped\n");
     } else {
         StereoSettings settings;
         settings.maxDisparity = 128;
-        const auto matcher = makeStereoMatcher(stereoMatchers().front(), settings);
+        const auto matcher = makeStereoMatcher(plain, settings);
         DisparityMap found;
         std::string error;
-        c.check(matcher && matcher->compute(gray(left), gray(right), found, error), "the matcher takes the camera's pair");
+        const bool computed = matcher && matcher->compute(gray(left), gray(right), found, error);
+        c.check(computed, "the matcher takes the camera's pair");
+        if (computed) {
         double within = 0;
         long counted = 0, valid = 0;
         for (int y = 150; y < 230; ++y)
@@ -187,6 +192,7 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
                 sheet.setPixel(W + x, H + y, e < 0 ? qRgb(0, 0, 0) : heat(1.5_r + 3.5_r * std::min<Real>(e / 0.10_r, 1)));
             }
         sheet.save(QDir::temp().filePath("kinetica-stereo-check.png"));
+        }
     }
     // «Рендер: красиво»: the same view through the chain of shaders (occlusion, glow, smooth edges) is a picture of its own - drawn, not blank, not the quick one -
     // chosen through the API as the menu has it, and a camera's own picture is not touched by it.

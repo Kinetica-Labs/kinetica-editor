@@ -124,7 +124,10 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
         disparity->resize(size_t(in.width) * size_t(in.height));
         glBindTexture(GL_TEXTURE_2D, textures.disparity);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, disparity->data());
+        // A desktop function the portable function set leaves out (Windows links it only from opengl32): taken from the context.
+        using GetTexImage = void (*)(GLenum, GLint, GLenum, GLenum, void*);
+        if (const auto getTexImage = reinterpret_cast<GetTexImage>(context()->getProcAddress("glGetTexImage")))
+            getTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, disparity->data());
         glBindTexture(GL_TEXTURE_2D, 0);
     }
     if (kept) *kept = textures;
