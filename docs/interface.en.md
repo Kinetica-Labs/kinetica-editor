@@ -570,7 +570,7 @@ real time.
 
 ### Pictures and the view's quality
 
-The «Render ▾» button on the top bar, after Undo and Redo - how the view is drawn: «Quick» (the default, a bolt on the button) and «Beautiful» (a sphere with a spark); the button's picture shows the one that is on. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
+The «Render ▾» button on the top bar, after Undo and Redo - how the view is drawn: «Quick» (the default, a plain sphere with its wires on the button) and «Beautiful» (the same sphere glossy, with a spark); the button's picture shows the one that is on. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
 the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change.
 
 File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»

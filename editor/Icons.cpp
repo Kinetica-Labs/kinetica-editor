@@ -989,7 +989,7 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// The render: a bolt (quick), a glossy sphere with a spark (beautiful), a clapper (output)
+// The render: a plain sphere (quick), a glossy sphere with a spark (beautiful), a clapper (output)
 // ---------------------------------------------------------------------------
 void drawSpark(QPainter& p, qreal cx, qreal cy, qreal r, const QColor& c) {
     const QPointF star[] = {{cx, cy - r}, {cx + r * 0.22, cy - r * 0.22}, {cx + r, cy}, {cx + r * 0.22, cy + r * 0.22},
@@ -1000,16 +1000,16 @@ void drawSpark(QPainter& p, qreal cx, qreal cy, qreal r, const QColor& c) {
 }
 
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
-    if (kind == RenderIcon::Quick) {
-        const QColor c(244, 168, 52);
-        shadow(p, 52, 92, 26);
-        QLinearGradient g(QPointF(30, 6), QPointF(70, 94));
-        g.setColorAt(0, shade(QColor(255, 226, 110), 105));
-        g.setColorAt(1, shade(c, 80));
-        const QPointF bolt[] = {{60, 5}, {22, 55}, {44, 55}, {34, 95}, {80, 38}, {57, 38}, {73, 5}};
+    if (kind == RenderIcon::Quick) { // the same ball as «Красиво», drawn plain: flat, its wires showing
+        const QColor c(128, 140, 160);
+        shadow(p, 52, 89, 34);
         p.setPen(outline(c));
-        p.setBrush(g);
-        p.drawPolygon(bolt, 7);
+        p.setBrush(c);
+        p.drawEllipse(QPointF(50, 50), 36, 36);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(shade(c, 150), 2.4, Qt::SolidLine, Qt::RoundCap));
+        p.drawEllipse(QPointF(50, 50), 36, 12); // the equator
+        p.drawEllipse(QPointF(50, 50), 12, 36); // a meridian
     } else if (kind == RenderIcon::Beautiful) {
         drawSphere(p, QColor(78, 150, 235));
         drawSpark(p, 79, 22, 15, QColor(255, 218, 96));
