@@ -68,14 +68,23 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids);
 // A copy of the object and all under it (sensors go with their body) under `parent`; an instance copy
 // shares the master's geometry. Its id; `copied` (if given) gets each entity copied -> its copy, for copyJoints.
 uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent, std::map<uint32_t, uint32_t>* copied = nullptr);
+// A mirror: a point of its plane and the plane's normal (unit).
+struct MirrorPlane {
+    Vector3 point, normal;
+};
 // The joints among copied links (`copied`: an entity -> its copy, the copies standing where they are to be): every
 // joint whose moving link was copied and whose other one was too, or is the world, again between the copies - with
 // the sensors on it and its motor's driver (on the same battery). A joint on the world hangs the copy as the original
-// hangs: its frame there moves as the copied link moved from the original. The joints' copies.
-std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied);
+// hangs: its frame there moves as the copied link moved from the original. In a `mirror` also each joint of a copied
+// link to one not copied (a hub's shock to the chassis), the joint seen in the mirror. The joints' copies.
+std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied, const MirrorPlane* mirror = nullptr);
 // Copies of `roots` (topmost) a little above them - a sensor's copy stays on its mount -, or each `by` from its original
 // in the world (zero: in its place): the copies.
 std::vector<uint32_t> duplicateObjects(SceneGraph& g, const std::vector<uint32_t>& roots, const Vector3* by = nullptr);
+// Copies of `roots` (topmost) as their mirror images in `plane` - a symmetric shape stands as its own mirror image, turned
+// (M R M, M the reflection) - with their joints seen in the mirror, those to the links not copied too: one hub with its
+// shock and its wheel makes the other side's. The copies.
+std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& roots, const MirrorPlane& plane);
 // A group at the centre of `roots`, their world poses kept: its id (0: no roots).
 uint32_t groupObjects(SceneGraph& g, const std::vector<uint32_t>& roots);
 // The groups dissolved, their members kept where they stand in the world: the members.

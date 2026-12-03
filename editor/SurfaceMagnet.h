@@ -10,9 +10,22 @@
 // place, the footprint in the face's plane, then the height along its normal; a second click on the place before the footprint
 // has a size puts the ready one the ghost shows. One undo step; Esc leaves.
 //
+// A force of «Сила ▾» chosen with the magnet on is what it puts next instead (setForce): a click puts it at the place, one
+// call of scene_add_force {shape, mode, body, at, axis} - a push or a thrust the body's own, into the face (Tab: out of it),
+// at that point, so off the centre it turns the body; a torque about the face's normal, or along the edge taken; a blast or a
+// pull a field round the point. Its ghost is the force's own mark, made by the core on a copy of the scene: what the click makes.
+//
+// A rope or a spring of «Сила ▾» (setTether) is drawn between two places: pressed on a face, dragged to a face of another body
+// or into the air (a point of the world on the plane through the first facing the eye), released - one call of assembly_joint
+// {type: rope|spring, a, b, anchor, to}. Its ghost is its own glyph, a rope straight, a spring coiled. A face snaps the far end
+// only when it is not far behind that plane (else a rope dragged up over the floor would land on the floor far away); the
+// floor and any still obstacle (a collider with no body) hold it as the world does. Of two bodies the lower end is a - it
+// hangs - and the higher b: a shape that was geometry only becomes a body, b's fixed, whichever way it was dragged.
+//
 // It shares the view's magnet mode with MagnetController (links with joints) and «Сустав» (JointTool): one of the three at a time.
 // Everything goes through the API (EditorOps), as an agent's or a script's call would: the shape made is scene_add
 // {position, size, axis}, its axis the one a joint there would take too.
+#include <QJsonObject>
 #include <QObject>
 #include <QPointF>
 
@@ -43,6 +56,8 @@ public:
     bool active() const { return active_; }
     void setActive(bool on);
     void setShape(ke::ShapeKind shape); // what it puts: the choice of «Фигура ▾»
+    void setForce(ke::ForceShape shape, ke::ForceMode mode); // or a force of «Сила ▾»: its menu chosen with the magnet on
+    void setTether(bool spring); // or a rope (a spring) of «Сила ▾»: the magnet goes on with it
 
 signals:
     void statusMessage(const QString& text); // empty: the magnet has nothing to say
@@ -52,7 +67,8 @@ private:
     // The place taken on the face: the anchor and the axis; centred - the primitive's centre on the anchor, else standing on it.
     struct Target {
         bool found = false, centred = false;
-        ke::Vector3 anchor{0.0f}, axis{0.0f};
+        ke::Vector3 anchor{0.0f}, axis{0.0f}, normal{0.0f}; // normal: the face's under the mouse
+        uint32_t body = 0;                                  // the shape that face is of
         std::vector<SnapCandidate> snaps; // the face's places of the kind chosen
         int chosen = -1;                  // the one taken among them
     };
@@ -68,6 +84,14 @@ private:
     void drag(QPointF pos);
     void release(QPointF pos);
     void draw(const Target& target, QPointF pos, bool held);
+    QJsonObject forceArgs(const Target& target) const; // scene_add_force's arguments for the force at the place
+    QString forceWords() const;                        // which way it acts, in the window's words
+    void showForce(const ToolPlace& place, const Target& target); // its ghost and the status line
+    void pull(QPointF pos);
+    void putForce(const Target& target);
+    void stretch(QPointF pos); // a rope's or a spring's far end follows the mouse
+    void putTether();
+    bool stillObstacle(uint32_t id) const;
     void key(int key);
     void pick(int source);
 
@@ -77,8 +101,17 @@ private:
     QAction* action_ = nullptr;
     std::array<QAction*, Sources> sourceActs_{};
     ke::ShapeKind shape_ = ke::ShapeKind::Box;
+    bool force_ = false, flip_ = false; // a force is what it puts, not shape_; Tab: the other way
+    ke::ForceShape forceShape_ = ke::ForceShape::Directional;
+    ke::ForceMode forceMode_ = ke::ForceMode::Impulse;
     int source_ = Point;
     bool active_ = false, hasLast_ = false;
     QPointF last_, pressed_; // the mouse's last place; where the left button went down
-    Target pressedOn_;        // the place under that press: a drag draws from it
+    ToolPlace pressedPlace_;  // the face under that press
+    Target pressedOn_;        // the place there: a drag draws from it, a force goes there
+    float pulled_ = 0;        // a force's drag off the face, m: a push's arrow, a field's radius; 0 - a click, the core's sizes
+    int tether_ = 0;          // 1 a rope, 2 a spring is what it puts (not shape_ or a force)
+    bool stretched_ = false;  // ... dragged out: its far end is end_, on endBody_ (0: the world, in the air)
+    ke::Vector3 end_{0.0f};
+    uint32_t endBody_ = 0;
 };

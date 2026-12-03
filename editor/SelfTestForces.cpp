@@ -49,6 +49,7 @@ void testButtonAndDefaults(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport
     auto* button = w.findChild<QToolButton*>("forcesButton");
     bool four = button && button->menu();
     for (int k = 0; k < 5; ++k) four = four && addAction(w, k) && button->menu()->actions().contains(addAction(w, k));
+    for (const char* tie : {"addRope", "addSpring"}) four = four && button->menu()->actions().contains(w.findChild<QAction*>(tie));
     QMenu* sub = nullptr;
     for (QAction* top : w.menuBar()->actions())
         for (QAction* item : top->menu() ? top->menu()->actions() : QList<QAction*>())
@@ -56,7 +57,7 @@ void testButtonAndDefaults(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport
     if (sub) emit sub->aboutToShow();
     const QList<QAction*> subItems = sub ? sub->actions() : QList<QAction*>();
     const auto items = std::count_if(subItems.begin(), subItems.end(), [](QAction* a) { return !a->isSeparator(); });
-    c.check(four && items == 5, "«Сила ▾» holds Толчок, Тяга, Момент, Взрыв and Притяжение, and so does «Сцена» → «Добавить» → «Сила»");
+    c.check(four && items == 7, "«Сила ▾» holds Толчок, Тяга, Момент, Взрыв, Притяжение, Трос and Пружина, and so does «Сцена» → «Добавить» → «Сила»");
 
     struct Expect { ForceShape shape; ForceMode mode; float strength, radius; ForceFalloff falloff; };
     const Expect table[] = {{ForceShape::Directional, ForceMode::Impulse, 3, 1.5f, ForceFalloff::None}, // fields: m/s and m/s^2

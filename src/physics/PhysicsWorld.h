@@ -81,7 +81,9 @@ struct BodyState {
 // A joint between body a and body b (-1: the world), by its frames on them - their origins and turns
 // in each body's frame (the world's for -1), as JointModel.h has them: the coordinates are frame a
 // relative to frame b. Hinge: a turn about the frames' x; Slider: a travel along x; Ball: three turns;
-// Fixed: none. Limits: Hinge [rad], Slider [m]; Ball: a cone of `upper` radians about x. A velocity
+// Fixed: none; Distance: all six free, frame a's origin at most `upper` [m] from frame b's when limited (a rope, slack
+// nearer), else nothing holds it (a spring is our code's force). Limits: Hinge [rad], Slider [m]; Ball: a cone of `upper`
+// radians about x. A velocity
 // motor the engine holds on a Hinge or a Slider: `motorSpeed` with at most `maxMotorForce` (N m or N).
 struct JointDesc {
     JointType type = JointType::Hinge;

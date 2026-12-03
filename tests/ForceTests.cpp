@@ -439,6 +439,22 @@ void testSimForceOnBody() {
     CHECK(!thrust.robot()->command(*thrust.physics(), 99, "strength", 1, why) && why == "no force 99 (strength is a force's)", "no such force: %s", why.c_str());
     for (int k = 0; k < 60; ++k) thrust.stepFrame();
     CHECK(near(momentumOf(thrust, 1) - was, Vector3(0, 20, 0), 1e-3_r), "commanded to 20 N, a second gives 20 N s more");
+    // A thruster turns with its body; a push of the world's keeps the way it had at the play. The box spins once a second about z
+    // under 8 N along its +y at its centre: in that second the body's own push goes round and adds up to next to nothing, the
+    // world's to 8 N s along y.
+    SceneGraph whirl = g;
+    whirl.entities[0].rigid.angularVelocity = Vector3(0, 0, 2 * kPi);
+    Vector3 got[2];
+    for (const ForceSpace space : {ForceSpace::Local, ForceSpace::World}) {
+        whirl.forces[0].space = space;
+        Simulation s;
+        s.load(whirl);
+        for (int k = 0; k < 60; ++k) s.stepFrame();
+        got[int(space)] = momentumOf(s, 1);
+    }
+    std::printf("  8 N for a second on a box that turns once: with the body %.3f N s, fixed in the world (%.3f, %.3f, %.3f) N s\n", double(length(got[0])),
+                double(got[1].x), double(got[1].y), double(got[1].z));
+    CHECK(length(got[0]) < 1 && near(got[1], Vector3(0, 8, 0), 0.05_r), "space local: the push turns with the body; world: it keeps its way");
 
     const Real mass = bodyMass(g.entities[0]);
     CHECK(forceBody(g, g.forces[0]) == &g.entities[0] && forceUnitPerMetre(g, g.forces[0]) == mass * 10, "a metre of a constant force's arrow on its body: 10 m/s^2 of it");

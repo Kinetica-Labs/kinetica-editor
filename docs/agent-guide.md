@@ -52,7 +52,7 @@
 ## Ловушки
 
 - Суставы: `hinge`, `slider`, `ball`, `weld`, `shock` (пружина с демпфером вдоль axis), `cylinder`, `universal`,
-  `planar`; `anchor` и `axis` — в мире. `assembly_actuator` — шарнир или ползун сразу с сервоприводом.
+  `planar`, `rope`, `spring`; `anchor`, `axis` — в мире. `assembly_actuator` — сустав с сервоприводом.
 - У сустава свои оси: шарнир вращается вокруг своей `rx`, ползун и амортизатор ходят вдоль своей `tx`, куда бы ни
   смотрела axis в мире. Поэтому `dof` шарнира — всегда `rx`.
 - Неподвижная опора — `scene_add {fixed: true}`; лёгкое тело — `density: 150` (кг/м³).

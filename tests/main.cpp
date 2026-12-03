@@ -95,8 +95,10 @@ int main() {
     run("world: a body's own force acts on it alone at its own point - momentum, and spin off the centre", testSimForceOnBody);
     run("world: the frame is the live scene flattened - a body, a child without one, a goal moved while it runs", testSimFrameFollowsTheLiveScene);
     run("world: a body fallen out of the world leaves the engine; the frame's contacts only when they are read", testSimLostBodiesLeaveTheWorld);
-    run("sim: a shock absorber carries its body's weight - the sag of a 4 Hz spring", testSimShockCarriesItsWeight);
-    run("sim: shocks made one by one under a chassis share its weight - the same 1.55 cm sag", testSimShocksShareTheChassis);
+    run("sim: a shock absorber carries its body's weight where it was made - a 4 Hz spring set short by its sag", testSimShockCarriesItsWeight);
+    run("sim: shocks made one by one under a chassis share its weight - it stands where it was made", testSimShocksShareTheChassis);
+    run("sim: a car of one hub and wheel mirrored twice - a quarter on each shock, stands where made, runs straight", testSimMirroredCarStandsAndRunsStraight);
+    run("sim: a rope holds its weight at most its length, a spring sags m g / k and bobs at 2 pi sqrt(m / k)", testSimRopeAndSpring);
     run("world: bodies alone are one step of the engine a frame, a servo's world a step a substep", testSimBodiesAloneAreOneEngineStep);
     run("world: a servo reaches its target and droops by m g d / k under gravity", testSimServoHoldsAndDroops);
     run("sim: a kinematic body goes as its velocity says and pushes what it meets", testSimKinematicBodyLeads);
@@ -170,6 +172,8 @@ int main() {
     run("assembly: a turn on the spot walked as length takes its time and is kept in the file", testGoalPathTurnLength);
     run("assembly: a camera's flight - a spline through the points at constant speed, the turns by SQUAD", testSmoothPath);
     run("assembly: assembly_attach by name - a link on a face, its joint at the face's centre", testAssemblyAttachOp);
+    run("assembly: a joint fixes only a new mechanism's base - a wheel added to a car stays free; shocks named apart", testAssemblyJointFixesOnlyANewBase);
+    run("assembly: connect joins the touching pairs - the part in a mechanism holds; a chain in order on a fixed base", testAssemblyConnectTouchingAndChain);
     run("assembly: a joint's drive by its fields - a servo's target changed keeps its stiffness, a line with a key twice refused", testAssemblyDrive);
     run("world ops: each has its own word when the scene is not built", testWorldOpsNeedAWorld);
     run("world ops: sim_step's frames as the window's Qt conversions read them", testWorldOpsFramesArg);

@@ -41,18 +41,11 @@ const char* jointLabel(JointType t) {
     case JointType::Hinge: return "Шарнир";
     case JointType::Slider: return "Призматическое";
     case JointType::Fixed: return "Сварка";
+    case JointType::Distance: return "Трос";
     default: return "Сочленение";
     }
 }
 
-// A new joint's name: its kind's word and the first number no other joint has with it - "Шарнир 1" in a scene of two
-// bodies, not its id ("Шарнир 59", which a newcomer took for a count).
-std::string freeJointName(const SceneGraph& g, const std::string& label) {
-    for (int n = 1;; ++n) {
-        const std::string name = label + " " + std::to_string(n);
-        if (std::none_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return j.name == name; })) return name;
-    }
-}
 
 // A joint holds bodies: an entity made of nothing (only drawn) becomes rigid, with its collider.
 void makeBody(Entity& e) {
@@ -62,6 +55,15 @@ void makeBody(Entity& e) {
 }
 
 } // namespace
+
+// A new joint's name: its kind's word and the first number no other joint has with it - "Шарнир 1" in a scene of two
+// bodies, not its id ("Шарнир 59", which a newcomer took for a count).
+std::string freeJointName(const SceneGraph& g, const std::string& label) {
+    for (int n = 1;; ++n) {
+        const std::string name = label + " " + std::to_string(n);
+        if (std::none_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return j.name == name; })) return name;
+    }
+}
 
 FaceSnap snapToFace(const SceneGraph& g, uint32_t target, BoxFace face, const Vector3& size) {
     FaceSnap s;
@@ -172,6 +174,32 @@ uint32_t addJoint(SceneGraph& g, JointType type, uint32_t a, uint32_t b, const V
     return j.id;
 }
 
+uint32_t addTether(SceneGraph& g, bool spring, uint32_t a, const Vector3& pa, uint32_t b, const Vector3& pb, Real length, Real stiffness, Real damping) {
+    JointObject j;
+    j.id = nextId(g);
+    j.name = freeJointName(g, spring ? "Пружина" : "Трос");
+    for (JointFreedom& f : j.dof) f.motion = JointMotion::Free;
+    j.a = a, j.b = b, j.collide = true;
+    const Vector3 along = pa - pb;
+    placeJoint(g, j, pa, ke::length(along) > 1e-6_r ? along : Vector3(0, 1, 0)); // frame a at pa; frame b moved to pb below
+    Vector3 p;
+    Quaternion q;
+    poseOf(g, b, p, q);
+    j.anchorB = q.conjugate().rotate(pb - p);
+    if (!spring) {
+        j.distance.motion = JointMotion::Limited, j.distance.lower = 0, j.distance.upper = length;
+    } else {
+        const Entity* e = findEntity(g, a);
+        const Real mass = e ? bodyMass(resolveInstance(g, *e)) : 1, omega = 2 * kPi * 1.5_r;
+        JointDrive& d = j.distance.drive;
+        d.enabled = true, d.target = length;
+        d.stiffness = stiffness > 0 ? stiffness : mass * omega * omega;
+        d.damping = damping > 0 ? damping : 2 * 0.1_r * std::sqrt(d.stiffness * mass);
+    }
+    g.joints.push_back(j);
+    return j.id;
+}
+
 void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Vector3& worldAxis) {
     const Vector3 x = normalize(worldAxis), y = normalize(anyPerpendicular(x)), z = cross(x, y);
     Matrix3x3 basis;
@@ -240,17 +268,53 @@ Real jointPosition(const SceneGraph& g, const JointObject& j) {
 
 JointType jointKind(const JointObject& j) {
     const int mask = freeMask(j);
+    if (mask == 63 && (j.distance.motion == JointMotion::Limited || j.distance.drive.enabled)) return JointType::Distance;
     return mask == 0 ? JointType::Fixed : mask == (1 << DofRx) ? JointType::Hinge : mask == (1 << DofTx) ? JointType::Slider
          : mask == (1 << DofRx | 1 << DofRy | 1 << DofRz) ? JointType::Ball : JointType::Generic;
 }
 
 const char* jointKindWord(const JointObject& j) {
+    if (jointKind(j) == JointType::Distance) return j.distance.motion == JointMotion::Limited ? "rope" : "spring";
     for (const KindWord& k : kKinds)
         if (k.free == freeMask(j)) return k.word;
     return "generic";
 }
 
 // The kind's freedoms; a joint still called by its old kind's word and a number is renamed by the new, the number kept.
+bool isShock(const JointObject& j) {
+    const int d = mainFreedom(j);
+    return d >= 0 && d < DofRx && j.dof[d].drive.enabled && j.name.rfind("Амортизатор", 0) == 0;
+}
+
+uint32_t shockCarries(const SceneGraph& g, const JointObject& j) {
+    const Entity* ea = findEntity(g, j.a);
+    const Entity* eb = j.b ? findEntity(g, j.b) : nullptr;
+    if (!ea) return 0;
+    return !eb || !eb->rigid.dynamic() ? ea->id : !ea->rigid.dynamic() ? eb->id : bodyMass(*ea) >= bodyMass(*eb) ? ea->id : eb->id;
+}
+
+void shareShocks(SceneGraph& g, uint32_t body) {
+    const Entity* heavy = findEntity(g, body);
+    if (!heavy) return;
+    const Real m = bodyMass(resolveInstance(g, *heavy)), whole = m * kShockOmega * kShockOmega;
+    std::vector<JointObject*> shocks;
+    for (JointObject& j : g.joints)
+        if (isShock(j) && shockCarries(g, j) == body) shocks.push_back(&j);
+    for (JointObject* j : shocks) {
+        JointFreedom& f = j->dof[mainFreedom(*j)];
+        const Real parts = f.drive.stiffness > 0 ? whole / f.drive.stiffness : 0;
+        if (f.drive.stiffness > 0 && std::fabs(parts - std::round(parts)) > 0.01_r * parts) continue; // a hand's spring
+        const Real share = m / Real(shocks.size());
+        f.drive.stiffness = share * kShockOmega * kShockOmega, f.drive.damping = 2 * 0.5_r * std::sqrt(f.drive.stiffness * share);
+        Vector3 originA, anchor, along(0.0_r);
+        Quaternion frameA, frameB;
+        jointWorldFrames(g, *j, originA, frameA, anchor, frameB);
+        along[mainFreedom(*j)] = 1;
+        const Real down = dot(normalize(g.world.gravity), frameB.rotate(along)); // the weight's way along the travel
+        f.drive.target = -(body == j->a ? down : -down) * length(g.world.gravity) / (kShockOmega * kShockOmega);
+    }
+}
+
 bool setJointKind(JointObject& j, const std::string& word) {
     std::string old = "Сочленение";
     for (const KindWord& k : kKinds)
@@ -272,6 +336,7 @@ void setJointKind(JointObject& j, JointType kind) {
 }
 
 int mainFreedom(const JointObject& j) {
+    if (jointKind(j) == JointType::Distance) return -1;
     if (j.dof[DofRx].motion != JointMotion::Locked) return DofRx;
     for (int k = 0; k < 6; ++k)
         if (j.dof[k].motion != JointMotion::Locked) return k;
@@ -347,6 +412,8 @@ std::vector<JointVis> jointVisuals(const SceneGraph& g) {
             v.motion[n] = j.dof[n].motion, v.lowers[n] = j.dof[n].lower, v.uppers[n] = j.dof[n].upper, v.driven[n] = d.enabled;
             v.servo[n] = d.enabled && d.stiffness > 0 && d.constant == 0, v.targets[n] = d.target;
         }
+        if (v.type == JointType::Distance) // a rope: as long as it may be; a spring: its rest
+            v.limited = j.distance.motion == JointMotion::Limited, v.lower = 0, v.upper = v.limited ? j.distance.upper : j.distance.drive.target;
         if (const Entity* a = findEntity(g, j.a)) // a model's ring by its collider (a capsule), not by the whole mesh's box
             v.size = a->shape != ShapeKind::Mesh ? minComp(a->size) / 2
                    : a->collider.enabled && !a->collider.fitToGeometry ? minComp(a->collider.size) / 2 : maxComp(a->size) * 0.12_r;

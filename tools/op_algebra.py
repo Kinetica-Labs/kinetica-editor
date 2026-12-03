@@ -53,6 +53,7 @@ RECIPES = {
     "assembly_goal": lambda p: {"effector": p["link"][-1]},
     "assembly_reach": lambda p: {"effector": p["effector"][0], "position": [2.2, 0.6, 0.2]},
     "assembly_drive": lambda p: {"joint": p["hinge"][0], "target": 0.2},
+    "assembly_connect": lambda p: {"ids": [E(p), E(p, 1)], "pattern": "chain"},  # the free shapes stand apart: touching finds none
     "scene_turn": lambda p: {"ids": [E(p)], "axis": "y", "degrees": 30},
     "scene_ungroup": lambda p: {"ids": [p["group"][0]]},
     "assembly_power": lambda p: {"joint": p["motor"][0]},

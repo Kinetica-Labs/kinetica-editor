@@ -71,10 +71,11 @@ private:
     void joinPair(const JoinSnap& s);
     void finish(const QJsonObject& done, const JoinSnap& s, const ToolPlace& p); // the answer said; made: the tool is done
     void redraw();
+    void connectSelected(bool chain); // «Связать…»: the selection joined at once, each touching pair or a chain
     void showPair(const JoinSnap& s, bool onPair, const QString& where, const QString& problem);
     Align alignTo(const JoinSnap& second) const;
     void preview(QPointF pos);
-    void press(QPointF pos, Qt::KeyboardModifiers modifiers);
+    void press(QPointF pos);
     void release(QPointF pos);
     void key(int key);
     void joinPress(const ToolPlace& p);
@@ -91,7 +92,6 @@ private:
     int joinAxis_ = 0;              // A: which of the snap's axes
     bool flip_ = false;             // Tab
     bool swapMover_ = false;        // M
-    bool keepJoining_ = false;      // Shift at the second click: one more joint after this one
     uint32_t repick_ = 0;           // a joint whose place the next click sets (pickJoint), else 0
     uint32_t pair_[2] = {0, 0};     // two parts selected before the tool: the joint goes between them, else 0
     QPointF last_;

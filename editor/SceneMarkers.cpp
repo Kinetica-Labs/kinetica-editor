@@ -108,11 +108,14 @@ void reachRings(const SceneMarker& m, std::vector<float>& faint) {
 }
 
 // A directional force: one arrow along the object's own axis (against it when the strength is negative), as long as
-// the force is strong (forceArrow), standing on a small ring - the point it is applied at.
+// the force is strong (forceArrow), at a small ring - the point it is applied at (pushArrow: which end touches it). A body's own
+// push has its point marked once, by applicationLines: no ring of its own there.
 void pushLines(const SceneMarker& m, std::vector<float>& solid, std::vector<float>& faint) {
-    const Vector3 x = m.rotation.rotate(Vector3(1, 0, 0)), y = forceAxis(m.rotation), z = m.rotation.rotate(Vector3(0, 0, 1));
-    circle(solid, m.position, x, z, 0.07f, 16);
-    arrow(solid, m.position, m.position + y * m.reach, std::min(0.22f, 0.45f * std::fabs(m.reach)));
+    const Vector3 x = m.rotation.rotate(Vector3(1, 0, 0)), z = m.rotation.rotate(Vector3(0, 0, 1));
+    Vector3 tail, tip;
+    pushArrow(m, tail, tip);
+    if (!m.applied) circle(solid, m.position, x, z, 0.07f, 16);
+    arrow(solid, tail, tip, std::min(0.22f, 0.45f * std::fabs(m.reach)));
     reachRings(m, faint);
 }
 
@@ -177,7 +180,8 @@ static bool nearSegment(const Ray& ray, const Vector3& a, const Vector3& b, floa
 bool markerHit(const SceneMarker& m, const Ray& ray, float& t) {
     Vector3 centre = m.position;
     // A directional force: its whole arrow, not only the ring it stands on - the ring may be inside a body.
-    if (m.kind == SceneMarker::Push && nearSegment(ray, m.position, m.position + forceAxis(m.rotation) * m.reach, 0.1f, t)) return true;
+    Vector3 tail, tip;
+    if (m.kind == SceneMarker::Push && (pushArrow(m, tail, tip), nearSegment(ray, tail, tip, 0.1f, t))) return true;
     float radius = m.kind == SceneMarker::Sun ? 0.25f : m.kind == SceneMarker::Push ? 0.2f : m.kind == SceneMarker::Burst ? 0.34f : m.kind == SceneMarker::Twist ? 0.26f : 0.16f;
     if (m.kind == SceneMarker::Camera) centre = m.position + m.rotation.rotate(Vector3(0, 0, -1)) * (0.5f * kCameraDepth), radius = 0.24f;
     const Vector3 oc = ray.origin - centre;
@@ -192,6 +196,13 @@ float forceArrow(const SceneGraph& g, const Force& f) {
     return f.strength < 0 ? -length : length;
 }
 
+bool pushArrow(const SceneMarker& m, Vector3& tail, Vector3& tip) {
+    const Vector3 v = forceAxis(m.rotation) * m.reach;
+    const bool in = m.applied && dot(v, m.position - m.centre) < 0;
+    tail = in ? m.position - v : m.position, tip = in ? m.position : m.position + v;
+    return in;
+}
+
 // A directional force: its arrow's signed length in reach; a body's own force has no reach of a field to draw.
 SceneMarker forceMarker(const SceneGraph& g, const Force& f) {
     SceneMarker m;
@@ -199,7 +210,26 @@ SceneMarker forceMarker(const SceneGraph& g, const Force& f) {
     m.range = forceBody(g, f) || f.shape == ForceShape::Torque ? 0.0f : float(f.radius);
     m.idle = forceIdle(g, f) || (f.shape == ForceShape::Torque && !forceBody(g, f)); // a torque on no body turns nothing
     m.reach = f.shape == ForceShape::Directional ? forceArrow(g, f) : (f.strength < 0 ? -1.0f : 1.0f);
+    if (const Entity* body = f.shape == ForceShape::Directional ? forceBody(g, f) : nullptr) { // a torque turns alike wherever it stands
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *body, p, q);
+        m.applied = true, m.centre = p + q.rotate(body->rigid.centerGiven ? body->rigid.centerOfMass : Vector3(0.0f)); // as applyForceTo takes it
+    }
     return m;
+}
+
+void applicationLines(const SceneMarker& m, std::vector<float>& out) {
+    if (!m.applied) return;
+    const Vector3 x = m.rotation.rotate(Vector3(1, 0, 0)), z = m.rotation.rotate(Vector3(0, 0, 1));
+    circle(out, m.position, x, z, 0.03f, 16);
+    segment(out, m.position - x * 0.05f, m.position + x * 0.05f);
+    segment(out, m.position - z * 0.05f, m.position + z * 0.05f);
+    const Vector3 lever = m.position - m.centre;
+    const float d = length(lever);
+    if (d < 0.005f) return; // at the centre of mass: it turns nothing
+    for (float s = 0.0f; s < d; s += 0.03f) segment(out, m.centre + lever * (s / d), m.centre + lever * (std::min(s + 0.015f, d) / d));
+    for (const Vector3& e : {Vector3(0.02f, 0, 0), Vector3(0, 0.02f, 0), Vector3(0, 0, 0.02f)}) segment(out, m.centre - e, m.centre + e);
 }
 
 std::vector<SceneMarker> markersOf(const SceneGraph& g) {

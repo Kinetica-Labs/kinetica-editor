@@ -295,31 +295,41 @@ class Scene:
         shown = "".join(f", {k}={_t(v)}" for k, v in args.items())
         return self.objects[self._call("scene_add_light", f"scene.add_light({_q(kind)}{shown})", kind=kind, **args)["id"]]
 
-    def add_force(self, shape="directional", mode="impulse", at=None, strength=None, radius=None, body=None):
+    def add_force(self, shape="directional", mode="impulse", at=None, strength=None, radius=None, body=None, axis=None, space=None):
         """A force as the menu adds it, with its kind's own strength and radius unless given: it stands at `at`, else
         at the scene's centre. A directional one pushes along its +Y, a radial one outward from its place, a torque
         turns its body about its +Y. `body`: a directional force made that body's own - at its centre of mass (or at
-        `at`), acting on it alone at its own point, its strength sized by the body's mass; a torque must have one."""
-        args = {k: v for k, v in (("strength", strength), ("radius", radius)) if v is not None}
+        `at`), acting on it alone at its own point, its strength sized by the body's mass; a torque must have one.
+        `axis`: its +Y in the world - where a push goes, what a torque turns about (else up). `space`: "world" - a body's
+        own force keeps the world's way it had at the play however the body turns; "local" (else) - it turns with it."""
+        args = {k: v for k, v in (("strength", strength), ("radius", radius), ("space", space)) if v is not None}
         shown = "".join(f", {k}={v!r}" for k, v in args.items())
         if body is not None:
             args["body"] = body.id
             shown += f", body={body.ref}"
-        if at is not None:
-            args["at"] = list(at)
-            shown += f", at={_t(at)}"
+        for key, value in (("at", at), ("axis", axis)):
+            if value is not None:
+                args[key] = list(value)
+                shown += f", {key}={_t(value)}"
         return self.objects[self._call("scene_add_force", f"scene.add_force({_q(shape)}, {_q(mode)}{shown})", shape=shape, mode=mode,
                                        **args)["id"]]
 
-    def add_joint(self, a, b=None, kind="hinge", anchor=(0, 0, 0), axis=None):
+    def add_joint(self, a, b=None, kind="hinge", anchor=(0, 0, 0), axis=None, to=None, length=None, stiffness=None, damping=None):
         """A joint between body `a` and body `b` (None: the world) at a world point `anchor`, along a world direction
         `axis`: kind "hinge", "slider", "weld", "ball", "cylinder", "universal" or "planar". A shape with no physics
-        becomes a body - `a` the moving link, `b` held still."""
+        becomes a body - `a` the moving link, `b` held still. Kind "rope" or "spring" ties `anchor` on `a` to the world
+        point `to` on `b` instead: a rope at most `length` m apart (else as far as they are), a spring pulled to `length`
+        at rest with `stiffness` N/m and `damping` N s/m (else a's weight hangs on it at 1.5 Hz)."""
         args = {"a": a.id, "b": b.id if b is not None else 0, "type": kind, "anchor": list(anchor)}
         shown = a.ref + (f", {b.ref}" if b is not None else "") + f", kind={_q(kind)}, anchor={_t(anchor)}"
-        if axis is not None:
-            args["axis"] = list(axis)
-            shown += f", axis={_t(axis)}"
+        for key, value in (("axis", axis), ("to", to)):
+            if value is not None:
+                args[key] = list(value)
+                shown += f", {key}={_t(value)}"
+        for key, value in (("length", length), ("stiffness", stiffness), ("damping", damping)):
+            if value is not None:
+                args[key] = value
+                shown += f", {key}={value!r}"
         return self.objects[self._call("assembly_joint", f"scene.add_joint({shown})", **args)["id"]]
 
     def add_camera(self, eye=None, target=None, kind=None, at=None):

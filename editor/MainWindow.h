@@ -107,6 +107,7 @@ private:
     void addLightButtons(class QToolBar* tb); // "Свет ▾" (Солнце, Лампа, Прожектор) and "Камера"
     void addSensorButton(class QToolBar* tb); // "Датчик ▾": the six kinds on the selected shape or its joint
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
+    void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
     void addCompactButtons(class QToolBar* tb);
     void setToolbarLevel(int level);
     void fitMainToolbar();

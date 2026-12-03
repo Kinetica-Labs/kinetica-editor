@@ -47,7 +47,7 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две детали.<br>"
                         "Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.<br>"
                         "Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.<br>"
-                        "1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc"));
+                        "1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc"));
     auto* kinds = new QMenu(view_); // the view's child: the API's ui_actions and ui_trigger find its items
     auto* kindGroup = new QActionGroup(kinds);
     const std::pair<const char*, const char*> joinKinds[] = {{"auto", uiText("Kinetica", "0  ★ по месту: центр — вал, ребро — петля, угол — шар")},
@@ -65,9 +65,18 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
         kindGroup->addAction(a);
         connect(a, &QAction::triggered, this, [this, word = QString(joinKinds[k].first)] {
             joinType_ = word;
-            if (!action_->isChecked()) action_->setChecked(true);
+            if (action_->isChecked() && !joinFrom_.at.found) action_->setChecked(false); // on, nothing begun (it stays on after a
+            if (!action_->isChecked()) action_->setChecked(true);                       // joint): anew - two parts selected since taken
             else redraw();
         });
+    }
+    kinds->addSection(uiText("Kinetica", "Все выделенные сразу"));
+    for (const bool chain : {false, true}) {
+        QAction* a = kinds->addAction(chain ? uiText("Kinetica", "Связать цепочкой — по порядку выделения, первая — опора")
+                                            : uiText("Kinetica", "Связать касающиеся — каждую пару, где сходятся"));
+        a->setObjectName(chain ? "joint_chain" : "joint_connect");
+        a->setToolTip(uiText("Kinetica", "Вид — отмеченный выше (★ — шарнир); держит та деталь, что уже в механизме. Один шаг отмены"));
+        connect(a, &QAction::triggered, this, [this, chain] { connectSelected(chain); });
     }
     action_->setMenu(kinds);
     animation_->setInterval(33);
@@ -102,6 +111,18 @@ void JointTool::setActive(bool on) {
     if (on) view_->setFocus();
     if (pair) return redraw();
     emit statusMessage(on ? uiText("Kinetica", "Сустав: наведите на грань — центр, ребро или угол подскажут вид; или выделите две детали и включите") : QString());
+}
+
+// The selected parts joined at once (assembly_connect, the window's selection its ids in the order picked): each touching pair,
+// or a chain - of the kind ticked above (★: a hinge). Made: the tool goes off.
+void JointTool::connectSelected(bool chain) {
+    if (!builder_->editing()) return emit statusMessage(uiText("Kinetica", "Сустав ставится в режиме правки — остановите сцену"));
+    QJsonObject args{{"pattern", chain ? "chain" : "touching"}};
+    if (joinType_ != "auto") args.insert("type", joinType_);
+    const QJsonObject done = ops_->runNow("assembly_connect", args);
+    if (done.value("ok").toBool() && action_->isChecked()) action_->setChecked(false);
+    emit statusMessage(done.value("ok").toBool() ? uiText("Kinetica", "Связано. ") + done.value("note").toString()
+                                                 : uiText("Kinetica", "Связать: ") + done.value("error").toString());
 }
 
 void JointTool::redraw() { showJoint(hasLast_ ? placeUnder(builder_, view_, last_) : ToolPlace()); }
@@ -152,9 +173,8 @@ void JointTool::preview(QPointF pos) {
     showJoint(placeUnder(builder_, view_, pos));
 }
 
-void JointTool::press(QPointF pos, Qt::KeyboardModifiers modifiers) {
+void JointTool::press(QPointF pos) {
     if (!joining_) return;
-    keepJoining_ = modifiers & Qt::ShiftModifier;
     const ToolPlace p = placeUnder(builder_, view_, pos);
     if (!pair_[0]) return joinPress(p);
     if (p.found && (p.target == pair_[0] || p.target == pair_[1])) return joinPair(joinSnap(p)); // there, on one of the two
@@ -272,7 +292,13 @@ QString JointTool::playForecast(const JoinSnap& s, uint32_t second, const Vector
     const ke::Entity* b = ke::findEntity(builder_->graph(), base);
     if (!m || !b) return QString();
     QStringList said;
-    if (!b->rigid.enabled) said << QString(uiText("Kinetica", "«%1» — не тело: станет неподвижной опорой")).arg(QString::fromStdString(b->name));
+    const auto joined = [this](uint32_t id) {
+        const std::vector<ke::JointObject>& all = builder_->graph().joints;
+        return std::any_of(all.begin(), all.end(), [id](const ke::JointObject& j) { return j.a == id || j.b == id; });
+    };
+    if (!b->rigid.enabled) // the core's rule (bodiesForJoint): a new mechanism's base is fixed, a part added to one is free
+        said << (joined(mover) || joined(base) ? QString(uiText("Kinetica", "«%1» — не тело: станет телом, свободным")).arg(QString::fromStdString(b->name))
+                                               : QString(uiText("Kinetica", "«%1» — не тело: станет неподвижной опорой")).arg(QString::fromStdString(b->name)));
     const Vector3 g = builder_->graph().world.gravity, axis = joinAxis(s), r = (centre ? *centre : m->position) - s.at.point;
     const ke::JointType type = joinKind(s);
     const float weight = float(ke::length(g)) + 1e-6f;
@@ -285,7 +311,7 @@ QString JointTool::playForecast(const JoinSnap& s, uint32_t second, const Vector
                  : std::fabs(float(ke::dot(axis, g))) > 0.9f * weight ? QString(uiText("Kinetica", "в Пуске стоит: ось вертикальна — тяжесть не крутит; A — другая ось, или толчок"))
                                                                        : QString(uiText("Kinetica", "в Пуске стоит: ось через центр масс — щёлкните ближе к краю детали или A — другая ось")));
     } else if (joinType_ == "shock")
-        said << QString(uiText("Kinetica", "в Пуске: «%1» повиснет на пружине, просев на 1,6 см, и будет пружинить")).arg(name);
+        said << QString(uiText("Kinetica", "в Пуске: пружина поджата под вес — «%1» стоит, где стоит, и пружинит")).arg(name);
     else if (joinType_ == "planar")
         said << (std::fabs(float(ke::dot(axis, g))) < 0.95f * weight ? QString(uiText("Kinetica", "в Пуске: «%1» поедет вниз по плоскости")).arg(name)
                                                                       : QString(uiText("Kinetica", "в Пуске стоит: плоскость горизонтальна — нужен толчок")));
@@ -389,14 +415,15 @@ void JointTool::joinPress(const ToolPlace& p) {
     finish(done, from, p);
 }
 
-// The answer of the joining call in the status bar. Made: one joint, then the selection - Shift asks for one more (two
-// selected parts: they are joined, the tool is done).
+// The answer of the joining call in the status bar. Made: one joint, and the tool waits for the next (two selected parts:
+// they are joined, the tool is done).
 void JointTool::finish(const QJsonObject& done, const JoinSnap& s, const ToolPlace& p) {
     const QString note = done.value("note").toString();
     const bool ok = done.value("ok").toBool();
-    emit statusMessage(ok ? uiText("Kinetica", "Соединено: ") + joinText(s) + (note.isEmpty() ? QString() : ". " + note)
+    emit statusMessage(ok ? uiText("Kinetica", "Соединено: ") + joinText(s) + (note.isEmpty() ? QString() : ". " + note) +
+                                (pair_[0] ? QString() : uiText("Kinetica", " · следующий — щелчок, Esc — выйти"))
                           : uiText("Kinetica", "Сустав: ") + done.value("error").toString());
-    if (ok && (!keepJoining_ || pair_[0])) setActive(false);
+    if (ok && pair_[0]) setActive(false); // two selected parts: joined, done; else the tool stays on for the next, as the magnet
     else showJoint(p);
 }
 

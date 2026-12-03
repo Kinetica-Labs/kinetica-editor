@@ -99,6 +99,8 @@ void testSimFrameFollowsTheLiveScene();
 void testSimLostBodiesLeaveTheWorld();
 void testSimShockCarriesItsWeight();
 void testSimShocksShareTheChassis();
+void testSimMirroredCarStandsAndRunsStraight();
+void testSimRopeAndSpring();
 void testSimBodiesAloneAreOneEngineStep();
 void testSimServoHoldsAndDroops();
 void testSimKinematicBodyLeads();
@@ -181,6 +183,8 @@ void testGoalPathTurnLength();
 void testSmoothPath();
 void testAssemblyDrive();
 void testAssemblyAttachOp();
+void testAssemblyJointFixesOnlyANewBase();
+void testAssemblyConnectTouchingAndChain();
 // WorldOpsTests.cpp
 void testWorldOpsNeedAWorld();
 void testWorldOpsFramesArg();

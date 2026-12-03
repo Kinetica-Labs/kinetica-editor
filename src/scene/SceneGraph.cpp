@@ -305,6 +305,7 @@ static void saveLight(std::ostringstream& o, const Light& l) {
 const char* kForceShapeNames[3] = {"directional", "radial", "torque"};
 const char* kForceModeNames[2] = {"impulse", "constant"};
 static const char* kForceFalloffNames[] = {"none", "linear", "inverse_square"};
+const char* kForceSpaceNames[2] = {"local", "world"};
 
 const char* forceFault(const Force& f) {
     if (!std::isfinite(f.strength) || std::fabs(f.strength) > kForceMaxStrength) return "a force's strength is a finite number, at most 100000 in size";
@@ -316,12 +317,13 @@ const char* forceFault(const Force& f) {
 }
 
 // The effect line: the radius comes before the shape, so that a one-key-at-a-time edit of a directional force into a
-// radial one can set the radius first. falloff, start and tag are written only when set.
+// radial one can set the radius first. falloff, space, start and tag are written only when set.
 static void saveForce(std::ostringstream& o, const Force& f) {
     saveObjectHead(o, "force", f);
     o << "  effect radius " << num(f.radius) << " shape " << kForceShapeNames[int(f.shape)] << " mode " << kForceModeNames[int(f.mode)]
       << " strength " << num(f.strength);
     if (f.falloff != ForceFalloff::None) o << " falloff " << kForceFalloffNames[int(f.falloff)];
+    if (f.space != ForceSpace::Local) o << " space " << kForceSpaceNames[int(f.space)];
     if (f.start != 0) o << " start " << num(f.start);
     if (!f.tag.empty()) o << " tag " << named(f.tag);
     o << "\nend\n";
@@ -399,19 +401,19 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
     o << "end\n";
 }
 
-// A freedom's lines: its motion when not locked, then its drive when on.
-static void saveFreedom(std::ostringstream& o, int k, const JointFreedom& f) {
-    if (f.motion == JointMotion::Free) o << "  free " << kDofNames[k] << "\n";
+// A freedom's lines: its motion when not as it usually is (a travel or a turn locked, the distance free), then its drive when on.
+static void saveFreedom(std::ostringstream& o, const char* name, const JointFreedom& f, JointMotion usual = JointMotion::Locked) {
+    if (f.motion == JointMotion::Free && usual != JointMotion::Free) o << "  free " << name << "\n";
     if (f.motion == JointMotion::Limited)
-        o << "  limit " << kDofNames[k] << " lower " << num(f.lower) << " upper " << num(f.upper) << "\n";
+        o << "  limit " << name << " lower " << num(f.lower) << " upper " << num(f.upper) << "\n";
     const JointDrive& d = f.drive;
     if (!d.enabled) return;
     if (d.constant > 0) {
-        o << "  dcmotor " << kDofNames[k] << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
+        o << "  dcmotor " << name << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
           << num(d.constant) << "\n";
         return;
     }
-    o << "  drive " << kDofNames[k] << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
+    o << "  drive " << name << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
       << num(d.target) << " velocity " << num(d.targetVelocity);
     if (std::isfinite(d.maxForce)) o << " force " << num(d.maxForce);
     o << "\n";
@@ -428,7 +430,8 @@ static void saveJoint(std::ostringstream& o, const JointObject& j) {
     saveComponents(o, j.components);
     o << "  link a " << j.a << " b " << j.b << " anchor_a " << vec(j.anchorA) << " frame_a " << vec(j.frameA) << " anchor_b "
       << vec(j.anchorB) << " frame_b " << vec(j.frameB) << "\n";
-    for (int k = 0; k < 6; ++k) saveFreedom(o, k, j.dof[k]);
+    for (int k = 0; k < 6; ++k) saveFreedom(o, kDofNames[k], j.dof[k]);
+    saveFreedom(o, "distance", j.distance, JointMotion::Free);
     if (j.collide) o << "  collide\n";
     o << "end\n";
 }
@@ -804,6 +807,8 @@ static const Key<Force> kEffectKeys[] = {
     {"shape", "one of: directional radial torque", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceShapeNames, f.shape, why); }},
     {"mode", "one of: impulse constant", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceModeNames, f.mode, why); }},
     {"falloff", "one of: none linear inverse_square", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceFalloffNames, f.falloff, why); }},
+    {"space", "one of: local world - a body's own push turns with the body, or keeps the world's way it had at the play", "",
+     [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceSpaceNames, f.space, why); }},
 };
 static const Key<Camera> kLensKeys[] = {
     {"fov", "number: the vertical field of view", "°", number<Camera, &Camera::fovDeg>},
@@ -1039,8 +1044,9 @@ static const Part<Camera> kCameraParts[] = {
      }},
     {"lens", "", [] { return described(kLensKeys); }, [](const std::vector<std::string>& w, Camera& c, std::string& bad) { return keysFrom(w, 1, c, kLensKeys, bad); }},
 };
-// "free|limit|drive|dcmotor <dof> key value...": the freedom named by the second word.
+// "free|limit|drive|dcmotor <dof> key value...": the freedom named by the second word - a travel, a turn or the distance.
 static JointFreedom* freedom(const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    if (w.size() > 1 && w[1] == "distance") return &j.distance;
     int k = -1;
     if (w.size() < 2 || !oneOf(w[1], kDofNames, k)) return fail(bad, w.size() > 1 ? w[1] : w[0]), nullptr;
     return &j.dof[k];
@@ -1050,15 +1056,15 @@ static const Part<JointObject> kJointParts[] = {
      [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return keysFrom(w, 1, j, kJointObjectKeys, bad); }},
     {"link", "", [] { return described(kLinkKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return keysFrom(w, 1, j, kLinkKeys, bad); }},
     {"collide", "nothing: its two bodies collide", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return w.size() == 1 ? (j.collide = true) : fail(bad, w[0]); }},
-    {"free", "one of: tx ty tz rx ry rz - a free freedom", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"free", "one of: tx ty tz rx ry rz distance - a free freedom", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->motion = JointMotion::Free, w.size() == 2 || fail(bad, w[2]));
      }},
-    {"limit", "one of: tx ty tz rx ry rz - a limited freedom", [] { return described(kLimitKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"limit", "one of: tx ty tz rx ry rz distance - a limited freedom (distance: a rope)", [] { return described(kLimitKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->motion = JointMotion::Limited, keysFrom(w, 2, *f, kLimitKeys, bad));
      }},
-    {"drive", "one of: tx ty tz rx ry rz - the freedom's drive", [] { return described(kDriveKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"drive", "one of: tx ty tz rx ry rz distance - the freedom's drive (distance: a spring)", [] { return described(kDriveKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->drive.enabled = true, keysFrom(w, 2, f->drive, kDriveKeys, bad));
      }},

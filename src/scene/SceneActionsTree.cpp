@@ -129,15 +129,85 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids) {
     eraseDead(g.sequences, named); // a sequence named; an object gone leaves its track lost (skipped)
 }
 
-std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied) {
+namespace {
+
+// The reflection in a plane through the origin with unit normal n: I - 2 n n^T.
+Matrix3x3 reflection(const Vector3& n) {
+    return Matrix3x3::fromColumns(Vector3(1, 0, 0) - n * (2 * n.x), Vector3(0, 1, 0) - n * (2 * n.y), Vector3(0, 0, 1) - n * (2 * n.z));
+}
+
+// A turn seen in the mirror m: M R M, a turn again (two reflections) - what a symmetric shape needs to stand as its image.
+Quaternion mirrored(const Matrix3x3& m, const Quaternion& q) { return Quaternion::fromMatrix3x3(m * q.toMatrix3x3() * m).normalized(); }
+
+Quaternion turnOfDegrees(const Vector3& degrees) {
+    SceneObject t;
+    t.rotationDeg = degrees;
+    return objectRotation(t);
+}
+
+// A joint carried into the mirror. A copied link's side is reflected in its own frame: its anchor M l, its frame M F D (the
+// link itself turned M R M). A side not copied - the world, or a link left as it was - goes through the world: the point
+// and the frame reflected, then seen from that link again. D keeps the frame right-handed so that its main freedom moves as
+// the mirror shows it: a turn about the axis is the original's turn seen in the mirror (a wheel rolls the same way), a
+// travel along it goes the mirrored way (a shock's spring still carries the weight).
+void mirrorJoint(const SceneGraph& g, const JointObject& j, JointObject& c, bool copiedA, bool copiedB, const MirrorPlane& plane) {
+    const Matrix3x3 m = reflection(plane.normal);
+    const int d = mainFreedom(j);
+    const Matrix3x3 keep = Matrix3x3::diag(d >= 0 && d < DofRx ? Vector3(1, 1, -1) : Vector3(-1, 1, 1));
+    const auto frame = [&](const Quaternion& f) { return Quaternion::fromMatrix3x3(m * f.toMatrix3x3() * keep).normalized(); };
+    Vector3 originA, originB;
+    Quaternion frameA, frameB;
+    jointWorldFrames(g, j, originA, frameA, originB, frameB);
+    const auto side = [&](bool copiedSide, uint32_t link, const Vector3& origin, const Quaternion& world, Vector3& anchor, Vector3& turn) {
+        if (copiedSide) {
+            anchor = m * anchor, turn = eulerDegrees(frame(turnOfDegrees(turn)));
+            return;
+        }
+        Vector3 at(0.0_r);
+        Quaternion q;
+        if (const SceneObject* o = link ? findObject(g, link) : nullptr) worldPose(g, *o, at, q);
+        anchor = q.conjugate().rotate(plane.point + m * (origin - plane.point) - at);
+        turn = eulerDegrees((q.conjugate() * frame(world)).normalized());
+    };
+    side(copiedA, j.a, originA, frameA, c.anchorA, c.frameA);
+    side(copiedB, j.b, originB, frameB, c.anchorB, c.frameB);
+}
+
+// Everything under `root` that has a place of its own (shapes, groups, lights, cameras, sensors, forces, wheels).
+std::vector<SceneObject*> placedUnder(SceneGraph& g, uint32_t root) {
+    std::vector<SceneObject*> out;
+    const auto below = [&](const SceneObject& o) {
+        for (uint32_t up = o.parent; up;) {
+            if (up == root) return true;
+            const SceneObject* p = findObject(g, up);
+            up = p ? p->parent : 0;
+        }
+        return false;
+    };
+    const auto take = [&](auto& list) {
+        for (auto& o : list)
+            if (below(o)) out.push_back(&o);
+    };
+    take(g.entities), take(g.groups), take(g.arrays), take(g.lights), take(g.cameras), take(g.sensors), take(g.forces), take(g.wheels);
+    return out;
+}
+
+} // namespace
+
+std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied, const MirrorPlane* mirror) {
     std::vector<uint32_t> made;
     const std::vector<JointObject> joints = g.joints; // the copies join the list as it is walked
     for (const JointObject& j : joints) {
         const auto a = copied.find(j.a), b = copied.find(j.b);
-        if (a == copied.end() || (j.b != 0 && b == copied.end())) continue;
+        const bool copiedA = a != copied.end(), copiedB = j.b != 0 && b != copied.end();
+        if (mirror ? !copiedA && !copiedB : !copiedA || (j.b != 0 && !copiedB)) continue;
         JointObject c = j;
-        c.id = nextId(g), c.a = a->second, c.b = j.b ? b->second : 0, c.name += " копия";
-        if (!j.b) { // its frame in the world: carried as the moving link was, original -> copy
+        c.id = nextId(g), c.a = copiedA ? a->second : j.a, c.b = copiedB ? b->second : j.b, c.name += " копия";
+        if (mirror) {
+            mirrorJoint(g, j, c, copiedA, copiedB, *mirror);
+            const size_t word = j.name.find_last_not_of("0123456789 "); // «Шарнир 1» -> «Шарнир 2»: the other side's own number
+            if (word != std::string::npos && word + 1 < j.name.size()) c.name = freeJointName(g, j.name.substr(0, word + 1));
+        } else if (!j.b) { // its frame in the world: carried as the moving link was, original -> copy
             Vector3 originA, originB, pa, pc;
             Quaternion frameA, frameB, qa, qc;
             jointWorldFrames(g, j, originA, frameA, originB, frameB);
@@ -183,6 +253,29 @@ std::vector<uint32_t> duplicateObjects(SceneGraph& g, const std::vector<uint32_t
         copies.push_back(c);
     }
     copyJoints(g, copied);
+    return copies;
+}
+
+std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& roots, const MirrorPlane& plane) {
+    const Matrix3x3 m = reflection(plane.normal);
+    std::vector<uint32_t> copies;
+    std::map<uint32_t, uint32_t> copied;
+    for (uint32_t id : roots) {
+        const SceneObject* original = findObject(g, id);
+        if (!original) continue;
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *original, p, q);
+        const uint32_t c = copySubtree(g, id, false, original->parent, &copied);
+        for (SceneObject* o : placedUnder(g, c)) // seen from its mirrored parent: M l, M R M
+            o->position = m * o->position, o->rotationDeg = eulerDegrees(mirrored(m, turnOfDegrees(o->rotationDeg)));
+        SceneObject* o = objectIn(g, c);
+        o->name += " копия";
+        setWorldPose(g, *o, plane.point + m * (p - plane.point), mirrored(m, q));
+        copies.push_back(c);
+    }
+    for (uint32_t id : copyJoints(g, copied, &plane)) // a shock's copy carries the same chassis: its weight shared anew
+        if (const JointObject* j = findJoint(g, id); j && isShock(*j)) shareShocks(g, shockCarries(g, *j));
     return copies;
 }
 

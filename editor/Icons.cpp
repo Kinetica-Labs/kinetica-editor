@@ -982,6 +982,8 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
     case SceneIcon::ForceBlast: drawForceSvg(p, "blast"); break;
     case SceneIcon::ForcePull: drawForceSvg(p, "pull"); break;
     case SceneIcon::ForceTorque: drawForceSvg(p, "torque"); break;
+    case SceneIcon::Rope: drawForceSvg(p, "rope"); break;
+    case SceneIcon::Spring: drawForceSvg(p, "spring"); break;
     case SceneIcon::Count: break;
     }
 }

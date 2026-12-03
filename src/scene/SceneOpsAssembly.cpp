@@ -49,47 +49,22 @@ bool kindOk(const Value& v) {
     return v.isNull() || v.text("") == "shock" || setJointKind(probe, v.text(""));
 }
 
-// A shock absorber: a slider whose spring carries a weight as a car's does (AssemblyPresets.cpp, shock) - 4 Hz, a sag of
-// 1.6 cm, damping ratio 0.5 - limited to three sags or a quarter of a's size either way, whichever is more. The weight it
-// carries: the one that moves when the other holds still (fixed, or the world) - a part hanging on it -, else the heavier
-// of the two - a chassis on its wheels' hubs -, shared by all that body's shocks. Each shock of that body whose spring is
-// still the share it was given (no hand changed it) is set to the new share, so four made one by one carry a quarter each.
-constexpr Real kShockOmega = 2 * kPi * 4;
-
-bool isShock(const JointObject& j) {
-    const int d = mainFreedom(j);
-    return d >= 0 && d < DofRx && j.dof[d].drive.enabled && j.dof[d].drive.stiffness > 0 && j.name.rfind("Амортизатор", 0) == 0;
-}
-
-void springFor(JointFreedom& f, Real carried) {
-    f.drive.enabled = true, f.drive.stiffness = carried * kShockOmega * kShockOmega;
-    f.drive.damping = 2 * 0.5_r * std::sqrt(f.drive.stiffness * carried);
-}
-
-void makeShock(SceneGraph& g, uint32_t joint, uint32_t a, uint32_t b) {
+// A shock (assembly_joint type shock): a slider limited to three sags or a quarter of a's size either way, whichever is
+// more, its spring set by shareShocks (Assembly.h).
+void makeShock(SceneGraph& g, uint32_t joint, uint32_t a) {
     const Entity* ea = findEntity(g, a);
-    const Entity* eb = b ? findEntity(g, b) : nullptr;
-    if (!ea) return;
-    const Entity& heavy = !eb || !eb->rigid.dynamic() ? *ea : !ea->rigid.dynamic() ? *eb : bodyMass(*ea) >= bodyMass(*eb) ? *ea : *eb;
-    int shocks = 1; // this one, and the carried body's others
-    for (const JointObject& o : g.joints)
-        if (o.id != joint && isShock(o) && (o.a == heavy.id || o.b == heavy.id)) ++shocks;
-    const Real m = bodyMass(heavy), share = m / Real(shocks), before = m / Real(std::max(shocks - 1, 1));
-    for (JointObject& j : g.joints) {
-        if (j.id == joint) {
-            setJointKind(j, std::string("slider"));
-            const int d = mainFreedom(j);
-            if (d < 0) return;
-            const Real travel = std::max(3 * 9.81_r / (kShockOmega * kShockOmega), 0.25_r * maxComp(ea->size));
-            JointFreedom& f = j.dof[d];
-            f.motion = JointMotion::Limited, f.lower = -travel, f.upper = travel;
-            springFor(f, share);
-            j.name = "Амортизатор " + j.name.substr(j.name.find_last_of(' ') + 1);
-        } else if (isShock(j) && (j.a == heavy.id || j.b == heavy.id)) {
-            JointFreedom& f = j.dof[mainFreedom(j)];
-            if (std::fabs(f.drive.stiffness - before * kShockOmega * kShockOmega) < 0.01_r * f.drive.stiffness) springFor(f, share);
-        }
-    }
+    const auto at = std::find_if(g.joints.begin(), g.joints.end(), [joint](const JointObject& o) { return o.id == joint; });
+    if (!ea || at == g.joints.end()) return;
+    JointObject* j = &*at;
+    setJointKind(*j, std::string("slider"));
+    const int d = mainFreedom(*j);
+    if (d < 0) return;
+    const Real travel = std::max(3 * 9.81_r / (kShockOmega * kShockOmega), 0.25_r * maxComp(ea->size));
+    JointFreedom& f = j->dof[d];
+    f.motion = JointMotion::Limited, f.lower = -travel, f.upper = travel;
+    f.drive.enabled = true, f.drive.stiffness = 0; // no hand's spring: shareShocks gives it the share
+    j->name = freeJointName(g, "Амортизатор");
+    shareShocks(g, shockCarries(g, *j));
 }
 
 void setKind(SceneGraph& g, uint32_t joint, const Value& v) {
@@ -273,17 +248,43 @@ bool driveOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return true;
 }
 
-// A joint holds bodies: a shape that is geometry only becomes one - a, the moving link, rigid; b, what it hangs on,
-// rigid and fixed. The words for the answer's note (empty: both were bodies already).
+// A joint holds bodies: a shape that is geometry only becomes one - a, the moving link, rigid; b, what it hangs on, rigid
+// and fixed when the joint starts a mechanism (neither part joined to anything yet: a pendulum's beam, an arm's base), free
+// when it extends one (a wheel on a car's hub: fixed, the car would hang on it). Called before the joint is added. The
+// words for the answer's note (empty: both were bodies already).
 std::string bodiesForJoint(SceneGraph& g, uint32_t a, uint32_t b) {
+    const bool extends = std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) {
+        return j.a == a || j.b == a || (b != 0 && (j.a == b || j.b == b));
+    });
     std::string made;
     for (Entity& x : g.entities) {
         if ((x.id != a && x.id != b) || x.id == 0 || x.rigid.enabled) continue;
         x.rigid.enabled = x.collider.enabled = true;
-        x.rigid.fixed = x.id == b;
+        x.rigid.fixed = x.id == b && !extends;
         made += std::string(made.empty() ? "" : ", ") + "«" + x.name + "» " + (x.rigid.fixed ? "твёрдое и закреплено" : "твёрдое");
     }
     return made.empty() ? made : "Сочленению нужны тела: " + made;
+}
+
+// A rope or a spring (addTether) from `anchor` on a to `to` on b (0: the world), world points; the shapes made bodies as any
+// joint's are. Its length, else as far apart as the points are.
+bool tetherOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
+    Vector3 pa, pb;
+    if (!findEntity(g, ea) || (eb != 0 && !findEntity(g, eb)) || ea == eb || !vectorArg(a, "anchor", pa) || !vectorArg(a, "to", pb))
+        return e = "a rope or a spring ties point anchor of shape a to point to of shape b (0: the world) - two shapes, two world points", false;
+    const Real length = a.has("length") ? Real(a["length"].number(0)) : ke::length(pa - pb);
+    const Real stiffness = Real(a["stiffness"].number(0)), damping = Real(a["damping"].number(0));
+    if (!(length >= 0.01_r && length <= 1000)) return e = "length is from 0.01 to 1000 m (the points are as near as that)", false;
+    if (!(stiffness >= 0 && stiffness <= 1e7 && damping >= 0 && damping <= 1e6)) return e = "stiffness is 0..1e7 N/m, damping 0..1e6 N s/m", false;
+    const std::string note = bodiesForJoint(g, ea, eb);
+    const bool spring = a["type"].text("") == "spring";
+    const uint32_t id = addTether(g, spring, ea, pa, eb, pb, length, stiffness, damping);
+    const JointObject* j = findJoint(g, id);
+    r.set("id", id), r.set("joint", id), r.set("anchor", vectorValue(pa)), r.set("to", vectorValue(pb)), r.set("length", length);
+    if (spring) r.set("stiffness", j->distance.drive.stiffness), r.set("damping", j->distance.drive.damping);
+    if (!note.empty()) r.set("note", note);
+    return true;
 }
 
 // A servo tuned to what its joint carries: it holds the pose it is told and droops under gravity a degree at most (a turn:
@@ -324,7 +325,8 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
 
 // Where two objects meet: per axis the middle of their boxes' overlap - or of the gap, where they stand apart (the middle of
 // the face they touch by); and the normal of that face - the axis the boxes overlap least along (or stand furthest apart
-// along), pointing from b to a.
+// along), pointing from b to a. A round part meeting by its round face's centre - a ball, a cylinder or a cone by its end -
+// is met on its axis: a wheel's bearing at the wheel's centre, never where the hub's smaller face happens to be.
 Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
     const AABB boxA = objectBounds(g, a), boxB = objectBounds(g, b);
     Vector3 at;
@@ -337,6 +339,20 @@ Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
     }
     normal = Vector3(0.0_r);
     normal[k] = boxA.center()[k] >= boxB.center()[k] ? 1.0_r : -1.0_r;
+    for (uint32_t id : {a, b}) {
+        const Entity* e = findEntity(g, id);
+        if (!e) continue;
+        const ShapeKind shape = resolveInstance(g, *e).shape;
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *e, p, q);
+        const bool round = shape == ShapeKind::Sphere ||
+                           ((shape == ShapeKind::Cylinder || shape == ShapeKind::Cone) && std::fabs(q.rotate(Vector3(0, 1, 0))[k]) > 0.99_r);
+        if (!round) continue;
+        for (int d = 0; d < 3; ++d)
+            if (d != k) at[d] = p[d]; // on its axis, in the plane of the faces
+        break;
+    }
     return at;
 }
 
@@ -644,14 +660,73 @@ std::vector<SceneOp> assemblySceneOps() {
         for (int k = 0; k < 3; ++k) along.push(axis[k]);
         return r.set("id", done.entity), r.set("entity", done.entity), r.set("joint", done.joint), r.set("axis", along), true;
     }});
+    ops.push_back({"assembly_connect", "Joints among the shapes at once, one step: each pair that touches (pattern touching) or each to the "
+                                       "next in the order given (chain: the first is the base, each hangs on the one before) - each as assembly_joint "
+                                       "makes it with no place given: where the two meet, of `type` (hinge). Pairs joined already are left. The joints "
+                                       "are the answer",
+                   "{ids, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', pattern?: 'touching'|'chain'}", {},
+                   [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+        const std::vector<uint32_t> ids = idsArg(a);
+        const std::string pattern = a["pattern"].text("touching");
+        if (pattern != "touching" && pattern != "chain") return e = "pattern is touching or chain", false;
+        if (ids.size() < 2) return e = "connect needs two shapes or more in ids", false;
+        for (uint32_t id : ids)
+            if (!findEntity(g, id)) return e = "no shape " + std::to_string(id), false;
+        if (a.has("type") && (a["type"].text("") == "rope" || a["type"].text("") == "spring" || !kindOk(a["type"])))
+            return e = "type is a joint's kind (a rope or a spring ties two points: assembly_joint)", false;
+        std::vector<std::pair<uint32_t, uint32_t>> pairs; // (a: moves, b: it hangs on)
+        if (pattern == "chain") {
+            for (size_t k = 1; k < ids.size(); ++k) pairs.push_back({ids[k], ids[k - 1]});
+        } else {
+            // what it hangs on: the part already in a mechanism (joined, or fixed) - a wheel on its hub that rides a shock -, else the bigger
+            const auto base = [&](uint32_t id) {
+                const Entity* e = findEntity(g, id);
+                return (e && e->rigid.enabled && e->rigid.fixed) || std::any_of(g.joints.begin(), g.joints.end(), [id](const JointObject& j) { return j.a == id || j.b == id; });
+            };
+            const auto volume = [&](uint32_t id) { const AABB b = objectBounds(g, id); return b.valid() ? b.extent().x * b.extent().y * b.extent().z : 0; };
+            for (size_t i = 0; i < ids.size(); ++i)
+                for (size_t k = i + 1; k < ids.size(); ++k) {
+                    const AABB one = objectBounds(g, ids[i]), two = objectBounds(g, ids[k]);
+                    if (!one.valid() || !two.valid() || maxComp(vmax(two.lo - one.hi, one.lo - two.hi)) > 0.005_r) continue; // 5 mm apart at most
+                    const bool kHolds = base(ids[i]) != base(ids[k]) ? base(ids[k]) : volume(ids[k]) >= volume(ids[i]);
+                    pairs.push_back(kHolds ? std::make_pair(ids[i], ids[k]) : std::make_pair(ids[k], ids[i]));
+                }
+        }
+        const SceneOp* joint = findSceneOp("assembly_joint");
+        Value made = Value::list();
+        std::string notes;
+        for (const auto& [ma, mb] : pairs) {
+            if (std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return (j.a == ma && j.b == mb) || (j.a == mb && j.b == ma); })) continue;
+            Value args = Value::map(), answer = Value::map();
+            args.set("a", int64_t(ma)), args.set("b", int64_t(mb));
+            if (a.has("type")) args.set("type", a["type"].text(""));
+            if (!joint->edit(g, args, answer, e)) return false;
+            made.push(answer["joint"].integer());
+            const std::string note = answer["note"].text("");
+            if (!note.empty() && notes.find(note) == std::string::npos) notes += (notes.empty() ? "" : "; ") + note;
+        }
+        if (pairs.empty()) return e = "no two of the shapes touch (5 mm apart at most) - pattern chain joins them in order", false;
+        if (made.size() == 0) return e = "the shapes are joined already", false;
+        r.set("joints", made);
+        r.set("note", "Суставов: " + std::to_string(made.size()) + (notes.empty() ? "" : "; " + notes));
+        return true;
+    }, true});
     ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction - none given, "
                                      "where the two meet, about the normal of the faces that meet (a shock: upright); the answer says both (a shock: a slider "
-                                     "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5 - a's when b is fixed or the world, "
-                                     "else the heavier one's shared by its shocks, the earlier ones set to the new share unless changed by hand). A shape that "
-                                     "is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid and fixed - "
-                                     "since a joint holds bodies; the answer's note says which",
-                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', anchor?: [x,y,z], axis?: [x,y,z]}",
+                                     "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5, set short by its sag so the weight stands where it was made - a's "
+                                     "when b is fixed or the world, else the heavier one's shared by its shocks, the earlier ones set to the new share unless "
+                                     "changed by hand). A shape that is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid, "
+                                     "and fixed when the joint starts a mechanism (neither joined yet), free when it adds to one - since a joint holds "
+                                     "bodies; the answer's note says which. A rope or a spring ties point anchor of a to point to of b "
+                                     "instead, turning freely at both: a rope holds them at most length apart (none: as far as they are), slack nearer; a "
+                                     "spring pulls them to length at rest with stiffness N/m and damping N s/m (none: a's weight hangs on it at 1.5 Hz, "
+                                     "damping ratio 0.1)",
+                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock'|'rope'|'spring', anchor?: [x,y,z], "
+                   "axis?: [x,y,z], to?: [x,y,z], length?: number (m), stiffness?: number (N/m), damping?: number (N s/m)}",
                    {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+        if (a["type"].text("") == "rope" || a["type"].text("") == "spring") return tetherOp(g, a, r, e);
+        if (a.has("to") || a.has("length") || a.has("stiffness") || a.has("damping"))
+            return e = "to, length, stiffness and damping are a rope's or a spring's (type rope or spring)", false;
         Vector3 anchor, axis(0, 1, 0), normal(0, 1, 0);
         const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
         if (!kindOk(a["type"]) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)) || (a.has("anchor") ? !vectorArg(a, "anchor", anchor) : eb == 0))
@@ -659,9 +734,9 @@ std::vector<SceneOp> assemblySceneOps() {
         if (!a.has("anchor")) anchor = meeting(g, ea, eb, normal);
         if (a["type"].text("") == "shock" && !a.has("anchor")) normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
         if (!vectorArg(a, "axis", axis)) axis = normal;
-        const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
         const std::string note = bodiesForJoint(g, ea, eb); // geometry alone is never built - and a shock's spring weighs the body
-        if (a["type"].text("") == "shock") makeShock(g, joint, ea, eb);
+        const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
+        if (a["type"].text("") == "shock") makeShock(g, joint, ea);
         else setKind(g, joint, a["type"]);
         if (!note.empty()) r.set("note", note);
         if (const JointObject* j = findJoint(g, joint)) jointWorldFrame(g, *j, anchor, axis);

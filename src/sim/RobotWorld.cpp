@@ -277,7 +277,10 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
     d.anchorA = j.anchorA, d.anchorB = j.anchorB;
     d.frameA = eulerTurn(j.frameA), d.frameB = eulerTurn(j.frameB);
     d.collide = j.collide;
-    if (live.dof >= 0) {
+    if (d.type == JointType::Distance) { // the engine holds a rope's length, our code pulls a spring
+        d.limited = j.distance.motion == JointMotion::Limited, d.lower = 0, d.upper = j.distance.upper;
+        live.ownDrive = j.distance.drive.enabled;
+    } else if (live.dof >= 0) {
         const JointFreedom& f = j.dof[live.dof];
         d.limited = f.motion == JointMotion::Limited;
         d.lower = f.lower, d.upper = f.upper;
@@ -298,7 +301,7 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
 // velocity motor set or cleared.
 void RobotWorld::setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObject& j) {
     live.spec = j;
-    live.ownDrive = false;
+    live.ownDrive = jointKind(j) == JointType::Distance && j.distance.drive.enabled;
     if (live.dof < 0) return;
     const JointDrive& v = j.dof[live.dof].drive;
     const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0;
@@ -314,7 +317,7 @@ bool sameBuild(const JointObject& x, const JointObject& y) {
     if (!same(x.anchorA, y.anchorA) || !same(x.anchorB, y.anchorB) || !same(x.frameA, y.frameA) || !same(x.frameB, y.frameB)) return false;
     for (int k = 0; k < 6; ++k)
         if (x.dof[k].motion != y.dof[k].motion || x.dof[k].lower != y.dof[k].lower || x.dof[k].upper != y.dof[k].upper) return false;
-    return true;
+    return x.distance.motion == y.distance.motion && x.distance.upper == y.distance.upper;
 }
 } // namespace
 
@@ -392,6 +395,12 @@ bool RobotWorld::jointCoordinates(const PhysicsWorld& physics, uint32_t joint, R
 
 Real RobotWorld::jointEffort(const PhysicsWorld& physics, uint32_t joint) const {
     for (const LiveJoint& j : joints_) {
+        if (j.spec.id == joint && jointKind(j.spec) == JointType::Distance) { // a spring's pull, else what holds the rope taut
+            Vector3 force, torque;
+            if (j.ownDrive) return j.effort;
+            if (physics.jointAlive(j.joint)) physics.reaction(j.joint, force, torque);
+            return length(force);
+        }
         if (j.spec.id != joint || j.dof < 0 || !j.spec.dof[j.dof].drive.enabled) continue;
         return j.ownDrive ? j.effort : physics.motorForce(j.joint);
     }
@@ -429,8 +438,28 @@ RobotWorld::JointAxis RobotWorld::axisOf(const PhysicsWorld& physics, const Live
     return x;
 }
 
+// A spring between a point of each body: f = k (L0 - d) + c (0 - d') along the line from b's point to a's, +f on a there and -f on
+// b at its own, at most maxForce; the damper implicit as a servo's, with the two bodies' reduced mass along the line.
+void RobotWorld::pullSpring(PhysicsWorld& physics, const LiveJoint& j, Real h) const {
+    const BodyState A = physics.state(j.a), B = j.b >= 0 ? physics.state(j.b) : BodyState();
+    const Vector3 pa = A.position + A.rotation.rotate(j.spec.anchorA), pb = B.position + B.rotation.rotate(j.spec.anchorB);
+    const Vector3 gap = pa - pb;
+    const Real d = length(gap);
+    if (d < 1e-6_r) return;
+    const Vector3 u = gap / d;
+    const auto at = [](const BodyState& s, const Vector3& p) { return s.velocity + cross(s.angularVelocity, p - s.centre); };
+    const Real v = dot(at(A, pa) - at(B, pb), u), inverse = (A.mass > 0 ? 1 / A.mass : 0) + (B.mass > 0 ? 1 / B.mass : 0);
+    const JointDrive& s = j.spec.distance.drive;
+    const Real damper = inverse > 0 ? -s.damping * v / (1 + s.damping * h * inverse) : 0;
+    const Real f = std::clamp(s.stiffness * (s.target - d) + damper, -s.maxForce, s.maxForce);
+    j.effort = f;
+    physics.applyForce(j.a, u * f, pa);
+    if (j.b >= 0 && B.mass > 0) physics.applyForce(j.b, u * -f, pb);
+}
+
 void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const {
     if (!j.ownDrive || !physics.jointAlive(j.joint)) return;
+    if (jointKind(j.spec) == JointType::Distance) return pullSpring(physics, j, h);
     const JointAxis x = axisOf(physics, j);
     const BodyState &A = x.A, &B = x.B;
     const Vector3 oA = x.at, axis = x.axis;
@@ -650,7 +679,11 @@ void RobotWorld::actForce(PhysicsWorld& physics, const Force& f) {
         if (own < 0 || !physics.alive(own)) return;
         const BodyState s = physics.state(own);
         if (s.mass <= 0) return; // fixed or led: nothing pushes it
-        const Vector3 at = s.position + s.rotation.rotate(f.position), push = forceAxis(s.rotation * objectRotation(f)) * f.strength;
+        Vector3 p;
+        Quaternion q;
+        worldPose(graph_, f, p, q); // its body as the scene has it (live_ follows the physics): a push of the world's keeps that way
+        const Vector3 at = s.position + s.rotation.rotate(f.position);
+        const Vector3 push = forceAxis(f.space == ForceSpace::World ? q : s.rotation * objectRotation(f)) * f.strength;
         if (f.shape == ForceShape::Torque) { // about its own +y, wherever on the body it stands
             if (f.mode == ForceMode::Constant) physics.applyTorque(own, push);
             else physics.applyAngularImpulse(own, push);

@@ -175,6 +175,8 @@ TRANSCRIPT = [
       by_design=NO_SELECTION),
     R("an empty list of ids given: refused with the same text as no ids", "scene_tag", {"ids": [], "tag": "probe3"}),
     R("scene_duplicate with an empty list of ids", "scene_duplicate", {"ids": []}),
+    R("scene_mirror across a zero normal: refused", "scene_mirror", {"ids": [2], "normal": [0, 0, 0]}),
+    R("assembly_connect with one shape: refused", "assembly_connect", {"ids": [2]}),
     R("scene_group with no ids and nothing selected", "scene_group", window_only=True, filled=["ids"], by_design=NO_SELECTION),
 
     # --- ids in odd forms (an operation that takes ids; the tag is harmless) -------------------------------------------------------

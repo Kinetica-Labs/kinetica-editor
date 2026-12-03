@@ -104,6 +104,20 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
     // Where the joint is and which way its axis points, in the world: a click that set it in the wrong place is mended
     // here (a newcomer's pendulum turned through its post, with nowhere to move the axis).
     const auto frame = [this](Vector3& at, Vector3& axis) { jointWorldFrame(graph_, jointDraft_, at, axis); };
+    // A rope's or a spring's own: its length - a rope's most, a spring's at rest -, a spring's stiffness and damping.
+    const auto tie = [this] { return jointKind(jointDraft_) == JointType::Distance; };
+    const auto spring = [this] { return jointKind(jointDraft_) == JointType::Distance && jointDraft_.distance.drive.enabled; };
+    const auto length = [this, spring]() -> Real& { return spring() ? jointDraft_.distance.drive.target : jointDraft_.distance.upper; };
+    const auto unit = [](const char* text) { return [=] { return FieldForm::Unit{text}; }; };
+    jointFields_->number(uiText("Kinetica", "Длина"), 0.01, 1000, 0.05, 3, [length] { return double(length()); }, [length](double v) { length() = Real(v); })
+        .unit(unit(uiText("Kinetica", " м"))).shown(tie).name("tetherLength")
+        .tip(uiText("Kinetica", "Трос не пускает точки дальше этой длины, ближе провисает; пружина тянет их к ней в покое"));
+    jointFields_->number(uiText("Kinetica", "Жёсткость"), 0.1, 1e7, 10, 1, [this] { return double(jointDraft_.distance.drive.stiffness); },
+                         [this](double v) { jointDraft_.distance.drive.stiffness = Real(v); })
+        .unit(unit(uiText("Kinetica", " Н/м"))).shown(spring).name("tetherStiffness").tip(uiText("Kinetica", "Сила пружины на метр растяжения: F = k·(L₀ − L)"));
+    jointFields_->number(uiText("Kinetica", "Демпфирование"), 0, 1e6, 1, 2, [this] { return double(jointDraft_.distance.drive.damping); },
+                         [this](double v) { jointDraft_.distance.drive.damping = Real(v); })
+        .unit(unit(uiText("Kinetica", " Н·с/м"))).shown(spring).name("tetherDamping").tip(uiText("Kinetica", "Гасит колебания: сила против скорости растяжения"));
     jointFields_->choice(uiText("Kinetica", "Ось"), {uiText("Kinetica", "X мира"), uiText("Kinetica", "Y мира (вертикаль)"), uiText("Kinetica", "Z мира"), uiText("Kinetica", "своя")}, [=] {
         Vector3 at, axis;
         frame(at, axis);
@@ -183,8 +197,11 @@ void SceneBuilder::fillJointCard() {
     const int dof = std::max(mainFreedom(*j), 0);
     const SceneObject* a = findObject(graph_, j->a);
     const SceneObject* b = findObject(graph_, j->b);
-    jointMount_->setText("«" + QString::fromStdString(j->name) + "» · " + worldAxisWords(graph_, *j, dof) + uiText("Kinetica", " · держит «") + (a ? QString::fromStdString(a->name) : "?") +
-                         uiText("Kinetica", "» на ") + (b ? "«" + QString::fromStdString(b->name) + "»" : QString(uiText("Kinetica", "мире"))) + (mainFreedom(*j) < 0 ? uiText("Kinetica", " · сварено, свободы нет") : ""));
+    const bool tie = jointKind(*j) == JointType::Distance;
+    const QString what = !tie ? worldAxisWords(graph_, *j, dof) : j->distance.drive.enabled ? uiText("Kinetica", "пружина между точками") : uiText("Kinetica", "трос между точками");
+    jointMount_->setText("«" + QString::fromStdString(j->name) + "» · " + what + uiText("Kinetica", " · держит «") + (a ? QString::fromStdString(a->name) : "?") +
+                         uiText("Kinetica", "» на ") + (b ? "«" + QString::fromStdString(b->name) + "»" : QString(uiText("Kinetica", "мире"))) +
+                         (mainFreedom(*j) < 0 && !tie ? uiText("Kinetica", " · сварено, свободы нет") : ""));
     jointFields_->fill();
     jointLive_->setText(editing() ? uiText("Kinetica", "Угол, цель и момент — при пуске сцены") : "…");
 }
@@ -195,6 +212,9 @@ QString jointLiveText(const Simulation& sim, uint32_t id) {
     const JointObject* j = robot ? robot->jointSpec(id) : nullptr;
     Real x[6];
     if (!j || !robot->jointCoordinates(*sim.physics(), id, x)) return j || (robot && findJoint(robot->graph(), id)) ? uiText("Kinetica", "не построено (нет тел)") : QString();
+    if (jointKind(*j) == JointType::Distance) // its frames' origins apart, and what pulls: the spring, or the rope held taut
+        return QString(j->distance.drive.enabled ? uiText("Kinetica", "длина %1 м\nсила пружины %2 Н") : uiText("Kinetica", "длина %1 м\nнатяжение %2 Н"))
+            .arg(double(length(Vector3(x[0], x[1], x[2]))), 0, 'f', 3).arg(double(robot->jointEffort(*sim.physics(), id)), 0, 'f', 2);
     const int dof = std::max(mainFreedom(*j), 0);
     const bool turn = dof >= DofRx;
     const double unit = turn ? kDeg : 1.0;

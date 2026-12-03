@@ -6,6 +6,7 @@
 #include <QJsonArray>
 
 #include <algorithm>
+#include <cmath>
 
 using ke::Vector3;
 
@@ -115,10 +116,51 @@ void turn(JointGlyphLines& out, bool red, const ke::JointVis& j, int k, const Ve
     if (detailed && j.driven[k + 3]) arrowhead(d, at(now + 0.6f, ring), ref * -ke::sin(now + 0.6f) + v * ke::cos(now + 0.6f), e, 0.45f * r);
 }
 
+// A rope or a spring from a's point to b's, each end a small cross. A rope taut is straight; slack, it sags as the parabola of
+// its length, down across the line (its arc d + 8 s^2 / 3d); pulled past its length (the solver's gap), the stretch is red.
+// A spring is a coil of eight turns, its leads straight.
+void tether(JointGlyphLines& out, const ke::JointVis& j, float r) {
+    const Vector3 a = j.anchorA, b = j.anchorB, gap = a - b;
+    const float d = ke::length(gap), mark = 0.18f * r;
+    for (const Vector3& p : {a, b})
+        for (int k = 0; k < 3; ++k) segment(out.shape, p - unitAxis(k) * mark, p + unitAxis(k) * mark);
+    if (d < 1e-4f) return;
+    const Vector3 u = gap / d;
+    if (j.limited) {
+        const float slack = float(j.upper) - d;
+        Vector3 down = Vector3(0, -1, 0) - u * -u.y; // the world's down across the line
+        if (ke::length(down) < 0.2f) down = j.frameB.rotate(unitAxis(1)) * -1.0f; // a rope hanging straight: any side
+        down = ke::normalize(down);
+        const float sag = slack > 1e-3f ? std::sqrt(3 * d * slack / 8) : 0.0f;
+        Vector3 prev = b;
+        for (int k = 1; k <= 24; ++k) {
+            const float t = float(k) / 24.0f;
+            const Vector3 p = b + gap * t + down * (4 * sag * t * (1 - t));
+            segment(out.shape, prev, p);
+            prev = p;
+        }
+        if (slack < -1e-2f) segment(out.limit, b + u * float(j.upper), a);
+        return;
+    }
+    const Vector3 side = ke::normalize(ke::anyPerpendicular(u)), other = ke::cross(u, side);
+    const float lead = 0.12f * d, radius = 0.5f * r, turns = 8;
+    const Vector3 from = b + u * lead, to = a - u * lead;
+    segment(out.shape, b, from), segment(out.shape, to, a);
+    Vector3 prev = from;
+    const int n = int(turns) * 12;
+    for (int k = 1; k <= n; ++k) {
+        const float t = float(k) / float(n), w = 6.2831853f * turns * t, fade = std::min(1.0f, std::min(t, 1 - t) * 24); // the coil eases in and out
+        const Vector3 p = from + (to - from) * t + (side * ke::sin(w) + other * (1 - ke::cos(w)) * 0.5f) * (radius * fade);
+        segment(out.shape, prev, p);
+        prev = p;
+    }
+}
+
 } // namespace
 
 void appendJointGlyph(JointGlyphLines& out, const ke::JointVis& j, float size, bool detailed) {
     const float r = std::max(size, 0.01f);
+    if (j.type == ke::JointType::Distance) return tether(out, j, r);
     const Vector3 o = j.anchorB;
     Vector3 gap = j.anchorA - j.anchorB; // the frames apart where the joint holds them together (not along a free travel): the solver's gap
     for (int k = 0; k < 3; ++k)
@@ -166,7 +208,7 @@ ke::Quaternion quat(const QJsonValue& v) {
 
 ke::JointType typeOf(const QString& word) {
     return word == "hinge" ? ke::JointType::Hinge : word == "slider" ? ke::JointType::Slider : word == "ball" ? ke::JointType::Ball
-         : word == "weld" ? ke::JointType::Fixed : ke::JointType::Generic;
+         : word == "weld" ? ke::JointType::Fixed : word == "rope" || word == "spring" ? ke::JointType::Distance : ke::JointType::Generic;
 }
 
 } // namespace
@@ -182,13 +224,14 @@ QJsonObject jointVisJson(const ke::JointVis& v, const char* kindWord) {
     return QJsonObject{{"kind", kindWord}, {"anchor", json3(v.anchorA)}, {"axis", json3(v.axis)}, {"reference", json3(v.reference)},
                        {"size", double(v.size)}, {"limited", v.limited}, {"lower", double(v.lower)}, {"upper", double(v.upper)},
                        {"frame_a", json4(v.frameA)}, {"frame_b", json4(v.frameB)}, {"motion", motion}, {"lowers", lower},
-                       {"uppers", upper}, {"driven", driven}};
+                       {"uppers", upper}, {"driven", driven}, {"to", json3(v.anchorB)}};
 }
 
 ke::JointVis jointVisFromJson(const QJsonObject& j) {
     ke::JointVis v; // a ghost of a joint not made yet: no id, and no tie - its bodies' places are its anchor
     v.type = typeOf(j.value("kind").toString());
     v.anchorA = v.anchorB = v.bodyA = v.bodyB = vec3(j.value("anchor"));
+    if (v.type == ke::JointType::Distance) v.anchorB = v.bodyB = vec3(j.value("to")); // a rope's or a spring's other end
     v.axis = vec3(j.value("axis"));
     v.reference = vec3(j.value("reference"));
     v.size = float(j.value("size").toDouble());

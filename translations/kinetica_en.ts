@@ -736,6 +736,11 @@ The picture is being prepared…</translation>
         <translation>Connected: </translation>
     </message>
     <message>
+        <location filename="../editor/JointTool.cpp" line="402"/>
+        <source> · следующий — щелчок, Esc — выйти</source>
+        <translation> · the next - a click, Esc - leave</translation>
+    </message>
+    <message>
         <location filename="../editor/MagnetController.cpp" line="241"/>
         <source>Магнит: </source>
         <translation>Magnet: </translation>
@@ -4119,7 +4124,7 @@ Situation battery: motor without power</translation>
         <source>
 момент мотора %1 Н·м</source>
         <translation>
-motor moment %1 N·mm</translation>
+motor torque %1 N·m</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="204"/>
@@ -7304,8 +7309,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-8 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-8 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -7386,6 +7391,11 @@ Sample </translation>
         <location filename="../editor/JointTool.cpp" line="247"/>
         <source>«%1» — не тело: станет неподвижной опорой</source>
         <translation>«%1» is no body: becomes a fixed base</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="252"/>
+        <source>«%1» — не тело: станет телом, свободным</source>
+        <translation>«%1» is no body: becomes a free body</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="252"/>
@@ -7481,8 +7491,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="260"/>
-        <source>в Пуске: «%1» повиснет на пружине, просев на 1,6 см, и будет пружинить</source>
-        <translation>in Play: «%1» hangs on the spring, sagging 1.6 cm, and bounces</translation>
+        <source>в Пуске: пружина поджата под вес — «%1» стоит, где стоит, и пружинит</source>
+        <translation>in Play: the spring is set short by the weight - «%1» stands where it stands, and bounces</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="133"/>
@@ -8070,8 +8080,68 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
-        <source>&lt;b&gt;Магнит без сустава&lt;/b&gt;: фигура из «Фигура ▾» на теле под курсором — на точке грани, в её центре, на ребре или в углу (стрелка, 1–4).&lt;br&gt;Сначала выберите фигуру, потом включите магнит. Щелчок или протяжка — рисовать от этой точки: основание по грани, потом высоту; второй щелчок на месте — готовая; Esc — выход</source>
-        <translation>&lt;b&gt;A magnet with no joint&lt;/b&gt;: the shape of Shape ▾ on the body under the cursor - on a point of a face, its centre, an edge or a corner (the arrow, 1-4).&lt;br&gt;Choose the shape first, then turn the magnet on. Click or drag - draw it from this point: the base along the face, then the height; a second click on the spot - a ready one; Esc - leave</translation>
+        <source>&lt;b&gt;Магнит без сустава&lt;/b&gt;: фигура из «Фигура ▾» на теле под курсором — на точке грани, в её центре, на ребре или в углу (стрелка, 1–4).&lt;br&gt;Сначала выберите фигуру, потом включите магнит. Щелчок или протяжка — рисовать от этой точки: основание по грани, потом высоту; второй щелчок на месте — готовая; Esc — выход.&lt;br&gt;С включённым магнитом «Сила ▾» выбирает силу: щелчок кладёт её в это место тела, протяжка от грани — её величину (у поля — радиус), Tab — в другую сторону</source>
+        <translation>&lt;b&gt;A magnet with no joint&lt;/b&gt;: the shape of Shape ▾ on the body under the cursor - on a point of a face, its centre, an edge or a corner (the arrow, 1-4).&lt;br&gt;Choose the shape first, then turn the magnet on. Click or drag - draw it from this point: the base along the face, then the height; a second click on the spot - a ready one; Esc - leave.&lt;br&gt;With the magnet on, Force ▾ chooses a force: a click puts it at that place of the body, a drag off the face - its size (a field: its radius), Tab - the other way</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела — щелчок кладёт силу туда, Tab — в другую сторону, Esc — выход</source>
+        <translation>%1: point at a face of a body - a click puts the force there, Tab - the other way, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> на «%1»</source>
+        <translation> on «%1»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> · у тела нет физики: подействует, когда оно станет твёрдым</source>
+        <translation> · the body has no physics: it acts once the body is rigid</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 %2%3 · %4%5 — щелчок кладёт, %6Tab — в другую сторону, 1–4 куда, Esc выход</source>
+        <translation>%1 %2%3 · %4%5 - click puts it, %6Tab - the other way, 1-4 where, Esc leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>из грани</source>
+        <translation>out of the face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>в грань</source>
+        <translation>into the face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>вокруг ребра</source>
+        <translation>about the edge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>вокруг нормали грани</source>
+        <translation>about the face's normal</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>из точки</source>
+        <translation>out of the point</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>к точке</source>
+        <translation>toward the point</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>Поставлено: %1 %2 — «Пуск» покажет. Щелчок — ещё, Esc — выход</source>
+        <translation>Put: %1 %2 - Play shows it. Click - one more, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>Сила: </source>
+        <translation>Force: </translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
@@ -8240,6 +8310,192 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     <message>
         <source>Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–8 вид, A ось, Tab, M, Esc</source>
         <translation>Joint %1 · %2: Enter - put it, a click on either - there · 1-8 kind, A axis, Tab, M, Esc</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>радиус %1 м</source>
+        <translation>radius %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 %2: %3 — отпустите, чтобы положить; Esc — выход</source>
+        <translation>%1 %2: %3 - release to put it; Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>протяжка — радиус, </source>
+        <translation>drag - the radius, </translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>протяжка — сила, </source>
+        <translation>drag - the force, </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>Направление</source>
+        <translation>Direction</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>С телом</source>
+        <translation>With body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>По миру</source>
+        <translation>Fixed in world</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>С телом — сила поворачивается вместе с телом, как двигатель на нём; по миру — держит направление, какое было при «Пуске», как ветер</source>
+        <translation>With body - the force turns with the body, as an engine on it; fixed in world - it keeps the direction it had at Play, as a wind</translation>
+    </message>
+    <message>
+        <source>Трос</source>
+        <translation>Rope</translation>
+    </message>
+    <message>
+        <source>Пружина</source>
+        <translation>Spring</translation>
+    </message>
+    <message>
+        <source>Трос между двумя точками: не пускает дальше своей длины, ближе провисает. Магнитом: от грани тела протяните к опоре или в воздух</source>
+        <translation>A rope between two points: never further apart than its length, slack when nearer. With the magnet: drag from a body's face to a support or into the air</translation>
+    </message>
+    <message>
+        <source>Пружина между двумя точками: тянет их к своей длине в покое. Магнитом: от грани тела протяните к опоре или в воздух</source>
+        <translation>A spring between two points: pulls them to its rest length. With the magnet: drag from a body's face to a support or into the air</translation>
+    </message>
+    <message>
+        <source>Гасит колебания: сила против скорости растяжения</source>
+        <translation>Damps the bouncing: a force against the speed of stretching</translation>
+    </message>
+    <message>
+        <source>Длина</source>
+        <translation>Length</translation>
+    </message>
+    <message>
+        <source>длина %1 м
+натяжение %2 Н</source>
+        <translation>length %1 m
+tension %2 N</translation>
+    </message>
+    <message>
+        <source>длина %1 м
+сила пружины %2 Н</source>
+        <translation>length %1 m
+spring force %2 N</translation>
+    </message>
+    <message>
+        <source>пружина между точками</source>
+        <translation>spring between points</translation>
+    </message>
+    <message>
+        <source>трос между точками</source>
+        <translation>rope between points</translation>
+    </message>
+    <message>
+        <source>Сила пружины на метр растяжения: F = k·(L₀ − L)</source>
+        <translation>The spring's force per metre of stretch: F = k·(L₀ − L)</translation>
+    </message>
+    <message>
+        <source>Трос не пускает точки дальше этой длины, ближе провисает; пружина тянет их к ней в покое</source>
+        <translation>A rope keeps the points no further apart than this, slack when nearer; a spring pulls them to it at rest</translation>
+    </message>
+    <message>
+        <source>%1 %2 м: «%3» — %4. Отпустите, чтобы связать; Esc — выход</source>
+        <translation>%1 %2 m: «%3» - %4. Release to tie them; Esc - leave</translation>
+    </message>
+    <message>
+        <source>%1: нажмите на грань тела и протяните к опоре — к грани другого тела или в воздух; Esc — выход</source>
+        <translation>%1: press on a body's face and drag to a support - another body's face or the air; Esc - leave</translation>
+    </message>
+    <message>
+        <source>%1 от %2 — нажмите и протяните к опоре: к грани другого тела или в воздух; 1–4 куда, Esc выход</source>
+        <translation>%1 from %2 - press and drag to a support: another body's face or the air; 1-4 where, Esc leave</translation>
+    </message>
+    <message>
+        <source>Поставлено: %1 %2 м — «Пуск» покажет. Ещё протяжка — ещё, Esc — выход%3</source>
+        <translation>Put: %1 %2 m - Play will show it. Another drag - another, Esc - leave%3</translation>
+    </message>
+    <message>
+        <source>Протяните от грани: к другому телу или в воздух — щелчок не задаёт второй точки</source>
+        <translation>Drag from the face: to another body or into the air - a click gives no second point</translation>
+    </message>
+    <message>
+        <source>точка в воздухе — держит мир</source>
+        <translation>a point in the air - the world holds it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить ▾</source>
+        <translation>Mirror ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Зеркальные копии выбранных деталей вместе с их суставами — и с теми, что держат их на кузове: одна ступица с колесом даёт другую сторону. Плоскость — через центр того, на чём они держатся</source>
+        <translation>Mirror images of the selected parts with their joints, those that hold them on the body too: one hub with its wheel makes the other side. The plane goes through the centre of what they hang on</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Слева направо (поперёк Z)</source>
+        <translation>Left to right (across Z)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Спереди назад (поперёк X)</source>
+        <translation>Front to back (across X)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Сверху вниз (поперёк Y)</source>
+        <translation>Top to bottom (across Y)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отражать можно в режиме правки — остановите сцену</source>
+        <translation>Mirroring is done in Edit - stop the scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить: выделите детали</source>
+        <translation>Mirror: select the parts</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить: </source>
+        <translation>Mirror: </translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Все выделенные сразу</source>
+        <translation>All the selected at once</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать цепочкой — по порядку выделения, первая — опора</source>
+        <translation>Connect as a chain - in the order selected, the first the support</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать касающиеся — каждую пару, где сходятся</source>
+        <translation>Connect touching - each pair, where they meet</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Вид — отмеченный выше (★ — шарнир); держит та деталь, что уже в механизме. Один шаг отмены</source>
+        <translation>The kind ticked above (★: a hinge); the part already in a mechanism holds. One undo step</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связано. </source>
+        <translation>Connected. </translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать: </source>
+        <translation>Connect: </translation>
     </message>
 </context>
 </TS>

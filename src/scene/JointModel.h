@@ -22,8 +22,9 @@
 
 namespace ke {
 
-// The named joints: what a set of freedoms looks like (Generic: any other mix).
-enum class JointType { Ball, Hinge, Slider, Fixed, Generic };
+// The named joints: what a set of freedoms looks like (Generic: any other mix). Distance: the six free and the distance between
+// the two frames' origins held instead (JointObject::distance) - a rope, at most its length apart, or a spring.
+enum class JointType { Ball, Hinge, Slider, Fixed, Generic, Distance };
 
 enum class JointMotion { Locked, Limited, Free };
 

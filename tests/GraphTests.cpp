@@ -242,7 +242,7 @@ void testSceneGraphRoundTrip() {
 void testSceneForceFile() {
     const std::string head = "force \"F\"\n  object id 4\n  effect ";
     const char* bad[] = {"shape radial mode impulse strength 1\n", "strength nan\n", "shape sphere\n", "strength 1 strength 2\n",
-                         "tag \"a b\"\n", "strength 1e30\n", "radius 1e9\n", "start 1e9\n", "start -1\n", "falloff steep\n", "weight 1\n"};
+                         "tag \"a b\"\n", "strength 1e30\n", "radius 1e9\n", "start 1e9\n", "start -1\n", "falloff steep\n", "space up\n", "weight 1\n"};
     for (const char* line : bad) {
         SceneGraph g;
         std::string error;
@@ -254,6 +254,9 @@ void testSceneForceFile() {
     const std::string text = g.save();
     CHECK(text.find("tag \"7\"") != std::string::npos && text.find("falloff") == std::string::npos && text.find("start") == std::string::npos &&
           back.load(text, error) && back.save() == text, "a numeric tag, or the unset words, are not written as the format says:\n%s", text.c_str());
+    CHECK(text.find("space") == std::string::npos && g.load(head + "strength 2 space world\nend\n", error) && g.forces[0].space == ForceSpace::World &&
+              g.save().find(" space world") != std::string::npos && back.load(g.save(), error) && back.save() == g.save(),
+          "space: written only when world, read back the same: %s", error.c_str());
     CHECK(!back.load("force \"F\"\n  object id 4\n  kind point\nend\n", error), "a line that is no effect line is read in a force");
     CHECK(SceneGraph().save().find("force") == std::string::npos, "a scene without forces wrote a force block");
 }

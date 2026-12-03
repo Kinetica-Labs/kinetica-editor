@@ -408,11 +408,11 @@ void testJointCard(Checker& c, SceneBuilder& b) {
     b.select(7);
     pump(60);
     ComponentCard* card = cardTitled(b, "Сочленение");
-    const auto driveSpins = [card] { // the drive's numbers, without the axis' place
+    const auto driveSpins = [card] { // the drive's numbers, without the axis' place and a rope's or a spring's own
         QList<QDoubleSpinBox*> out;
         if (card)
             for (QDoubleSpinBox* s : card->findChildren<QDoubleSpinBox*>())
-                if (!s->objectName().startsWith("jointAnchor")) out << s;
+                if (!s->objectName().startsWith("jointAnchor") && !s->objectName().startsWith("tether")) out << s;
         return out;
     };
     const QList<QDoubleSpinBox*> spins = driveSpins();

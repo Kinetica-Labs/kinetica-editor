@@ -135,8 +135,10 @@ struct Light : SceneObject {
 enum class ForceShape { Directional, Radial, Torque };
 enum class ForceMode { Impulse, Constant };
 enum class ForceFalloff { None, Linear, InverseSquare };
+enum class ForceSpace { Local, World };
 extern const char* kForceShapeNames[3]; // the words of the file and the API, by ForceShape
 extern const char* kForceModeNames[2];  // by ForceMode
+extern const char* kForceSpaceNames[2]; // by ForceSpace
 // Single source of the bounds; the reader, scene_add_force and the editor's card use these numbers.
 constexpr Real kForceMaxStrength = 100000_r;  // |strength|, N s or N
 constexpr Real kForceMaxRadius = 1000_r;      // m
@@ -147,6 +149,7 @@ struct Force : SceneObject {
     Real strength = 1_r;          // N s (impulse) or N (constant); negative: along -axis / inward
     Real radius = 0_r;            // m; radial: > 0 required; directional: 0 = no limit
     ForceFalloff falloff = ForceFalloff::None;
+    ForceSpace space = ForceSpace::Local; // a body's own: its push turns with the body, or keeps the world's way it had at the play
     Real start = 0_r;             // s of world time from play; impulse only, >= 0
     std::string tag;              // tag word; "" = every dynamic body
 };
@@ -244,6 +247,10 @@ struct JointObject {
     Vector3 anchorA{0.0_r}, anchorB{0.0_r}; // the frames' origins in a's / b's frame, m
     Vector3 frameA{0.0_r}, frameB{0.0_r};   // the frames' turns, Euler degrees as SceneObject::rotationDeg
     JointFreedom dof[6];                // travel x, y, z; turn x, y, z (JointDof)
+    // A seventh: the distance between the two frames' origins, m - free (nothing holds it) unless limited, a rope: at most
+    // `upper` apart, slack below; or driven, a spring: `target` its rest length, `stiffness` N/m, `damping` N s/m. With the
+    // six free it is the whole joint, a rope or a spring tying a point of one body to a point of the other (JointType::Distance).
+    JointFreedom distance{JointMotion::Free, 0, 0, {}};
     bool collide = false;
     std::vector<std::string> tags; // the words it is marked with ("target", "keep"): scene_tag puts them, scene_list {tag} finds by them
     std::vector<PluginComponent> components; // the plugins' data on it («component <type> key value…» lines), whatever it is

@@ -142,9 +142,10 @@ bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (shape < 0 || mode < 0) return e = "shape is directional, radial or torque, mode is impulse or constant", false;
     if (ForceShape(shape) == ForceShape::Torque && !a.has("body")) return e = "a torque turns the body it stands on: body is the id of a shape", false;
     const AABB box = sceneBounds(g);
-    Vector3 at = box.valid() ? box.center() : Vector3(0.0_r), given;
-    bool there = false;
-    if (!optionalVector(a, "at", given, there, e)) return false;
+    Vector3 at = box.valid() ? box.center() : Vector3(0.0_r), given, axis;
+    bool there = false, aimed = false;
+    if (!optionalVector(a, "at", given, there, e) || !optionalVector(a, "axis", axis, aimed, e)) return false;
+    if (aimed && length2(axis) < 1e-12_r) return e = "axis is a direction: it is not zero", false;
     if (there) at = given;
     const uint32_t id = addForce(g, ForceShape(shape), ForceMode(mode), at);
     Force& made = g.forces.back();
@@ -153,15 +154,20 @@ bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (!body || isHandle(*body) || ForceShape(shape) == ForceShape::Radial)
             return g.forces.pop_back(), e = "body is the id of a shape, and only a directional force or a torque is applied to one body", false;
         applyForceTo(g, made, *body);
-        if (there) {
-            Vector3 p;
-            Quaternion q;
-            worldPose(g, made, p, q);
-            setWorldPose(g, made, given, q);
-        }
+    }
+    if (there || aimed) { // its own +y the axis given, in the world: as scene_add stands a shape on an anchor and an axis
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, made, p, q);
+        setWorldPose(g, made, there ? given : p, aimed ? FaceFrame(axis).turn() : q);
     }
     if (a.has("strength")) made.strength = Real(a["strength"].number(0));
     if (a.has("radius")) made.radius = Real(a["radius"].number(0));
+    if (a.has("space")) {
+        const int space = wordIndex(a["space"].text(""), kForceSpaceNames);
+        if (space < 0) return g.forces.pop_back(), e = "space is local or world", false;
+        made.space = ForceSpace(space);
+    }
     if (const char* fault = forceFault(made)) return g.forces.pop_back(), e = fault, false;
     return merge(r, answerOf({id})), true;
 }
@@ -241,6 +247,32 @@ SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
         }
         return merge(r, answerOf(made)), true;
     }, true};
+}
+
+// scene_mirror: the objects' mirror images, copies with their joints, in the plane across `normal` through `point` - none
+// given, through the centre of what they hang on (the first link their joints hold to that is not among them: a car's
+// chassis for its hub), else the world's origin.
+bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
+    if (!(e = unknown(g, named)).empty()) return false;
+    if (roots.empty()) return e = "nothing to mirror (locked?)", false;
+    Vector3 normal, point(0.0_r);
+    bool given = false;
+    if (!vectorArg(a, "normal", normal) || length(normal) < 1e-6_r) return e = "normal is the mirror plane's normal [x, y, z], not zero", false;
+    if (!optionalVector(a, "point", point, given, e)) return false;
+    const auto among = [&](uint32_t id) { // one of the roots or under one
+        for (const SceneObject* o = findObject(g, id); o; o = o->parent ? findObject(g, o->parent) : nullptr)
+            if (std::find(roots.begin(), roots.end(), o->id) != roots.end()) return true;
+        return false;
+    };
+    for (const JointObject& j : g.joints) {
+        if (given) break;
+        const uint32_t other = among(j.a) && j.b && !among(j.b) ? j.b : among(j.b) && !among(j.a) ? j.a : 0;
+        if (const AABB box = other ? objectBounds(g, other) : AABB(); box.valid()) point = box.center(), given = true;
+    }
+    const std::vector<uint32_t> made = mirrorObjects(g, roots, {point, normalize(normal)});
+    r.set("note", format("в плоскости через (%.3f, %.3f, %.3f)", double(point.x), double(point.y), double(point.z)));
+    return merge(r, answerOf(made)), true;
 }
 
 // A tag put on the objects or taken off them - of any kind: a shape, a joint, a sensor, a battery, a sequence.
@@ -541,8 +573,11 @@ std::vector<SceneOp> actionSceneOps() {
                             "with `position` it stands there shining at `target` (else at `at`)",
          "{kind: sun|point|spot, at?: [x,y,z], position?: [x,y,z], target?: [x,y,z]}", {}, addLightOp},
         {"scene_add_force", "A force as the menu adds it: a push along its own +Y axis or a radial burst or pull, once (impulse) or all the time "
-                            "(constant). A force with no body is a field: it acts on the bodies whose centres are within its radius (a new directional one: 1.5 m; 0: every body) alike, whatever they weigh - strength: m/s of velocity for an impulse, m/s^2 of acceleration for a constant one; a new one stands at 'at' or in the scene centre. body: a directional force made that shape's own - its child at its centre of mass (or at 'at'), acting on it alone at the force's own point, so off the centre it turns the body; its strength is N s or N and, unless given, is sized by the body's mass (an impulse: 3 m/s of velocity; a constant one: 12 m/s^2)",
-         "{shape: 'directional'|'radial'|'torque', mode: 'impulse'|'constant', at?: [x,y,z], strength?: number, radius?: m, body?: int}", {}, addForceOp},
+                            "(constant). A force with no body is a field: it acts on the bodies whose centres are within its radius (a new directional one: 1.5 m; 0: every body) alike, whatever they weigh - strength: m/s of velocity for an impulse, m/s^2 of acceleration for a constant one; a new one stands at 'at' or in the scene centre. body: a directional force made that shape's own - its child at its centre of mass (or at 'at'), acting on it alone at the force's own point, so off the centre it turns the body; its strength is N s or N and, unless given, is sized by the body's mass (an impulse: 3 m/s of velocity; a constant one: 12 m/s^2). axis: its own +Y in the world - the way a push goes, "
+                            "the axis a torque turns about (else up; a face's point and its inward normal: a push into the face). space: a body's "
+                            "own force turns with the body (local, as a thruster on it), or keeps the world's way it had at the play (world, as a wind)",
+         "{shape: 'directional'|'radial'|'torque', mode: 'impulse'|'constant', at?: [x,y,z], axis?: [x,y,z], strength?: number, radius?: m, body?: int, "
+         "space?: 'local'|'world'}", {}, addForceOp},
         {"scene_add_camera", "A camera at `eye`, looking at `target` (else the scene's centre); kind target: a target camera that always "
                              "looks there - at object `at` (wherever it goes) or the point", "{eye?: [x,y,z], target?: [x,y,z], kind?: 'free'|'target', at?: int}",
          {}, addCameraOp},
@@ -552,6 +587,10 @@ std::vector<SceneOp> actionSceneOps() {
         treeOp("scene_delete", "Objects deleted as Del does: with everything under them, the joints and sensors they hold (scene_remove: one object, its children kept)"),
         treeOp("scene_duplicate", "Copies a little above the originals (Ctrl+D), or each `by` metres from its original in the world "
                "([0,0,0]: in its place); the copies are the answer", "{ids, by?: [x,y,z]}"),
+        {"scene_mirror", "Mirror images of the objects - copies, a symmetric shape turned to stand as its image - in the plane across `normal` "
+                         "through `point` (none: through the centre of the link their joints hold to, else the origin), with their joints seen "
+                         "in the mirror, those to links not copied too: one hub with its shock and wheel makes the other side's. The copies are the answer",
+         "{ids, normal: [x,y,z], point?: [x,y,z]}", {}, mirrorOp, true},
         treeOp("scene_group", "A group at the centre of the objects, their poses kept in the world (Ctrl+G)"),
         treeOp("scene_ungroup", "The groups dissolved, their members kept where they stand (Ctrl+Shift+G)"),
         treeOp("scene_array", "Each shape becomes the hidden template of a row of copies: count of them (5), a step apart (its width and a gap, along "

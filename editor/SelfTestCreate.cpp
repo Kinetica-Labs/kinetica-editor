@@ -10,6 +10,7 @@
 #include "EditorOps.h"
 #include "JointGlyphs.h"
 #include "MainWindow.h"
+#include "SceneMarkers.h"
 #include "SurfaceMagnet.h"
 #include "UiLanguage.h"
 #include "Viewport.h"
@@ -84,6 +85,13 @@ void raiseAndClick(Viewport* v, const Vector3& corner, float height, Qt::Keyboar
 }
 
 bool near(const Vector3& a, const Vector3& b) { return length(a - b) < 1e-4f; }
+
+// «Сустав» from the start: it stays on after a joint (the next one waits), so a fresh start - two selected parts taken
+// anew - turns it off first.
+void jointAnew(QMainWindow& w) {
+    if (auto* a = w.findChild<QAction*>("jointTool"); a && a->isChecked()) a->trigger();
+    trigger(w, "jointTool");
+}
 
 // The console's lines that make a shape.
 QStringList addLines(QPlainTextEdit* log) {
@@ -310,7 +318,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     const uint32_t block = put({0, 0.1f, 0}, {0.4f, 0.2f, 0.4f}), bar = put({0.4f, 0.15f, 0}, {0.4f, 0.1f, 0.1f});
     v->camera().lookAt(QVector3D(0.9f, 0.7f, 0.9f), QVector3D(0.3f, 0.1f, 0.0f));
     pump(100);
-    trigger(w, "jointTool");
+    jointAnew(w);
     const auto join = [&](Vector3 first, Vector3 second) {
         sendMouse(v, QEvent::MouseMove, onScreen(v, first), Qt::NoButton, Qt::NoButton); // near the edge, not on it: the snap finds it
         pump(30);
@@ -329,10 +337,10 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         if (!joints.isEmpty() && j.id == uint32_t(joints[0].toObject().value("id").toInt())) hinge = &j;
     const auto* jointTool = w.findChild<QAction*>("jointTool");
     c.check(hinge && hinge->a == bar && hinge->b == block && near(hinge->anchorB, Vector3(0.2f, 0.1f, 0.0f)) && text.contains("free rx") &&
-                jointTool && !jointTool->isChecked(),
-            "«Сустав»: a click at the block's edge and one on the bar - the bar hangs on the block about that edge, free; the tool is over");
+                jointTool && jointTool->isChecked(),
+            "«Сустав»: a click at the block's edge and one on the bar - the bar hangs on the block about that edge, free; the tool stays on for the next");
 
-    trigger(w, "jointTool");
+    jointAnew(w);
     join({-0.19f, 0.2f, -0.19f}, {0.5f, 0.2f, 0});
     const QJsonArray two = ops->runNow("scene_list", {{"kind", "joint"}}).value("objects").toArray();
     const QString cornerJoint = two.size() < 2 ? QString() : ops->runNow("scene_get", {{"id", two[1].toObject().value("id").toInt()}}).value("text").toString();
@@ -342,7 +350,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             "«Сустав» at a corner guesses a ball at the corner: turns free every way");
 
     // The edge is caught along its whole length: the mouse near its end, not its middle, is still the edge's hinge - there.
-    trigger(w, "jointTool");
+    jointAnew(w);
     join({0.19f, 0.2f, 0.17f}, {0.5f, 0.2f, 0});
     const QJsonArray three = ops->runNow("scene_list", {{"kind", "joint"}}).value("objects").toArray();
     const QString endJoint = three.size() < 3 ? QString() : ops->runNow("scene_get", {{"id", three[2].toObject().value("id").toInt()}}).value("text").toString();
@@ -358,7 +366,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     v->camera().lookAt(QVector3D(1.6f, 1.4f, 2.0f), QVector3D(0.4f, 0.2f, 0.2f));
     pump(100);
     const Vector3 apart = entity(b, loose)->position;
-    trigger(w, "jointTool");
+    jointAnew(w);
     join({0.19f, 0.4f, 0.0f}, {0.9f, 0.1f, 0.6f}); // the block's top edge, then the bar's top face's centre
     const Vector3 came = entity(b, loose)->position;
     const size_t aligned = b.graph().joints.size();
@@ -370,7 +378,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             "«Сустав» onto a snap point of a part lying apart brings it there face to face and joins it; one Ctrl+Z takes both back");
 
     // The menu's other kinds: 5 - a cylinder joint (turns and slides along its axis).
-    trigger(w, "jointTool");
+    jointAnew(w);
     key(v, Qt::Key_5);
     join({0.19f, 0.4f, 0.0f}, {0.9f, 0.1f, 0.6f});
     const QString cylinder = b.graph().joints.empty() ? QString() : ops->runNow("scene_get", {{"id", int(b.graph().joints[0].id)}}).value("text").toString();
@@ -419,7 +427,10 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     // with the magnet on keeps the magnet; one undo takes a primitive away, Esc leaves; the three tools of the view go one at a time.
     {
         b.newScene();
-        ops->runNow("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 0.3, 0.0}}, {"size", QJsonArray{0.6, 0.2, 0.6}}, {"rotation", QJsonArray{0.0, 0.0, -25.0}}});
+        const uint32_t block = uint32_t(ops->runNow("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 0.3, 0.0}}, {"size", QJsonArray{0.6, 0.2, 0.6}},
+                                                                {"rotation", QJsonArray{0.0, 0.0, -25.0}}})
+                                                    .value("id")
+                                                    .toInt());
         const Vector3 normal(std::sin(25.0f * 3.14159265f / 180.0f), std::cos(25.0f * 3.14159265f / 180.0f), 0.0f);
         const Vector3 face = Vector3(0.0f, 0.3f, 0.0f) + normal * 0.1f; // the top face's centre
         v->camera().lookAt(QVector3D(1.2f, 1.2f, 1.5f), QVector3D(0.0f, 0.3f, 0.0f));
@@ -558,6 +569,114 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             const auto [cornerMade, inCorner] = putAt("corner", face + along * 0.27f + side * 0.27f);
             c.check(cornerMade && length(inCorner.position - (face + along * 0.3f + side * 0.3f)) < 2e-3f, "«В угол»: the cube centred on the corner near the mouse");
             c.check(surface->text() == uiText("Kinetica", "В угол") && b.graph().entities.size() == before + 1, "the button is named after the place chosen");
+            // A force of «Сила ▾» chosen with the magnet on is what it puts: none made by the menu, its mark the ghost; a click puts a
+            // push of the block's own at the point, into the face; Tab - out of it; each one undo step.
+            auto* push = w.findChild<QAction*>("addForcePush");
+            const Vector3 spot = face + side * 0.2f; // off the cylinder standing on the centre
+            if (auto* a = w.findChild<QAction*>("surfaceMagnet_point")) a->trigger();
+            if (push) push->trigger();
+            const bool waits = push && b.graph().forces.empty() && surface->isChecked();
+            sendMouse(v, QEvent::MouseMove, onScreen(v, spot), Qt::NoButton, Qt::NoButton);
+            pump(30);
+            const bool ghost = v->magnetLayers().size() == size_t(SurfaceMagnet::Layers) && !v->magnetLayers()[SurfaceMagnet::Ghost].lines.empty() &&
+                               v->magnetLayers()[SurfaceMagnet::Normal].lines.empty() && w.statusBar()->currentMessage().contains(uiText("Kinetica", "в грань"));
+            auto pushAt = [&](Vector3& at) {
+                clickAt(v, onScreen(v, spot));
+                pump(30);
+                if (b.graph().forces.empty()) return Vector3(0.0f);
+                Quaternion q;
+                worldPose(b.graph(), b.graph().forces.back(), at, q);
+                return forceAxis(q);
+            };
+            Vector3 at(0.0f), at2(0.0f);
+            const Vector3 in = pushAt(at);
+            const bool own = !b.graph().forces.empty() && b.graph().forces.back().parent == block;
+            bool lever = false; // the point it acts at and its lever from the block's centre, drawn over the block
+            for (const SceneMarker& m : markersOf(b.graph())) {
+                std::vector<float> point;
+                applicationLines(m, point);
+                lever = lever || (m.applied && length(m.centre - Vector3(0.0f, 0.3f, 0.0f)) < 1e-3f && point.size() > 16 * 8);
+            }
+            v->setFocus();
+            key(v, Qt::Key_Tab);
+            const Vector3 out = pushAt(at2);
+            c.check(waits && ghost && own && lever && b.graph().forces.size() == 2 && length(at - spot) < 0.01f && length(at2 - spot) < 0.01f &&
+                        dot(in, normal) < -0.999f && dot(out, normal) > 0.999f && surface->isChecked(),
+                    "«На грань» with «Сила ▾ → Толчок»: the force's mark is the ghost; a click puts the block's own push at the point, into the face, "
+                    "its point and lever from the centre drawn; Tab - out");
+            // Drawn as on a free-body diagram: the push into the face from outside, its tip at the point; the one out of it from the point.
+            bool tipIn = false, tailOut = false;
+            for (const SceneMarker& m : markersOf(b.graph())) {
+                Vector3 tail, tip;
+                const bool ends = m.kind == SceneMarker::Push && pushArrow(m, tail, tip);
+                if (m.kind == SceneMarker::Push && m.id == b.graph().forces[0].id) tipIn = ends && length(tip - spot) < 0.01f && dot(tail - spot, normal) > 0.1f;
+                if (m.kind == SceneMarker::Push && m.id == b.graph().forces[1].id) tailOut = !ends && length(tail - spot) < 0.01f && dot(tip - spot, normal) > 0.1f;
+            }
+            c.check(tipIn && tailOut, "a push into the block is drawn outside it, its tip at the point; one out of it starts there");
+            // A drag off the face sizes it: a push as strong as its arrow is long, a field's radius the mouse's distance from its point.
+            const auto dragOut = [&](float metres) {
+                const QPointF from = onScreen(v, spot), to = onScreen(v, spot + normal * metres);
+                sendMouse(v, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+                for (int k = 1; k <= 6; ++k) sendMouse(v, QEvent::MouseMove, from + (to - from) * (k / 6.0), Qt::NoButton, Qt::LeftButton);
+                pump(20);
+                const QString said = w.statusBar()->currentMessage();
+                sendMouse(v, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton);
+                pump(30);
+                return said;
+            };
+            key(v, Qt::Key_Tab); // into the face again
+            const QString pulling = dragOut(0.4f);
+            const Force* pulled = b.graph().forces.size() == 3 ? &b.graph().forces.back() : nullptr;
+            const double unit = pulled ? double(forceUnitPerMetre(b.graph(), *pulled)) : 0.0;
+            std::printf("  a drag of 0.4 m: %.2f N s at %.2f a metre of arrow; the status «%s»\n", pulled ? double(pulled->strength) : 0.0, unit, qPrintable(pulling));
+            c.check(pulled && pulled->parent == block && std::fabs(double(pulled->strength) - 0.4 * unit) < 0.03 * unit &&
+                        std::fabs(forceArrow(b.graph(), *pulled) - 0.4f) < 0.012f && pulling.contains(uiText("Kinetica", "Н·с")),
+                    "a drag of 0.4 m off the face: a push of 0.4 m of arrow, its N s in the status while dragged");
+            if (auto* blast = w.findChild<QAction*>("addForceBlast")) blast->trigger();
+            dragOut(0.5f);
+            const Force* field = b.graph().forces.size() == 4 ? &b.graph().forces.back() : nullptr;
+            Vector3 fieldAt(0.0f);
+            Quaternion fieldTurn;
+            if (field) worldPose(b.graph(), *field, fieldAt, fieldTurn);
+            std::printf("  a blast dragged 0.5 m off the face along its normal: radius %.2f m\n", field ? double(field->radius) : 0.0);
+            c.check(field && field->shape == ForceShape::Radial && field->radius > 0.2f && field->radius <= 0.5f && length(fieldAt - spot) < 0.01f,
+                    "a blast dragged off the face reaches as far as the mouse went from its point");
+            for (int k = 0; k < 4; ++k) b.undoAction()->trigger();
+            pump(30);
+            c.check(b.graph().forces.empty(), "four undos take the four forces away");
+            // A rope and a spring of «Сила ▾»: pressed on the face, dragged up into the air - the far floor behind does not take
+            // the end -, released: one assembly_joint, the block hanging from a point of the world as far as it was dragged.
+            const size_t joints = b.graph().joints.size();
+            const auto tie = [&](const char* name, const Vector3& to) {
+                if (auto* a = w.findChild<QAction*>(name)) a->trigger();
+                const QPointF from = onScreen(v, spot), end = onScreen(v, to);
+                sendMouse(v, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+                for (int k = 1; k <= 8; ++k) sendMouse(v, QEvent::MouseMove, from + (end - from) * (k / 8.0), Qt::NoButton, Qt::LeftButton);
+                pump(20);
+                const QString said = w.statusBar()->currentMessage();
+                const bool ghost = v->magnetLayers().size() == size_t(SurfaceMagnet::Layers) && !v->magnetLayers()[SurfaceMagnet::Ghost].lines.empty();
+                sendMouse(v, QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+                pump(30);
+                return ghost ? said : QString();
+            };
+            const QString roping = tie("addRope", spot + Vector3(0.0f, 0.4f, 0.0f));
+            const JointObject* rope = b.graph().joints.size() == joints + 1 ? &b.graph().joints.back() : nullptr;
+            Vector3 ra(0.0f), rb(0.0f);
+            Quaternion fa, fb;
+            if (rope) jointWorldFrames(b.graph(), *rope, ra, fa, rb, fb);
+            std::printf("  a rope dragged 0.4 m up into the air: %s, %.3f m long, from (%.3f %.3f %.3f); the status «%s»\n", rope ? jointKindWord(*rope) : "none",
+                        rope ? double(rope->distance.upper) : 0.0, double(rb.x), double(rb.y), double(rb.z), qPrintable(roping));
+            c.check(rope && std::string(jointKindWord(*rope)) == "rope" && rope->a == block && rope->b == 0 && length(ra - spot) < 0.01f &&
+                        rope->distance.upper > 0.25f && rope->distance.upper < 0.6f && rb.y > spot.y + 0.2f && roping.contains(uiText("Kinetica", "Трос")),
+                    "«Сила ▾ → Трос» with the magnet: dragged from the face into the air, the block hangs on a rope from a point of the world");
+            tie("addSpring", spot + Vector3(0.0f, 0.3f, 0.0f));
+            const JointObject* spring = b.graph().joints.size() == joints + 2 ? &b.graph().joints.back() : nullptr;
+            c.check(spring && std::string(jointKindWord(*spring)) == "spring" && spring->distance.drive.stiffness > 0 && spring->b == 0,
+                    "«Сила ▾ → Пружина» with the magnet: a spring, its stiffness by the block's weight");
+            b.undoAction()->trigger(), b.undoAction()->trigger();
+            pump(30);
+            c.check(b.graph().joints.size() == joints, "two undos take the rope and the spring away");
+            box->trigger();
             key(v, Qt::Key_Escape);
             c.check(!surface->isChecked() && !v->magnetMode(), "Esc leaves the magnet «На грань»");
         }
@@ -569,7 +688,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     ops->runNow("scene_set", {{"id", int(frame)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
     v->camera().lookAt(QVector3D(1.2f, 1.0f, 1.4f), QVector3D(0.15f, 0.2f, 0.0f));
     pump(100);
-    trigger(w, "jointTool");
+    jointAnew(w);
     key(v, Qt::Key_8);
     std::vector<float> previewed; // what the tool draws for the joint before the second click
     {
@@ -630,7 +749,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
                     !scene.shape.empty() && std::search(drawn.begin(), drawn.end(), scene.shape.begin(), scene.shape.end()) != drawn.end(),
                 "two parts selected, a kind of «Сустав ▾»: the joint drawn at once where they meet, its ghost moving; Enter makes that very joint");
         b.selectMany({post, arm});
-        trigger(w, "jointTool");
+        jointAnew(w);
         pump(30);
         const QString joined = w.statusBar()->currentMessage();
         key(v, Qt::Key_Return);
@@ -641,7 +760,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         ops->runNow("scene_set", {{"id", int(arm)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
         ops->runNow("scene_set", {{"id", int(third)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
         b.selectMany({arm, third});
-        trigger(w, "jointTool");
+        jointAnew(w);
         pump(30);
         const QString fixedBoth = w.statusBar()->currentMessage();
         key(v, Qt::Key_Return);
@@ -650,6 +769,37 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         std::printf("  guarded: «%s» / «%s»\n", qPrintable(joined), qPrintable(fixedBoth));
         c.check(joined.contains("уже соединены") && fixedBoth.contains("закреплены") && afterJoined == 1 && b.graph().joints.size() == 1,
                 "«Сустав» guards two selected parts: joined already, or both fixed - it says why and makes nothing; a third part is not taken");
+    }
+
+    // All the selected at once: «Сустав ▾ → Связать касающиеся» joins a hub to the chassis (the kind ticked: a shock), then a
+    // wheel to the hub (a hinge: the wheel hangs on the hub, the part already in a mechanism); «Отразить ▾ → Слева направо»
+    // makes the other side's hub and wheel with both their joints - one step, undone in one.
+    {
+        b.newScene();
+        const uint32_t body = put({0, 0.3f, 0}, {1.0f, 0.1f, 0.5f}), hub = put({0.35f, 0.2f, 0.22f}, {0.06f, 0.1f, 0.06f}),
+                       wheel = put({0.35f, 0.15f, 0.28f}, {0.3f, 0.3f, 0.06f});
+        b.selectMany({hub, body});
+        trigger(w, "joint_shock");
+        trigger(w, "joint_connect");
+        b.selectMany({wheel, hub});
+        trigger(w, "joint_hinge");
+        trigger(w, "joint_connect");
+        pump(30);
+        const QString said = w.statusBar()->currentMessage();
+        const bool hangs = b.graph().joints.size() == 2 && b.graph().joints[1].a == wheel && b.graph().joints[1].b == hub;
+        b.selectMany({hub, wheel});
+        trigger(w, "mirrorZ");
+        pump(30);
+        const size_t joints = b.graph().joints.size(), shapes = b.graph().entities.size();
+        const std::vector<uint32_t> images = b.orderedSelection();
+        const ke::Entity* image = images.size() == 2 ? ke::findEntity(b.graph(), images[1]) : nullptr;
+        b.undoAction()->trigger();
+        pump(30);
+        std::printf("  connect: «%s»; mirror: %zu joints, %zu shapes, the wheel's image at z %.3f; undone: %zu joints\n", qPrintable(said), joints, shapes,
+                    image ? double(image->position.z) : 0.0, b.graph().joints.size());
+        c.check(said.startsWith("Связано") && hangs && joints == 4 && image && std::fabs(image->position.z + 0.28f) < 1e-3f && b.graph().joints.size() == 2 &&
+                    !w.findChild<QAction*>("jointTool")->isChecked(),
+                "«Связать касающиеся» joins the selection (the wheel on its hub); «Отразить» makes the other side with its joints, one undo step");
     }
 
     // One picture of a joint (JointGlyphs.h): each of the eight kinds drawn in the joints' colour, each its own; the selected one

@@ -85,7 +85,27 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
     c.check(b.selection().size() == 3, "Ctrl+A selects every object (the locked floor stays out)");
     act(w, "actionSelectNone");
     c.check(b.selection().empty(), "Ctrl+Shift+A selects nothing");
+    // A selected part's gizmo covers its neighbour (a wheel beside its hub): Ctrl on a handle, not moved, adds what stands under
+    // it; a plain click there changes nothing.
     trigger(w, "toolMove");
+    b.editEntity(ids[1], [&](Entity& e) { e.position = entity(b, ids[0])->position + Vector3(0.25f, 0.0f, 0.0f); });
+    b.select(ids[0]);
+    pump(60);
+    QPointF onBoth;
+    const QPointF qa = onScreen(v, entity(b, ids[0])->position), qb = onScreen(v, entity(b, ids[1])->position);
+    for (int i = 0; i <= 40 && onBoth.isNull(); ++i) {
+        const QPointF p = qa + (qb - qa) * (i / 40.0);
+        if (v->gizmo().hitTest(v->gizmoView(), Vector2(float(p.x()), float(p.y()))) != GizmoHandle::None &&
+            v->pickEntity(v->camera().screenRay(p, v->size())) == ids[1])
+            onBoth = p;
+    }
+    click(v, onBoth);
+    const bool plainKept = b.selection().size() == 1 && b.isSelected(ids[0]);
+    click(v, onBoth, Qt::ControlModifier);
+    std::printf("  a handle over the neighbour at (%.0f, %.0f): plain click kept %d, Ctrl+click: %zu selected\n", onBoth.x(), onBoth.y(), int(plainKept),
+                b.selection().size());
+    c.check(!onBoth.isNull() && plainKept && b.selection().size() == 2 && b.isSelected(ids[1]),
+            "Ctrl+click on the gizmo's handle over a neighbour adds the neighbour; a plain click there does nothing");
 }
 
 void testActionsOnSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {

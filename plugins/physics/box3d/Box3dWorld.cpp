@@ -255,6 +255,15 @@ public:
             id = b3CreateWeldJoint(world_, &d);
             break;
         }
+        case JointType::Distance: { // soft (no spring of its own: hertz 0): only the limit holds - a rope's length
+            b3DistanceJointDef d = b3DefaultDistanceJointDef();
+            fill(d.base);
+            d.enableSpring = true, d.hertz = 0, d.dampingRatio = 0;
+            d.enableLimit = j.limited, d.minLength = 0, d.maxLength = j.limited ? float(j.upper) : B3_HUGE;
+            d.length = j.limited ? float(j.upper) : 1.0f;
+            id = b3CreateDistanceJoint(world_, &d);
+            break;
+        }
         default: return error = "Box3D has no joint with this mix of free turns and travels", -1;
         }
         joints_.push_back({id, j.type});

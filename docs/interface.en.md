@@ -470,6 +470,21 @@ a face, an edge or a corner of either puts it there. The tool takes no third par
 joined already and says why, and warns of parts standing apart. An agent does the same: `assembly_joint {a, b, type}`
 with no `anchor` and `axis`; the answer says where the joint stands.
 
+After a joint the tool stays on for the next one, as the magnet does; `Esc` leaves it. A part with no physics becomes a
+body: a fixed support only as the first part of a new mechanism (a pendulum's beam, an arm's base), a free body when it
+is added to parts joined already (a wheel to its hub). A shock's spring is set short by its sag under the weight
+(1.55 cm): in Play the part stands where it is drawn.
+
+At the bottom of Joint ▾ are all the selected at once, one undo step. Connect touching puts a joint of the kind ticked
+above (★: a hinge) on each pair that touches, where they meet (a wheel's or a ball's on its axis); the part already in a mechanism holds (a wheel hangs on its
+hub, not the hub on the wheel). Connect as a chain joins them in the order selected, the first the support. This is
+`assembly_connect {ids, type, pattern: touching|chain}`.
+
+Mirror ▾ on the top bar makes mirror images of the selected parts with their joints, those that hold them on the body
+too: a hub on its shock with a wheel on its hinge makes the same on the other side, two sides make the back axle. The
+plane - Left to right, Front to back or Top to bottom - goes through the centre of what the parts hang on; a wheel's
+image turns as a mirror shows, the shocks share the body's weight anew. This is `scene_mirror {ids, normal, point}`.
+
 A joint is drawn the same while it is put, in Edit and in Play: the shape says what it allows. A turn is a ring about its
 axis (between limits, an arc with end ticks) with an arrowhead where the angle grows; a travel is a double arrow (between
 limits, a span with end bars), a shock's spring beside it; a weld is a small cube. A hinge is a ring, a slider an arrow,
@@ -500,6 +515,28 @@ height along the normal, a click - done. A second click on the same spot right a
 shape chosen in Shape ▾ is the next one. `Esc` with nothing begun leaves. Shape ▾ with no magnet still puts on the floor
 and top faces. The shape made is `scene_add {position, size, axis}`; the axis is the one a joint at that place takes, and an
 agent or a script gives it as numbers, also as `{anchor, axis}` - standing on the anchor.
+
+The magnet puts a force on a body the same way. Turn On Face on and choose a force in Force ▾: a click now puts it at the
+place under the cursor, not at the centre of mass. Push and Thrust are that body's own forces at that point, into the face
+(`Tab` - out of it); off the centre they turn the body too. Torque turns the body about the face's normal, on an edge about
+the edge. Blast and Pull are a field round that point. The ghost is the mark of the very force the click puts; the status
+bar says in words what and where ("Push into the face on «Cube 1»") and warns when the body has no physics yet. Every click
+is one more force and one undo step; a shape chosen in Shape ▾ gives the magnet shapes again. A force at a place is
+`scene_add_force {shape, mode, body, at, axis, strength, radius, space}`: `axis` is where a push goes and what a torque turns
+about, in the world; `space` is `local` or `world`. A drag off the face sets the size: for Push and Thrust the arrow stretches along
+the normal and the force grows with its length (the status bar gives N s or N); for Blast and Pull it is the field's radius, its
+sphere drawn at once. A body's force aimed into the body is drawn outside, its tip at the point it acts on, as on a free-body
+diagram; one aimed out of the body starts at the point. The card of a body's force has Direction: With body - the force turns with
+the body, as an engine on it; Fixed in world - it keeps the direction it had at Play, as a wind.
+
+At the bottom of Force ▾ are Rope and Spring: they tie two points. Choosing one turns the magnet on. Press on a body's face,
+drag to a support - another body's face or the air - and release: the ghost follows the mouse (a rope straight, a spring
+coiled), the status bar gives the length and what holds the other end. In the air, on the floor or on a still obstacle the
+world holds that end. Of two bodies the lower one hangs: a shape with no physics becomes a body, the upper one fixed,
+whichever way you dragged. A rope keeps the points no further apart than its length and goes slack nearer; a spring pulls
+them to its rest length, by default stiff enough for the body to bob on it at 1.5 Hz. The joint's card has Length, and for
+a spring Stiffness and Damping; in Play, the length and the tension. It is `assembly_joint {a, b, type: rope|spring,
+anchor, to, length, stiffness, damping}`.
 
 ### The next step
 

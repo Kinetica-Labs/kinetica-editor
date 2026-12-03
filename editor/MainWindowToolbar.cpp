@@ -81,6 +81,7 @@ void MainWindow::buildMainToolbar() {
             createButtons_.push_back(b); // narrows with the shapes on a narrow window
         }
     }
+    addMirrorButton(tb);
     addForceButton(tb);
     addSensorButton(tb);
     tb->addSeparator();
@@ -359,7 +360,40 @@ void MainWindow::addRenderButton(QToolBar* tb) {
     createButtons_.push_back(render); // narrows with the shapes on a narrow window
 }
 
-// "Сила ▾": the four forces, each added at once (over the selection, else at the scene's centre), like a sensor.
+// "Отразить ▾": the selected parts' mirror images (scene_mirror) - with their joints, those to the body they hang on too - in a
+// plane through the centre of that body: left to right, front to back, top to bottom. One step to undo; the images selected.
+void MainWindow::addMirrorButton(QToolBar* tb) {
+    auto* mirror = new QToolButton;
+    mirror->setObjectName("mirrorButton");
+    mirror->setText(uiText("Kinetica", "Отразить ▾"));
+    mirror->setIcon(svgIcon("tools/mirror", 48));
+    mirror->setIconSize(tb->iconSize());
+    mirror->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    mirror->setToolTip(uiText("Kinetica", "Зеркальные копии выбранных деталей вместе с их суставами — и с теми, что держат их на кузове: "
+                                          "одна ступица с колесом даёт другую сторону. Плоскость — через центр того, на чём они держатся"));
+    mirror->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(mirror);
+    struct Plane { const char* name; const char* text; double x, y, z; };
+    const Plane planes[] = {{"mirrorZ", uiText("Kinetica", "Слева направо (поперёк Z)"), 0, 0, 1},
+                            {"mirrorX", uiText("Kinetica", "Спереди назад (поперёк X)"), 1, 0, 0},
+                            {"mirrorY", uiText("Kinetica", "Сверху вниз (поперёк Y)"), 0, 1, 0}};
+    for (const Plane& p : planes) {
+        auto* a = menu->addAction(p.text);
+        a->setObjectName(p.name);
+        connect(a, &QAction::triggered, this, [this, normal = QJsonArray{p.x, p.y, p.z}] {
+            if (!builder_->editing()) return statusBar()->showMessage(uiText("Kinetica", "Отражать можно в режиме правки — остановите сцену"), 6000);
+            if (builder_->orderedSelection().empty()) return statusBar()->showMessage(uiText("Kinetica", "Отразить: выделите детали"), 6000);
+            const QJsonObject done = ops_->runNow("scene_mirror", {{"normal", normal}});
+            if (!done.value("ok").toBool()) statusBar()->showMessage(uiText("Kinetica", "Отразить: ") + done.value("error").toString(), 6000);
+        });
+    }
+    mirror->setMenu(menu);
+    tb->addWidget(mirror);
+    createButtons_.push_back(mirror);
+}
+
+// "Сила ▾": the five forces, each added at once (over the selection, else at the scene's centre), like a sensor - or, the
+// magnet «На грань» on, put by it where a click on a body says (SurfaceMagnet::setForce).
 void MainWindow::addForceButton(QToolBar* tb) {
     auto* forces = new QToolButton;
     forces->setObjectName("forcesButton");
@@ -389,7 +423,18 @@ void MainWindow::addForceButton(QToolBar* tb) {
         auto* a = menu->addAction(sceneIcon(forceIcon(kinds[k].shape, kinds[k].mode), 48), kinds[k].text);
         a->setObjectName(kinds[k].name);
         a->setToolTip(tips[k]);
-        connect(a, &QAction::triggered, this, [this, shape = kinds[k].shape, mode = kinds[k].mode] { builder_->addForce(shape, mode); });
+        connect(a, &QAction::triggered, this, [this, shape = kinds[k].shape, mode = kinds[k].mode] { // the magnet «На грань» on: what it puts next
+            if (surface_->active()) return surface_->setForce(shape, mode);
+            builder_->addForce(shape, mode);
+        });
+    }
+    menu->addSeparator(); // between two points, drawn by the magnet
+    for (const bool spring : {false, true}) {
+        auto* a = menu->addAction(sceneIcon(spring ? SceneIcon::Spring : SceneIcon::Rope, 48), spring ? uiText("Kinetica", "Пружина") : uiText("Kinetica", "Трос"));
+        a->setObjectName(spring ? "addSpring" : "addRope");
+        a->setToolTip(spring ? uiText("Kinetica", "Пружина между двумя точками: тянет их к своей длине в покое. Магнитом: от грани тела протяните к опоре или в воздух")
+                             : uiText("Kinetica", "Трос между двумя точками: не пускает дальше своей длины, ближе провисает. Магнитом: от грани тела протяните к опоре или в воздух"));
+        connect(a, &QAction::triggered, this, [this, spring] { surface_->setTether(spring); });
     }
     forces->setMenu(menu);
     tb->addWidget(forces);

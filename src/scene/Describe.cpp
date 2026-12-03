@@ -83,6 +83,10 @@ std::string jointWords(const SceneGraph& g, const JointObject& j) {
         if (kind == w[0]) s = w[1];
     const int main = mainFreedom(j);
     const std::string id = " (сочленение #" + std::to_string(j.id) + ")";
+    if (kind == "rope") return "трос не длиннее " + num(j.distance.upper) + " м" + id;
+    if (kind == "spring")
+        return "пружина, в покое " + num(j.distance.drive.target) + " м, жёсткость " + num(j.distance.drive.stiffness, 0) + " Н/м, демпфирование " +
+               num(j.distance.drive.damping) + " Н·с/м" + id;
     if (main < 0) return s + id;
     const JointFreedom& f = j.dof[main];
     s += ", " + axisWords(g, j, main);

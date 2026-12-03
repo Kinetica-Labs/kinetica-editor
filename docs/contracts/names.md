@@ -107,7 +107,7 @@
 Второе слово имени новой операции. Стандартные - как в API, которые живут десятилетиями: `get` - одно, `list` -
 много, `add` - создать, `set` - изменить, `remove` и `delete` - убрать. Остальные - действия своих областей.
 
-`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
+`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
 
 ## 6. Словарь аргументов
 
@@ -207,6 +207,7 @@
 | `last`                 | `int`    | сколько последних строк                                                                                                         | stable   |            |
 | `layout`               | `str`    | раскладка клавиатуры: us, ru                                                                                                    | stable   |            |
 | `leader`               | `{}`     | линия-выноска от надписи или рисунка к точке детали: point - в осях объекта, end - dot, arrow или none (ISO 128-22, ГОСТ 2.316) | stable   |            |
+| `length`               | `number` | длина троса - дальше тела не разойдутся; у пружины - длина в покое, м                                                       | stable   |            |
 | `line`                 | `int`    | номер строки журнала                                                                                                            | stable   |            |
 | `line`                 | `str`    | первые слова строки файла сцены - её вид                                                                                        | stable   |            |
 | `line`                 | `[[]]`   | ломаная через точки мира `[[x, y, z], ...]`, м                                                                                  | obsolete | `points`   |
@@ -236,6 +237,7 @@
 | `ops`                  | `[]`     | операции пакета `[{op, args, as?}]` - одним шагом отмены; `as` - имя шага для ссылок `"$имя"`                                   | stable   |            |
 | `overrides`            | `[]`     | переопределения частей сборки: `{name, line, key, values}` - `scene_set` по имени детали внутри неё (как prefab overrides)      | stable   |            |
 | `part`                 | `str`    | часть окна на снимке: view, toolbar, tools, inspector, sequencer, plots, console, laboratory                                    | stable   |            |
+| `pattern`              | `str`    | как связать выбранные: touching - каждую пару касающихся, chain - цепочкой в порядке `ids`                                       | testing  |            |
 | `pivot`                | `[3]`    | точка, вокруг которой поворачивают, м                                                                                           | stable   |            |
 | `place`                | `[2]`    | место в кадре: доли ширины и высоты вида от левого верхнего угла                                                                | stable   |            |
 | `play`                 | `bool`   | ▶ проигрывает секвенцию                                                                                                         | stable   |            |
@@ -325,7 +327,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 
@@ -431,6 +433,7 @@
 | `lead` | что стоит в строке между её первым словом и ключами: вид формы, имя степени | stable |  |
 | `lease_active` | аренда идёт: хозяин ждёт вызовов | stable |  |
 | `lease_remaining_ms` | сколько осталось до конца аренды, мс | stable |  |
+| `length` | длина троса или пружины в покое, м | stable |  |
 | `limited` | у главной степени свободы сустава есть пределы | stable |  |
 | `limits` | пределы хозяина: кадров в секунду, фоновых задач, ожидания и прочего | stable |  |
 | `lines` | строки: слова строк файла сцены | stable |  |
@@ -506,7 +509,7 @@
 | `folder` | папка, где ищутся относительные пути файлов сцены (модели, текстуры); "" - рабочая папка программы | stable  |  |
 | `text` | текст: файл сцены | stable |  |
 | `time` | время мира, с | stable |  |
-| `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с | stable |  |
+| `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с; у троса и пружины - вторая точка мира, м | stable |  |
 | `tool` | инструмент гизмо: select, move, rotate, scale | stable |  |
 | `traced` | снимок сделан «точно»: лучами - `view_screenshot` | stable |  |
 | `total` | всего кадров анимации - `sequence_render` | testing |  |
@@ -594,6 +597,7 @@ by Kinetica X, newer than this program (Y)…».
 | `density` | rigid | плотность, кг/м³ | stable |  |
 | `depth` | stereo | выход камеры включён: её кадры и глубина в панели «Стерео»; пишется как `depth 0` у выключенной | testing |  |
 | `directional` | effect | поле одного направления | stable |  |
+| `distance` | степень | расстояние между точками сустава, м: `limit` - трос, `drive` - пружина | stable |  |
 | `dof` | sensor, bridge, action | степень свободы: tx, ty, tz, rx, ry, rz | stable |  |
 | `drive` | часть; action | привод степени сустава; у действия - как оно ведёт привод | stable |  |
 | `driver` | строка | драйвер мотора (H-мост) | stable |  |
@@ -663,6 +667,7 @@ by Kinetica X, newer than this program (Y)…».
 | `linear_damping` | physics, rigid | затухание скорости, 1/с | stable |  |
 | `lines` | encoder | линий на оборот | stable |  |
 | `link` | часть | что сустав связывает: тела a, b и их точки | stable |  |
+| `local` | effect: значение space | сила тела поворачивается вместе с телом | stable |  |
 | `locked` | object | заперт от правки мышью | stable |  |
 | `loop` | path, clip | по кругу | stable |  |
 | `lower` | limit | нижний предел, рад или м | stable |  |
@@ -723,6 +728,7 @@ by Kinetica X, newer than this program (Y)…».
 | `soc` | cells | заряд 0-1 | stable |  |
 | `softness` | kind | мягкость края конуса, градусы | stable |  |
 | `sonar` | датчик | ультразвуковой дальномер | stable |  |
+| `space` | effect | сила тела: local - поворачивается с телом, world - держит направление мира | stable |  |
 | `spec` | часть | паспорт датчика - ключи столбцов его таблицы (контракт sensors) | stable |  |
 | `speckle` | texture | крапинка | stable |  |
 | `speed` | path; action | скорость: пути, м/с; действия, м/с или рад/с | stable |  |
@@ -768,7 +774,7 @@ by Kinetica X, newer than this program (Y)…».
 | `waypoint` | часть | точка пути [x, y, z], м, и поворот | stable |  |
 | `wheel` | строка | колесо | stable |  |
 | `width` | stereo; tyre | ширина кадра, пикселей; у шины - ширина, м | stable |  |
-| `world` | строка | мир: тяжесть, размер, время проигрывания | stable |  |
+| `world` | строка; effect: значение space | мир: тяжесть, размер, время проигрывания; у силы тела - держит направление мира, какое было при пуске | stable |  |
 | `wrench` | датчик | датчик силы и момента | stable |  |
 
 ## 10. Пакет Python

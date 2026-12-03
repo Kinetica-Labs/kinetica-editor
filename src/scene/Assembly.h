@@ -43,7 +43,15 @@ Vector3 snapAxis(const FaceSnap& s, int axis);
 
 // A joint between two entities (b = 0: the world) at a world point along a world direction - written
 // into b's frame (JointObject). Returns its id.
+// A new joint's name: the word and the first number no other joint has with it ("Шарнир 1").
+std::string freeJointName(const SceneGraph& g, const std::string& label);
 uint32_t addJoint(SceneGraph& g, JointType type, uint32_t a, uint32_t b, const Vector3& worldAnchor, const Vector3& worldAxis);
+// A rope (spring false) or a spring tying world point `pa` of entity a to world point `pb` of b (0: the world): the six
+// freedoms free, the distance between the points held (JointObject::distance) - a rope at most `length` (m) apart, a spring
+// pulled to `length` at rest with `stiffness` N/m and `damping` N s/m (0: a's weight hangs on it at 1.5 Hz, damping ratio 0.1).
+// The two bodies still collide: a weight on a rope knocks against its beam. Returns its id.
+uint32_t addTether(SceneGraph& g, bool spring, uint32_t a, const Vector3& pa, uint32_t b, const Vector3& pb, Real length, Real stiffness = 0,
+                   Real damping = 0);
 // A joint put anew at a world point along a world axis, its links where they stand (the card's «Ось» and «Точка оси»).
 void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Vector3& worldAxis);
 const JointObject* findJoint(const SceneGraph& g, uint32_t id);
@@ -56,12 +64,23 @@ void jointWorldFrame(const SceneGraph& g, const JointObject& j, Vector3& anchor,
 // The six coordinates at the graph's poses (JointModel.h: travel, then turns of frame a from b).
 void jointCoordinates(const SceneGraph& g, const JointObject& j, Real out[6]);
 // The joint's main freedom - the turn about x when free, else the first free one (-1: a weld) - and
-// its coordinate: a hinge's angle [rad], a slider's travel [m].
+// its coordinate: a hinge's angle [rad], a slider's travel [m]. A rope's or a spring's: none (-1).
 int mainFreedom(const JointObject& j);
 Real jointPosition(const SceneGraph& g, const JointObject& j);
+// A shock absorber: a slider named «Амортизатор…» whose spring carries a weight as a car's does - 4 Hz, damping ratio 0.5 -
+// set short by its sag g / omega^2 (1.55 cm, the same for any share: k = m omega^2), so under its weight the body stands
+// where it was drawn. The weight it carries (shockCarries): the link that moves when the other holds still (fixed, or the
+// world) - a part hanging on it -, else the heavier of the two - a chassis on its wheels' hubs -, shared by all that body's
+// shocks. shareShocks sets each shock of `body` whose spring is still a share it was given (none yet, or the weight over a
+// whole number: no hand changed it) to the share of all of them now - four made one by one, or mirrored, carry a quarter each.
+constexpr Real kShockOmega = 2 * kPi * 4;
+bool isShock(const JointObject& j);
+uint32_t shockCarries(const SceneGraph& g, const JointObject& j);
+void shareShocks(SceneGraph& g, uint32_t body);
 // The kind the freedoms make: Hinge, Slider, Ball, Fixed (Generic: another mix), and the API's words -
 // weld, hinge, slider, ball, cylinder (travel and turn about x), universal (turns about y and z),
-// planar (travel along y and z, turn about x); setting a kind frees its freedoms and locks the rest.
+// planar (travel along y and z, turn about x), rope and spring (Distance: made by addTether); setting a kind frees its
+// freedoms and locks the rest.
 JointType jointKind(const JointObject& j);
 const char* jointKindWord(const JointObject& j);
 bool setJointKind(JointObject& j, const std::string& word);

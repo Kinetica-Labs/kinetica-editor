@@ -293,9 +293,11 @@ void EditTool::release(Viewport& v, QMouseEvent* e) {
         return;
     }
     if (e->button() != Qt::LeftButton) return;
-    if (pending_ != GizmoHandle::None) { // pressed and released on a handle without moving: nothing - a handle never changes
-        pending_ = GizmoHandle::None;    // the selection (the cursor on a freedom takes that freedom, no
-        return;                          // accidental click; it walked the ray on to what stood behind the gizmo)
+    if (pending_ != GizmoHandle::None) { // pressed and released on a handle without moving: a plain click nothing - a handle
+        pending_ = GizmoHandle::None;    // never changes the selection by accident; Ctrl or Shift asks for it: what stands
+        if (e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) // under the handle joins or leaves it (a part's gizmo
+            if (const uint32_t under = v.pickEntity(v.camera().screenRay(e->position(), v.size()))) emit v.entityToggled(under); // covers its neighbour)
+        return;
     }
     if (v.gizmo().dragging() && !v.gizmo().modal()) {
         if (GizmoPose quarter; !(e->modifiers() & Qt::ShiftModifier) && v.gizmo().settle(quarter)) // a turn let go near a quarter

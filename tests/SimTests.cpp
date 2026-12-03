@@ -1286,8 +1286,8 @@ void testSimController() {
 }
 
 
-// A shock absorber (assembly_joint type shock): its spring carries the body's weight at 4 Hz - in the running world the
-// body hanging on it settles a sag g / (2 pi 4)^2 = 1.55 cm below where it was made, and stays there (damped).
+// A shock absorber (assembly_joint type shock): its spring carries the body's weight at 4 Hz, set short by its sag
+// g / (2 pi 4)^2 = 1.55 cm - in the running world the body hanging on it stays where it was made (within 2 mm).
 void testSimShockCarriesItsWeight() {
     SceneGraph g;
     std::string error;
@@ -1316,12 +1316,13 @@ void testSimShockCarriesItsWeight() {
     s.load(g);
     for (int k = 0; k < 120; ++k) s.stepFrame(); // 2 s: settled
     const Real y = s.physics()->state(s.robot()->bodyOf(uint32_t(a))).position.y, sag = 0.6_r - y;
-    std::printf("  a 0.5 kg hub on a shock: sagged %.4f m (g / (8 pi)^2 = %.4f)\n", double(sag), 9.81 / (64 * kPi * kPi));
-    CHECK(std::fabs(sag - 9.81_r / (64 * kPi * kPi)) < 0.003_r, "a shock carries its body's weight with a 1.55 cm sag: %f", double(sag));
+    std::printf("  a 0.5 kg hub on a shock: %.4f m below where it was made (its spring set short by g / (8 pi)^2 = %.4f)\n", double(sag),
+                9.81 / (64 * kPi * kPi));
+    CHECK(std::fabs(sag) < 0.002_r, "a shock carries its body's weight where it was made: %f m off", double(sag));
 }
 
 // Four shocks made one by one under a chassis (assembly_joint type shock, a: the hub, fixed; b: the chassis): each carries a
-// quarter of the chassis, the earlier ones re-shared as the next come - in the world it sags the same 1.55 cm.
+// quarter of the chassis, the earlier ones re-shared as the next come - in the world the chassis stands where it was made.
 void testSimShocksShareTheChassis() {
     SceneGraph g;
     std::string error;
@@ -1354,6 +1355,124 @@ void testSimShocksShareTheChassis() {
     s.load(g);
     for (int k = 0; k < 150; ++k) s.stepFrame();
     const Real sag = 0.4_r - s.physics()->state(s.robot()->bodyOf(uint32_t(c))).position.y;
-    std::printf("  a chassis on four shocks made one by one: sagged %.4f m (g / (8 pi)^2 = %.4f)\n", double(sag), 9.81 / (64 * kPi * kPi));
-    CHECK(std::fabs(sag - 9.81_r / (64 * kPi * kPi)) < 0.003_r, "the chassis sags a 4 Hz spring's 1.55 cm: %f", double(sag));
+    std::printf("  a chassis on four shocks made one by one: %.4f m below where it was made\n", double(sag));
+    CHECK(std::fabs(sag) < 0.002_r, "the chassis on its shocks stands where it was made: %f m off", double(sag));
+}
+
+// A car made in four steps, as a person makes it: one hub joined to the chassis by assembly_connect (a shock), one wheel to
+// the hub (a hinge), the two mirrored to the other side, the four to the back. Each shock carries a quarter of the chassis,
+// the copies stand as mirror images (the left wheel's axle points the other way), the car stands where it was made and,
+// pushed along x, runs straight: its wheels roll one way.
+void testSimMirroredCarStandsAndRunsStraight() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto ids = [](std::initializer_list<int64_t> list) { Value v = Value::list(); for (int64_t id : list) v.push(id); return v; };
+    const auto add = [&](const char* shape, Value position, Value size, Value rotation, const char* role) {
+        Value a = Value::map();
+        a.set("shape", shape), a.set("position", position), a.set("size", size), a.set("rotation", rotation);
+        if (role) a.set("role", role);
+        return run("scene_add", a)["id"].integer();
+    };
+    const int64_t body = add("box", vec(0, 0.3_r, 0), vec(1, 0.1_r, 0.5_r), vec(0, 0, 0), "rigid");
+    const int64_t hub = add("box", vec(0.35_r, 0.2_r, 0.22_r), vec(0.06_r, 0.1_r, 0.06_r), vec(0, 0, 0), nullptr);
+    const int64_t wheel = add("cylinder", vec(0.35_r, 0.15_r, 0.28_r), vec(0.3_r, 0.06_r, 0.3_r), vec(90, 0, 0), nullptr);
+    Value connect = Value::map(), axle = Value::map(), side = Value::map(), back = Value::map();
+    connect.set("ids", ids({hub, body})), connect.set("type", "shock"), axle.set("ids", ids({wheel, hub}));
+    CHECK(run("assembly_connect", connect)["joints"].size() == 1 && run("assembly_connect", axle)["joints"].size() == 1, "connected: %s", error.c_str());
+    Vector3 bearing, along;
+    jointWorldFrame(g, g.joints.back(), bearing, along);
+    CHECK(length(bearing - Vector3(0.35_r, 0.15_r, bearing.z)) < 1e-3_r && std::fabs(along.z) > 0.99_r,
+          "the wheel's bearing on the wheel's axis: at (%f %f %f), not where the hub's face is", double(bearing.x), double(bearing.y), double(bearing.z));
+    side.set("ids", ids({hub, wheel})), side.set("normal", vec(0, 0, 1));
+    const Value mirrored = run("scene_mirror", side)["ids"];
+    back.set("ids", ids({hub, wheel, mirrored.at(0).integer(), mirrored.at(1).integer()})), back.set("normal", vec(1, 0, 0));
+    CHECK(run("scene_mirror", back)["ids"].size() == 4 && g.joints.size() == 8, "two mirrors: 8 joints, %zu", g.joints.size());
+    const Entity* copy = findEntity(g, uint32_t(mirrored.at(1).integer()));
+    CHECK(copy && std::fabs(copy->position.z + 0.28_r) < 1e-4_r && std::fabs(copy->position.x - 0.35_r) < 1e-4_r, "the wheel's image across z = 0");
+    const Real quarter = bodyMass(*findEntity(g, uint32_t(body))) / 4 * 64 * kPi * kPi;
+    int shocks = 0;
+    for (const JointObject& j : g.joints)
+        if (isShock(j)) {
+            ++shocks;
+            CHECK(std::fabs(j.dof[mainFreedom(j)].drive.stiffness - quarter) < 0.01_r * quarter, "%s carries a quarter", j.name.c_str());
+        }
+    CHECK(shocks == 4, "four shocks, %d", shocks);
+    Simulation s;
+    s.load(g);
+    for (int k = 0; k < 120; ++k) s.stepFrame();
+    const auto at = [&] { return s.physics()->state(s.robot()->bodyOf(uint32_t(body))).position; };
+    const Real sag = 0.3_r - at().y;
+    s.physics()->setVelocity(s.robot()->bodyOf(uint32_t(body)), Vector3(1, 0, 0), Vector3(0.0_r));
+    for (int k = 0; k < 120; ++k) s.stepFrame();
+    const Real rolling = 0.3_r - at().y;
+    std::printf("  a mirrored car: %.4f m below where it was made; pushed 1 m/s, after 2 s %.3f m on, %.4f m aside, %.4f m below\n", double(sag),
+                double(at().x), double(at().z), double(rolling));
+    CHECK(std::fabs(sag) < 0.002_r && std::fabs(rolling) < 0.005_r, "it stands where it was made, and rolling too (round wheels): %f, %f m off",
+          double(sag), double(rolling));
+    CHECK(at().x > 0.1_r && std::fabs(at().z) < 0.005_r, "pushed, it runs straight: %f on, %f aside", double(at().x), double(at().z));
+}
+
+// A rope and a spring, each tying a 0.5 kg cube's top to a point of the world. The rope, 0.5 m and slack at first (the
+// cube 0.2 m below its point), lets the cube fall freely, then holds it: never further than its length (1 cm), at rest
+// as long as it is. The spring, 100 N/m and 0.3 m at rest, sags m g / k and bobs with the period of its formula,
+// 2 pi sqrt(m / k) over sqrt(1 - zeta^2) for its damping ratio zeta.
+void testSimRopeAndSpring() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto cube = [&](Real x, Real y) {
+        Value c = Value::map();
+        c.set("shape", "box"), c.set("role", "rigid"), c.set("position", vec(x, y, 0)), c.set("size", vec(0.1_r, 0.1_r, 0.1_r)), c.set("density", 500);
+        return run("scene_add", c)["id"].integer();
+    };
+    const int weight = cube(0, 1.75_r), bob = cube(1, 0.9_r);
+    Value rope = Value::map(), spring = Value::map();
+    rope.set("a", weight), rope.set("b", 0), rope.set("type", "rope"), rope.set("anchor", vec(0, 1.8_r, 0)), rope.set("to", vec(0, 2, 0)), rope.set("length", 0.5_r);
+    spring.set("a", bob), spring.set("b", 0), spring.set("type", "spring"), spring.set("anchor", vec(1, 0.95_r, 0)), spring.set("to", vec(1, 1.25_r, 0));
+    spring.set("stiffness", 100);
+    CHECK(run("assembly_joint", rope)["id"].integer() > 0, "assembly_joint type rope: %s", error.c_str());
+    const Value made = run("assembly_joint", spring);
+    CHECK(made["id"].integer() > 0 && std::fabs(made["length"].number(0) - 0.3) < 1e-5, "assembly_joint type spring, 0.3 m apart: %s", error.c_str());
+    Value wrong = rope;
+    wrong.set("type", "hinge");
+    CHECK(run("assembly_joint", wrong)["id"].integer() == 0 && error.find("rope") != std::string::npos, "a hinge with a rope's point to is refused");
+    Simulation s;
+    s.load(g);
+    const auto at = [&s](int id) { return s.physics()->state(s.robot()->bodyOf(uint32_t(id))).position; };
+    for (int k = 0; k < 6; ++k) s.stepFrame(); // 0.1 s: the rope still slack
+    const Real fell = 1.75_r - at(weight).y;
+    Real longest = 0, last = 0, previous = 0;
+    std::vector<Real> crossings; // the bob's way down through its rest, s
+    const Real m = 0.5_r, k = 100, rest = 1.25_r - 0.3_r - m * 9.81_r / k - 0.05_r;
+    for (int n = 6; n < 300; ++n) {
+        s.stepFrame();
+        longest = std::max(longest, length(at(weight) + Vector3(0, 0.05_r, 0) - Vector3(0, 2, 0)));
+        const Real y = at(bob).y - rest;
+        if (previous > 0 && y <= 0) crossings.push_back((n + previous / (previous - y)) / 60.0_r);
+        previous = y;
+    }
+    for (int n = 0; n < 300; ++n) s.stepFrame();
+    last = length(at(weight) + Vector3(0, 0.05_r, 0) - Vector3(0, 2, 0));
+    const Real sag = 0.95_r - at(bob).y - 0.05_r;
+    const Real zeta = made["damping"].number(0) / (2 * std::sqrt(k * m)), period = 2 * kPi * std::sqrt(m / k) / std::sqrt(1 - zeta * zeta);
+    const Real measured = crossings.size() >= 4 ? (crossings[3] - crossings[0]) / 3 : 0;
+    std::printf("  a rope of 0.5 m: fell %.4f m in 0.1 s slack (g t^2 / 2 = %.4f), at most %.4f m, at rest %.4f m\n", double(fell), 9.81 * 0.005,
+                double(longest), double(last));
+    std::printf("  a spring of 100 N/m under 0.5 kg: sagged %.4f m (m g / k = %.4f), period %.4f s (formula %.4f s, damping ratio %.2f)\n",
+                double(sag), double(m * 9.81_r / k), double(measured), double(period), double(zeta));
+    CHECK(std::fabs(fell - 9.81_r * 0.005_r) < 0.005_r, "a slack rope lets its weight fall freely: %f m in 0.1 s", double(fell));
+    CHECK(longest < 0.51_r && std::fabs(last - 0.5_r) < 0.01_r, "a rope holds its weight at most its length: at most %f, at rest %f", double(longest), double(last));
+    CHECK(std::fabs(sag - m * 9.81_r / k) < 0.003_r, "a spring sags m g / k: %f", double(sag));
+    CHECK(std::fabs(measured - period) < 0.02_r * period, "a spring bobs with 2 pi sqrt(m / k): %f s against %f s", double(measured), double(period));
 }

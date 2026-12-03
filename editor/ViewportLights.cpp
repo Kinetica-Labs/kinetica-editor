@@ -92,6 +92,13 @@ void Viewport::drawSceneMarkers(const QMatrix4x4& vp) {
         glDepthFunc(GL_LEQUAL);
         drawLines(markerSolid_, GL_LINES, vp, c);
         drawLines(markerFaint_, GL_LINES, vp, faint);
+        markerSolid_.clear();
+        applicationLines(m, markerSolid_); // a push's point and lever, over the body it is inside of: as the joints' glyphs
+        if (markerSolid_.empty()) continue;
+        glDisable(GL_DEPTH_TEST);
+        drawThick(markerSolid_, vp, QVector4D(0.05f, 0.06f, 0.08f, 0.6f), 4.0f);
+        drawThick(markerSolid_, vp, QVector4D(1.0f, 0.85f, 0.25f, m.idle ? 0.45f : 0.95f), 2.0f);
+        glEnable(GL_DEPTH_TEST);
     }
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);

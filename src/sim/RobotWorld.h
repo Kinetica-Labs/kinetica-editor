@@ -228,6 +228,7 @@ private:
     bool coordinates(const PhysicsWorld& physics, const LiveJoint& j, Real c[6]) const;
     void buildJoint(PhysicsWorld& physics, const JointObject& j);
     void drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // h: the substep
+    void pullSpring(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // a spring between two points (JointType::Distance)
     void readPoses(const PhysicsWorld& physics);
     void actForce(PhysicsWorld& physics, const Force& f); // the force on every body in its reach: one impulse, or one substep's share of a constant one
     bool fired(uint32_t id) const { return std::binary_search(firedIds_.begin(), firedIds_.end(), id); }

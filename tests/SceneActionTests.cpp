@@ -758,6 +758,28 @@ void testSceneForces() {
           "on a body (%u): «Момент 1», 3 N m, the body's child - %s", box, made ? d.graph.forces.back().name.c_str() : error.c_str());
     SceneGraph back;
     CHECK(back.load(d.graph.save(), error) && back.forces.back().shape == ForceShape::Torque, "its file says shape torque and reads back: %s", error.c_str());
+    // The magnet's call: a push at a point of a face, along the face's inward normal (axis need not be a unit), and a torque about x.
+    const std::string on = R"(, "body": )" + std::to_string(box);
+    const auto pose = [&](Vector3& p) {
+        Quaternion q;
+        worldPose(d.graph, d.graph.forces.back(), p, q);
+        return forceAxis(q);
+    };
+    Vector3 p, p2;
+    const bool pushed = add("directional", "impulse", (on + R"(, "at": [0.05, 0.3, 0], "axis": [0, -2, 0])").c_str()) != 0;
+    const Vector3 down = pose(p);
+    const bool turned = add("torque", "impulse", (on + R"(, "axis": [1, 0, 0])").c_str()) != 0;
+    const Vector3 x = pose(p2);
+    CHECK(pushed && turned && gap(p, Vector3(0.05_r, 0.3_r, 0.0_r)) < 1e-4_r && gap(down, Vector3(0.0_r, -1.0_r, 0.0_r)) < 1e-4_r &&
+              gap(x, Vector3(1.0_r, 0.0_r, 0.0_r)) < 1e-4_r && d.graph.forces.back().parent == box,
+          "axis: a push at (0.05, 0.3, 0) goes down (%f %f %f), a torque turns about x (%f %f %f): %s", double(down.x), double(down.y),
+          double(down.z), double(x.x), double(x.y), double(x.z), error.c_str());
+    CHECK(!go("scene_add_force", R"({"shape": "directional", "mode": "impulse", "axis": [0, 0, 0]})") && error.find("axis") != std::string::npos,
+          "a zero axis is refused: %s", error.c_str());
+    const bool fixed = add("directional", "constant", (on + R"(, "space": "world")").c_str()) != 0;
+    CHECK(fixed && d.graph.forces.back().space == ForceSpace::World && !go("scene_add_force", R"({"shape": "directional", "mode": "impulse", "space": "up"})") &&
+              error.find("space") != std::string::npos,
+          "space world: a body's push keeps the world's way; another word is refused: %s", error.c_str());
 }
 
 // A field keyed besides the pose (Blender's keyframe on any property): a cube's colour keyed red at 0 s and blue at 2 s is

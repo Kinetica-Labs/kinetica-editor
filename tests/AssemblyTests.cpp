@@ -60,19 +60,26 @@ void testSceneJointsRoundTrip() {
     g.joints[3].collide = true;
     g.joints[4].b = 0;
     g.joints[4].name = "Сварка \"к миру\"";
+    addTether(g, false, 2, {0.2_r, 1.1_r, 0}, 1, {0, 1.1_r, 0}, 0.5_r);        // a rope, longer than the gap: slack
+    addTether(g, true, 2, {0.2_r, 0.9_r, 0}, 0, {0.2_r, 0.4_r, 0}, 0.3_r, 200, 5); // a spring to the world
     const std::string text = g.save();
     SceneGraph back;
     std::string error;
     const bool loaded = back.load(text, error);
-    std::printf("  %zu joints in %zu bytes; save -> load -> save %s; kinds back: %s %s %s %s %s\n", back.joints.size(), text.size(),
-                loaded && back.save() == text ? "the same" : "DIFFERENT", jointKindWord(back.joints[0]), jointKindWord(back.joints[1]),
-                jointKindWord(back.joints[2]), jointKindWord(back.joints[3]), jointKindWord(back.joints[4]));
+    std::printf("  %zu joints in %zu bytes; save -> load -> save %s; kinds back:", back.joints.size(), text.size(),
+                loaded && back.save() == text ? "the same" : "DIFFERENT");
+    for (const JointObject& j : back.joints) std::printf(" %s", jointKindWord(j));
+    std::printf("\n");
     CHECK(loaded, "a scene with joints does not load: %s", error.c_str());
     CHECK(back.save() == text, "save -> load -> save changed the joints:\n%s\n---\n%s", text.c_str(), back.save().c_str());
-    CHECK(back.joints.size() == 5 && back.joints[0].dof[DofRx].motion == JointMotion::Limited && back.joints[0].dof[DofRx].drive.enabled &&
+    CHECK(back.joints.size() == 7 && back.joints[0].dof[DofRx].motion == JointMotion::Limited && back.joints[0].dof[DofRx].drive.enabled &&
           back.joints[1].dof[DofTx].drive.stiffness == 3000 && back.joints[2].dof[DofRx].drive.constant == 0.05_r && back.joints[3].collide,
           "the joints' freedoms did not come back");
     CHECK(std::string(jointKindWord(back.joints[2])) == "cylinder" && jointKind(back.joints[0]) == JointType::Hinge, "the kinds changed");
+    CHECK(std::string(jointKindWord(back.joints[5])) == "rope" && back.joints[5].distance.upper == 0.5_r && back.joints[5].collide &&
+          std::string(jointKindWord(back.joints[6])) == "spring" && back.joints[6].distance.drive.stiffness == 200 &&
+          back.joints[6].distance.drive.target == 0.3_r && mainFreedom(back.joints[5]) < 0,
+          "a rope and a spring did not come back as a rope 0.5 m and a spring 200 N/m at 0.3 m");
 }
 
 // Every face of a box turned 30 degrees about y and 20 about x: the face found from a point on it is
@@ -728,4 +735,78 @@ void testSensorDatasheet() {
     put.set("target", 1), put.set("kind", "sonar"), put.set("face", "+x"), put.set("model", sensorCatalog().models(SensorKind::Sonar).front()->name);
     CHECK(findSceneOp("assembly_sensor")->edit(g, put, answer, error) && g.sensors.back().model == sensorCatalog().models(SensorKind::Sonar).front()->name,
           "assembly_sensor by a model's name: %s", error.c_str());
+}
+
+// A joint makes geometry bodies: the base of a new mechanism fixed (a pendulum's beam), a part added to one free (a wheel
+// on a car's hub: fixed, the car would hang on it); shocks made one by one get names of their own.
+void testAssemblyJointFixesOnlyANewBase() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto shape = [&](Real x, Real y, Real z, Real side, const char* role) {
+        Value s = Value::map();
+        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(side, side, side));
+        if (role) s.set("role", role);
+        return uint32_t(run("scene_add", s)["id"].integer());
+    };
+    const auto join = [&](uint32_t a, uint32_t b, const char* type) {
+        Value j = Value::map();
+        j.set("a", int(a)), j.set("b", int(b)), j.set("type", type);
+        return uint32_t(run("assembly_joint", j)["id"].integer());
+    };
+    const uint32_t beam = shape(0, 1.5_r, 0, 0.1_r, nullptr), bob = shape(0, 1.4_r, 0, 0.1_r, nullptr);
+    join(bob, beam, "hinge");
+    CHECK(findEntity(g, beam)->rigid.fixed && !findEntity(g, bob)->rigid.fixed, "a new mechanism: its base (b) fixed, its link free");
+    const uint32_t body = shape(0, 0.1_r, 0, 0.2_r, "rigid"), hubs[2] = {shape(0.05_r, 0.1_r, 0.15_r, 0.1_r, nullptr), shape(-0.05_r, 0.1_r, -0.15_r, 0.1_r, nullptr)};
+    const uint32_t shocks[2] = {join(hubs[0], body, "shock"), join(hubs[1], body, "shock")};
+    const uint32_t wheel = shape(0.05_r, 0.1_r, 0.25_r, 0.1_r, nullptr);
+    join(hubs[0], wheel, "hinge");
+    CHECK(findEntity(g, wheel)->rigid.enabled && !findEntity(g, wheel)->rigid.fixed, "a wheel added to a car's hub: a body, free");
+    CHECK(findJoint(g, shocks[0])->name == "Амортизатор 1" && findJoint(g, shocks[1])->name == "Амортизатор 2", "shocks named apart: %s, %s",
+          findJoint(g, shocks[0])->name.c_str(), findJoint(g, shocks[1])->name.c_str());
+}
+
+// assembly_connect: the touching pairs of the shapes given, each joined where they meet - what hangs on what: the part
+// already in a mechanism holds (a wheel on its hub that rides a shock, not the hub on the wheel); a pair joined already is
+// left, all of them joined is refused; a chain joins in order, its first part the fixed base.
+void testAssemblyConnectTouchingAndChain() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto box = [&](Real x, Real y, Real z, Real sx, Real sy, Real sz) {
+        Value s = Value::map();
+        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz));
+        return run("scene_add", s)["id"].integer();
+    };
+    const auto connect = [&](std::initializer_list<int64_t> list, const char* type, const char* pattern) {
+        Value a = Value::map(), ids = Value::list();
+        for (int64_t id : list) ids.push(id);
+        a.set("ids", ids);
+        if (type) a.set("type", type);
+        if (pattern) a.set("pattern", pattern);
+        error.clear();
+        return run("assembly_connect", a)["joints"];
+    };
+    const int64_t body = box(0, 0.3_r, 0, 1, 0.1_r, 0.5_r), hub = box(0.35_r, 0.2_r, 0.22_r, 0.06_r, 0.1_r, 0.06_r);
+    const int64_t wheel = box(0.35_r, 0.15_r, 0.28_r, 0.3_r, 0.3_r, 0.06_r), far = box(2, 0.15_r, 0, 0.1_r, 0.1_r, 0.1_r);
+    CHECK(connect({hub, body, far}, "shock", nullptr).size() == 1, "the hub touches the chassis, the far box nothing: one shock (%s)", error.c_str());
+    const Value axle = connect({wheel, hub}, nullptr, nullptr);
+    const JointObject* j = axle.size() == 1 ? findJoint(g, uint32_t(axle.at(0).integer())) : nullptr;
+    CHECK(j && j->a == uint32_t(wheel) && j->b == uint32_t(hub), "the wheel hangs on the hub that rides the shock, though it is the bigger");
+    CHECK(connect({wheel, hub}, nullptr, nullptr).size() == 0 && error == "the shapes are joined already", "joined already: refused (%s)", error.c_str());
+    CHECK(connect({far, body}, nullptr, nullptr).size() == 0 && error.find("touch") != std::string::npos, "nothing touches: refused (%s)", error.c_str());
+    const int64_t links[3] = {box(-2, 0.5_r, 0, 0.1_r, 0.2_r, 0.1_r), box(-2, 0.75_r, 0, 0.1_r, 0.2_r, 0.1_r), box(-2, 1, 0, 0.1_r, 0.2_r, 0.1_r)};
+    const Value chain = connect({links[0], links[1], links[2]}, nullptr, "chain");
+    CHECK(chain.size() == 2 && findJoint(g, uint32_t(chain.at(1).integer()))->b == uint32_t(links[1]), "a chain: each on the one before, apart or not");
+    CHECK(findEntity(g, uint32_t(links[0]))->rigid.fixed && !findEntity(g, uint32_t(links[2]))->rigid.fixed, "the chain's first part its fixed base");
 }
