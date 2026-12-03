@@ -74,6 +74,22 @@ Real jointPosition(const SceneGraph& g, const JointObject& j);
 // shocks. shareShocks sets each shock of `body` whose spring is still a share it was given (none yet, or the weight over a
 // whole number: no hand changed it) to the share of all of them now - four made one by one, or mirrored, carry a quarter each.
 constexpr Real kShockOmega = 2 * kPi * 4;
+// The axes a joint of `kind` between a and b at `anchor` may take, the likeliest first: three square to each other - `normal`
+// (the faces' that meet, or the place's axis) and the two along the faces. The place comes from the geometry, as the world's
+// practice has it; the order from the mechanism around it:
+//  - of the two along the faces the upright first, then the one across the world's forward x (an arm's pitch);
+//  - a slider or a shock travels along the weight first (a suspension);
+//  - two revolute joints in a row are never coaxial - the link between them would turn freely: an axis on the line of one that
+//    holds b, or that a holds, goes last (a steering knuckle beside the wheel turns about the upright, a shoulder on its turntable
+//    across it);
+//  - but a round part turns on its own axis first (a wheel).
+// `a` 0: a part not made yet (the magnet's phrase), `round` its own axis if it is round. The joint takes the first; the others are
+// one key away.
+std::vector<Vector3> jointAxes(const SceneGraph& g, uint32_t a, uint32_t b, const Vector3& anchor, const Vector3& normal, const std::string& kind,
+                               const Vector3* round = nullptr);
+// What `part` hangs on at the end: its joints followed from the moving link to what holds it (a to b) while something holds
+// that - a wheel -> its hub -> the chassis; `part` itself when nothing holds it. A mirror of a car's part goes through its centre.
+uint32_t mechanismBase(const SceneGraph& g, uint32_t part);
 bool isShock(const JointObject& j);
 uint32_t shockCarries(const SceneGraph& g, const JointObject& j);
 void shareShocks(SceneGraph& g, uint32_t body);

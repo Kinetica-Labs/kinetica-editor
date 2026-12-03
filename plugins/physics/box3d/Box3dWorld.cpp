@@ -212,7 +212,7 @@ public:
         if (j.b >= 0 && !alive(j.b)) return error = "the joint's link b has no body", -1;
         if (j.a == j.b) return error = "the joint holds a body to itself", -1;
         const b3BodyId A = j.b >= 0 ? bodies_[size_t(j.b)] : ground_, B = bodies_[size_t(j.a)];
-        const bool turned = j.type == JointType::Hinge || j.type == JointType::Ball;
+        const bool turned = j.type == JointType::Hinge || j.type == JointType::Ball || j.type == JointType::Generic; // our x: Box3D's z
         auto fill = [&](b3JointDef& b) {
             b.bodyIdA = A, b.bodyIdB = B;
             b.localFrameA = b3t(j.anchorB, turned ? j.frameB * kZonX : j.frameB);
@@ -262,6 +262,23 @@ public:
             d.enableLimit = j.limited, d.minLength = 0, d.maxLength = j.limited ? float(j.upper) : B3_HUGE;
             d.length = j.limited ? float(j.upper) : 1.0f;
             id = b3CreateDistanceJoint(world_, &d);
+            break;
+        }
+        case JointType::Generic: { // the mixes Box3D holds: a universal - a ball that does not twist -, a cylinder's and a planar's by locks
+            constexpr uint8_t tx = 1 << DofTx, ty = 1 << DofTy, tz = 1 << DofTz, rx = 1 << DofRx, ry = 1 << DofRy, rz = 1 << DofRz;
+            if (j.free == (ry | rz)) {
+                b3SphericalJointDef d = b3DefaultSphericalJointDef();
+                fill(d.base);
+                d.enableTwistLimit = true, d.lowerTwistAngle = d.upperTwistAngle = 0;
+                id = b3CreateSphericalJoint(world_, &d);
+            } else if (j.free == (tx | rx) || j.free == (ty | tz | rx)) { // turned about Box3D's z; along it (ours x) or in its plane
+                b3MotionLockJointDef d = b3DefaultMotionLockJointDef();
+                fill(d.base);
+                const bool along = j.free == (tx | rx);
+                d.lockLinearX = d.lockLinearY = along, d.lockLinearZ = !along, d.lockAngularXY = true;
+                id = b3CreateMotionLockJoint(world_, &d);
+            } else
+                return error = "Box3D has no joint with this mix of free turns and travels", -1;
             break;
         }
         default: return error = "Box3D has no joint with this mix of free turns and travels", -1;

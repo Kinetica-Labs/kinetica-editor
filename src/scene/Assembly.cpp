@@ -2,10 +2,12 @@
 // put flat against that face, and joints written into the frame of the entity they hang on.
 #include "scene/Assembly.h"
 
+#include "scene/FaceFrame.h"
 #include "scene/SensorSpec.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <string>
 
 namespace ke {
@@ -281,6 +283,70 @@ const char* jointKindWord(const JointObject& j) {
 }
 
 // The kind's freedoms; a joint still called by its old kind's word and a number is renamed by the new, the number kept.
+std::vector<Vector3> jointAxes(const SceneGraph& g, uint32_t a, uint32_t b, const Vector3& anchor, const Vector3& normal, const std::string& kind,
+                               const Vector3* round) {
+    const Vector3 n = length2(normal) > 0 ? normalize(normal) : Vector3(0, 1, 0);
+    const Vector3 up = length2(g.world.gravity) > 0 ? normalize(g.world.gravity) * -1.0_r : Vector3(0, 1, 0);
+    Vector3 along[2];
+    int k = -1;
+    for (int d = 0; d < 3; ++d)
+        if (std::fabs(n[d]) > 0.999_r) k = d;
+    if (k >= 0) along[0] = along[1] = Vector3(0.0_r), along[0][(k + 1) % 3] = 1, along[1][(k + 2) % 3] = 1; // the world's own
+    else {
+        const FaceFrame f(n);
+        along[0] = f.x, along[1] = f.z;
+    }
+    const auto rank = [&](const Vector3& t) { return std::fabs(dot(t, up)) * 2 + std::fabs(t.z); }; // the upright, then across forward x
+    if (rank(along[1]) > rank(along[0])) std::swap(along[0], along[1]);
+    std::vector<Vector3> axes{n, along[0], along[1]};
+    const auto toFront = [&axes](const std::function<bool(const Vector3&)>& is) {
+        const auto it = std::find_if(axes.begin(), axes.end(), is);
+        if (it != axes.end()) std::rotate(axes.begin(), it, it + 1);
+    };
+    if (kind == "slider" || kind == "shock") toFront([&](const Vector3& t) { return std::fabs(dot(t, up)) > 0.9_r; });
+    if (kind == "slider" || kind == "shock" || kind == "weld" || kind == "ball") return axes;
+    std::vector<std::pair<Vector3, Vector3>> lines; // the revolute joints next in the chain: through a point, along an axis
+    for (const JointObject& j : g.joints) {
+        const int d = mainFreedom(j);
+        if (d < DofRx || !((b && j.a == b) || (a && j.b == a))) continue;
+        Vector3 at, axis;
+        jointWorldFrame(g, j, at, axis);
+        lines.push_back({at, normalize(axis)});
+    }
+    const auto coaxial = [&](const Vector3& t) {
+        return std::any_of(lines.begin(), lines.end(), [&](const auto& l) {
+            return std::fabs(dot(t, l.second)) > 0.99_r && length(cross(l.first - anchor, t)) < 0.01_r;
+        });
+    };
+    std::stable_partition(axes.begin(), axes.end(), [&](const Vector3& t) { return !coaxial(t); });
+    const auto ownFirst = [&](const Vector3& own) { toFront([&](const Vector3& t) { return std::fabs(dot(t, own)) > 0.99_r; }); };
+    for (uint32_t id : {b, a}) { // a's own axis wins over b's: toFront of a last
+        const Entity* e = id ? findEntity(g, id) : nullptr;
+        if (!e) continue;
+        const ShapeKind shape = resolveInstance(g, *e).shape;
+        if (shape != ShapeKind::Cylinder && shape != ShapeKind::Cone) continue;
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *e, p, q);
+        ownFirst(q.rotate(Vector3(0, 1, 0)));
+    }
+    if (round) ownFirst(*round);
+    return axes;
+}
+
+uint32_t mechanismBase(const SceneGraph& g, uint32_t part) {
+    std::vector<uint32_t> seen{part};
+    for (bool climbed = true; climbed;) {
+        climbed = false;
+        for (const JointObject& j : g.joints)
+            if (j.a == part && j.b && std::find(seen.begin(), seen.end(), j.b) == seen.end()) {
+                part = j.b, seen.push_back(part), climbed = true;
+                break;
+            }
+    }
+    return part;
+}
+
 bool isShock(const JointObject& j) {
     const int d = mainFreedom(j);
     return d >= 0 && d < DofRx && j.dof[d].drive.enabled && j.name.rfind("Амортизатор", 0) == 0;

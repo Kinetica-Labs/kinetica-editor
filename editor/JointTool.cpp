@@ -65,6 +65,7 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
         kindGroup->addAction(a);
         connect(a, &QAction::triggered, this, [this, word = QString(joinKinds[k].first)] {
             joinType_ = word;
+            if (!joining_ && holdFor_ && holdFor_()) return hold(word); // a word of the command on: «На грань + Шарнир»
             if (action_->isChecked() && !joinFrom_.at.found) action_->setChecked(false); // on, nothing begun (it stays on after a
             if (!action_->isChecked()) action_->setChecked(true);                       // joint): anew - two parts selected since taken
             else redraw();
@@ -91,7 +92,17 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     });
 }
 
+void JointTool::hold(const QString& kind) {
+    held_ = kind;
+    holding_ = true;
+    action_->setChecked(!kind.isEmpty());
+    holding_ = false;
+    emit heldChanged(kind);
+}
+
 void JointTool::setActive(bool on) {
+    if (holding_) return;
+    if (!joining_ && (!held_.isEmpty() || (on && holdFor_ && holdFor_()))) return hold(on ? joinType_ : QString()); // pressed with the command on
     if (on && !builder_->editing()) {
         action_->setChecked(false);
         return emit statusMessage(uiText("Kinetica", "Сустав ставится в режиме правки — остановите сцену"));

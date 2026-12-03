@@ -98,6 +98,7 @@ int main() {
     run("sim: a shock absorber carries its body's weight where it was made - a 4 Hz spring set short by its sag", testSimShockCarriesItsWeight);
     run("sim: shocks made one by one under a chassis share its weight - it stands where it was made", testSimShocksShareTheChassis);
     run("sim: a car of one hub and wheel mirrored twice - a quarter on each shock, stands where made, runs straight", testSimMirroredCarStandsAndRunsStraight);
+    run("sim: the eight joint kinds under weight - a hinge, a cylinder's, a weld and a shock keep the cube, a ball and a universal swing it from the point, a slider and a planar let it slide", testSimEightJointKindsUnderWeight);
     run("sim: a rope holds its weight at most its length, a spring sags m g / k and bobs at 2 pi sqrt(m / k)", testSimRopeAndSpring);
     run("world: bodies alone are one step of the engine a frame, a servo's world a step a substep", testSimBodiesAloneAreOneEngineStep);
     run("world: a servo reaches its target and droops by m g d / k under gravity", testSimServoHoldsAndDroops);
@@ -174,6 +175,7 @@ int main() {
     run("assembly: assembly_attach by name - a link on a face, its joint at the face's centre", testAssemblyAttachOp);
     run("assembly: a joint fixes only a new mechanism's base - a wheel added to a car stays free; shocks named apart", testAssemblyJointFixesOnlyANewBase);
     run("assembly: connect joins the touching pairs - the part in a mechanism holds; a chain in order on a fixed base", testAssemblyConnectTouchingAndChain);
+    run("assembly: the axes a joint takes by the mechanism - a hub slides along the weight, a knuckle turns upright, a shoulder across", testAssemblyJointAxesByTheMechanism);
     run("assembly: a joint's drive by its fields - a servo's target changed keeps its stiffness, a line with a key twice refused", testAssemblyDrive);
     run("world ops: each has its own word when the scene is not built", testWorldOpsNeedAWorld);
     run("world ops: sim_step's frames as the window's Qt conversions read them", testWorldOpsFramesArg);

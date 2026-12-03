@@ -18,6 +18,7 @@
 #include "math/Quaternion.h"
 
 #include <QJsonObject>
+#include <functional>
 #include <QObject>
 #include <QPointF>
 #include <QString>
@@ -35,10 +36,15 @@ public:
     QAction* action() const { return action_; } // the toolbar's «Сустав ▾», its menu the kinds
     void setActive(bool on);
     void pickJoint(uint32_t joint); // «Указать в виде…» of a joint's card
+    // A word of another command's phrase: while `other` says a command is on (the magnet «На грань»), the button or a kind of
+    // its menu is held for that command - pressed, not started - and heldChanged says which kind (empty: let go).
+    void setHoldFor(std::function<bool()> other) { holdFor_ = std::move(other); }
+    void letGo() { if (!held_.isEmpty()) hold(QString()); }
 
 signals:
     void statusMessage(const QString& text);
     void started(); // turned on: the magnet goes off (one tool of the view's mode at a time)
+    void heldChanged(const QString& kind); // held for another command (setHoldFor), or let go (empty)
 
 private:
     struct JoinSnap {
@@ -72,6 +78,7 @@ private:
     void finish(const QJsonObject& done, const JoinSnap& s, const ToolPlace& p); // the answer said; made: the tool is done
     void redraw();
     void connectSelected(bool chain); // «Связать…»: the selection joined at once, each touching pair or a chain
+    void hold(const QString& kind);   // held for another command, the button pressed while it is; empty: let go
     void showPair(const JoinSnap& s, bool onPair, const QString& where, const QString& problem);
     Align alignTo(const JoinSnap& second) const;
     void preview(QPointF pos);
@@ -88,6 +95,9 @@ private:
     QTimer* animation_ = nullptr;
     bool joining_ = false;          // on: a plain click joins
     QString joinType_ = "auto";     // auto (the guess), hinge, slider, ball, weld, cylinder, universal, planar, shock
+    std::function<bool()> holdFor_; // another command on: the button is a word of its phrase
+    QString held_;                  // the kind held for it (empty: none)
+    bool holding_ = false;          // the button's look set while held: its toggle is not a start
     JoinSnap joinFrom_;             // the first click's place
     int joinAxis_ = 0;              // A: which of the snap's axes
     bool flip_ = false;             // Tab

@@ -100,6 +100,7 @@ void testSimLostBodiesLeaveTheWorld();
 void testSimShockCarriesItsWeight();
 void testSimShocksShareTheChassis();
 void testSimMirroredCarStandsAndRunsStraight();
+void testSimEightJointKindsUnderWeight();
 void testSimRopeAndSpring();
 void testSimBodiesAloneAreOneEngineStep();
 void testSimServoHoldsAndDroops();
@@ -185,6 +186,7 @@ void testAssemblyDrive();
 void testAssemblyAttachOp();
 void testAssemblyJointFixesOnlyANewBase();
 void testAssemblyConnectTouchingAndChain();
+void testAssemblyJointAxesByTheMechanism();
 // WorldOpsTests.cpp
 void testWorldOpsNeedAWorld();
 void testWorldOpsFramesArg();

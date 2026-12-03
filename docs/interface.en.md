@@ -529,6 +529,19 @@ sphere drawn at once. A body's force aimed into the body is drawn outside, its t
 diagram; one aimed out of the body starts at the point. The card of a body's force has Direction: With body - the force turns with
 the body, as an engine on it; Fixed in world - it keeps the direction it had at Play, as a wind.
 
+While On Face is on, Joint and Mirror do not turn it off: they are held with it, as words of one phrase, from narrow to
+wide. One button is just its own action: a shape on a face. On Face + a kind of Joint ▾ (or the button itself - the kind
+ticked in the menu; ★ by the place: a corner a ball, else a hinge) puts the shape on that joint at once: the point on the
+face under its centre, a round part's on its axis. The axis is the blue line at the cursor, one of three (the line says «axis 1 of
+3», `A` the next): the likeliest by the mechanism comes first - a round part turns on its own axis, a slider or a shock travels
+along the weight, a hinge next to a hinge is never coaxial with it (a steering knuckle by its wheel turns upright, a shoulder on
+its turntable across it). `assembly_joint` with no `axis` takes the same order: its answer's `axes` lists all three. + a plane of Mirror ▾ makes its mirror
+pair too, the plane through the centre of what it all hangs on (the body). Any of the eight kinds fits - hinge, slider, ball, weld,
+cylinder, universal, planar, shock. Only a shape takes words: while the magnet puts a force, a rope or a spring, Joint and
+Mirror are grey. The order of pressing does not matter, the pressed buttons stay pressed, the status line says the phrase («Face centre · Cylinder + hinge + mirror»). All of it is one
+undo step: a `scene_batch` of `scene_add`, `assembly_joint` and `scene_mirror`. The same button again lets its word go,
+`Esc` turns the magnet off and lets them all go.
+
 At the bottom of Force ▾ are Rope and Spring: they tie two points. Choosing one turns the magnet on. Press on a body's face,
 drag to a support - another body's face or the air - and release: the ghost follows the mouse (a rope straight, a spring
 coiled), the status bar gives the length and what holds the other end. In the air, on the floor or on a still obstacle the

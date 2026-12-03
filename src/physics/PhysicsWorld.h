@@ -95,6 +95,7 @@ struct JointDesc {
     bool motor = false;
     Real motorSpeed = 0, maxMotorForce = 0;
     bool collide = false;         // the two bodies collide with each other
+    uint8_t free = 0;             // Generic: its free freedoms, bit d for JointDof d (tx ty tz rx ry rz) along the frames' axes
 };
 
 // The mouse's hand: a soft spring of `hertz` and `dampingRatio` from `point` (world, on

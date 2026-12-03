@@ -8160,8 +8160,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
-        <source>%1 · %2 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход</source>
-        <translation>%1 · %2 · anchor %3 · the axis tilts %4° - a click or a drag draws from here, 1-4 where, Esc leaves</translation>
+        <source>%1 · %2%5 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход</source>
+        <translation>%1 · %2%5 · anchor %3 · the axis tilts %4° - a click or a drag draws from here, 1-4 where, Esc leaves</translation>
     </message>
     <message>
         <location filename="../editor/ViewportTools.cpp" line="684"/>
@@ -8496,6 +8496,21 @@ spring force %2 N</translation>
         <location filename="../editor/JointTool.cpp" line="1"/>
         <source>Связать: </source>
         <translation>Connect: </translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>сустав по месту</source>
+        <translation>a joint by the place</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> + отражение</source>
+        <translation> + mirror</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> · ось %1 из 3, A — другая</source>
+        <translation> · axis %1 of 3, A - another</translation>
     </message>
 </context>
 </TS>

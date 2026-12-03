@@ -712,7 +712,7 @@ std::vector<SceneOp> assemblySceneOps() {
         return true;
     }, true});
     ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction - none given, "
-                                     "where the two meet, about the normal of the faces that meet (a shock: upright); the answer says both (a shock: a slider "
+                                     "where the two meet, about the likeliest of three axes (jointAxes: the faces' normal and the two along them; a slider or a shock along the weight, a round part on its own axis, never coaxial with a hinge next in the chain) - the answer's axes lists them, the likeliest first; the answer says both (a shock: a slider "
                                      "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5, set short by its sag so the weight stands where it was made - a's "
                                      "when b is fixed or the world, else the heavier one's shared by its shocks, the earlier ones set to the new share unless "
                                      "changed by hand). A shape that is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid, "
@@ -731,15 +731,24 @@ std::vector<SceneOp> assemblySceneOps() {
         const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
         if (!kindOk(a["type"]) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)) || (a.has("anchor") ? !vectorArg(a, "anchor", anchor) : eb == 0))
             return e = "needs two shapes (b 0: the world, and then an anchor) and a known kind", false;
-        if (!a.has("anchor")) anchor = meeting(g, ea, eb, normal);
-        if (a["type"].text("") == "shock" && !a.has("anchor")) normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
-        if (!vectorArg(a, "axis", axis)) axis = normal;
+        if (eb != 0) { // the faces that meet give the normal - and the anchor, unless one is given
+            const Vector3 met = meeting(g, ea, eb, normal);
+            if (!a.has("anchor")) anchor = met;
+        }
+        if (a["type"].text("") == "shock") normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
+        const std::vector<Vector3> axes = jointAxes(g, ea, eb, anchor, normal, a["type"].text("hinge"));
+        if (!vectorArg(a, "axis", axis)) axis = axes[0];
         const std::string note = bodiesForJoint(g, ea, eb); // geometry alone is never built - and a shock's spring weighs the body
         const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
         if (a["type"].text("") == "shock") makeShock(g, joint, ea);
         else setKind(g, joint, a["type"]);
         if (!note.empty()) r.set("note", note);
         if (const JointObject* j = findJoint(g, joint)) jointWorldFrame(g, *j, anchor, axis);
+        if (!a.has("axis")) { // the others it might have taken, likeliest first: an axis given picks one
+            Value others = Value::list();
+            for (const Vector3& x : axes) others.push(vectorValue(x));
+            r.set("axes", others);
+        }
         return r.set("id", joint), r.set("joint", joint), r.set("anchor", vectorValue(anchor)), r.set("axis", vectorValue(axis)), true;
     }});
     ops.push_back({"assembly_actuator", "Join two shapes with a motor in one step: a hinge (rotary) or a slider (linear) along a world "

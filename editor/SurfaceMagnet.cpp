@@ -14,6 +14,7 @@
 #include "SceneMarkers.h"
 #include "UiLanguage.h"
 #include "Viewport.h"
+#include "scene/Assembly.h"
 #include "scene/FaceFrame.h"
 #include "scene/SceneActions.h"
 #include "scene/SceneOps.h"
@@ -145,13 +146,20 @@ QMenu* SurfaceMagnet::buildMenu() {
     return menu;
 }
 
+void SurfaceMagnet::wordsMayChange() {
+    if (!takesWords()) joint_.clear(), mirror_ = ke::Vector3(0.0f), axisPick_ = 0;
+    emit wordsChanged(takesWords());
+}
+
 void SurfaceMagnet::setShape(ke::ShapeKind shape) {
     shape_ = shape, force_ = false, tether_ = 0;
+    wordsMayChange();
     if (active_ && hasLast_) preview(last_);
 }
 
 void SurfaceMagnet::setForce(ke::ForceShape shape, ke::ForceMode mode) {
     force_ = true, flip_ = false, forceShape_ = shape, forceMode_ = mode, tether_ = 0;
+    wordsMayChange();
     if (!active_) return;
     if (hasLast_) return preview(last_);
     emit statusMessage(QString(uiText("Kinetica", "%1: наведите на грань тела — щелчок кладёт силу туда, Tab — в другую сторону, Esc — выход"))
@@ -160,6 +168,7 @@ void SurfaceMagnet::setForce(ke::ForceShape shape, ke::ForceMode mode) {
 
 void SurfaceMagnet::setTether(bool spring) {
     tether_ = spring ? 2 : 1, force_ = false, stretched_ = false;
+    wordsMayChange();
     if (!active_) return action_->setChecked(true); // its toggle turns the magnet on, and setActive comes back here
     if (hasLast_) return preview(last_);
     emit statusMessage(QString(uiText("Kinetica", "%1: нажмите на грань тела и протяните к опоре — к грани другого тела или в воздух; Esc — выход"))
@@ -188,6 +197,7 @@ void SurfaceMagnet::setActive(bool on) {
     view_->setMagnetMode(on);
     view_->setMagnetLayers({});
     hasLast_ = false, pulled_ = 0, stretched_ = false;
+    wordsMayChange(); // off: the phrase's words go with it
     if (on) view_->setFocus(); // the keys go to the view at once, no click needed first
     if (on && force_) return setForce(forceShape_, forceMode_);
     if (on && tether_) return setTether(tether_ == 2);
@@ -306,11 +316,19 @@ void SurfaceMagnet::preview(QPointF pos) {
         return emit statusMessage(QString(uiText("Kinetica", "%1 от %2 — нажмите и протяните к опоре: к грани другого тела или в воздух; 1–4 куда, Esc выход"))
                                       .arg(tether_ == 2 ? uiText("Kinetica", "Пружина") : uiText("Kinetica", "Трос"), tuple(millimetres(t.anchor))));
     }
-    view_->setMagnetLayers(picture(place, t, poseOf(t)));
+    std::vector<LineLayer> layers = picture(place, t, poseOf(t));
+    QString axisWords;
+    if (!joint_.isEmpty() && jointWord() != "ball" && jointWord() != "weld") { // the joint's axis through the anchor, the anchor's colour
+        const ke::Vector3 a = jointAxis(t) * 0.12f;
+        segment(layers[Anchor].lines, t.anchor - a, t.anchor + a);
+        axisWords = QString(uiText("Kinetica", " · ось %1 из 3, A — другая")).arg(axisPick_ % 3 + 1);
+    }
+    view_->setMagnetLayers(layers);
     const float degrees = tiltOf(ke::FaceFrame(t.axis)) * 180.0f / 3.14159265f;
-    emit statusMessage(QString(uiText("Kinetica", "%1 · %2 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход"))
+    emit statusMessage(QString(uiText("Kinetica", "%1 · %2%5 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход"))
                            .arg(name, uiText("Kinetica", shapeName(shape_)), tuple(millimetres(t.anchor)))
-                           .arg(std::lround(degrees)));
+                           .arg(std::lround(degrees))
+                           .arg(phrase() + axisWords));
 }
 
 // A force's ghost - its mark as the core makes it, on a copy (forceMark), a field's reach in the tilt's grey - and what a click or
@@ -362,9 +380,47 @@ void SurfaceMagnet::pull(QPointF pos) {
 
 // The drawing of «Фигура ▾» from the place, in its frame, the ghost of the ready one away: a click hands it over at the release
 // (the footprint follows the mouse, the next click ends it), a drag once the button has gone 4 px (its release ends it).
+void SurfaceMagnet::setJoint(const QString& kind) {
+    joint_ = kind, axisPick_ = 0;
+    if (active_ && hasLast_) preview(last_);
+}
+
+void SurfaceMagnet::setMirror(const ke::Vector3& normal) {
+    mirror_ = normal;
+    if (active_ && hasLast_) preview(last_);
+}
+
+QString SurfaceMagnet::phrase() const {
+    static const std::pair<const char*, const char*> kinds[] = {{"auto", "сустав по месту"}, {"hinge", "шарнир"}, {"slider", "ползун"}, {"ball", "шар"},
+                                                                {"weld", "сварка"}, {"cylinder", "цилиндрическое"}, {"universal", "карданное"},
+                                                                {"planar", "плоское"}, {"shock", "амортизатор"}};
+    QString out;
+    for (const auto& [word, text] : kinds)
+        if (joint_ == word) out += " + " + QString(uiText("Kinetica", text));
+    if (ke::length2(mirror_) > 0.0f) out += uiText("Kinetica", " + отражение");
+    return out;
+}
+
+QString SurfaceMagnet::jointWord() const {
+    return joint_ == "auto" ? QString(source_ == Corner ? "ball" : "hinge") : joint_; // by the place, as «Сустав»'s guess
+}
+
+ke::Vector3 SurfaceMagnet::jointAxis(const Target& t) const {
+    const bool round = shape_ == ke::ShapeKind::Cylinder || shape_ == ke::ShapeKind::Cone; // turns on its own axis first
+    const std::vector<ke::Vector3> axes = ke::jointAxes(builder_->graph(), 0, t.body, t.anchor, t.axis, jointWord().toStdString(), round ? &t.axis : nullptr);
+    return axes[size_t(axisPick_) % axes.size()];
+}
+
 void SurfaceMagnet::draw(const Target& t, QPointF pos, bool held) {
     CreateWhat what;
     what.shape = shape_;
+    what.on = t.body, what.face = t.anchor, what.normal = t.normal;
+    if (!joint_.isEmpty()) what.joint = jointWord(), what.jointAxis = jointAxis(t);
+    if (ke::length2(mirror_) > 0.0f) {
+        what.mirror = mirror_;
+        const ke::AABB base = ke::objectBounds(builder_->graph(), ke::mechanismBase(builder_->graph(), t.body));
+        what.mirrorAt = base.valid() ? base.center() : t.anchor;
+    }
     DrawStart start;
     start.at = t.anchor, start.frame = ke::FaceFrame(t.axis), start.centred = t.centred, start.press = pos, start.held = held;
     view_->setMagnetLayers({});
@@ -493,4 +549,5 @@ void SurfaceMagnet::key(int key) {
     if (key == Qt::Key_Escape) return action_->setChecked(false);
     if (key == Qt::Key_Tab && force_) return flip_ = !flip_, pulled_ > 0 ? showForce(pressedPlace_, pressedOn_) : hasLast_ ? preview(last_) : void();
     if (key >= Qt::Key_1 && key < Qt::Key_1 + Sources) pick(key - Qt::Key_1);
+    if (key == Qt::Key_A && !joint_.isEmpty()) return ++axisPick_, hasLast_ ? preview(last_) : void();
 }

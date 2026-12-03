@@ -5,6 +5,7 @@
 #include "scene/SceneOps.h"
 
 #include "core/Format.h"
+#include "scene/Assembly.h"
 #include "scene/Collider.h"
 #include "scene/FaceFrame.h"
 #include "scene/Kinematics.h"
@@ -250,8 +251,8 @@ SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
 }
 
 // scene_mirror: the objects' mirror images, copies with their joints, in the plane across `normal` through `point` - none
-// given, through the centre of what they hang on (the first link their joints hold to that is not among them: a car's
-// chassis for its hub), else the world's origin.
+// given, through the centre of what they hang on at the end (mechanismBase of the first link their joints hold to that is
+// not among them: a car's chassis for its hub, and for a wheel on that hub), else the world's origin.
 bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
     if (!(e = unknown(g, named)).empty()) return false;
@@ -268,7 +269,7 @@ bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     for (const JointObject& j : g.joints) {
         if (given) break;
         const uint32_t other = among(j.a) && j.b && !among(j.b) ? j.b : among(j.b) && !among(j.a) ? j.a : 0;
-        if (const AABB box = other ? objectBounds(g, other) : AABB(); box.valid()) point = box.center(), given = true;
+        if (const AABB box = other ? objectBounds(g, mechanismBase(g, other)) : AABB(); box.valid()) point = box.center(), given = true;
     }
     const std::vector<uint32_t> made = mirrorObjects(g, roots, {point, normalize(normal)});
     r.set("note", format("в плоскости через (%.3f, %.3f, %.3f)", double(point.x), double(point.y), double(point.z)));
@@ -588,7 +589,7 @@ std::vector<SceneOp> actionSceneOps() {
         treeOp("scene_duplicate", "Copies a little above the originals (Ctrl+D), or each `by` metres from its original in the world "
                "([0,0,0]: in its place); the copies are the answer", "{ids, by?: [x,y,z]}"),
         {"scene_mirror", "Mirror images of the objects - copies, a symmetric shape turned to stand as its image - in the plane across `normal` "
-                         "through `point` (none: through the centre of the link their joints hold to, else the origin), with their joints seen "
+                         "through `point` (none: through the centre of what their joints hang them on at the end - a car's chassis -, else the origin), with their joints seen "
                          "in the mirror, those to links not copied too: one hub with its shock and wheel makes the other side's. The copies are the answer",
          "{ids, normal: [x,y,z], point?: [x,y,z]}", {}, mirrorOp, true},
         treeOp("scene_group", "A group at the centre of the objects, their poses kept in the world (Ctrl+G)"),

@@ -362,6 +362,7 @@
 | `assemblies` | сборки: имя и файл каждой (`assembly_list`) | stable |  |
 | `assistants` | ИИ-ассистенты этого компьютера: app, name, about, found, connected (`assistant_list`) | testing |  |
 | `axis` | ось сустава в мире | stable |  |
+| `axes` | три оси, что сустав мог бы взять, вероятная первой (`assembly_joint` без `axis`) | testing |  |
 | `axle` | ось колеса - её сустав | stable |  |
 | `b` | второе тело контакта | stable |  |
 | `background_tasks` | фоновых задач сейчас: потоки и задачи руки | stable |  |

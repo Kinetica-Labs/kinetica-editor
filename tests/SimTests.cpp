@@ -1418,6 +1418,57 @@ void testSimMirroredCarStandsAndRunsStraight() {
     CHECK(at().x > 0.1_r && std::fabs(at().z) < 0.005_r, "pushed, it runs straight: %f on, %f aside", double(at().x), double(at().z));
 }
 
+// The eight kinds of «Сустав» under weight alone, each holding a 0.2 m cube beside a fixed chassis by the middle of its side,
+// about the axis it takes with none given (jointAxes): a hinge, a cylinder's and a weld keep it (its centre is on the side's
+// normal), a shock holds it within 2 cm of where it was made, a ball and a universal swing it from the point (0.1 m away all the time, more
+// than 5 cm down at the lowest), a slider (along the weight) and a planar (in the side's plane) let it slide down to the floor.
+void testSimEightJointKindsUnderWeight() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto box = [&](Real x, Real z, Real side, bool fixed) {
+        Value a = Value::map();
+        a.set("shape", "box"), a.set("position", vec(x, 0.3_r, z)), a.set("size", side > 1 ? vec(side, 0.1_r, 0.5_r) : vec(side, side, side));
+        a.set("role", "rigid");
+        if (fixed) a.set("fixed", true);
+        return run("scene_add", a)["id"].integer();
+    };
+    const char* kinds[] = {"hinge", "cylinder", "weld", "shock", "ball", "universal", "slider", "planar"};
+    const int64_t chassis = box(0, 0, 2, true);
+    int64_t cubes[8];
+    for (int k = 0; k < 8; ++k) {
+        const Real x = -0.84_r + 0.24_r * Real(k);
+        cubes[k] = box(x, 0.35_r, 0.2_r, false);
+        Value j = Value::map();
+        j.set("a", cubes[k]), j.set("b", chassis), j.set("type", kinds[k]), j.set("anchor", vec(x, 0.3_r, 0.25_r));
+        CHECK(run("assembly_joint", j)["joint"].integer() > 0, "%s: %s", kinds[k], error.c_str());
+    }
+    Simulation s;
+    s.load(g);
+    Real moved[8] = {}, down[8] = {}, off[8] = {}; // over the run: the most moved, the lowest, the most off 0.1 m from the point
+    for (int f = 0; f < 120; ++f) {
+        s.stepFrame();
+        for (int k = 0; k < 8; ++k) {
+            const Real x = -0.84_r + 0.24_r * Real(k);
+            const Vector3 at = s.physics()->state(s.robot()->bodyOf(uint32_t(cubes[k]))).position;
+            moved[k] = std::max(moved[k], length(at - Vector3(x, 0.3_r, 0.35_r))), down[k] = std::max(down[k], 0.3_r - at.y);
+            off[k] = std::max(off[k], std::fabs(length(at - Vector3(x, 0.3_r, 0.25_r)) - 0.1_r));
+        }
+    }
+    for (int k = 0; k < 8; ++k) {
+        std::printf("  %-9s moved up to %.3f m, down up to %.3f m, off its point's 0.1 m up to %.4f m\n", kinds[k], double(moved[k]), double(down[k]),
+                    double(off[k]));
+        if (k < 4) CHECK(moved[k] < (k == 3 ? 0.02_r : 0.005_r), "a %s keeps its cube: %f m", kinds[k], double(moved[k]));
+        else if (k < 6) CHECK(off[k] < 0.005_r && down[k] > 0.05_r, "a %s swings it from the point: %f m off, %f m down", kinds[k], double(off[k]), double(down[k]));
+        else CHECK(down[k] > 0.15_r, "a %s lets it slide down to the floor: %f m", kinds[k], double(down[k]));
+    }
+}
+
 // A rope and a spring, each tying a 0.5 kg cube's top to a point of the world. The rope, 0.5 m and slack at first (the
 // cube 0.2 m below its point), lets the cube fall freely, then holds it: never further than its length (1 cm), at rest
 // as long as it is. The spring, 100 N/m and 0.3 m at rest, sags m g / k and bobs with the period of its formula,

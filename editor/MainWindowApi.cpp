@@ -46,6 +46,15 @@ void MainWindow::buildOperators() {
     connect(surface_, &SurfaceMagnet::started, this, [this] { magnet_->setActive(false), joint_->setActive(false); });
     connect(magnet_, &MagnetController::started, surface_, [this] { surface_->setActive(false); });
     connect(joint_, &JointTool::started, surface_, [this] { surface_->setActive(false); });
+    // A phrase: with «На грань» putting a shape, «Сустав» (or a kind of its menu) is held as its word, not started; else let go.
+    joint_->setHoldFor([this] { return surface_->takesWords(); });
+    connect(joint_, &JointTool::heldChanged, surface_, &SurfaceMagnet::setJoint);
+    connect(surface_, &SurfaceMagnet::wordsChanged, joint_, [this](bool takes) { // a force or a rope takes no joint: «Сустав» greys
+        joint_->action()->setEnabled(takes || !surface_->active());
+        for (const char* verb : {"joint_connect", "joint_chain"}) // verbs of their own, not words of the phrase
+            if (auto* a = joint_->action()->menu()->findChild<QAction*>(verb)) a->setEnabled(!surface_->active());
+        if (!takes) joint_->letGo();
+    });
     const auto status = [this](const QString& text) {
         if (text.isEmpty()) statusBar()->clearMessage();
         else statusBar()->showMessage(text); // stays while the tool is on: it says what a click does here

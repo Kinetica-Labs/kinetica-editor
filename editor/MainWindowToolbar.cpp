@@ -214,6 +214,23 @@ void MainWindow::addDrawn(const CreateWhat& what, const ke::Vector3& position, c
         }
         py += ")";
     }
+    const bool joined = !what.joint.isEmpty(), mirrored = ke::length2(what.mirror) > 0.0f;
+    if (what.on && (joined || mirrored)) { // the magnet's phrase: the shape, the joint that holds it, its mirror image - one step
+        QJsonArray steps{QJsonObject{{"as", "shape"}, {"op", op}, {"args", args}}};
+        if (joined) { // on the face, under the shape's centre (a round one's on its axis); about the axis the magnet picked (A)
+            const ke::Vector3 n = ke::normalize(what.normal), anchor = position - n * ke::dot(position - what.face, n);
+            steps.append(QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$shape"}, {"b", int(what.on)}, {"type", what.joint},
+                                                                                      {"anchor", array(anchor)}, {"axis", array(what.jointAxis)}}}});
+        }
+        if (mirrored)
+            steps.append(QJsonObject{{"op", "scene_mirror"}, {"args", QJsonObject{{"ids", QJsonArray{"$shape"}}, {"normal", array(what.mirror)}, {"point", array(what.mirrorAt)}}}});
+        const QJsonObject done = ops_->runNow("scene_batch", {{"ops", steps}});
+        if (!done.value("ok").toBool()) return statusBar()->showMessage(uiText("Kinetica", "Создание: ") + done.value("error").toString(), 6000);
+        const QJsonArray results = done.value("results").toArray();
+        builder_->selectMany({uint32_t(results.first().toObject().value("id").toInt())});
+        if (const QString note = joined ? results.at(1).toObject().value("note").toString() : QString(); !note.isEmpty()) statusBar()->showMessage(note, 6000);
+        return;
+    }
     args["_py"] = py;
     const QJsonObject done = ops_->runNow(op, args);
     if (!done.value("ok").toBool()) statusBar()->showMessage(uiText("Kinetica", "Создание: ") + done.value("error").toString(), 6000);
@@ -362,6 +379,8 @@ void MainWindow::addRenderButton(QToolBar* tb) {
 
 // "Отразить ▾": the selected parts' mirror images (scene_mirror) - with their joints, those to the body they hang on too - in a
 // plane through the centre of that body: left to right, front to back, top to bottom. One step to undo; the images selected.
+// With «На грань» on, a plane is held instead - a word of the magnet's phrase, the button pressed: each shape it puts gets its
+// image too; the same plane again, or the magnet off, lets it go.
 void MainWindow::addMirrorButton(QToolBar* tb) {
     auto* mirror = new QToolButton;
     mirror->setObjectName("mirrorButton");
@@ -372,6 +391,7 @@ void MainWindow::addMirrorButton(QToolBar* tb) {
     mirror->setToolTip(uiText("Kinetica", "Зеркальные копии выбранных деталей вместе с их суставами — и с теми, что держат их на кузове: "
                                           "одна ступица с колесом даёт другую сторону. Плоскость — через центр того, на чём они держатся"));
     mirror->setPopupMode(QToolButton::InstantPopup);
+    mirror->setCheckable(true); // pressed while held by the magnet's phrase
     auto* menu = new QMenu(mirror);
     struct Plane { const char* name; const char* text; double x, y, z; };
     const Plane planes[] = {{"mirrorZ", uiText("Kinetica", "Слева направо (поперёк Z)"), 0, 0, 1},
@@ -380,7 +400,13 @@ void MainWindow::addMirrorButton(QToolBar* tb) {
     for (const Plane& p : planes) {
         auto* a = menu->addAction(p.text);
         a->setObjectName(p.name);
-        connect(a, &QAction::triggered, this, [this, normal = QJsonArray{p.x, p.y, p.z}] {
+        connect(a, &QAction::triggered, this, [this, mirror, normal = QJsonArray{p.x, p.y, p.z}] {
+            if (surface_->active()) { // a word of the magnet's phrase: held, or let go when held already
+                const ke::Vector3 n(float(normal[0].toDouble()), float(normal[1].toDouble()), float(normal[2].toDouble()));
+                const bool same = mirror->isChecked() && mirror->property("held").value<QJsonArray>() == normal;
+                mirror->setChecked(!same), mirror->setProperty("held", same ? QJsonArray() : normal);
+                return surface_->setMirror(same ? ke::Vector3(0.0f) : n);
+            }
             if (!builder_->editing()) return statusBar()->showMessage(uiText("Kinetica", "Отражать можно в режиме правки — остановите сцену"), 6000);
             if (builder_->orderedSelection().empty()) return statusBar()->showMessage(uiText("Kinetica", "Отразить: выделите детали"), 6000);
             const QJsonObject done = ops_->runNow("scene_mirror", {{"normal", normal}});
@@ -388,6 +414,10 @@ void MainWindow::addMirrorButton(QToolBar* tb) {
         });
     }
     mirror->setMenu(menu);
+    connect(surface_, &SurfaceMagnet::wordsChanged, mirror, [this, mirror](bool takes) { // a force or a rope is not mirrored: greys
+        mirror->setEnabled(takes || !surface_->active());
+        if (!takes) mirror->setChecked(false), mirror->setProperty("held", QJsonArray());
+    });
     tb->addWidget(mirror);
     createButtons_.push_back(mirror);
 }

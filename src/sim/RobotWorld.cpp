@@ -277,6 +277,8 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
     d.anchorA = j.anchorA, d.anchorB = j.anchorB;
     d.frameA = eulerTurn(j.frameA), d.frameB = eulerTurn(j.frameB);
     d.collide = j.collide;
+    for (int k = 0; k < 6; ++k)
+        if (d.type == JointType::Generic && j.dof[k].motion != JointMotion::Locked) d.free |= uint8_t(1 << k);
     if (d.type == JointType::Distance) { // the engine holds a rope's length, our code pulls a spring
         d.limited = j.distance.motion == JointMotion::Limited, d.lower = 0, d.upper = j.distance.upper;
         live.ownDrive = j.distance.drive.enabled;

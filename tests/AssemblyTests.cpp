@@ -810,3 +810,40 @@ void testAssemblyConnectTouchingAndChain() {
     CHECK(chain.size() == 2 && findJoint(g, uint32_t(chain.at(1).integer()))->b == uint32_t(links[1]), "a chain: each on the one before, apart or not");
     CHECK(findEntity(g, uint32_t(links[0]))->rigid.fixed && !findEntity(g, uint32_t(links[2]))->rigid.fixed, "the chain's first part its fixed base");
 }
+
+// The axes a joint takes with none given (jointAxes): the place from the geometry, the order from the mechanism - a hub slides
+// along the weight, a wheel turns on its own axis, the knuckle between them about the upright (never coaxial with the wheel's
+// hinge), a shoulder on its turntable across it; the answer lists all three, the one taken first.
+void testAssemblyJointAxesByTheMechanism() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto add = [&](const char* shape, Real x, Real y, Real z, Real sx, Real sy, Real sz, Real turnX = 0) {
+        Value s = Value::map();
+        s.set("shape", shape), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz)), s.set("rotation", vec(turnX, 0, 0));
+        return run("scene_add", s)["id"].integer();
+    };
+    const auto join = [&](int64_t a, int64_t b, const char* type) {
+        Value j = Value::map();
+        j.set("a", a), j.set("b", b), j.set("type", type);
+        return run("assembly_joint", j);
+    };
+    const auto along = [](const Value& axis, int d) { return axis.size() == 3 && std::fabs(axis.at(size_t(d)).number()) > 0.99; };
+    const int64_t body = add("box", 0, 0.3_r, 0, 1, 0.1_r, 0.5_r), hub = add("box", 0.35_r, 0.3_r, 0.28_r, 0.06_r, 0.06_r, 0.06_r);
+    const int64_t knuckle = add("box", 0.35_r, 0.3_r, 0.33_r, 0.04_r, 0.04_r, 0.04_r);
+    const int64_t wheel = add("cylinder", 0.35_r, 0.3_r, 0.38_r, 0.2_r, 0.06_r, 0.2_r, 90);
+    const Value shock = join(hub, body, "slider");
+    CHECK(along(shock["axis"], 1) && shock["axes"].size() == 3, "the hub on the chassis' side slides along the weight, of three axes (%s)", error.c_str());
+    CHECK(along(join(wheel, knuckle, "hinge")["axis"], 2), "the wheel turns on its own axis");
+    const Value steer = join(knuckle, hub, "hinge");
+    CHECK(along(steer["axis"], 1) && along(steer["axes"].at(2), 2), "the knuckle beside the wheel turns about the upright, the wheel's axis last");
+    const int64_t base = add("box", -2, 0.05_r, 0, 0.3_r, 0.1_r, 0.3_r), turntable = add("box", -2, 0.15_r, 0, 0.2_r, 0.1_r, 0.2_r);
+    const int64_t arm = add("box", -2, 0.4_r, 0, 0.06_r, 0.4_r, 0.06_r);
+    CHECK(along(join(turntable, base, "hinge")["axis"], 1), "the turntable on its base about the upright");
+    CHECK(along(join(arm, turntable, "hinge")["axis"], 2), "the shoulder on the turntable across it: about z, not the turntable's own axis");
+}

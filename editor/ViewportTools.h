@@ -171,6 +171,12 @@ struct CreateWhat {
     ke::ShapeKind shape = ke::ShapeKind::Box;
     ke::LightKind light = ke::LightKind::Point;
     bool target = false; // a camera that always looks at its target: the object (or point) its third click aims at
+    // The magnet «На грань»'s phrase (SurfaceMagnet.h): the shape put on body `on`, at the face through `face` with `normal`;
+    // held with it a joint of kind `joint` (empty: none) that holds it there, and a mirror across `mirror` (zero: none)
+    // through `mirrorAt` that makes its image too - all one undo step (MainWindow::addDrawn).
+    uint32_t on = 0;
+    QString joint;
+    ke::Vector3 face{0.0f}, normal{0.0f}, jointAxis{0.0f}, mirror{0.0f}, mirrorAt{0.0f};
 };
 
 // Where a drawing begins when the magnet «На грань» hands it over (SurfaceMagnet.h): the place on a face and the face's frame;

@@ -21,6 +21,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStatusBar>
+#include <QToolButton>
 #include <QRegularExpression>
 #include <QJsonArray>
 
@@ -771,6 +772,54 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
                 "«Сустав» guards two selected parts: joined already, or both fixed - it says why and makes nothing; a third part is not taken");
     }
 
+    // A phrase of held buttons, narrow to wide: «На грань» on, then «Сустав ▾ → Шарнир» and «Отразить ▾ → Слева направо» held with
+    // it - the magnet stays on, both buttons pressed; two clicks on the chassis' side put a cylinder hinged to it about the face's
+    // normal and its mirror image on the other side with its own hinge, one undo step; the magnet off, both words let go.
+    {
+        b.newScene();
+        put({0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
+        const Vector3 side(0.2f, 0.3f, 0.2f); // the chassis' +z face
+        v->camera().lookAt(QVector3D(0.7f, 0.7f, 1.7f), QVector3D(0.15f, 0.3f, 0.15f));
+        pump(60);
+        auto* surface = w.findChild<QAction*>("surfaceMagnet");
+        auto* jointAct = w.findChild<QAction*>("jointTool");
+        auto* mirror = w.findChild<QToolButton*>("mirrorButton");
+        trigger(w, "create_cylinder");
+        surface->setChecked(true);
+        trigger(w, "joint_hinge");
+        trigger(w, "mirrorZ");
+        const bool held = surface->isChecked() && jointAct->isChecked() && mirror->isChecked();
+        const QString said = w.statusBar()->currentMessage();
+        const size_t shapes = b.graph().entities.size();
+        readyAt(v, onScreen(v, side));
+        const size_t made = b.graph().entities.size() - shapes, joints = b.graph().joints.size();
+        float zs[2] = {0, 0};
+        for (size_t k = 0; k < 2 && made == 2; ++k) zs[k] = b.graph().entities[shapes + k].position.z;
+        Vector3 at, axis;
+        if (joints) ke::jointWorldFrame(b.graph(), b.graph().joints[0], at, axis);
+        b.undoAction()->trigger();
+        pump(30);
+        const bool undone = b.graph().entities.size() == shapes && b.graph().joints.empty();
+        key(v, Qt::Key_A); // the next of the joint's axes: the upright
+        readyAt(v, onScreen(v, side));
+        Vector3 at2, other;
+        if (!b.graph().joints.empty()) ke::jointWorldFrame(b.graph(), b.graph().joints[0], at2, other);
+        b.undoAction()->trigger();
+        pump(30);
+        trigger(w, "addForcePush"); // a push takes no joint and no mirror: both let go and grey, a shape again gives them back
+        const bool greyed = !jointAct->isEnabled() && !mirror->isEnabled() && !jointAct->isChecked() && !mirror->isChecked();
+        trigger(w, "create_cylinder");
+        const bool back = jointAct->isEnabled() && mirror->isEnabled() && surface->isChecked();
+        key(v, Qt::Key_Escape);
+        pump(10);
+        std::printf("  greyed with a push %d, back with a shape %d\n", int(greyed), int(back));
+        std::printf("  «На грань + шарнир + отражение»: %zu shapes at z %.3f, %.3f, %zu joints, the hinge at (%.3f %.3f %.3f) about z %.2f, after A about y %.2f; «%s»\n",
+                    made, double(zs[0]), double(zs[1]), joints, double(at.x), double(at.y), double(at.z), double(axis.z), double(other.y), qPrintable(said.left(80)));
+        c.check(held && made == 2 && joints == 2 && std::fabs(zs[0] - 0.3f) < 0.01f && std::fabs(zs[1] + 0.3f) < 0.01f && std::fabs(at.z - 0.2f) < 0.005f &&
+                    std::fabs(axis.z) > 0.99f && std::fabs(other.y) > 0.99f && undone && greyed && back && !surface->isChecked() && !jointAct->isChecked() && !mirror->isChecked(),
+                "a phrase of held buttons: «На грань» + «Шарнир» + «Отразить» put a hinged cylinder and its image in one step, A the next axis; a push greys them; Esc lets the words go");
+    }
+
     // All the selected at once: «Сустав ▾ → Связать касающиеся» joins a hub to the chassis (the kind ticked: a shock), then a
     // wheel to the hub (a hinge: the wheel hangs on the hub, the part already in a mechanism); «Отразить ▾ → Слева направо»
     // makes the other side's hub and wheel with both their joints - one step, undone in one.
@@ -843,8 +892,13 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             if (j.id == first) appendJointGlyph(stopped, j, 0.05f);
         c.check(stopped.shape.empty() && !stopped.limit.empty(), "a hinge standing at its limit is drawn red");
         // The debug picture in play: a servo's target a wedge, the range between limits filled; a joint the engine could not
-        // build (Box3D has no universal) red whole.
+        // build red whole - the planar given a third slide, a mix no joint of Box3D holds.
         ops->runNow("assembly_drive", {{"joint", int(first)}, {"kind", "servo"}, {"stiffness", 10}, {"target", 0.5}});
+        uint32_t planar = 0;
+        for (const ke::JointObject& j : b.graph().joints)
+            if (!planar && j.dof[ke::DofTy].motion == ke::JointMotion::Free && j.dof[ke::DofTz].motion == ke::JointMotion::Free) planar = j.id;
+        const QString loosened = ops->runNow("scene_get", {{"id", int(planar)}}).value("text").toString();
+        ops->runNow("scene_put", {{"block", QString(loosened).replace("free ty", "free tx\n  free ty")}});
         ops->runNow("sim_play", {});
         pump(60);
         JointGlyphLines servo, loose;
