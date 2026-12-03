@@ -20,6 +20,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QApplication>
+#include <QScopedValueRollback>
 #include <QCheckBox>
 #include <QFile>
 #include <QFileInfo>
@@ -34,6 +35,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 using namespace ke;
 
@@ -242,17 +244,10 @@ QWidget* SceneBuilder::worldPanel() const { return worldPanel_; }
 void SceneBuilder::onListClicked(QTreeWidgetItem* item, int column) {
     const uint32_t id = item->data(0, Qt::UserRole).toUInt();
     if (isDevice(id)) return setSelected(id);
-    if (!objectById(id)) return;
-    if (column == 1) return toggleVisible(id);
-    if (column == 2) {
-        remember();
-        objectById(id)->locked = !objectById(id)->locked;
-        refreshList();
-        fillInspector();
-        applyEdit(id);
-        return;
-    }
-    if (QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) toggleSelected(id);
+    if (!objectById(id) || column != 0) return; // the eye and the lock: listToggle, at the press
+    const QScopedValueRollback<bool> picking(listPicking_, true);
+    const Qt::KeyboardModifiers keys = QApplication::keyboardModifiers() | std::exchange(listKeys_, Qt::NoModifier); // the click's own
+    if (keys & (Qt::ShiftModifier | Qt::ControlModifier)) toggleSelected(id);
     else setSelected(id);
 }
 

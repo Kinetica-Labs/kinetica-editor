@@ -8,6 +8,10 @@
 #include "MainWindow.h"
 
 #include <QAction>
+#include <QTreeWidgetItemIterator>
+#include <QTabWidget>
+#include <QTreeWidget>
+#include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QWheelEvent>
@@ -85,6 +89,60 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
     c.check(b.selection().size() == 3, "Ctrl+A selects every object (the locked floor stays out)");
     act(w, "actionSelectNone");
     c.check(b.selection().empty(), "Ctrl+Shift+A selects nothing");
+    { // the locked floor unlocked by its lock in the scene list, a cube still selected; pressed again, locked again
+        auto* list = w.findChild<QTreeWidget*>("sceneList");
+        const uint32_t floor = b.graph().entities.front().id;
+        QTreeWidgetItem* row = nullptr;
+        for (QTreeWidgetItemIterator it(list); *it && !row; ++it)
+            if ((*it)->data(0, Qt::UserRole).toUInt() == floor) row = *it;
+        b.select(ids[0]);
+        pump(10);
+        const auto pressLock = [&] {
+            const QPoint at = list->visualItemRect(row).center();
+            const QPoint lock(list->header()->sectionViewportPosition(2) + list->columnWidth(2) / 2, at.y());
+            for (QEvent::Type t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                QMouseEvent e(t, lock, list->viewport()->mapToGlobal(lock), Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(list->viewport(), &e);
+            }
+            pump(10);
+            for (QTreeWidgetItemIterator it(list); *it; ++it) // the list was rebuilt: the floor's row anew
+                if ((*it)->data(0, Qt::UserRole).toUInt() == floor) row = *it;
+        };
+        const bool lockedBefore = b.graph().entities.front().locked;
+        if (row) pressLock();
+        const bool unlocked = !b.graph().entities.front().locked, kept = b.selection().size() == 1 && b.isSelected(ids[0]);
+        if (row) pressLock();
+        std::printf("  the floor's lock in the list: locked %d, pressed %d, again %d; the cube still selected %d\n", int(lockedBefore), int(!unlocked),
+                    int(b.graph().entities.front().locked), int(kept));
+        c.check(row && lockedBefore && unlocked && kept && b.graph().entities.front().locked,
+                "the lock in the scene list unlocks the locked floor at a press and locks it again, the selection untouched");
+        b.select(0);
+        // a row picked in the list keeps the list (the Object tab is a click away), so Ctrl+click can add the next one
+        auto* tabs = list->parentWidget();
+        while (tabs && !qobject_cast<QTabWidget*>(tabs)) tabs = tabs->parentWidget();
+        if (auto* t = qobject_cast<QTabWidget*>(tabs)) t->setCurrentIndex(0);
+        const auto clickRow = [&](uint32_t id, Qt::KeyboardModifiers keys) {
+            for (QTreeWidgetItemIterator it(list); *it; ++it)
+                if ((*it)->data(0, Qt::UserRole).toUInt() == id) {
+                    const QPoint at = list->visualItemRect(*it).center() - QPoint(list->width() / 4, 0);
+                    for (QEvent::Type t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                        QMouseEvent e(t, at, list->viewport()->mapToGlobal(at), Qt::LeftButton, t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, keys);
+                        QCoreApplication::sendEvent(list->viewport(), &e);
+                    }
+                    break;
+                }
+            pump(10);
+        };
+        clickRow(ids[0], Qt::NoModifier);
+        auto* t = qobject_cast<QTabWidget*>(tabs);
+        std::printf("  rows picked in the list: %zu selected, the tab %d\n", b.selection().size(), t ? t->currentIndex() : -1);
+        c.check(t && t->currentIndex() == 0 && b.selection().size() == 1 && b.isSelected(ids[0]),
+                "a row picked in the scene list selects it and keeps the list in front (Ctrl+click can add the next)");
+        for (QTreeWidgetItemIterator it(list); *it; ++it) // a double click on the row opens its card
+            if ((*it)->data(0, Qt::UserRole).toUInt() == ids[0]) emit list->itemDoubleClicked(*it, 0);
+        c.check(t && t->currentIndex() == 1, "a double click on a row of the scene list opens the object's card");
+        b.select(0);
+    }
     // A selected part's gizmo covers its neighbour (a wheel beside its hub): Ctrl on a handle, not moved, adds what stands under
     // it; a plain click there changes nothing.
     trigger(w, "toolMove");

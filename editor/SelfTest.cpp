@@ -475,6 +475,14 @@ void testContextMenu(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     delete again;
     trigger(w, "toolMove");
     c.check(!v->gizmo().local() && v->gizmo().mode() == GizmoMode::Translate, "and back: world axes, the move tool");
+    const uint32_t floor = b.graph().entities.front().id; // locked: never selected, its row's right click gives it back
+    QMenu* row = mw->buildListContextMenu(floor);
+    QAction* unlock = row ? find(row, "Разблокировать") : nullptr;
+    const bool two = row && find(row, "Скрыть") && unlock && !find(row, "Удалить");
+    if (unlock) unlock->trigger();
+    delete row;
+    c.check(two && !b.graph().entities.front().locked, "the scene list's right click on the locked floor: «Скрыть» and «Разблокировать», which unlocks it");
+    b.toggleLocked(floor);
 }
 
 // The authored scene: a few shapes, a model and the robot arm of the examples, in edit mode and then playing.

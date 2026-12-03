@@ -68,6 +68,7 @@ public:
     // The right-click menu of the edit mode: the tools, the coordinate system, and what can be done
     // to the selected object. Shares its state with the toolbar and the keys. The caller owns it.
     class QMenu* buildEditContextMenu();
+    class QMenu* buildListContextMenu(uint32_t id); // a row of the scene list: a locked object's lock and eye, else the view's
     // The API (MainWindowApi.cpp): the operations every button, the magnet and a script share, and
     // the server agents reach them through (--api [port], 127.0.0.1 only). False: the port is taken.
     class EditorOps* operators() const { return ops_; }
@@ -117,6 +118,7 @@ private:
     void onModeChanged();         // edit / playing / paused: the buttons, the viewport, the status line
     void showEditContextMenu(const QPointF& pos);
     void addObjectActions(class QMenu* menu);
+    void addEyeAndLock(class QMenu* menu, uint32_t id);
     // Many objects at once (MainWindowControls.cpp): group, array, instance, and the selection
     // helpers - in the context menu and in "Правка"; the popover after a Shift + gizmo drag.
     void addManyActions(class QMenu* menu);

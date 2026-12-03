@@ -12,6 +12,7 @@
 #include <QCursor>
 #include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QHelpEvent>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -348,11 +349,12 @@ void EditorOps::addInputOps() {
         return ok({{"x", (ndc.x() + 1) * 0.5 * view_->width()}, {"y", (1 - ndc.y()) * 0.5 * view_->height()},
                    {"visible", std::abs(ndc.x()) <= 1 && std::abs(ndc.y()) <= 1}});
     });
-    addSync("ui_pointer", "The mouse: move to a pixel (drag: with the button held), click / press / release a button there, or turn "
-            "the wheel there by `notches` (positive: away from the user) - in the 3D view's pixels, or (space 'window') in the whole "
-            "window's, as its screenshot shows them (an open menu included; a move there shows the tooltip at once). The user's "
-            "own cursor stays where it is unless cursor: true",
-            "{action: 'move'|'drag'|'click'|'press'|'release'|'wheel', x: number, y: number, notches?: int, space?: 'view'|'window', "
+    addSync("ui_pointer", "The mouse: move to a pixel (drag: with the button held), click / double-click / press / release a button "
+            "there, or turn the wheel there by `notches` (positive: away from the user) - in the 3D view's pixels, or (space 'window') in "
+            "the whole window's, as its screenshot shows them (an open menu included; a move there shows the tooltip at once; the right "
+            "button's press there asks for the widget's context menu, as a real one does). The user's own cursor stays where it is "
+            "unless cursor: true",
+            "{action: 'move'|'drag'|'click'|'double'|'press'|'release'|'wheel', x: number, y: number, notches?: int, space?: 'view'|'window', "
             "button?: 'left'|'right'|'middle', modifiers?: ['shift'|'ctrl'|'alt'], cursor?: bool}",
             [this](const QJsonObject& a) {
         static const QStringList known{"action", "x", "y", "notches", "space", "button", "modifiers", "cursor"};
@@ -380,9 +382,14 @@ void EditorOps::addInputOps() {
             QHelpEvent tip(QEvent::ToolTip, at.toPoint(), to->mapToGlobal(at.toPoint()));
             QCoreApplication::sendEvent(to, &tip);
         }
-        if (inWindow && (action == "press" || action == "click")) focusByClick(to);
+        if (inWindow && (action == "press" || action == "click" || action == "double")) focusByClick(to);
         if (action == "press" || action == "click") send(to, QEvent::MouseButtonPress, at, b, b, m, inWindow);
+        if (inWindow && b == Qt::RightButton && (action == "press" || action == "click")) // the context menu, asked at the press
+            QCoreApplication::postEvent(to, new QContextMenuEvent(QContextMenuEvent::Mouse, at.toPoint(), to->mapToGlobal(at.toPoint()), m));
         if (action == "release" || action == "click") send(to, QEvent::MouseButtonRelease, at, b, Qt::NoButton, m, inWindow);
+        if (action == "double") // as a real one comes: press, release, the double click, release
+            for (QEvent::Type t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick, QEvent::MouseButtonRelease})
+                send(to, t, at, b, t == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::MouseButtons(b), m, inWindow);
         for (int i = 0, n = a.value("notches").toInt(1); action == "wheel" && i < std::abs(n); ++i) // one event a notch, as a wheel sends
             for (QWidget* w = to; w; w = w->isWindow() ? nullptr : w->parentWidget()) { // up to whoever takes it, as Qt passes a
                 const QPointF here = w->mapFromGlobal(to->mapToGlobal(at));            // real wheel on (not a program's: Qt 6)

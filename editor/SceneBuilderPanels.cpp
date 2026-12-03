@@ -18,6 +18,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QScopedValueRollback>
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
@@ -25,6 +26,7 @@
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QMenu>
 #include <QPushButton>
 #include <QShortcut>
@@ -152,9 +154,11 @@ void SceneBuilder::buildSceneList() {
     list_->setToolTip(uiText("Kinetica", "Всё, что есть в сцене. Глаз — видимость, замок — мышь не трогает. Delete — удалить. "
                       "⧉ — экземпляр: правка одного меняет все"));
     connect(list_, &QTreeWidget::itemClicked, this, &SceneBuilder::onListClicked);
+    list_->viewport()->installEventFilter(this); // the eye and the lock switch at the press (listToggle)
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection); // every selected object is highlighted
     connect(list_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
-        const bool adding = QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier);
+        const bool adding = (QApplication::keyboardModifiers() | listKeys_) & (Qt::ShiftModifier | Qt::ControlModifier);
+        const QScopedValueRollback<bool> picking(listPicking_, true);
         if (item && !filling_ && !adding) setSelected(item->data(0, Qt::UserRole).toUInt()); // the arrow keys
     });
     auto* del = new QShortcut(QKeySequence::Delete, list_, nullptr, nullptr, Qt::WidgetShortcut);
@@ -734,4 +738,18 @@ void SceneBuilder::assignImage(uint32_t id, const QString& file) {
     if (!editing() || !e || e->locked) return;
     select(id);
     texture_->assignImage(file);
+}
+
+// The eye or the lock pressed in the scene list switches at once and leaves the selection as it was, as an outliner's toggles do:
+// were the press to select the row first, the list would be rebuilt under the mouse and the click that was to switch them lost -
+// a locked object could not be unlocked there.
+bool SceneBuilder::listToggle(QEvent* event) {
+    if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonDblClick) return false;
+    const auto* m = static_cast<QMouseEvent*>(event);
+    listKeys_ = m->modifiers();
+    const QModelIndex at = list_->indexAt(m->position().toPoint());
+    const uint32_t id = at.isValid() ? at.siblingAtColumn(0).data(Qt::UserRole).toUInt() : 0;
+    if (m->button() != Qt::LeftButton || (at.column() != 1 && at.column() != 2) || !objectById(id)) return false;
+    at.column() == 1 ? toggleVisible(id) : toggleLocked(id);
+    return true;
 }

@@ -313,6 +313,7 @@ public:
     void refreshKeyPoints();
 
     // Scripted edits (the self-test, later a script console): one undo step each.
+    bool pickingInList() const { return listPicking_; } // the selection changing now comes from a row of the scene list
     void select(uint32_t id) { setSelected(id); }
     // A joint put again at a world point about a world axis (the links stay where they stand) - one undo step, as the card's fields.
     bool placeJointAt(uint32_t joint, const ke::Vector3& at, const ke::Vector3& axis);
@@ -497,7 +498,10 @@ private:
     void captureControl(const std::string& control); // a key for the binding being set
     void finishCapture(bool keep);
     ke::ControllerObject* controllerIn(uint32_t id);
-    bool eventFilter(QObject* watched, QEvent* event) override; // the keys while a binding is being set
+    bool eventFilter(QObject* watched, QEvent* event) override; // the keys while a binding is being set; the list's eye and lock
+    bool listToggle(QEvent* event);
+    bool listPicking_ = false; // a row of the scene list is being picked (pickingInList)
+    Qt::KeyboardModifiers listKeys_; // the keys the last press on the list carried (Ctrl, Shift: add to the selection)                             // the eye or the lock pressed in the scene list: switched, row not selected
 
     // History: every change can be undone (Ctrl+Z) and redone (Ctrl+Shift+Z)
     void remember(bool mergeWithLast = false);

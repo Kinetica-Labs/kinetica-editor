@@ -32,6 +32,7 @@
 #include <QHBoxLayout>
 #include <QFrame>
 #include <QMenu>
+#include <QTreeWidget>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
@@ -370,6 +371,26 @@ QMenu* MainWindow::buildEditContextMenu() {
     return menu;
 }
 
+QMenu* MainWindow::buildListContextMenu(uint32_t id) {
+    const ke::SceneObject* o = builder_->object(id);
+    if (!o) return nullptr;
+    auto* menu = new QMenu(this);
+    if (o->locked) { // not selectable: only what gives it back
+        menu->addSection(builder_->objectTitle(id));
+        addEyeAndLock(menu, id);
+        return menu;
+    }
+    if (!builder_->isSelected(id)) builder_->select(id);
+    addObjectActions(menu);
+    return menu;
+}
+
+void MainWindow::addEyeAndLock(QMenu* menu, uint32_t id) {
+    const ke::SceneObject* o = builder_->object(id);
+    menu->addAction(o->visible ? uiText("Kinetica", "Скрыть") : uiText("Kinetica", "Показать объект"), QKeySequence(Qt::Key_H), this, [this, id] { builder_->toggleVisible(id); });
+    menu->addAction(o->locked ? uiText("Kinetica", "Разблокировать") : uiText("Kinetica", "Заблокировать"), this, [this, id] { builder_->toggleLocked(id); });
+}
+
 void MainWindow::addObjectActions(QMenu* menu) {
     const uint32_t id = builder_->selectedId();
     const ke::SceneObject* o = builder_->object(id);
@@ -379,8 +400,7 @@ void MainWindow::addObjectActions(QMenu* menu) {
     menu->addAction(uiText("Kinetica", "К выбранному"), QKeySequence(Qt::Key_F), this, [this] { builder_->frameSelected(); }); // «Показать» was also «unhide»
     menu->addAction(uiText("Kinetica", "Дублировать"), duplicateAct_->shortcut(), this, [this] { builder_->duplicateSelected(); });
     menu->addAction(uiText("Kinetica", "Удалить"), deleteAct_->shortcut(), this, [this] { builder_->removeSelected(); });
-    menu->addAction(o->visible ? uiText("Kinetica", "Скрыть") : uiText("Kinetica", "Показать объект"), QKeySequence(Qt::Key_H), this, [this, id] { builder_->toggleVisible(id); });
-    menu->addAction(o->locked ? uiText("Kinetica", "Разблокировать") : uiText("Kinetica", "Заблокировать"), this, [this, id] { builder_->toggleLocked(id); });
+    addEyeAndLock(menu, id);
     addManyActions(menu);
     // The selection helpers and the components stay where they are found once: «Правка» and the inspector (a fourth way to
     // a component, «Роль ▸», did not open for a newcomer three times; the menu was twenty lines).
@@ -642,6 +662,20 @@ void MainWindow::connectSceneBuilder() {
     connect(view_, &Viewport::cloneDragStarted, builder_, &SceneBuilder::onCloneDragStarted);
     connect(view_, &Viewport::cloneDragFinished, this, &MainWindow::showClonePopover);
     connect(view_, &Viewport::editContextMenu, this, &MainWindow::showEditContextMenu);
+    if (auto* list = findChild<QTreeWidget*>("sceneList")) { // its right click: the row's object (a locked one is never selected)
+        connect(list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* row, int column) { // opens its card
+            const ke::SceneObject* o = builder_->object(row->data(0, Qt::UserRole).toUInt());
+            if (column == 0 && o && !o->locked) inspectorTabs_->setCurrentIndex(1);
+        });
+        list->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(list, &QWidget::customContextMenuRequested, this, [this, list](const QPoint& at) {
+            const QTreeWidgetItem* row = list->itemAt(at);
+            if (QMenu* menu = row ? buildListContextMenu(row->data(0, Qt::UserRole).toUInt()) : nullptr) {
+                menu->exec(list->viewport()->mapToGlobal(at));
+                menu->deleteLater();
+            }
+        });
+    }
     view_->setObjectPose([this](uint32_t id, ke::Vector3& position, ke::Quaternion& rotation) { return builder_->objectPoseNow(id, position, rotation); });
     // What the mouse ray hits: the authored shapes in edit mode, the simulated bodies on pause.
     view_->setEditPicker([this](const Ray& ray) {
@@ -655,7 +689,8 @@ void MainWindow::connectSceneBuilder() {
     });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
         view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
-        if (id != 0) inspectorTabs_->setCurrentIndex(1); // selecting shows the object
+        // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
+        if (id != 0 && !builder_->pickingInList()) inspectorTabs_->setCurrentIndex(1);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);
