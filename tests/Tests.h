@@ -23,6 +23,8 @@ void testArgsNumbersWithoutTheLocale();
 void testHistoryLimitAndEdges();
 void testDocumentTransact();
 void testDocumentIds();
+void testFaceFrame();
+void testSuggestNext();
 void testDocumentLoadAndNewScene();
 void testFloorSceneIsTheWindowsFloor();
 void testHistoryAnswers();
@@ -36,6 +38,7 @@ void testSceneApiOperationsList();
 void testSceneApiBuiltWorld();
 void testSceneApiRefusals();
 void testSceneApiFiles();
+void testSceneApiPreview();
 void testSceneApiTwoScenesAgree();
 // CoreTests.cpp
 void testProbe();

@@ -103,7 +103,7 @@ private:
     std::vector<QAction*> shapeCreateActions();
     QAction* createAction(const CreateWhat& what, const QIcon& icon, const QString& text, const QString& tip, const QString& name);
     void startCreating(const CreateWhat& what);
-    void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target);
+    void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis);
     void addLightButtons(class QToolBar* tb); // "Свет ▾" (Солнце, Лампа, Прожектор) and "Камера"
     void addSensorButton(class QToolBar* tb); // "Датчик ▾": the six kinds on the selected shape or its joint
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
@@ -269,6 +269,7 @@ private:
     class EditorServer* apiServer_ = nullptr; // the API, once started (apiPort)
     class MagnetController* magnet_ = nullptr;
     class JointTool* joint_ = nullptr;
+    class SurfaceMagnet* surface_ = nullptr;
     void showDrivenByApi();             // the plate "an agent drives the editor" while requests come in
     class QLabel* apiBanner_ = nullptr;
     class QTimer* apiIdle_ = nullptr;

@@ -71,6 +71,7 @@ add_library(kecore STATIC
   src/scene/Describe.h     src/scene/Describe.cpp
   src/scene/SensorSpec.h   src/scene/SensorSpec.cpp
   src/scene/SceneOps.h     src/scene/SceneOps.cpp src/scene/SceneOpsActions.cpp src/scene/SceneOpsAssembly.cpp
+  src/scene/Suggest.h src/scene/Suggest.cpp
   src/scene/SceneOpsKinematics.cpp src/scene/SceneOpsControllers.cpp src/scene/SceneOpsAnimation.cpp
   src/scene/Animation.h    src/scene/Animation.cpp
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
@@ -85,6 +86,7 @@ add_library(kecore STATIC
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
   src/sim/WorldOps.h       src/sim/WorldOps.cpp
+  src/sim/Preview.h        src/sim/Preview.cpp
   src/api/Scene.h          src/api/Scene.cpp
   src/api/Wire.h           src/api/Wire.cpp
 )
@@ -217,7 +219,7 @@ if(Qt6_FOUND)
     editor/StereoPanel.h     editor/StereoPanel.cpp
     editor/PostChain.h        editor/PostChain.cpp
     editor/TexturePanel.h    editor/TexturePanel.cpp editor/TextureBumpPanel.cpp
-    editor/MagnetController.h editor/MagnetController.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
+    editor/MagnetController.h editor/MagnetController.cpp editor/SurfaceMagnet.h editor/SurfaceMagnet.cpp editor/NextHint.h editor/NextHint.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
     editor/PieMenu.h         editor/PieMenu.cpp
     editor/IkSolverView.h    editor/IkSolverView.cpp
     editor/CommandSearch.h   editor/CommandSearch.cpp

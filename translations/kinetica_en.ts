@@ -6066,94 +6066,14 @@ Sample </translation>
         <translation> · F: frame</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="603"/>
-        <source>высота </source>
-        <translation>height </translation>
-    </message>
-    <message>
         <location filename="../editor/ViewportTools.cpp" line="608"/>
         <source>° к горизонту</source>
         <translation>° from horizontal</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="609"/>
-        <source>, до цели </source>
-        <translation>before the target </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="611"/>
-        <source>радиус </source>
-        <translation>radius </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="612"/>
-        <source>, высота </source>
-        <translation>, height </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="623"/>
-        <source>щёлкните место на полу или на теле</source>
-        <translation>Click a place on the floor or body</translation>
-    </message>
-    <message>
         <location filename="../editor/ViewportTools.cpp" line="629"/>
         <source>радиус</source>
         <translation>radius</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="629"/>
-        <source>противоположный угол</source>
-        <translation>opposite corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="630"/>
-        <source>высота — ведите мышь вверх</source>
-        <translation>height - lead the mouse upwards</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>цель — наведите на объект или точку</source>
-        <translation>Objective: Point to an object or point</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>куда смотрит — наведите на точку</source>
-        <translation>Where you look, point to the spot</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>куда светит — наведите на точку</source>
-        <translation>Where it shines - point to the dot</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="633"/>
-        <source>, щелчок — готово</source>
-        <translation>, click - done</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="633"/>
-        <source>, щелчок — дальше</source>
-        <translation>, click on</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="636"/>
-        <source>%1 · шаг %2/%3 %4 · %5</source>
-        <translation>%1 · step %2/%3 %4 · %5</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Esc — выход</source>
-        <translation> · Esc - the exit</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Backspace — шаг назад · Esc — отмена</source>
-        <translation> · Backspace – a step back · Esc – Cancellation</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Ctrl — сетка 5 см</source>
-        <translation> · Ctrl - grid 5 cm</translation>
     </message>
     <message>
         <location filename="../editor/WorldPanel.cpp" line="23"/>
@@ -7246,54 +7166,29 @@ Sample </translation>
         <translation>a layout&apos;s name - without «/» and «\»</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="624"/>
-        <source>щелчок — готовый шар 0.2 м, или тяните радиус от центра</source>
-        <translation>click - a ready 0.2 m ball, or drag its radius from the centre</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="625"/>
-        <source>щелчок — готовая плоскость 1 м, или тяните от угла</source>
-        <translation>click - a ready 1 m plane, or drag from a corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="626"/>
-        <source>щелчок — готовая фигура 0.2 м, или тяните радиус от центра</source>
-        <translation>click - a ready 0.2 m shape, or drag its radius from the centre</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="627"/>
-        <source>щелчок — готовая фигура 0.2 м, или тяните основание от угла</source>
-        <translation>click - a ready 0.2 m shape, or drag its base from a corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="640"/>
-        <source> · Shift — ставить подряд</source>
-        <translation> · Shift - one more</translation>
-    </message>
-    <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="146"/>
-        <source>Куб: щелчок — готовый куб 0,2 м; протяжка — основание, щелчок — высота; Shift — ставить подряд</source>
-        <translation>Cube: click - a ready 0.2 m cube; drag - its base, click - its height; Shift - one more</translation>
+        <source>Куб: щелчок или протяжка — основание, щелчок — высота; двойной щелчок — готовый куб 0,2 м; размер можно набрать и Enter; Shift — ставить подряд</source>
+        <translation>Cube: click or drag - its base, click - its height; double click - a ready 0.2 m cube; a size may be typed, Enter; Shift - one more</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="147"/>
-        <source>Шар: щелчок — готовый шар 0,2 м; протяжка от центра — радиус</source>
-        <translation>Sphere: click - a ready 0.2 m ball; drag from the centre - its radius</translation>
+        <source>Шар: щелчок или протяжка от центра — радиус; двойной щелчок — готовый шар 0,2 м</source>
+        <translation>Sphere: click or drag from the centre - its radius; double click - a ready 0.2 m ball</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="148"/>
-        <source>Цилиндр: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота</source>
-        <translation>Cylinder: click - a ready 0.2 m one; drag from the centre - its radius, click - its height</translation>
+        <source>Цилиндр: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м</source>
+        <translation>Cylinder: click or drag from the centre - its radius, click - its height; double click - a ready 0.2 m one</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="149"/>
-        <source>Конус: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота</source>
-        <translation>Cone: click - a ready 0.2 m one; drag from the centre - its radius, click - its height</translation>
+        <source>Конус: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м</source>
+        <translation>Cone: click or drag from the centre - its radius, click - its height; double click - a ready 0.2 m one</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="150"/>
-        <source>Плоскость: щелчок — готовая 1 м; протяжка — от угла до угла</source>
-        <translation>Plane: click - a ready 1 m one; drag - from corner to corner</translation>
+        <source>Плоскость: щелчок или протяжка — от угла до угла; двойной щелчок — готовая 1 м</source>
+        <translation>Plane: click or drag - from corner to corner; double click - a ready 1 m one</translation>
     </message>
     <message>
         <location filename="../editor/RoleBar.cpp" line="79"/>
@@ -7409,8 +7304,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две стоящие детали.&lt;br&gt;Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.&lt;br&gt;Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).&lt;br&gt;0–4 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two standing parts.&lt;br&gt;Hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; the ghost shows the motion.&lt;br&gt;Click - the axis&apos;s place, click the other part - done (the smaller moves).&lt;br&gt;0-4 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-8 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -7444,8 +7339,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="100"/>
-        <source>Сустав: наведите на грань — центр, ребро или угол подскажут вид</source>
-        <translation>Joint: hover a face - its centre, edge or corner suggests the kind</translation>
+        <source>Сустав: наведите на грань — центр, ребро или угол подскажут вид; или выделите две детали и включите</source>
+        <translation>Joint: hover a face - its centre, edge or corner suggests the kind; or select two parts and turn it on</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="34"/>
@@ -7469,8 +7364,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="468"/>
-        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–4 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
-        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-4 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
+        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–8 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
+        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-8 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="469"/>
@@ -8127,6 +8022,224 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
         <source>Рендер: %1. Как рисуется вид, пока вы работаете; ниже - картинки для вывода лучами</source>
         <translation>Render: %1. How the view is drawn while you work; below - pictures for output by rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>На грань</source>
+        <translation>On Face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>В центр грани</source>
+        <translation>Face Centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>На ребро</source>
+        <translation>On Edge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>В угол</source>
+        <translation>In Corner</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>Tab — сделать телом</source>
+        <translation>Tab - make it a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source> · так делают в %1 % случаев</source>
+        <translation> · done so %1 % of the time</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>в Пуске: останется на месте</source>
+        <translation>in Play: stays where it is</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>в Пуске: упадёт на %1 см</source>
+        <translation>in Play: falls %1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>в Пуске: съедет на %1 см</source>
+        <translation>in Play: slides %1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>&lt;b&gt;Магнит без сустава&lt;/b&gt;: фигура из «Фигура ▾» на теле под курсором — на точке грани, в её центре, на ребре или в углу (стрелка, 1–4).&lt;br&gt;Сначала выберите фигуру, потом включите магнит. Щелчок или протяжка — рисовать от этой точки: основание по грани, потом высоту; второй щелчок на месте — готовая; Esc — выход</source>
+        <translation>&lt;b&gt;A magnet with no joint&lt;/b&gt;: the shape of Shape ▾ on the body under the cursor - on a point of a face, its centre, an edge or a corner (the arrow, 1-4).&lt;br&gt;Choose the shape first, then turn the magnet on. Click or drag - draw it from this point: the base along the face, then the height; a second click on the spot - a ready one; Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела. Щелчок или протяжка — рисовать фигуру из «Фигура ▾» отсюда, 1–4 — куда, Esc — выход</source>
+        <translation>%1: point at a face of a body. Click or drag - draw the shape of Shape ▾ from here, 1-4 - where, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: у этой грани таких мест нет — подойдёт грань коробки или модели</source>
+        <translation>%1: this face has no such places - a face of a box or a model has</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела</source>
+        <translation>%1: point at a face of a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 · %2 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход</source>
+        <translation>%1 · %2 · anchor %3 · the axis tilts %4° - a click or a drag draws from here, 1-4 where, Esc leaves</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>место на полу или на теле</source>
+        <translation>a spot on the floor or on a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>центр</source>
+        <translation>centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>центр основания</source>
+        <translation>base centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>угол основания</source>
+        <translation>base corner</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>основание</source>
+        <translation>base</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>цель</source>
+        <translation>target</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>куда смотрит</source>
+        <translation>where it looks</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>куда светит</source>
+        <translation>where it shines</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>, до точки </source>
+        <translation>, to the point </translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Enter — принять</source>
+        <translation>Enter - accept</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок или протяжка, двойной щелчок — сразу %1 м</source>
+        <translation>click or drag, double click - a ready %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок на том же месте — сразу %1 м</source>
+        <translation>click on the same spot - a ready %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок — готово</source>
+        <translation>click - done</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок — %1</source>
+        <translation>click - %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>0–9 Enter — размер числом</source>
+        <translation>0–9 Enter - a size in numbers</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>%1 · шаг %2/%3 %4</source>
+        <translation>%1 · step %2/%3 %4</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Backspace — стереть · Esc — отмена</source>
+        <translation>Backspace - erase · Esc - cancel</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Esc — выход</source>
+        <translation>Esc - exit</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Backspace — назад · Esc — отмена</source>
+        <translation>Backspace - back · Esc - cancel</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Ctrl — сетка 5 см · Shift — подряд</source>
+        <translation>Ctrl - 5 cm grid · Shift - one more</translation>
+    </message>
+    <message>
+        <source>Выделенных деталей больше нет — Esc и выделите две</source>
+        <translation>The selected parts are gone - Esc and select two</translation>
+    </message>
+    <message>
+        <source>«%1» и «%2» закреплены — сустав не сдвинет ни одну; снимите «Закреплено» у одной</source>
+        <translation>«%1» and «%2» are fixed - a joint moves neither; clear «Fixed» on one</translation>
+    </message>
+    <message>
+        <source>«%1» и «%2» уже соединены суставом «%3» — второй их заклинит; выберите его, чтобы править</source>
+        <translation>«%1» and «%2» are joined already by «%3» - a second one would lock them; select it to change it</translation>
+    </message>
+    <message>
+        <source>Сустав соединяет две выделенные детали: щёлкните одну из них, Enter — где сходятся, Esc — выйти</source>
+        <translation>The joint joins the two selected parts: click one of them, Enter - where they meet, Esc - out</translation>
+    </message>
+    <message>
+        <source>где сходятся</source>
+        <translation>where they meet</translation>
+    </message>
+    <message>
+        <source>Esc — выйти</source>
+        <translation>Esc - out</translation>
+    </message>
+    <message>
+        <source>%1 · щёлкните — сустав здесь</source>
+        <translation>%1 · click - the joint here</translation>
+    </message>
+    <message>
+        <source>%1 · Enter — поставить</source>
+        <translation>%1 · Enter - put it</translation>
+    </message>
+    <message>
+        <source>или щёлкните грань, ребро или угол одной из двух</source>
+        <translation>or click a face, an edge or a corner of either</translation>
+    </message>
+    <message>
+        <source>стоят поодаль на %1 см — сустав повиснет между ними</source>
+        <translation>they stand %1 cm apart - the joint hangs between them</translation>
+    </message>
+    <message>
+        <source>1–8 вид · A ось · Tab перевернуть · M кто движется · Esc</source>
+        <translation>1-8 kind · A axis · Tab flip · M which moves · Esc</translation>
+    </message>
+    <message>
+        <source>Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–8 вид, A ось, Tab, M, Esc</source>
+        <translation>Joint %1 · %2: Enter - put it, a click on either - there · 1-8 kind, A axis, Tab, M, Esc</translation>
     </message>
 </context>
 </TS>

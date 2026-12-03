@@ -60,9 +60,12 @@ Scene → New Empty Scene (`Ctrl+N`). Only the floor is left.
 
 ### Step 2. A brick
 
-Press <img src="images/ui/icons/shape.png" height="22" alt=""> Shape **(1)**, choose Cube **(2)** and click the floor: a
-ready 0.2 m cube stands there. A drag instead of the click draws its base, the next click its height. One shape made,
-the tool ends by itself; with Shift it makes the next one.
+Press <img src="images/ui/icons/shape.png" height="22" alt=""> Shape **(1)**, choose Cube **(2)** and click the floor: the
+first click begins the cube, its base follows the mouse, the second click sets the base, the third the height. A drag
+works too: press, drag the base, release, lift the height, click. A size may be typed while its step goes: `0.24 0.2`
+Enter - the base, `0.15` Enter - the height. A double click on one spot puts a ready 0.2 m cube. One shape made, the tool
+ends by itself; with Shift it makes the next one. What the step sets, its size and what a click does are written by the
+cursor; the status bar holds the same in one line with the keys.
 
 ![The Shape menu](images/ui/en/first-2-menu.png)
 
@@ -170,6 +173,7 @@ The toolbar is everything that creates and runs:
 | <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
 | <img src="images/ui/icons/magnet.png" height="22" alt=""> Magnet | assemble a mechanism face to face |
 | Joint | join two standing parts: an edge - a hinge along it, a face's centre - a shaft, a corner - a ball |
+| On Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
 | <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward |
 | Examples, Laboratory, Plots | ready scenes and instruments |
@@ -459,6 +463,54 @@ A plain click puts the ready link with the star - the one the editor finds fitti
 ![A joint put by the plank's edge at the post, Play - the plank swings on it](images/gif/en/joint.gif)
 
 *Joint → over the plank's top edge at the post: the hinge's axis and the swinging ghost → a click → a click on the post → Play: the plank falls and swings like a lid.*
+
+Select two parts and choose a kind in Joint ▾ (or turn Joint on and press `1`-`8`): the joint stands at once where they
+meet - the middle of the face they touch by, the axis along its normal - and the ghost moves. `Enter` makes it; a click on
+a face, an edge or a corner of either puts it there. The tool takes no third part, will not join two fixed parts or two
+joined already and says why, and warns of parts standing apart. An agent does the same: `assembly_joint {a, b, type}`
+with no `anchor` and `axis`; the answer says where the joint stands.
+
+A joint is drawn the same while it is put, in Edit and in Play: the shape says what it allows. A turn is a ring about its
+axis (between limits, an arc with end ticks) with an arrowhead where the angle grows; a travel is a double arrow (between
+limits, a span with end bars), a shock's spring beside it; a weld is a small cube. A hinge is a ring, a slider an arrow,
+a cylinder joint a ring and an arrow, a ball three rings, a universal two, a planar two arrows and a ring. The range
+between limits is filled, a needle in it shows where the freedom is now, a blue wedge where a servo sends it. All joints
+have one colour; red is a freedom stopped at its limit, a gap where the solver did not hold the joint, and in Play a whole
+joint the engine cannot build: its parts go free. The selected joint shows more: its x, y, z axes (red, green, blue: the
+freedoms `rx`, `tx`... are named by them). Lines are two pixels wide on a dark edge, so a joint reads on a part of its
+own colour.
+
+### On Face
+
+On Face is a magnet with no joints: it puts a shape on a body, not on the floor. Two steps: choose the shape in Shape ▾
+first, then turn the magnet on and point at any face of any body. The button's arrow (or the keys `1`-`4`) chooses the
+place of the face, and the button takes its name: On Face - the point under the cursor; Face Centre; On Edge - the edge
+nearest the cursor, the point on it under the cursor; In Corner - the nearest corner. On the point and the centre the
+shape stands on the anchor along the normal; on an edge its centre is on the edge, its axis along it (a hinge's axis); in
+a corner its centre is in the corner (a ball joint's). Edges and corners are found on a box's faces, the centre on a
+model's too; a cylinder and a sphere have no such places. The shape's ghost (white) shows where it will stand and the
+lines show why: the yellow cross in a ring is the anchor, where a joint would hold it; faint yellow - the other places of
+that kind and a line from the cursor to the one taken; the teal triangle is the polygon of the mesh the mouse's ray
+crossed, the faint grid of 5 cm is its plane; the green arrow is the shape's axis, the red and blue lines the other two;
+the grey arc is the axis's tilt from the vertical. The anchor's coordinates and the tilt are in the status bar. A click
+or a drag from the anchor draws the shape in the steps Shape ▾ takes on the floor, only in the face's plane: the base along
+the face (a box's opposite corner, a cylinder's or a sphere's radius; a click or the button released - next), then the
+height along the normal, a click - done. A second click on the same spot right after the first puts the ready shape of
+0.2 m the ghost shows. `Backspace` steps back, `Esc` drops it and the magnet has the mouse again; it stays on, and another
+shape chosen in Shape ▾ is the next one. `Esc` with nothing begun leaves. Shape ▾ with no magnet still puts on the floor
+and top faces. The shape made is `scene_add {position, size, axis}`; the axis is the one a joint at that place takes, and an
+agent or a script gives it as numbers, also as `{anchor, axis}` - standing on the anchor.
+
+### The next step
+
+When you have made a shape - with Shape ▾, On Face or the menu - the editor guesses what you will most likely do next
+and writes it over the shape: «Tab - make it a body» while the shape does not move yet. Beside it, how often the rule
+met the step made in the edit journal («done so 29 % of the time»); under it, and as dots in the view, what Play would do
+in its first second if you agree: «falls 90 cm», «slides», «stays where it is». The forecast is computed on a copy of the
+scene; the scene itself does not change. Tab in the view takes the step - one line of the journal and one undo step; any
+other edit or Play takes the hint away. The guess is the operation `scene_suggest {id}`, the forecast `sim_preview {ops,
+ids}`: an agent gets the same ready calls and the same forecast, and `tools/suggest_eval.py` measures the shares again on
+the journal.
 
 ### Joints and actuators
 

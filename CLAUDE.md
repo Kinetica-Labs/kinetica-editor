@@ -26,9 +26,10 @@ python3 tools/op_algebra.py                                            # зак�
 
 Код выхода тестов = число ошибок. Тест ядра: функция в `tests/*Tests.cpp`, строка в `tests/Tests.h`,
 `run(...)` в `tests/main.cpp`. Группы самотеста — `runBuilderSelfTest()` в `editor/SelfTest.cpp`.
-CI проверяет абляцию тремя `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
-вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, Box3D только в
-`plugins/physics/box3d/`, в `src/` нет Qt. Словарь ищется подстрокой без учёта регистра - и в комментариях,
+CI проверяет абляцию `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
+вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; Box3D, OpenCV,
+TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugins/physics/box3d/`, `plugins/vision/opencv`,
+`plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`. Словарь ищется подстрокой без учёта регистра - и в комментариях,
 справке операций, докстрингах: «smoke test», «cloth» роняют CI.
 
 Файлы в `CMakeLists.txt` перечислены поимённо, без glob: новый файл — в список `kecore`, `kinetica` или `ke_tests`,
@@ -38,7 +39,8 @@ CI проверяет абляцию тремя `git grep` (задача `ablati
 ## Устройство
 
 - **`src/` — `kecore`**, C++17 без Qt; слои снизу вверх: `math`, `core`, `spatial`, `devices`, `electro`, `scene`,
-  `physics` (контракт движка), `sim`, `render` (снимок «точно» лучами). Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
+  `physics` (контракт движка), `sim`, `render` (снимок «точно» лучами), `api` (`ke::Scene` и провод JSON lines),
+  `host` (`kinetica-core`: тот провод на stdin/stdout). Порядок держит `tools/project_map.py` (`LAYERS`). Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
 - **`editor/` — окно `kinetica`** (Qt 6), клиент API операций; `MainWindow*`, `Viewport*`, `SceneBuilder*` разрезаны
   по темам: метод ищется по теме файла. Симуляция крутится в потоке `SimController`: окно шлёт `post()` и читает
   неизменяемые `Frame`; такт плагинов (`RunHooks`) идёт мимо потока окна - через него не идёт ничего, чего ждёт шаг.
@@ -56,7 +58,12 @@ CI проверяет абляцию тремя `git grep` (задача `ablati
   у клиента. Окна — `add`/`addSync` в `editor/EditorOps*.cpp`. Строка `args` — и справка, и схема
   (`src/scene/ArgsSchema.h`): поле, которое код читает, обязано в ней быть, вызов с лишним полем отвергается.
   Имена не переименовываются и не исчезают: реестр, словарь слов и грамматика - `docs/contracts/names.md`, только
-  дополняется; новое имя или слово - сначала его строка (замок `test_names`).
+  дополняется; новое имя или слово - сначала его строка (замок `test_names`). Сменилась строка `args` или справка -
+  `python3 tools/record_window_transcript.py` перезаписывает `tests/data/ops-list.json` и стенограмму окна (иначе
+  падает `ke_tests`; `--check` сверяет).
+- **Элемент окна** - с `objectName` и строкой таблицы `<!-- ui-names -->` в `docs/contracts/ui.md` (имя оттуда, которого
+  нет в окне, роняет группу самотеста `layout`). Строка `uiText(...)` - запись в `translations/kinetica_en.ts` руками:
+  сборка только компилирует его.
 - **Правка и Пуск.** В «Правке» окно рисует граф сцены как он написан (`EditView`) и ничего не считает: роль только
   помечает объект. «Пуск» один раз строит из графа `RobotWorld`, «Стоп» выбрасывает его — сцена снова как до пуска,
   правки в игре не сохраняются.

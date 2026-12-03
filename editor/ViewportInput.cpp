@@ -240,17 +240,18 @@ void Viewport::leaveEvent(QEvent*) {
 // ---------------------------------------------------------------------------
 namespace {
 // The magnet's keys: 1-8 a ready link, 0 back to the suggested one, A the axis, Tab flips it, M
-// mirrors, Esc out of the magnet.
+// mirrors, Enter makes «Сустав»'s joint between two selected parts, Esc out of the magnet.
 bool isMagnetKey(const QKeyEvent* k) {
     const int key = k->key();
     return (k->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier &&
            ((key >= Qt::Key_0 && key <= Qt::Key_8) || key == Qt::Key_A || key == Qt::Key_Tab || key == Qt::Key_M ||
-            key == Qt::Key_Escape);
+            key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape);
 }
 } // namespace
 
 void Viewport::keyPressEvent(QKeyEvent* e) {
     if (!toolOp_.isEmpty() && e->key() == Qt::Key_Escape) return setPluginTool({}, {});
+    if (editMode_ && createMode_ && createTool_.type(*this, e)) return updateHint(); // a size typed, Enter takes it
     if (editMode_ && createMode_ && e->key() == Qt::Key_Escape) { // the thing begun dropped; nothing begun: the mode left
         if (!createTool_.cancel(*this)) setCreateMode(false);
         return updateHint();
@@ -340,7 +341,7 @@ bool Viewport::event(QEvent* e) {
         auto* k = static_cast<QKeyEvent*>(e);
         const bool flight = rightHeld_ && rightButtonFlies(scheme_) && isFlyKey(keyByPlace(k));
         const bool magnet = editMode_ && magnetMode_ && !rightHeld_ && isMagnetKey(k);
-        const bool create = editMode_ && createMode_ && (k->key() == Qt::Key_Escape || k->key() == Qt::Key_Backspace);
+        const bool create = editMode_ && createMode_ && (k->key() == Qt::Key_Escape || k->key() == Qt::Key_Backspace || createTool_.takes(createWhat_, k));
         const bool tool = !toolOp_.isEmpty() && k->key() == Qt::Key_Escape;
         if (gizmo_.dragging() || flight || magnet || create || tool) { // X, Esc, digits, W A S D... belong to the drag, not to the window's shortcuts
             e->accept();
@@ -654,14 +655,17 @@ void Viewport::updateHint() {
 void Viewport::setMagnetMode(bool on) {
     if (on) setCreateMode(false);
     magnetMode_ = on;
-    if (!on) magnetGhost_.clear(), magnetJoint_.clear(), magnetLabel_.clear();
+    if (!on) magnetLayers_.clear(), magnetLabel_.clear();
     setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
 }
 
 void Viewport::setMagnetPreview(std::vector<float> ghost, std::vector<float> joint) {
-    magnetGhost_ = std::move(ghost);
-    magnetJoint_ = std::move(joint);
+    setMagnetLayers({{std::move(ghost), QVector4D(0.95f, 0.97f, 1.0f, 0.9f)}, {std::move(joint), kJointColour, 2.0f}});
+}
+
+void Viewport::setMagnetLayers(std::vector<LineLayer> layers) {
+    magnetLayers_ = std::move(layers);
     update();
 }
 
@@ -674,5 +678,12 @@ void Viewport::setCreateMode(bool on, const CreateWhat& what) {
     if (on) gizmo_.setHover(GizmoHandle::None), setHoveredEntity(0);
     if (!magnetMode_) setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
+    updateHint();
+}
+
+void Viewport::drawFrom(const CreateWhat& what, const DrawStart& start) {
+    setCreateMode(true, what);
+    createTool_.begin(*this, start);
+    if (start.held && grabbed_ == &magnetTool_) grabbed_ = &createTool_; // the rest of this drag draws
     updateHint();
 }

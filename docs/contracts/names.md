@@ -325,7 +325,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `sensor_frame` `sequence_preview` `sequence_render` `view_set_quality`
+`assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 
@@ -457,6 +457,7 @@
 | `ops` | операции `[{name, kind, args, help, schema}]` | stable |  |
 | `paint_ms` | время рисования кадра на процессоре, мс | stable |  |
 | `parts` | строки блока в описи: их первые слова, или `[{word, lead, keys}]` | stable |  |
+| `paths` | пути тел по id: место от времени 0 каждые 1/20 с, м | testing |  |
 | `pending_jobs` | работ в очереди сейчас | stable |  |
 | `perception_workers` | работников восприятия сейчас | stable |  |
 | `play_stopped` | правка остановила мир и сохранена | stable |  |
@@ -490,6 +491,7 @@
 | `sensor` | датчик, который сделала операция - id | stable |  |
 | `sensors` | датчики и их показания | stable |  |
 | `shapes` | тела мира `[{id, name, position, rotation, velocity, spin, fixed, asleep}]` | stable |  |
+| `share` | доля: как часто догадка правила, показанная первой, была сделанным шагом (по журналу) | testing |  |
 | `shock` | амортизатор колеса | stable |  |
 | `size` | размер, м: у сустава - радиус его кольца на виде | stable |  |
 | `spin` | угловая скорость тела [x, y, z], рад/с | obsolete | `angular_velocity` |

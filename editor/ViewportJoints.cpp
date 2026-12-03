@@ -1,24 +1,13 @@
 // A joint as what it is - a tie between two bodies -, painted over the picture: from each body's own place a dashed
-// line to the joint (a hinge's meets its axis square, then runs along it), a pin there in the colour of the joint's
-// kind, and under the pin of a joint that holds its body to the world the hatch mechanics draw for the ground. What the joint lets the bodies do - its ring, its travel, its limits
+// line to the joint (a hinge's meets its axis square, then runs along it), a pin there in the joints' one
+// colour, and under the pin of a joint that holds its body to the world the hatch mechanics draw for the ground. What the joint lets the bodies do - its ring, its travel, its limits
 // - is its glyph, drawn in the scene's space (Viewport::drawJoints, JointGlyphs.h); this is the other half: which two
-// things it holds together. The ties of the selected body are drawn bright, the rest faint: the glyph is the figure.
+// things it holds together. The ties of the selected body or joint are drawn bright, the rest faint: the glyph is the figure.
 #include "Viewport.h"
 
 #include <QPainter>
 
 #include <algorithm>
-
-namespace {
-
-// By the joint's kind, in ke::JointType's order - the colours its glyph is drawn in (Viewport::drawJoints): a ball orange,
-// a hinge blue, a slider green, a weld violet, a generic one yellow.
-QColor kindColour(ke::JointType type) {
-    static const QColor colours[] = {{255, 140, 51}, {77, 204, 255}, {102, 255, 115}, {230, 115, 255}, {255, 230, 89}, {235, 235, 235}};
-    return colours[std::clamp(int(type), 0, 5)];
-}
-
-} // namespace
 
 void Viewport::drawJointTies(QPainter& p) {
     jointTies_.clear();
@@ -47,8 +36,8 @@ void Viewport::drawJointTies(QPainter& p) {
         const auto foot = [&](const ke::Vector3& body) { return along ? j.anchorB + j.axis * ke::dot(body - j.anchorB, j.axis) : j.anchorB; };
         if (!seen(j.anchorB, pin) || !seen(j.bodyA, a) || !seen(foot(j.bodyA), bendA) || (!j.grounded && (!seen(j.bodyB, b) || !seen(foot(j.bodyB), bendB))))
             continue;
-        const bool bright = chosen(j.a) || chosen(j.b);
-        QColor colour = kindColour(j.type);
+        const bool bright = chosen(j.a) || chosen(j.b) || (j.id && j.id == selectedJoint_);
+        QColor colour = QColor::fromRgbF(kJointColour.x(), kJointColour.y(), kJointColour.z());
         // figure and ground: an unselected tie stays under the joints' own glyphs it crosses (a slider's arrow), faint
         colour.setAlpha(bright ? 255 : 90);
         const QColor dark(10, 12, 16, bright ? 200 : 50);

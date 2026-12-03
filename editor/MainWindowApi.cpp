@@ -9,6 +9,8 @@
 #include "EditorServer.h"
 #include "JointTool.h"
 #include "MagnetController.h"
+#include "NextHint.h"
+#include "SurfaceMagnet.h"
 #include "SceneBuilder.h"
 #include "SequencerPanel.h"
 #include "Viewport.h"
@@ -36,15 +38,21 @@ void MainWindow::buildOperators() {
     });
     magnet_ = new MagnetController(ops_, builder_, view_, this);
     joint_ = new JointTool(ops_, builder_, view_, this);
+    surface_ = new SurfaceMagnet(ops_, builder_, view_, this);
+    new NextHint(ops_, builder_, view_, this); // the guess of the next step over a new shape: Tab does it
     connect(builder_, &SceneBuilder::pickJointRequested, joint_, &JointTool::pickJoint);
-    connect(magnet_, &MagnetController::started, joint_, [this] { joint_->setActive(false); }); // one of the view's two tools at a time
+    connect(magnet_, &MagnetController::started, joint_, [this] { joint_->setActive(false); }); // one of the view's three tools at a time
     connect(joint_, &JointTool::started, magnet_, [this] { magnet_->setActive(false); });
+    connect(surface_, &SurfaceMagnet::started, this, [this] { magnet_->setActive(false), joint_->setActive(false); });
+    connect(magnet_, &MagnetController::started, surface_, [this] { surface_->setActive(false); });
+    connect(joint_, &JointTool::started, surface_, [this] { surface_->setActive(false); });
     const auto status = [this](const QString& text) {
         if (text.isEmpty()) statusBar()->clearMessage();
         else statusBar()->showMessage(text); // stays while the tool is on: it says what a click does here
     };
     connect(magnet_, &MagnetController::statusMessage, this, status);
     connect(joint_, &JointTool::statusMessage, this, status);
+    connect(surface_, &SurfaceMagnet::statusMessage, this, status);
     // An operation that waits for the simulation answers after the window took its newest frame, so a
     // screenshot right after sim_step shows that frame, not the one before.
     ops_->setWatchers([this](int id) { return watchBodyNamed(id); }, [this](int id) { return watchJointNamed(id); });

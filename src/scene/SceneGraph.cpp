@@ -167,6 +167,8 @@ bool fail(std::string& bad, const std::string& what) {
 
 } // namespace
 
+const char* shapeWord(ShapeKind shape) { return kShapeNames[int(shape)]; }
+
 std::vector<LineWord> lineWords(const std::string& line) {
     std::vector<LineWord> out;
     size_t i = 0;

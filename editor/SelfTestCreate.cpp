@@ -8,17 +8,24 @@
 #include "scene/Assembly.h"
 
 #include "EditorOps.h"
+#include "JointGlyphs.h"
 #include "MainWindow.h"
+#include "SurfaceMagnet.h"
+#include "UiLanguage.h"
+#include "Viewport.h"
 
 #include <QDockWidget>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QStatusBar>
 #include <QRegularExpression>
 #include <QJsonArray>
 
+#include <algorithm>
 #include <cmath>
+#include <set>
 
 using namespace ke;
 using namespace selftest;
@@ -63,6 +70,12 @@ void clickAt(Viewport* v, const QPointF& p, Qt::MouseButton button = Qt::LeftBut
     pump(30);
 }
 
+// A click begins the drawing (on the floor, or on the face of the magnet «На грань»), a second on the same spot puts the ready shape.
+void readyAt(Viewport* v, const QPointF& p) {
+    clickAt(v, p);
+    clickAt(v, p);
+}
+
 // The height phase: the mouse (no button) up the vertical through `corner` to `height`, then a click there.
 void raiseAndClick(Viewport* v, const Vector3& corner, float height, Qt::KeyboardModifiers m = Qt::NoModifier) {
     const Vector3 top = corner + Vector3(0.0f, height, 0.0f);
@@ -93,13 +106,17 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     log->clear();
     choose(w, 0); // Куб
     c.check(v->createMode() && v->createWhat().shape == ShapeKind::Box && v->cursor().shape() == Qt::CrossCursor &&
-                v->mouseHint().contains("шаг 1/3") && v->mouseHint().contains("щелчок — готовая фигура 0.2 м") && v->mouseHint().contains("Esc") &&
-                v->mouseHint().contains("Shift"),
-            "«Фигура ▾» → «Куб» starts making a box: a cross cursor, the hint says a click puts a ready 0.2 m one, a drag draws it");
+                v->mouseHint().contains("шаг 1/3") && v->mouseHint().contains("двойной щелчок — сразу 0.2 м") && v->mouseHint().contains("Esc") &&
+                v->mouseHint().contains("Shift") && v->createLabel().startsWith("Куб: угол основания\nщелчок или протяжка"),
+            "«Фигура ▾» → «Куб» starts making a box: a cross cursor; by it and in the status bar where the first click goes, a click or a drag "
+            "draws it, a double click puts a ready 0.2 m one");
 
-    // A click: a ready 0.2 m box standing there, selected, and the mode is over - a newcomer is not left in the tool.
+    // A click begins it, a second on the spot: a ready 0.2 m box standing there, selected, and the mode is over - a newcomer is not
+    // left in the tool.
     const size_t before = b.graph().entities.size();
     const Vector3 a(-0.3f, 0.0f, 0.1f);
+    clickAt(v, onScreen(v, a));
+    const bool begun = v->createMode() && v->mouseHint().contains("шаг 2/3") && b.graph().entities.size() == before;
     clickAt(v, onScreen(v, a));
     const Entity& box = last(b);
     const uint32_t first = box.id;
@@ -107,9 +124,9 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     std::printf("  a click made: %s at (%.3f, %.3f, %.3f) size (%.3f, %.3f, %.3f); the console: %s\n", box.name.c_str(), double(box.position.x),
                 double(box.position.y), double(box.position.z), double(box.size.x), double(box.size.y), double(box.size.z),
                 qPrintable(lines.join(" | ")));
-    c.check(b.graph().entities.size() == before + 1 && box.shape == ShapeKind::Box && near(box.size, Vector3(0.2f)) &&
+    c.check(begun && b.graph().entities.size() == before + 1 && box.shape == ShapeKind::Box && near(box.size, Vector3(0.2f)) &&
                 length(box.position - Vector3(-0.3f, 0.1f, 0.1f)) < 2e-3f && entityIsGeometryOnly(box) && b.selectedId() == first && !v->createMode(),
-            "a click makes a ready 0.2 m box standing on the floor there, selected; the mode is over");
+            "a click begins a box on the floor, a second on the spot makes the ready 0.2 m one there, selected; the mode is over");
     c.check(lines.size() == 1 && lines[0].contains("scene.add(\"box\", position=(") && lines[0].contains("size=(0.2, 0.2, 0.2))"),
             "the console shows it as one line: scene.add(\"box\", position=..., size=...)");
     b.undoAction()->trigger();
@@ -124,20 +141,42 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     const Vector3 a2(0.6f, 0.0f, 0.0f), corner = a2 + Vector3(0.4f, 0.0f, 0.3f), top = corner + Vector3(0.0f, 0.2f, 0.0f); // clear of the later ones
     sendMouse(v, QEvent::MouseButtonPress, onScreen(v, a2), Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
     for (int i = 1; i <= 10; ++i) sendMouse(v, QEvent::MouseMove, onScreen(v, a2 + (corner - a2) * (float(i) / 10.0f)), Qt::NoButton, Qt::LeftButton, Qt::ShiftModifier);
-    const QString base = v->mouseHint();
+    const QString base = v->mouseHint(), baseLabel = v->createLabel();
     sendMouse(v, QEvent::MouseButtonRelease, onScreen(v, corner), Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
     pump(30);
     glide(v, corner, top, Qt::ShiftModifier);
     const QString rising = v->mouseHint();
     if (!dir.isEmpty()) windowShot(w).save(dir + "/create-height.png");
-    std::printf("  base: %s\n  rising: %s\n", qPrintable(base), qPrintable(rising));
-    c.check(base.contains("шаг 2/3") && base.contains("0.40 × 0.30 м") && rising.contains("шаг 3/3") && rising.contains("высота 0.20 м"),
-            "a drag draws it step by step: 2/3 the footprint with its size, 3/3 its height");
+    std::printf("  base: %s (%d chars)\n  by the cursor: %s\n  rising: %s\n", qPrintable(base), int(base.size()), qPrintable(QString(baseLabel).replace('\n', " / ")),
+                qPrintable(rising));
+    c.check(base.contains("шаг 2/3") && base.contains("0.40 × 0.30 м") && rising.contains("шаг 3/3") && rising.contains("высота 0.20 м") &&
+                baseLabel == "Основание 0.40 × 0.30 м\nщелчок — высота\n0–9 Enter — размер числом",
+            "a drag draws it step by step: 2/3 the footprint with its size, 3/3 its height; by the cursor the size, what a click does, the keys");
     clickAt(v, onScreen(v, top), Qt::LeftButton, Qt::ShiftModifier);
     const Entity& drawn = last(b);
     c.check(drawn.id != first && near(drawn.size, Vector3(0.4f, 0.2f, 0.3f)) && near(drawn.position, Vector3(0.8f, 0.1f, 0.15f)) &&
                 b.selectedId() == drawn.id && v->createMode() && v->mouseHint().contains("шаг 1/3"),
             "the drawn box is 0.4 x 0.3 x 0.2 m on the floor, selected; with Shift the mode stays for one more");
+
+    // Sizes typed: a click, «0,45 0.3» Enter - the footprint exactly 0.45 x 0.3 m the way the mouse went -, «0.25» Enter - the height;
+    // the hint shows what is typed; Space typed is the size's, not Play's.
+    {
+        const Vector3 spot(-0.6f, 0.0f, -0.5f);
+        clickAt(v, onScreen(v, spot), Qt::LeftButton, Qt::ShiftModifier);
+        sendMouse(v, QEvent::MouseMove, onScreen(v, spot + Vector3(0.1f, 0.0f, 0.1f)), Qt::NoButton, Qt::NoButton, Qt::ShiftModifier);
+        for (int k : {Qt::Key_0, Qt::Key_Comma, Qt::Key_4, Qt::Key_5}) key(v, k);
+        v->setFocus();
+        dynamic_cast<MainWindow&>(w).operators()->runNow("ui_key", {{"key", "Space"}, {"window", true}}); // through the window's shortcuts: Play's key
+        pump(30);
+        for (int k : {Qt::Key_0, Qt::Key_Period, Qt::Key_3}) key(v, k);
+        const bool shown = v->mouseHint().contains("основание = 0.45 0.3") && v->createLabel() == "Основание = 0.45 0.3\nEnter — принять";
+        key(v, Qt::Key_Return);
+        const bool height = v->mouseHint().contains("шаг 3/3");
+        for (int k : {Qt::Key_0, Qt::Key_Period, Qt::Key_2, Qt::Key_5, Qt::Key_Return}) key(v, k);
+        const Entity& typed = last(b);
+        c.check(shown && height && near(typed.size, Vector3(0.45f, 0.25f, 0.3f)) && near(typed.position, spot + Vector3(0.225f, 0.125f, 0.15f)) && b.editing(),
+                "sizes typed: a click, «0,45 0.3» Enter, «0.25» Enter - a box of exactly 0.45 x 0.3 x 0.25 m from the spot the way the mouse went");
+    }
 
     // On the top of the first box: a box dragged out there stands on its top face.
     const Vector3 onTop(-0.35f, 0.2f, 0.05f), onTopCorner = onTop + Vector3(0.1f, 0.0f, 0.1f);
@@ -373,6 +412,157 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         }
     }
 
+    // The magnet «На грань»: the shape of «Фигура ▾» on the face under the mouse, standing by the face's normal, with no joint - the choice
+    // first, the magnet after. A block turned 25 degrees, a cylinder chosen, the magnet on (the drawing of the cylinder ends), the mouse on
+    // the block's top face: the picture shows the polygon the ray crossed on that face, its plane, the normal, the tilt; a click begins the
+    // drawing there and a second on the spot puts the ready cylinder (its up along the normal, the console giving the axis); the cube chosen
+    // with the magnet on keeps the magnet; one undo takes a primitive away, Esc leaves; the three tools of the view go one at a time.
+    {
+        b.newScene();
+        ops->runNow("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 0.3, 0.0}}, {"size", QJsonArray{0.6, 0.2, 0.6}}, {"rotation", QJsonArray{0.0, 0.0, -25.0}}});
+        const Vector3 normal(std::sin(25.0f * 3.14159265f / 180.0f), std::cos(25.0f * 3.14159265f / 180.0f), 0.0f);
+        const Vector3 face = Vector3(0.0f, 0.3f, 0.0f) + normal * 0.1f; // the top face's centre
+        v->camera().lookAt(QVector3D(1.2f, 1.2f, 1.5f), QVector3D(0.0f, 0.3f, 0.0f));
+        pump(100);
+        auto* surface = w.findChild<QAction*>("surfaceMagnet");
+        auto* link = w.findChild<QAction*>("magnetTool");
+        auto* cylinder = w.findChild<QAction*>("create_cylinder");
+        auto* box = w.findChild<QAction*>("create_box");
+        if (!surface || !link || !cylinder || !box) {
+            c.check(false, "the toolbar has the magnet «На грань» and «Фигура ▾»");
+        } else {
+            cylinder->trigger();
+            surface->setChecked(true);
+            c.check(surface->isChecked() && v->magnetMode() && !v->createMode(), "«На грань» after «Фигура ▾ → Цилиндр»: the magnet has the mouse");
+            link->setChecked(true);
+            const bool linkWon = link->isChecked() && !surface->isChecked() && v->magnetMode();
+            surface->setChecked(true);
+            const bool surfaceWon = surface->isChecked() && !link->isChecked() && v->magnetMode();
+            c.check(linkWon && surfaceWon, "the magnet «На грань», the link magnet and «Сустав»: one on at a time");
+            const size_t before = b.graph().entities.size();
+            sendMouse(v, QEvent::MouseMove, onScreen(v, face), Qt::NoButton, Qt::NoButton);
+            pump(30);
+            const std::vector<LineLayer>& layers = v->magnetLayers();
+            auto onFace = [&](const std::vector<float>& lines) {
+                bool all = !lines.empty();
+                for (size_t i = 0; i + 3 <= lines.size(); i += 4) all = all && std::fabs(dot(Vector3(lines[i], lines[i + 1], lines[i + 2]) - face, normal)) < 2e-3f;
+                return all;
+            };
+            const bool drawn = layers.size() == size_t(SurfaceMagnet::Layers);
+            const std::vector<float> arrow = drawn ? layers[SurfaceMagnet::Normal].lines : std::vector<float>();
+            const Vector3 shaft = arrow.size() >= 8 ? normalize(Vector3(arrow[4] - arrow[0], arrow[5] - arrow[1], arrow[6] - arrow[2])) : Vector3(0.0f);
+            Vector3 anchor(0.0f); // the mean of the anchor's ring and cross: the point the cylinder will stand on
+            const std::vector<float> mark = drawn ? layers[SurfaceMagnet::Anchor].lines : std::vector<float>();
+            for (size_t i = 0; i + 3 <= mark.size(); i += 4) anchor += Vector3(mark[i], mark[i + 1], mark[i + 2]) * (4.0f / float(mark.size()));
+            c.check(drawn && layers[SurfaceMagnet::Polygon].lines.size() == 24 && onFace(layers[SurfaceMagnet::Polygon].lines) &&
+                        onFace(layers[SurfaceMagnet::Plane].lines) && onFace(layers[SurfaceMagnet::AxisX].lines) && onFace(layers[SurfaceMagnet::AxisZ].lines) &&
+                        onFace(mark) && length(anchor - face) < 0.01f &&
+                        dot(shaft, normal) > 0.999f && !layers[SurfaceMagnet::Tilt].lines.empty() && !layers[SurfaceMagnet::Ghost].lines.empty(),
+                    "«На грань» draws why: the anchor under the mouse, the polygon the ray crossed and its plane on the face, the axes along it, the normal, the tilt");
+            readyAt(v, onScreen(v, face));
+            const Entity& made = last(b);
+            const Vector3 up = objectRotation(made).rotate(Vector3(0.0f, 1.0f, 0.0f));
+            const QStringList lines = addLines(log);
+            c.check(b.graph().entities.size() == before + 1 && made.shape == ShapeKind::Cylinder && near(made.size, Vector3(0.2f)) && dot(up, normal) > 0.999f &&
+                        std::fabs(dot(made.position - face, normal) - 0.1f) < 2e-3f && length(made.position - face - normal * 0.1f) < 0.03f &&
+                        !lines.isEmpty() && lines.last().contains("axis=(") && b.selectedId() == made.id && surface->isChecked() && !v->createMode(),
+                    "«На грань»: two clicks on a slanted face put the ready cylinder standing on it by the normal; the magnet stays on");
+            // The next step guessed over it (NextHint): «Tab — сделать телом» a callout on the new cylinder with its share and Play's
+            // forecast; Tab, as a real key, makes it a body and takes the callout away; one undo step back.
+            const uint32_t madeId = made.id;
+            auto* next = w.findChild<QAction*>("nextHint");
+            const Viewport::Drawing* hint = v->drawing("next:hint");
+            const bool shown = next && next->isEnabled() && hint && hint->object == madeId && hint->leader && !entity(b, madeId)->rigid.enabled;
+            // under the words the forecast of Play's first second (sim_preview): the block is no body, so the cylinder falls through it
+            const Viewport::Drawing* trail = v->drawing("next:path");
+            const bool forecast = hint && hint->text.contains('\n') && hint->text.contains('%') && trail && trail->points.size() == 21 &&
+                                  trail->points.back().y < trail->points.front().y - 0.2f;
+            c.check(forecast, "the hint says how often the rule met the step made and what Play would do: «упадёт», dots along the fall");
+            v->setFocus(); // as the click gave it to a hand
+            ops->runNow("ui_key", {{"key", "Tab"}, {"window", true}});
+            pump(30);
+            const bool body = entity(b, madeId) && entity(b, madeId)->rigid.enabled && !v->drawing("next:hint") && !v->drawing("next:path") && next && !next->isEnabled();
+            b.undoAction()->trigger();
+            pump(30);
+            c.check(shown && body && entity(b, madeId) && !entity(b, madeId)->rigid.enabled,
+                    "a shape made: «Tab — сделать телом» over it; Tab makes it a body, the hint goes; one undo takes the body back");
+            box->trigger();
+            c.check(surface->isChecked() && v->magnetMode() && !v->createMode(), "«Фигура ▾ → Куб» with «На грань» on: the magnet stays, the cube is what it puts");
+            sendMouse(v, QEvent::MouseMove, onScreen(v, face + Vector3(0.1f, -0.045f, 0.0f)), Qt::NoButton, Qt::NoButton); // along the slope
+            pump(30);
+            readyAt(v, onScreen(v, face + Vector3(0.1f, -0.045f, 0.0f)));
+            c.check(b.graph().entities.size() == before + 2 && last(b).shape == ShapeKind::Box, "«На грань» puts the cube chosen in «Фигура ▾»");
+            b.undoAction()->trigger();
+            pump(60);
+            c.check(b.graph().entities.size() == before + 1, "one undo takes one primitive away");
+            // The steps of the floor in the face's frame, both ways the floor takes them: a click, the mouse along the slanted face (the
+            // radius), a click, the mouse along the normal (the height), a click - or a drag for the radius. Made, the magnet has the
+            // mouse again. Esc in the middle drops it, back to the magnet too.
+            {
+                const Vector3 along(std::cos(25.0f * 3.14159265f / 180.0f), -std::sin(25.0f * 3.14159265f / 180.0f), 0.0f), side(0.0f, 0.0f, 1.0f);
+                const Vector3 from = face - along * 0.15f + side * 0.15f, to = from + side * 0.08f, top = to + normal * 0.12f;
+                cylinder->trigger();
+                auto drawCylinder = [&](bool drag, const char* how) {
+                    if (drag) {
+                        dragOver(v, from, to);
+                    } else {
+                        clickAt(v, onScreen(v, from));
+                        for (int i = 1; i <= 8; ++i) sendMouse(v, QEvent::MouseMove, onScreen(v, from + (to - from) * (float(i) / 8.0f)), Qt::NoButton, Qt::NoButton);
+                        clickAt(v, onScreen(v, to));
+                    }
+                    const bool drawing = v->createMode() && v->magnetMode() && v->magnetLayers().empty() && v->mouseHint().contains("3/3");
+                    for (int i = 1; i <= 8; ++i) sendMouse(v, QEvent::MouseMove, onScreen(v, to + (top - to) * (float(i) / 8.0f)), Qt::NoButton, Qt::NoButton);
+                    clickAt(v, onScreen(v, top));
+                    const Entity drawn = last(b);
+                    const Vector3 up = objectRotation(drawn).rotate(Vector3(0.0f, 1.0f, 0.0f));
+                    const Vector3 foot = drawn.position - up * (0.5f * drawn.size.y);
+                    const QStringList lines = addLines(log);
+                    c.check(drawing && b.graph().entities.size() == before + 2 && drawn.shape == ShapeKind::Cylinder && std::fabs(drawn.size.x - 0.16f) < 0.006f &&
+                                drawn.size.x == drawn.size.z && std::fabs(drawn.size.y - 0.12f) < 0.006f && dot(up, normal) > 0.999f && length(foot - from) < 0.003f &&
+                                !lines.isEmpty() && lines.last().contains("axis=(") && surface->isChecked() && v->magnetMode() && !v->createMode(),
+                            (std::string("«На грань», ") + how + ": the cylinder's radius drawn along the slanted face from the place, its height along the normal").c_str());
+                    b.undoAction()->trigger();
+                    pump(30);
+                };
+                drawCylinder(false, "click, move, click");
+                drawCylinder(true, "a drag");
+                dragOver(v, from, to);
+                key(v, Qt::Key_Escape);
+                c.check(b.graph().entities.size() == before + 1 && surface->isChecked() && v->magnetMode() && !v->createMode(),
+                        "Esc in the middle of a drawing on a face drops it: the magnet has the mouse again");
+                box->trigger();
+            }
+            // The other places of its list, a cube each, taken back after: the face's centre (standing there), an edge (centred on
+            // it, along it), a corner (centred on it); the mouse off each, toward it.
+            const Vector3 along(std::cos(25.0f * 3.14159265f / 180.0f), -std::sin(25.0f * 3.14159265f / 180.0f), 0.0f), side(0.0f, 0.0f, 1.0f);
+            auto putAt = [&](const char* source, const Vector3& hover) {
+                if (auto* a = w.findChild<QAction*>(QString("surfaceMagnet_") + source)) a->trigger();
+                sendMouse(v, QEvent::MouseMove, onScreen(v, hover), Qt::NoButton, Qt::NoButton);
+                pump(30);
+                const bool drawn = v->magnetLayers().size() == size_t(SurfaceMagnet::Layers) && !v->magnetLayers()[SurfaceMagnet::Snaps].lines.empty();
+                readyAt(v, onScreen(v, hover));
+                const Entity made = last(b);
+                const bool one = b.graph().entities.size() == before + 2 && drawn;
+                b.undoAction()->trigger();
+                pump(30);
+                return std::make_pair(one, made);
+            };
+            const auto [centreMade, atCentre] = putAt("centre", face + side * 0.2f);
+            c.check(centreMade && length(atCentre.position - (face + normal * 0.1f)) < 2e-3f &&
+                        dot(objectRotation(atCentre).rotate(Vector3(0.0f, 1.0f, 0.0f)), normal) > 0.999f,
+                    "«В центр грани»: the cube stands on the face's centre, the mouse off it");
+            const auto [edgeMade, onEdge] = putAt("edge", face + side * 0.27f);
+            c.check(edgeMade && length(onEdge.position - (face + side * 0.3f)) < 0.02f &&
+                        std::fabs(dot(objectRotation(onEdge).rotate(Vector3(0.0f, 1.0f, 0.0f)), along)) > 0.999f && addLines(log).last().contains("position=("),
+                    "«На ребро»: the cube centred on the edge near the mouse, its y along the edge");
+            const auto [cornerMade, inCorner] = putAt("corner", face + along * 0.27f + side * 0.27f);
+            c.check(cornerMade && length(inCorner.position - (face + along * 0.3f + side * 0.3f)) < 2e-3f, "«В угол»: the cube centred on the corner near the mouse");
+            c.check(surface->text() == uiText("Kinetica", "В угол") && b.graph().entities.size() == before + 1, "the button is named after the place chosen");
+            key(v, Qt::Key_Escape);
+            c.check(!surface->isChecked() && !v->magnetMode(), "Esc leaves the magnet «На грань»");
+        }
+    }
+
     // 8: a shock absorber - a slider whose spring and damper carry the moving part's weight.
     b.newScene();
     const uint32_t frame = put({0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), hub = put({0.3f, 0.2f, 0}, {0.2f, 0.1f, 0.1f});
@@ -381,7 +571,18 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     pump(100);
     trigger(w, "jointTool");
     key(v, Qt::Key_8);
-    join({0.2f, 0.25f, 0.15f}, {0.3f, 0.25f, 0.0f});
+    std::vector<float> previewed; // what the tool draws for the joint before the second click
+    {
+        const Vector3 first(0.2f, 0.25f, 0.15f), second(0.3f, 0.25f, 0.0f);
+        sendMouse(v, QEvent::MouseMove, onScreen(v, first), Qt::NoButton, Qt::NoButton);
+        pump(30);
+        clickAt(v, onScreen(v, first));
+        sendMouse(v, QEvent::MouseMove, onScreen(v, second), Qt::NoButton, Qt::NoButton);
+        pump(30);
+        if (v->magnetLayers().size() > 1) previewed = v->magnetLayers()[1].lines;
+        clickAt(v, onScreen(v, second));
+        pump(30);
+    }
     const QString shock = b.graph().joints.empty() ? QString() : ops->runNow("scene_get", {{"id", int(b.graph().joints[0].id)}}).value("text").toString();
     std::printf("  key 8, a shock absorber:\n%s", qPrintable(shock));
     ke::Vector3 shockAt, shockAxis;
@@ -389,6 +590,126 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     c.check(shock.contains("Амортизатор") && shock.contains(QRegularExpression("drive t[xyz] stiffness [1-9]")) && hub &&
                 std::fabs(shockAxis.y) > 0.99f,
             "«Сустав» 8: a shock absorber - a slider with a spring that carries the part, its travel upright");
+    {
+        JointGlyphLines made;
+        const std::vector<ke::JointVis> vis = ke::jointVisuals(b.graph());
+        if (!vis.empty()) appendJointGlyph(made, vis[0], std::max(float(vis[0].size), 28.0f * v->gizmoView().worldPerPixel(vis[0].anchorB)));
+        c.check(!made.shape.empty() && std::search(previewed.begin(), previewed.end(), made.shape.begin(), made.shape.end()) != previewed.end(),
+                "what «Сустав» draws before the second click is the glyph the joint then has in the scene, line for line");
+    }
+
+    // Two parts selected first, then a kind from «Сустав ▾»: the joint stands at once where they meet, drawn and its ghost
+    // moving, before any click; Enter makes the very joint drawn. The tool guards: the two selected again - they are joined
+    // already, it says so and makes nothing; a click on a third part makes nothing; two fixed parts - it says why.
+    {
+        b.newScene();
+        const uint32_t post = put({0, 0.3f, 0}, {0.2f, 0.6f, 0.2f}), arm = put({0.25f, 0.55f, 0}, {0.3f, 0.06f, 0.06f}),
+                       third = put({-0.5f, 0.1f, 0}, {0.2f, 0.2f, 0.2f});
+        ops->runNow("scene_set", {{"id", int(post)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
+        v->camera().lookAt(QVector3D(0.9f, 0.9f, 1.0f), QVector3D(0.0f, 0.4f, 0.0f));
+        pump(60);
+        b.selectMany({post, arm});
+        trigger(w, "joint_universal");
+        pump(60);
+        const std::vector<float> drawn = v->magnetLayers().size() > 1 ? v->magnetLayers()[1].lines : std::vector<float>();
+        const bool ghost = !v->magnetLayers().empty() && !v->magnetLayers()[0].lines.empty();
+        const bool says = w.statusBar()->currentMessage().contains("Enter");
+        key(v, Qt::Key_Return);
+        pump(30);
+        const ke::JointObject* made = b.graph().joints.empty() ? nullptr : &b.graph().joints[0];
+        JointGlyphLines scene;
+        if (!b.graph().joints.empty()) {
+            const ke::JointVis vis = ke::jointVisuals(b.graph())[0];
+            appendJointGlyph(scene, vis, std::max(float(vis.size), 28.0f * v->gizmoView().worldPerPixel(vis.anchorB)));
+        }
+        ke::Vector3 at, axis;
+        if (made) ke::jointWorldFrame(b.graph(), *made, at, axis);
+        std::printf("  two selected, «Карданное», Enter: %zu joint at (%.3f %.3f %.3f) about (%.2f %.2f %.2f), %zu lines drawn before\n",
+                    b.graph().joints.size(), double(at.x), double(at.y), double(at.z), double(axis.x), double(axis.y), double(axis.z), drawn.size() / 8);
+        c.check(made && made->a == arm && made->b == post && near(at, Vector3(0.1f, 0.55f, 0.0f)) && std::fabs(axis.x) > 0.99f && ghost && says &&
+                    !scene.shape.empty() && std::search(drawn.begin(), drawn.end(), scene.shape.begin(), scene.shape.end()) != drawn.end(),
+                "two parts selected, a kind of «Сустав ▾»: the joint drawn at once where they meet, its ghost moving; Enter makes that very joint");
+        b.selectMany({post, arm});
+        trigger(w, "jointTool");
+        pump(30);
+        const QString joined = w.statusBar()->currentMessage();
+        key(v, Qt::Key_Return);
+        clickAt(v, onScreen(v, {-0.5f, 0.2f, 0.0f}));
+        pump(30);
+        const size_t afterJoined = b.graph().joints.size();
+        key(v, Qt::Key_Escape);
+        ops->runNow("scene_set", {{"id", int(arm)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
+        ops->runNow("scene_set", {{"id", int(third)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
+        b.selectMany({arm, third});
+        trigger(w, "jointTool");
+        pump(30);
+        const QString fixedBoth = w.statusBar()->currentMessage();
+        key(v, Qt::Key_Return);
+        pump(30);
+        key(v, Qt::Key_Escape);
+        std::printf("  guarded: «%s» / «%s»\n", qPrintable(joined), qPrintable(fixedBoth));
+        c.check(joined.contains("уже соединены") && fixedBoth.contains("закреплены") && afterJoined == 1 && b.graph().joints.size() == 1,
+                "«Сустав» guards two selected parts: joined already, or both fixed - it says why and makes nothing; a third part is not taken");
+    }
+
+    // One picture of a joint (JointGlyphs.h): each of the eight kinds drawn in the joints' colour, each its own; the selected one
+    // says more (its axes); a freedom at its limit is red.
+    {
+        b.newScene();
+        const char* kinds[] = {"hinge", "slider", "cylinder", "ball", "universal", "planar", "weld", "shock"};
+        QJsonArray steps;
+        for (int i = 0; i < 8; ++i) {
+            const double x = 0.6 * i;
+            const QString base = QString("b%1").arg(i), link = QString("l%1").arg(i);
+            steps.append(QJsonObject{{"as", base}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{x, 0.15, 0}},
+                                                                                               {"size", QJsonArray{0.3, 0.3, 0.3}}, {"fixed", true}}}});
+            steps.append(QJsonObject{{"as", link}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{x, 0.45, 0}},
+                                                                                               {"size", QJsonArray{0.12, 0.3, 0.12}}, {"role", "rigid"}}}});
+            steps.append(QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$" + link}, {"b", "$" + base}, {"type", kinds[i]},
+                                                                                     {"anchor", QJsonArray{x, 0.3, 0}}, {"axis", QJsonArray{0, 1, 0}}}}});
+        }
+        ops->runNow("scene_batch", {{"ops", steps}});
+        std::set<size_t> shapes;
+        bool drawn = true, calm = true, more = true;
+        QStringList counts;
+        for (const ke::JointVis& j : ke::jointVisuals(b.graph())) {
+            JointGlyphLines plain, detailed;
+            appendJointGlyph(plain, j, 0.05f);
+            appendJointGlyph(detailed, j, 0.05f, true);
+            drawn = drawn && !plain.shape.empty();
+            calm = calm && plain.limit.empty() && plain.axis[0].empty();
+            more = more && !detailed.axis[0].empty() && !detailed.axis[1].empty() && !detailed.axis[2].empty();
+            shapes.insert(plain.shape.size());
+            counts << QString::number(plain.shape.size() / 8);
+        }
+        std::printf("  eight kinds, segments each: %s\n", qPrintable(counts.join(" ")));
+        c.check(b.graph().joints.size() == 8 && drawn && calm && shapes.size() == 8 && more,
+                "each of the eight kinds is drawn, each its own shape, calm (no red, no axes); selected, with its frame's axes");
+        const uint32_t first = b.graph().joints.empty() ? 0 : b.graph().joints[0].id;
+        const QString text = ops->runNow("scene_get", {{"id", int(first)}}).value("text").toString();
+        ops->runNow("scene_put", {{"block", QString(text).replace("free rx", "limit rx lower 0 upper 1")}});
+        JointGlyphLines stopped;
+        for (const ke::JointVis& j : ke::jointVisuals(b.graph()))
+            if (j.id == first) appendJointGlyph(stopped, j, 0.05f);
+        c.check(stopped.shape.empty() && !stopped.limit.empty(), "a hinge standing at its limit is drawn red");
+        // The debug picture in play: a servo's target a wedge, the range between limits filled; a joint the engine could not
+        // build (Box3D has no universal) red whole.
+        ops->runNow("assembly_drive", {{"joint", int(first)}, {"kind", "servo"}, {"stiffness", 10}, {"target", 0.5}});
+        ops->runNow("sim_play", {});
+        pump(60);
+        JointGlyphLines servo, loose;
+        int unheld = 0;
+        if (const auto frame = v->snapshot())
+            for (const ke::JointVis& j : frame->joints) {
+                if (j.id == first) appendJointGlyph(servo, j, 0.05f);
+                if (!j.held && !unheld++) appendJointGlyph(loose, j, 0.05f);
+            }
+        ops->runNow("sim_stop", {});
+        std::printf("  in play: the servo's wedge %zu triangles, its range %zu; %d joints the engine did not build\n", servo.target.size() / 12,
+                    servo.fill.size() / 12 + servo.limitFill.size() / 12, unheld);
+        c.check(!servo.target.empty() && servo.fill.size() + servo.limitFill.size() > 0 && unheld > 0 && loose.shape.empty() && !loose.limit.empty(),
+                "the joints in play: a servo's target a wedge, the range between limits filled; a joint the engine does not build red whole");
+    }
     b.newScene();
     pump(60);
     return c.failures;

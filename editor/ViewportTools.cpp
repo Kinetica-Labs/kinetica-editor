@@ -9,6 +9,7 @@
 #include "Viewport.h"
 #include "scene/SceneActions.h"
 
+#include <QKeyEvent>
 #include <QLineF>
 #include <QMouseEvent>
 
@@ -422,9 +423,25 @@ std::vector<CreateTool::Step> CreateTool::stepsOf(const CreateWhat& w) const {
 
 void CreateTool::reset() {
     step_ = 0;
-    armed_ = rightClick_ = false;
+    armed_ = rightClick_ = given_ = centred_ = again_ = false;
+    typed_.clear();
     height_ = 0;
+    frame_ = ke::FaceFrame();
     ghost_.clear();
+}
+
+// The magnet's click or drag (Viewport::drawFrom): the footprint goes on from the place in the face's plane.
+void CreateTool::begin(Viewport& v, const DrawStart& start) {
+    reset();
+    start_ = end_ = target_ = start.at;
+    frame_ = start.frame;
+    given_ = true;
+    centred_ = start.centred;
+    armed_ = start.held;
+    keep_ = false;
+    step_ = 1;
+    pressPos_ = risePos_ = lastPos_ = start.press;
+    track(v, start.press, false);
 }
 
 // The top of an object under the cursor (the nearest hit, its face looking mostly up), else the floor.
@@ -444,6 +461,7 @@ void CreateTool::press(Viewport& v, QMouseEvent* e) {
     armed_ = true;
     keep_ = e->modifiers() & Qt::ShiftModifier;
     pressPos_ = lastPos_ = e->position();
+    if (step_ == 1 && !isPlaced(v.createWhat()) && QLineF(e->position(), risePos_).length() <= 4) return void(again_ = true); // its release: the ready one
     if (step_ > 0) return confirm(v, e->position(), snap);
     if (!surfaceAt(v, e->position(), start_)) return void(armed_ = false);
     if (snap) snapFlat(start_);
@@ -462,7 +480,7 @@ void CreateTool::move(Viewport& v, QMouseEvent* e) {
 }
 
 // A release after a drag ends the step the drag was in (press, drag, release: a footprint at once); after a
-// click nothing - the next click ends it.
+// click nothing - the next click ends it -, unless that click was the second on the first one's spot: the ready shape.
 void CreateTool::release(Viewport& v, QMouseEvent* e) {
     camera_.release(v, e);
     if (e->button() == Qt::RightButton) {
@@ -474,30 +492,33 @@ void CreateTool::release(Viewport& v, QMouseEvent* e) {
     armed_ = false;
     keep_ = keep_ || (e->modifiers() & Qt::ShiftModifier);
     const bool snap = e->modifiers() & Qt::ControlModifier;
+    const bool again = again_;
+    again_ = false;
     if (step_ > 0 && QLineF(e->position(), pressPos_).length() > 4) confirm(v, e->position(), snap);
-    else if (step_ == 1 && v.createWhat().kind == CreateWhat::Kind::Shape) readyMade(v, e->position(), snap); // a click
+    else if (again && step_ == 1) readyMade(v, e->position(), snap);
 }
 
-// A click with nothing drawn yet: the shape of its default size, standing on the spot - 0.2 m (a plane 1 m across).
+// Two clicks on a spot, nothing drawn: the shape of its default size, standing there - 0.2 m (a plane 1 m across).
 void CreateTool::readyMade(Viewport& v, const QPointF& pos, bool snap) {
     const CreateWhat what = v.createWhat();
     const float across = what.shape == ke::ShapeKind::Plane ? 1.0f : 0.2f;
     size_ = ke::Vector3(across, what.shape == ke::ShapeKind::Plane ? plateThickness() : across, across);
-    position_ = millimetres(start_ + kUp * (0.5f * size_.y));
+    position_ = millimetres(centred_ ? start_ : frame_.standing(start_, size_.y));
     made(v, what, pos, snap);
 }
 
 void CreateTool::made(Viewport& v, const CreateWhat& what, const QPointF& pos, bool snap) {
-    const ke::Vector3 position = position_, size = size_, target = millimetres(target_);
-    const bool keep = keep_;
+    const ke::Vector3 position = position_, size = size_, target = millimetres(target_), axis = millimetres(frame_.up);
+    const bool keep = keep_ && !given_;
     reset();
     track(v, pos, snap); // the cross for the next one
-    emit v.created(what, position, size, target);
+    emit v.created(what, position, size, target, axis);
     if (!keep) v.setCreateMode(false); // one thing, then the selection and its gizmo; Shift: one more
 }
 
 bool CreateTool::back(Viewport& v) {
     if (step_ == 0) return false;
+    if (step_ == 1 && given_) return reset(), v.setCreateMode(false), true; // begun on the magnet's face: back to the magnet
     if (--step_ == 0) reset();
     else if (stepsOf(v.createWhat())[size_t(step_)] == Step::Base) height_ = 0;
     track(v, lastPos_, false);
@@ -506,6 +527,7 @@ bool CreateTool::back(Viewport& v) {
 
 bool CreateTool::cancel(Viewport& v) {
     if (step_ == 0) return false;
+    if (given_) return reset(), v.setCreateMode(false), true;
     reset();
     track(v, lastPos_, false);
     return true;
@@ -513,7 +535,7 @@ bool CreateTool::cancel(Viewport& v) {
 
 // A click on the spot where the step began gives it no size: the step waits.
 bool CreateTool::done(const CreateWhat& w) const {
-    const ke::Vector3 d = end_ - start_;
+    const ke::Vector3 d = frame_.local(end_ - start_);
     switch (stepsOf(w)[size_t(step_)]) {
     case Step::Base: return isRound(w.shape) ? std::hypot(d.x, d.z) >= kLeast : std::fabs(d.x) >= kLeast && std::fabs(d.z) >= kLeast;
     case Step::Height: return height_ >= kLeast;
@@ -523,9 +545,13 @@ bool CreateTool::done(const CreateWhat& w) const {
 }
 
 void CreateTool::confirm(Viewport& v, const QPointF& pos, bool snap) {
-    const CreateWhat what = v.createWhat();
     track(v, pos, snap);
+    advance(v, v.createWhat(), pos, snap);
+}
+
+void CreateTool::advance(Viewport& v, const CreateWhat& what, const QPointF& pos, bool snap) {
     if (!done(what)) return;
+    typed_.clear();
     if (size_t(step_) + 1 < stepsOf(what).size()) {
         ++step_;
         risePos_ = pos;
@@ -534,50 +560,106 @@ void CreateTool::confirm(Viewport& v, const QPointF& pos, bool snap) {
     made(v, what, pos, snap);
 }
 
-// The step now to the cursor: the footprint on the plane of the first click, the height on the vertical
-// through its foot (the point of it nearest to the cursor's ray; looking straight down, the mouse's way
+// The step now to the cursor: the footprint on the plane of the first click, the height on the frame's up
+// through its foot (the point of it nearest to the cursor's ray; looking straight along it, the mouse's way
 // up the screen), where a light looks. Before the first click: the cross where it would start.
 void CreateTool::track(Viewport& v, const QPointF& pos, bool snap) {
     const CreateWhat what = v.createWhat();
     const Ray ray = v.camera().screenRay(pos, v.size());
-    ghost_.clear();
-    v.update();
-    const auto cross = [&](const ke::Vector3& at, float pixels) {
-        const float r = pixels * v.gizmoView().worldPerPixel(at);
-        segment(ghost_, at - ke::Vector3(r, 0.0f, 0.0f), at + ke::Vector3(r, 0.0f, 0.0f));
-        segment(ghost_, at - ke::Vector3(0.0f, 0.0f, r), at + ke::Vector3(0.0f, 0.0f, r));
-    };
     if (step_ == 0) {
+        ghost_.clear();
+        v.update();
         ke::Vector3 at;
         if (!surfaceAt(v, pos, at)) return;
         if (snap) snapFlat(at);
-        cross(at, 10.0f);
+        mark(v, at, 10.0f);
         segment(ghost_, at, at + kUp * (10.0f * v.gizmoView().worldPerPixel(at)));
         return;
     }
     const Step step = stepsOf(what)[size_t(step_)];
     ke::Vector3 hit;
     float s = 0;
-    if (step == Step::Base && rayPlane(ray, start_, kUp, hit)) end_ = hit;
+    if (step == Step::Base && rayPlane(ray, start_, frame_.up, hit)) end_ = hit;
     if (step == Step::Height) {
         const ke::Vector3 foot = isPlaced(what) ? start_ : end_;
-        height_ = std::fabs(ray.dir.y) < 0.97f && closestOnAxis(ray, foot, kUp, s) ? s : float(risePos_.y() - pos.y()) * v.gizmoView().worldPerPixel(foot);
+        height_ = std::fabs(ke::dot(ray.dir, frame_.up)) < 0.97f && closestOnAxis(ray, foot, frame_.up, s) ? s
+                                                                                                         : float(risePos_.y() - pos.y()) * v.gizmoView().worldPerPixel(foot);
     }
     if (step == Step::Aim) {
         target_ = aimAt(v, pos);
         if (snap) snapFlat(target_);
     }
+    build(v, snap);
+}
+
+// The keys of a size typed during a footprint's or a height's step: digits, a point or a comma, a space or ';' between two
+// numbers; Backspace and Enter once something is typed.
+bool CreateTool::takes(const CreateWhat& what, const QKeyEvent* e) const {
+    if (step_ == 0 || (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) return false;
+    const Step step = stepsOf(what)[size_t(step_)];
+    if (step != Step::Base && step != Step::Height) return false;
+    const int k = e->key();
+    if (k == Qt::Key_Backspace || k == Qt::Key_Return || k == Qt::Key_Enter) return !typed_.isEmpty();
+    return (k >= Qt::Key_0 && k <= Qt::Key_9) || k == Qt::Key_Period || k == Qt::Key_Comma || k == Qt::Key_Space || k == Qt::Key_Semicolon;
+}
+
+// Enter: the footprint of the size typed (a radius; a box's two sides, one for a square) the way the mouse has it now, or the
+// height; the step ends with it. Not a size above 0: forgotten.
+bool CreateTool::type(Viewport& v, const QKeyEvent* e) {
+    const CreateWhat what = v.createWhat();
+    if (!takes(what, e)) return false;
+    v.update();
+    const int k = e->key();
+    if (k == Qt::Key_Backspace) return typed_.chop(1), true;
+    if (k >= Qt::Key_0 && k <= Qt::Key_9) return typed_ += QChar('0' + (k - Qt::Key_0)), true;
+    if (k == Qt::Key_Period || k == Qt::Key_Comma) return typed_ += QChar('.'), true;
+    if (k == Qt::Key_Space || k == Qt::Key_Semicolon) return typed_ += QChar(' '), true;
+    std::vector<float> n;
+    for (const QString& part : typed_.split(' ', Qt::SkipEmptyParts)) {
+        bool ok = false;
+        const float x = part.toFloat(&ok);
+        if (!ok || !(x > 0.0f)) return typed_.clear(), true;
+        n.push_back(x);
+    }
+    typed_.clear();
+    if (n.empty()) return true;
+    if (stepsOf(what)[size_t(step_)] == Step::Height) {
+        height_ = n[0];
+    } else {
+        const ke::Vector3 d = frame_.local(end_ - start_);
+        if (isRound(what.shape)) {
+            const float along = std::hypot(d.x, d.z);
+            end_ = start_ + frame_.world(along > 1e-6f ? ke::Vector3(d.x, 0.0f, d.z) * (n[0] / along) : ke::Vector3(n[0], 0.0f, 0.0f));
+        } else {
+            end_ = start_ + frame_.world(ke::Vector3(d.x < 0 ? -n[0] : n[0], 0.0f, d.z < 0 ? -n.back() : n.back()));
+        }
+    }
+    build(v, false);
+    advance(v, what, lastPos_, false);
+    return true;
+}
+
+void CreateTool::mark(Viewport& v, const ke::Vector3& at, float pixels) {
+    const float r = pixels * v.gizmoView().worldPerPixel(at);
+    segment(ghost_, at - ke::Vector3(r, 0.0f, 0.0f), at + ke::Vector3(r, 0.0f, 0.0f));
+    segment(ghost_, at - ke::Vector3(0.0f, 0.0f, r), at + ke::Vector3(0.0f, 0.0f, r));
+}
+
+void CreateTool::build(Viewport& v, bool snap) {
+    const CreateWhat what = v.createWhat();
+    ghost_.clear();
+    v.update();
     if (isPlaced(what)) { // a stem from the spot, its marker where it stands looking down (raised) or where it aims
         const float up = std::max(height_, 0.0f);
         position_ = millimetres(start_ + kUp * (snap ? snapTo(up, kGrid) : up));
-        cross(start_, 6.0f);
+        mark(v, start_, 6.0f);
         segment(ghost_, start_, position_);
         if (ke::length(target_ - position_) >= kLeast) placedMarker(ghost_, what, position_, target_, float(v.width()) / float(std::max(1, v.height())));
-        if (step == Step::Aim) segment(ghost_, position_, target_), cross(target_, 8.0f);
+        if (stepsOf(what)[size_t(step_)] == Step::Aim) segment(ghost_, position_, target_), mark(v, target_, 8.0f);
         return;
     }
     const ke::ShapeKind shape = what.shape;
-    const ke::Vector3 d = end_ - start_;
+    const ke::Vector3 d = frame_.local(end_ - start_); // the footprint in the frame's plane
     const float tall = measure(std::max(height_, 0.0f), snap);
     ke::Vector3 centre = start_;
     if (isRound(shape)) {
@@ -586,58 +668,86 @@ void CreateTool::track(Viewport& v, const QPointF& pos, bool snap) {
     } else {
         const float dx = measure(d.x, snap), dz = measure(d.z, snap);
         size_ = ke::Vector3(std::fabs(dx), shape == ke::ShapeKind::Plane ? plateThickness() : tall, std::fabs(dz));
-        centre += ke::Vector3(0.5f * dx, 0.0f, 0.5f * dz);
+        centre += frame_.world(ke::Vector3(0.5f * dx, 0.0f, 0.5f * dz));
     }
     size_ = millimetres(size_);
-    position_ = millimetres(centre + kUp * (0.5f * size_.y)); // standing on the surface
+    position_ = millimetres(frame_.standing(centre, size_.y)); // standing on the surface
     ke::Entity e;
     e.shape = shape;
     e.size = size_;
-    for (const ke::Vector3& p : meshEdgeGuide(ke::entityLocalMesh(e))) ghost_.insert(ghost_.end(), {p.x + position_.x, p.y + position_.y, p.z + position_.z, 0.0f});
-}
-
-QString CreateTool::sizeText(const CreateWhat& w) const {
-    if (step_ == 0) return {};
-    const Step step = stepsOf(w)[size_t(step_)];
-    if (isPlaced(w)) {
-        const QString high = uiText("Kinetica", "высота ") + metres(position_.y - start_.y) + uiText("Kinetica", " м");
-        const ke::Vector3 to = target_ - position_;
-        const float far = ke::length(to);
-        if (step != Step::Aim || far < kLeast) return high;
-        if (w.kind == CreateWhat::Kind::Light && w.light == ke::LightKind::Sun)
-            return high + ", " + QString::number(qRound(std::asin(std::clamp(-to.y / far, -1.0f, 1.0f)) * 57.29578f)) + uiText("Kinetica", "° к горизонту");
-        return high + uiText("Kinetica", ", до цели ") + metres(far) + uiText("Kinetica", " м");
+    for (const ke::Vector3& p : meshEdgeGuide(ke::entityLocalMesh(e))) {
+        const ke::Vector3 q = position_ + frame_.world(p);
+        ghost_.insert(ghost_.end(), {q.x, q.y, q.z, 0.0f});
     }
-    const QString base = isRound(w.shape) ? uiText("Kinetica", "радиус ") + metres(0.5f * size_.x) + uiText("Kinetica", " м") : metres(size_.x) + " × " + metres(size_.z) + uiText("Kinetica", " м");
-    return step == Step::Height ? base + uiText("Kinetica", ", высота ") + metres(size_.y) + uiText("Kinetica", " м") : base;
 }
 
-// «Куб · шаг 2/3 ●●○ · противоположный угол, щелчок — дальше · 0.40 × 0.30 м · Backspace — шаг назад ...»
-QString CreateTool::hint(const CreateWhat& w) const {
-    const std::vector<Step> steps = stepsOf(w);
-    const Step step = steps[size_t(step_)];
+// What a step sets: at the first click where it goes, then the footprint, the height, where it looks.
+QString CreateTool::nameOf(const CreateWhat& w, Step step) const {
     const bool round = !isPlaced(w) && isRound(w.shape);
-    QString doing;
     switch (step) {
     case Step::Place:
-        doing = isPlaced(w)                        ? uiText("Kinetica", "щёлкните место на полу или на теле")
-                : w.shape == ke::ShapeKind::Sphere ? uiText("Kinetica", "щелчок — готовый шар 0.2 м, или тяните радиус от центра")
-                : w.shape == ke::ShapeKind::Plane  ? uiText("Kinetica", "щелчок — готовая плоскость 1 м, или тяните от угла")
-                : round                            ? uiText("Kinetica", "щелчок — готовая фигура 0.2 м, или тяните радиус от центра")
-                                                   : uiText("Kinetica", "щелчок — готовая фигура 0.2 м, или тяните основание от угла");
-        break;
-    case Step::Base: doing = round ? uiText("Kinetica", "радиус") : uiText("Kinetica", "противоположный угол"); break;
-    case Step::Height: doing = uiText("Kinetica", "высота — ведите мышь вверх"); break;
-    case Step::Aim: doing = isCamera(w) ? (w.target ? uiText("Kinetica", "цель — наведите на объект или точку") : uiText("Kinetica", "куда смотрит — наведите на точку")) : uiText("Kinetica", "куда светит — наведите на точку"); break;
+        return isPlaced(w)                        ? uiText("Kinetica", "место на полу или на теле")
+               : w.shape == ke::ShapeKind::Sphere ? uiText("Kinetica", "центр")
+               : round                            ? uiText("Kinetica", "центр основания")
+               : w.shape == ke::ShapeKind::Plane  ? uiText("Kinetica", "угол")
+                                                  : uiText("Kinetica", "угол основания");
+    case Step::Base: return round ? uiText("Kinetica", "радиус") : uiText("Kinetica", "основание");
+    case Step::Height: return uiText("Kinetica", "высота");
+    case Step::Aim: return isCamera(w) ? (w.target ? uiText("Kinetica", "цель") : uiText("Kinetica", "куда смотрит")) : uiText("Kinetica", "куда светит");
     }
-    if (step != Step::Place) doing += size_t(step_) + 1 == steps.size() ? uiText("Kinetica", ", щелчок — готово") : uiText("Kinetica", ", щелчок — дальше");
+    return {};
+}
+
+// The step's words, one per line: what it sets with its size so far (or the size typed), what a click does now - on the first
+// click's spot, the ready one -, the keys of a size typed. The cursor shows them as lines (label), the status bar in one with
+// the keys (hint): the eyes stay where the hand works.
+QStringList CreateTool::words(const CreateWhat& w) const {
+    const std::vector<Step> steps = stepsOf(w);
+    const Step step = steps[size_t(step_)];
+    QString sets = nameOf(w, step);
+    if (step == Step::Aim) {
+        const ke::Vector3 to = target_ - position_;
+        const float far = ke::length(to);
+        if (far >= kLeast && w.kind == CreateWhat::Kind::Light && w.light == ke::LightKind::Sun)
+            sets += ", " + QString::number(qRound(std::asin(std::clamp(-to.y / far, -1.0f, 1.0f)) * 57.29578f)) + uiText("Kinetica", "° к горизонту");
+        else if (far >= kLeast) sets += uiText("Kinetica", ", до точки ") + metres(far) + uiText("Kinetica", " м");
+    } else if (!typed_.isEmpty()) {
+        sets += " = " + typed_;
+    } else if (step == Step::Height) {
+        sets += " " + metres(isPlaced(w) ? position_.y - start_.y : size_.y) + uiText("Kinetica", " м");
+    } else if (step == Step::Base) {
+        sets += " " + (isRound(w.shape) ? metres(0.5f * size_.x) : metres(size_.x) + " × " + metres(size_.z)) + uiText("Kinetica", " м");
+    }
+    QStringList out{sets};
+    const QString ready = w.shape == ke::ShapeKind::Plane ? "1" : "0.2";
+    if (!typed_.isEmpty()) out << uiText("Kinetica", "Enter — принять");
+    else if (step_ == 0 && !isPlaced(w)) out << QString(uiText("Kinetica", "щелчок или протяжка, двойной щелчок — сразу %1 м")).arg(ready);
+    else if (step_ == 1 && !isPlaced(w) && QLineF(lastPos_, risePos_).length() <= 4) out << QString(uiText("Kinetica", "щелчок на том же месте — сразу %1 м")).arg(ready);
+    else if (step_ > 0) out << (size_t(step_) + 1 == steps.size() ? QString(uiText("Kinetica", "щелчок — готово")) : QString(uiText("Kinetica", "щелчок — %1")).arg(nameOf(w, steps[size_t(step_) + 1])));
+    if (typed_.isEmpty() && (step == Step::Base || step == Step::Height)) out << uiText("Kinetica", "0–9 Enter — размер числом");
+    return out;
+}
+
+// By the cursor: «Радиус 0.12 м / щелчок — высота / 0–9 Enter — размер числом»; before the first click what is made and where.
+QString CreateTool::label(const CreateWhat& w) const {
+    QStringList lines = words(w);
+    if (step_ == 0) lines[0] = titleOf(w) + ": " + lines[0];
+    lines[0][0] = lines[0][0].toUpper();
+    return lines.join('\n');
+}
+
+// The status bar: «Цилиндр · шаг 2/3 ●●○ · радиус 0.12 м · щелчок — высота · 0–9 Enter — размер числом · Backspace — назад ...»
+QString CreateTool::hint(const CreateWhat& w) const {
+    const size_t count = stepsOf(w).size();
     QString dots;
-    for (size_t k = 0; k < steps.size(); ++k) dots += int(k) <= step_ ? QString("●") : QString("○");
-    QString text = QString(uiText("Kinetica", "%1 · шаг %2/%3 %4 · %5")).arg(titleOf(w)).arg(step_ + 1).arg(steps.size()).arg(dots, doing);
-    const QString size = sizeText(w);
-    if (!size.isEmpty()) text += " · " + size;
-    return text + (step_ == 0 ? uiText("Kinetica", " · Esc — выход") : uiText("Kinetica", " · Backspace — шаг назад · Esc — отмена")) + uiText("Kinetica", " · Ctrl — сетка 5 см") +
-           uiText("Kinetica", " · Shift — ставить подряд");
+    for (size_t k = 0; k < count; ++k) dots += int(k) <= step_ ? QString("●") : QString("○");
+    QStringList parts{QString(uiText("Kinetica", "%1 · шаг %2/%3 %4")).arg(titleOf(w)).arg(step_ + 1).arg(count).arg(dots)};
+    parts << words(w);
+    parts << (!typed_.isEmpty() ? uiText("Kinetica", "Backspace — стереть · Esc — отмена")
+              : step_ == 0      ? uiText("Kinetica", "Esc — выход")
+                                : uiText("Kinetica", "Backspace — назад · Esc — отмена"));
+    parts << uiText("Kinetica", "Ctrl — сетка 5 см · Shift — подряд");
+    return parts.join(" · ");
 }
 
 void PluginTool::press(Viewport&, QMouseEvent* e) { pressed_ = now_ = e->position(), dragging_ = false; }

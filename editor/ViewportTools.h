@@ -9,15 +9,18 @@
 #include "ControlScheme.h"
 #include "Gizmo.h"
 #include "OrbitCamera.h"
+#include "scene/FaceFrame.h"
 #include "scene/SceneGraph.h"
 
 #include <QPoint>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 #include <QVector3D>
 
 #include <vector>
 
+class QKeyEvent;
 class QMouseEvent;
 class Viewport;
 
@@ -170,47 +173,73 @@ struct CreateWhat {
     bool target = false; // a camera that always looks at its target: the object (or point) its third click aims at
 };
 
-// Making a thing with the mouse (edit mode). A shape: a click puts a ready one - 0.2 m, a plane 1 m - standing where it is
-// clicked (as Figma's and Illustrator's rectangle: a click, a default; a drag, your own); a drag draws it step by step,
-// each step named in the view's hint («Куб · шаг 2/3 ●●○ · противоположный угол»):
+// Where a drawing begins when the magnet «На грань» hands it over (SurfaceMagnet.h): the place on a face and the face's frame;
+// centred - a shape of the default size goes with its centre there (an edge's, a corner's place), else stands on it.
+struct DrawStart {
+    ke::Vector3 at{0.0f};
+    ke::FaceFrame frame;
+    bool centred = false;
+    QPointF press;     // the mouse over the place
+    bool held = false; // the button still down (a drag): its release ends the first step; up (a click): the next click does
+};
+
+// Making a thing with the mouse (edit mode), in steps - the same on the floor and, handed over by the magnet «На грань»
+// (SurfaceMagnet.h, begin), on any face in its frame:
 //   a box, a plane: a corner, the opposite corner, (the box) its height;
 //   a cylinder, a cone: the centre, the radius, the height; a sphere: the centre, the radius;
 //   a lamp: its place, its height; the sun, a spot, a camera: the place, the height, where it looks.
-// A place starts on the surface under the cursor - the top of an object (its face looks mostly up),
-// else the floor y = 0 - where a small cross waits. Each step ends with a click, or with the release
-// of a drag begun at the step before (press, drag, release: the footprint at once). The height follows
-// the mouse along the vertical through its foot as the view shows it. The thing being made is drawn as
-// a wireframe with its size next to the cursor; Ctrl snaps to 5 cm; Backspace goes a step back; Esc or
-// a right click drops the thing begun, and with nothing begun leaves the mode. The middle button,
-// Alt + any button and a right drag move the camera. Done, the viewport emits `created` and the window
-// makes it with one API call (one undo step, one console line). One thing made, the mode ends (the new thing selected,
-// the gizmo back): a newcomer is not left in a tool that starts the next one; Shift held keeps it on for one more.
+// Each step ends with a click, or with the release of a drag begun at the step before (press, drag, release: the footprint
+// at once). The words go where the eyes are: by the cursor what the step sets and its size, what a click does now, the keys
+// of a size typed (label: «Радиус 0.12 м / щелчок — высота / 0–9 Enter — размер числом»); the status bar holds the same in
+// one line with the step and the keys (hint: «Цилиндр · шаг 2/3 ●●○ · радиус 0.12 м · ...»). A size may be typed instead while its
+// step goes - digits, a point or a comma for the decimals, a box's two sides apart by a space or ';' -, Enter takes it. A
+// second click on the first one's spot before the footprint has a size puts the ready shape - 0.2 m, a plane 1 m - standing
+// there. A place starts on the surface under the cursor - the top of an object (its face looks mostly up), else the floor y = 0 -
+// where a small cross waits; on a face handed over, the footprint lies in its plane and the height goes along its normal (the
+// shape made turned so). The height follows the mouse along that up through its foot as the view shows it. The thing being made
+// is drawn as a wireframe; Ctrl snaps to 5 cm; Backspace goes a step back; Esc or a right
+// click drops the thing begun, and with nothing begun leaves the mode (the magnet's: back to the magnet). The middle button,
+// Alt + any button and a right drag move the camera. Done, the viewport emits `created` and the window makes it with one API
+// call (one undo step, one console line). One thing made, the mode ends (the new thing selected, the gizmo back): a newcomer is
+// not left in a tool that starts the next one; Shift held keeps it on for one more.
 class CreateTool : public ViewportTool {
 public:
     void press(Viewport& v, QMouseEvent* e) override;
     void move(Viewport& v, QMouseEvent* e) override;
     void release(Viewport& v, QMouseEvent* e) override;
     void reset();                                              // waiting for the first click, nothing drawn
+    void begin(Viewport& v, const DrawStart& start); // the first step done on a face
+    bool takes(const CreateWhat& what, const QKeyEvent* e) const; // the key belongs to a size typed now (not to the window's shortcuts)
+    bool type(Viewport& v, const QKeyEvent* e);                  // a key of a size typed; Enter ends the step with it (false: not one)
     bool back(Viewport& v);                                    // Backspace: a step back (false: nothing begun)
     bool cancel(Viewport& v);                                  // Esc: the thing begun dropped (false: nothing begun)
     const std::vector<float>& ghost() const { return ghost_; } // line pairs x y z 0: the thing, or the start's cross
-    QString hint(const CreateWhat& what) const;                // the step, what the mouse does now, the keys
-    QString sizeText(const CreateWhat& what) const;            // the size so far in metres (empty: nothing begun)
+    QString hint(const CreateWhat& what) const;                // the status bar: the step, its words, the keys - one line
+    QString label(const CreateWhat& what) const;               // by the cursor: the step's words, a line each
 
 private:
     enum class Step { Place, Base, Height, Aim }; // the first click; the footprint; the height; where it looks
     std::vector<Step> stepsOf(const CreateWhat& what) const;
+    QString nameOf(const CreateWhat& what, Step step) const; // what the step sets: «радиус», «высота»
+    QStringList words(const CreateWhat& what) const;         // what it sets and its size, what a click does, the typing keys
     bool surfaceAt(Viewport& v, const QPointF& pos, ke::Vector3& at) const; // a top face or the floor
     bool done(const CreateWhat& what) const;                // the step now has a size worth keeping
     void made(Viewport& v, const CreateWhat& what, const QPointF& pos, bool snap); // emitted; the mode ends unless Shift
     void readyMade(Viewport& v, const QPointF& pos, bool snap);                    // a click: the shape of its default size
     void confirm(Viewport& v, const QPointF& pos, bool snap); // the step ends there: the next one, or made
+    void advance(Viewport& v, const CreateWhat& what, const QPointF& pos, bool snap); // the step ends with its size: the next, or made
     void track(Viewport& v, const QPointF& pos, bool snap);   // the step now to the cursor, the ghost
+    void build(Viewport& v, bool snap);                       // the thing and its ghost from the steps' points and height
+    void mark(Viewport& v, const ke::Vector3& at, float pixels); // a cross on the floor's plane, `pixels` across
 
     int step_ = 0;                            // index into stepsOf: 0 waits for the first click
     ke::Vector3 start_{0.0f}, end_{0.0f};     // the first click on the surface; the footprint's far point
     ke::Vector3 target_{0.0f};                // where a light or a camera looks
+    ke::FaceFrame frame_;                     // the footprint's plane (x, z) and the height's way (up): the floor's, or a face's given
     float height_ = 0;
+    bool given_ = false, centred_ = false;    // the first step was the magnet's (begin): back to it when dropped; its DrawStart::centred
+    bool again_ = false;                      // the press was on the first click's spot, the footprint sizeless: its release puts the ready one
+    QString typed_;                           // a size typed during the step: "0.4 0.3"
     bool armed_ = false, rightClick_ = false; // a left press of this tool; a right press that may be a click
     bool keep_ = false;                       // Shift held at the last press or release: the mode stays after this one
     QPointF pressPos_, risePos_, rightPos_, lastPos_;

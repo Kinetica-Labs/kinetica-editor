@@ -1,4 +1,5 @@
-// «Сустав» (JointTool.h): the guess at the place, the two clicks, the alignment, Play's forecast, the drawing.
+// «Сустав» (JointTool.h): the guess at the place, the two clicks or the two selected parts, the alignment, Play's forecast,
+// the drawing.
 #include "JointTool.h"
 
 #include "EditorOps.h"
@@ -10,6 +11,7 @@
 
 #include "math/ElementaryFunctions.h"
 #include "scene/Assembly.h"
+#include "scene/SceneOps.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -42,10 +44,10 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     action_ = new QAction(svgIcon("joints/joint-tool", 48), uiText("Kinetica", "Сустав"), this);
     action_->setObjectName("jointTool");
     action_->setCheckable(true);
-    action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две стоящие детали.<br>"
-                        "Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.<br>"
-                        "Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).<br>"
-                        "0–4 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc"));
+    action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две детали.<br>"
+                        "Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.<br>"
+                        "Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.<br>"
+                        "1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc"));
     auto* kinds = new QMenu(view_); // the view's child: the API's ui_actions and ui_trigger find its items
     auto* kindGroup = new QActionGroup(kinds);
     const std::pair<const char*, const char*> joinKinds[] = {{"auto", uiText("Kinetica", "0  ★ по месту: центр — вал, ребро — петля, угол — шар")},
@@ -64,7 +66,7 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
         connect(a, &QAction::triggered, this, [this, word = QString(joinKinds[k].first)] {
             joinType_ = word;
             if (!action_->isChecked()) action_->setChecked(true);
-            else if (hasLast_) preview(last_);
+            else redraw();
         });
     }
     action_->setMenu(kinds);
@@ -90,14 +92,57 @@ void JointTool::setActive(bool on) {
     joining_ = on;
     joinFrom_ = JoinSnap();
     repick_ = 0;
-    joinAxis_ = 0, swapMover_ = false;
+    joinAxis_ = 0, swapMover_ = false, flip_ = false, hasLast_ = false;
+    const bool pair = on && takePair();
     if (action_->isChecked() != on) action_->setChecked(on);
     view_->setMagnetMode(on);
     ghost_.clear();
     animation_->stop();
     view_->setMagnetPreview({}, {});
     if (on) view_->setFocus();
-    emit statusMessage(on ? uiText("Kinetica", "Сустав: наведите на грань — центр, ребро или угол подскажут вид") : QString());
+    if (pair) return redraw();
+    emit statusMessage(on ? uiText("Kinetica", "Сустав: наведите на грань — центр, ребро или угол подскажут вид; или выделите две детали и включите") : QString());
+}
+
+void JointTool::redraw() { showJoint(hasLast_ ? placeUnder(builder_, view_, last_) : ToolPlace()); }
+
+// Two parts selected before the tool: the joint between them, first where they meet - assembly_joint given no place guesses
+// it (between their nearest points, about the normal of the faces that meet), on a copy of the scene.
+bool JointTool::takePair() {
+    pair_[0] = pair_[1] = 0;
+    const std::vector<uint32_t>& chosen = builder_->selection();
+    if (chosen.size() != 2 || chosen[0] == chosen[1] || !ke::findEntity(builder_->graph(), chosen[0]) || !ke::findEntity(builder_->graph(), chosen[1]))
+        return false;
+    ke::JointVis v;
+    if (!made(QJsonObject{{"a", int(chosen[0])}, {"b", int(chosen[1])}}, v)) return false;
+    pair_[0] = chosen[0], pair_[1] = chosen[1];
+    const Vector3 axis = ke::normalize(v.axis), side = across(axis);
+    joinFrom_.at.found = true, joinFrom_.at.target = chosen[0], joinFrom_.at.point = v.anchorB, joinFrom_.at.normal = axis;
+    joinFrom_.axes = {axis, side, ke::cross(axis, side)}, joinFrom_.kind = 6, joinFrom_.type = ke::JointType::Hinge;
+    return true;
+}
+
+// Why the two selected parts cannot be joined - said instead of a joint that would do nothing or fight another.
+QString JointTool::pairProblem() const {
+    const ke::SceneGraph& g = builder_->graph();
+    const ke::Entity* one = ke::findEntity(g, pair_[0]);
+    const ke::Entity* two = ke::findEntity(g, pair_[1]);
+    if (!one || !two) return uiText("Kinetica", "Выделенных деталей больше нет — Esc и выделите две");
+    const QString a = QString::fromStdString(one->name), b = QString::fromStdString(two->name);
+    const auto fixed = [](const ke::Entity& e) { return e.rigid.enabled && e.rigid.fixed; };
+    if (fixed(*one) && fixed(*two))
+        return QString(uiText("Kinetica", "«%1» и «%2» закреплены — сустав не сдвинет ни одну; снимите «Закреплено» у одной")).arg(a, b);
+    for (const ke::JointObject& j : g.joints)
+        if ((j.a == pair_[0] && j.b == pair_[1]) || (j.a == pair_[1] && j.b == pair_[0]))
+            return QString(uiText("Kinetica", "«%1» и «%2» уже соединены суставом «%3» — второй их заклинит; выберите его, чтобы править"))
+                .arg(a, b, QString::fromStdString(j.name));
+    return QString();
+}
+
+void JointTool::joinPair(const JoinSnap& s) {
+    if (const QString problem = pairProblem(); !problem.isEmpty()) return emit statusMessage(problem);
+    const uint32_t a = moverOf(pair_[0], pair_[1]);
+    finish(ops_->runNow("assembly_joint", joinArgs(s, a, a == pair_[0] ? pair_[1] : pair_[0])), s, s.at);
 }
 
 void JointTool::preview(QPointF pos) {
@@ -110,7 +155,10 @@ void JointTool::preview(QPointF pos) {
 void JointTool::press(QPointF pos, Qt::KeyboardModifiers modifiers) {
     if (!joining_) return;
     keepJoining_ = modifiers & Qt::ShiftModifier;
-    joinPress(placeUnder(builder_, view_, pos));
+    const ToolPlace p = placeUnder(builder_, view_, pos);
+    if (!pair_[0]) return joinPress(p);
+    if (p.found && (p.target == pair_[0] || p.target == pair_[1])) return joinPair(joinSnap(p)); // there, on one of the two
+    emit statusMessage(uiText("Kinetica", "Сустав соединяет две выделенные детали: щёлкните одну из них, Enter — где сходятся, Esc — выйти"));
 }
 
 void JointTool::release(QPointF pos) {
@@ -119,18 +167,18 @@ void JointTool::release(QPointF pos) {
 
 void JointTool::key(int key) {
     if (!joining_) return;
-    if (key == Qt::Key_Escape) { // step 2: back to step 1; step 1: out
-        if (!joinFrom_.at.found) return action_->setChecked(false);
+    if (key == Qt::Key_Escape) { // step 2: back to step 1; step 1 or two selected parts: out
+        if (!joinFrom_.at.found || pair_[0]) return action_->setChecked(false);
         joinFrom_ = JoinSnap();
-        if (hasLast_) preview(last_);
-        return;
+        return redraw();
     }
+    if ((key == Qt::Key_Return || key == Qt::Key_Enter) && pair_[0]) return joinPair(joinFrom_);
     if (key >= Qt::Key_0 && key <= Qt::Key_8)
         if (QAction* a = action_->menu()->actions().value(key - Qt::Key_0)) a->trigger();
     if (key == Qt::Key_A) ++joinAxis_;
     if (key == Qt::Key_Tab) flip_ = !flip_;
     if (key == Qt::Key_M) swapMover_ = !swapMover_;
-    if (hasLast_) preview(last_);
+    redraw();
 }
 
 JointTool::JoinSnap JointTool::joinSnap(const ToolPlace& p) const {
@@ -144,64 +192,26 @@ JointTool::JoinSnap JointTool::joinSnap(const ToolPlace& p) const {
     const Vector3 local = q.conjugate().rotate(p.normal), unit[3] = {Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)};
     const float half[3] = {0.5f * float(e->size.x), 0.5f * float(e->size.y), 0.5f * float(e->size.z)};
     const auto world = [&](const Vector3& v) { return e->position + q.rotate(v); };
-    // An edge is caught along its whole length (the mouse near any of it), its joint put at its middle; a point, near itself.
-    struct Candidate { Vector3 point, axis; ke::JointType type; int kind; Vector3 from{0.0f}, to{0.0f}; };
-    std::vector<Candidate> candidates;
-    if (e->shape == ke::ShapeKind::Box) {
-        const float n[3] = {float(local.x), float(local.y), float(local.z)};
-        const int k = std::fabs(n[0]) >= std::fabs(n[1]) && std::fabs(n[0]) >= std::fabs(n[2]) ? 0 : std::fabs(n[1]) >= std::fabs(n[2]) ? 1 : 2;
-        const int i = (k + 1) % 3, j = (k + 2) % 3;
-        const Vector3 centre = unit[k] * (n[k] < 0 ? -half[k] : half[k]);
-        const Vector3 u = q.rotate(unit[i]), v = q.rotate(unit[j]);
-        candidates.push_back({world(centre), p.normal, ke::JointType::Hinge, 0});
-        for (float side : {-1.0f, 1.0f}) {
-            const Vector3 alongJ = centre + unit[i] * (side * half[i]), alongI = centre + unit[j] * (side * half[j]);
-            candidates.push_back({world(alongJ), v, ke::JointType::Hinge, 1, world(alongJ - unit[j] * half[j]), world(alongJ + unit[j] * half[j])});
-            candidates.push_back({world(alongI), u, ke::JointType::Hinge, 1, world(alongI - unit[i] * half[i]), world(alongI + unit[i] * half[i])});
-            for (float other : {-1.0f, 1.0f})
-                candidates.push_back({world(centre + unit[i] * (side * half[i]) + unit[j] * (other * half[j])), p.normal, ke::JointType::Ball, 2});
-        }
-        s.axes = {p.normal, p.normal, u, v};
-    } else if (e->shape == ke::ShapeKind::Cylinder) { // its axis is its own y: the side snaps onto the axis, a cap to its centre
+    if (e->shape == ke::ShapeKind::Cylinder) { // its axis is its own y: the side snaps onto the axis, a cap to its centre
         const Vector3 axis = q.rotate(unit[1]);
         const bool cap = std::fabs(float(local.y)) > 0.7f;
         const float along = cap ? (local.y < 0 ? -half[1] : half[1]) : float(ke::dot(q.conjugate().rotate(p.point - e->position), unit[1]));
         s.at.point = world(unit[1] * along), s.axes = {axis, across(axis), ke::cross(axis, across(axis))}, s.kind = 4;
         s.marks = {world(unit[1] * -half[1]), world(Vector3(0.0f)), world(unit[1] * half[1])};
         return s;
-    } else if (e->shape == ke::ShapeKind::Sphere) {
+    }
+    if (e->shape == ke::ShapeKind::Sphere) {
         s.at.point = e->position, s.type = ke::JointType::Ball, s.kind = 5, s.marks = {e->position};
         return s;
-    } else {
-        const QJsonObject snap = ops_->runNow("assembly_snap", {{"target", int(p.target)}, {"point", jsonOf(p.point)}, {"normal", jsonOf(p.normal)}});
-        if (snap.value("ok").toBool()) candidates.push_back({vecOf(snap.value("anchor").toArray()), p.normal, ke::JointType::Hinge, 0});
     }
-    const GizmoView view = view_->gizmoView();
-    const ke::Vector2 mouse = view.project(p.point);
-    const Candidate* best = nullptr;
-    Vector3 bestPoint(0.0f);
-    float nearest = 24.0f; // px
-    for (const Candidate& c : candidates) {
-        s.marks.push_back(c.point);
-        float d = float(ke::length(view.project(c.point) - mouse));
-        if (c.kind == 1) { // the distance to the edge's segment on screen
-            const ke::Vector2 a = view.project(c.from), b = view.project(c.to), ab = b - a;
-            const float t = std::clamp(float(ke::dot(mouse - a, ab)) / std::max(float(ke::dot(ab, ab)), 1e-6f), 0.0f, 1.0f);
-            d = float(ke::length(mouse - (a + ab * t))) + 4.0f; // a corner or the centre nearby wins
-        }
-        if (d < nearest) nearest = d, best = &c, bestPoint = c.point;
-    }
-    // On an edge the joint goes where the mouse points along it (the end of a lever, if that is where it points) - the edge's
-    // middle only within 12 px of its cross.
-    if (best && best->kind == 1 && float(ke::length(view.project(best->point) - mouse)) > 12.0f) {
-        const Ray ray = view.ray(mouse);
-        const Vector3 along = best->to - best->from, w0 = best->from - ray.origin;
-        const float a = float(ke::dot(along, along)), b = float(ke::dot(along, ray.dir)), d = float(ke::dot(along, w0)), e = float(ke::dot(ray.dir, w0));
-        const float denom = a - b * b;
-        if (denom > 1e-9f) bestPoint = best->from + along * std::clamp((b * e - d) / denom, 0.0f, 1.0f);
-    }
+    std::array<Vector3, 2> face{};
+    const std::vector<SnapCandidate> candidates = snapCandidates(builder_, ops_, p, &face);
+    if (e->shape == ke::ShapeKind::Box) s.axes = {p.normal, p.normal, face[0], face[1]};
+    for (const SnapCandidate& c : candidates) s.marks.push_back(c.point);
+    Vector3 point(0.0f);
+    const SnapCandidate* best = nearestSnap(candidates, view_->gizmoView(), p.point, 24.0f, point);
     if (best && !(QGuiApplication::keyboardModifiers() & Qt::ControlModifier)) {
-        s.at.point = bestPoint, s.type = best->type, s.kind = best->kind;
+        s.at.point = point, s.type = best->kind == SnapCandidate::Corner ? ke::JointType::Ball : ke::JointType::Hinge, s.kind = int(best->kind);
         s.axes.front() = best->axis;
     }
     return s;
@@ -227,6 +237,24 @@ ke::JointType JointTool::joinKind(const JoinSnap& s) const {
            : joinType_ == "ball" || joinType_ == "universal" ? ke::JointType::Ball : joinType_ == "weld" ? ke::JointType::Fixed : s.type;
 }
 
+QJsonObject JointTool::joinArgs(const JoinSnap& s, uint32_t a, uint32_t b) const {
+    return {{"a", int(a)}, {"b", int(b)}, {"type", joinWord(s)}, {"anchor", jsonOf(s.at.point)}, {"axis", jsonOf(joinAxis(s))}};
+}
+
+// The joint a click would make, made by the core on a copy of the scene (assembly_joint): its glyph and its ghost's motion
+// are the scene's to be. False: no joint there.
+bool JointTool::made(const QJsonObject& args, ke::JointVis& out) const {
+    ke::SceneGraph copy = builder_->graph();
+    ke::Value answer;
+    std::string error;
+    const ke::SceneOp* op = ke::findSceneOp("assembly_joint");
+    if (!op || !op->edit(copy, coreValue(args), answer, error)) return false;
+    const uint32_t id = uint32_t(answer["joint"].integer());
+    for (const ke::JointVis& v : ke::jointVisuals(copy))
+        if (v.id == id) return out = v, true;
+    return false;
+}
+
 // The word assembly_joint takes: the menu's, or the place's guess.
 QString JointTool::joinWord(const JoinSnap& s) const { return joinType_ == "auto" ? QString(jointWord(s.type)) : joinType_; }
 
@@ -238,15 +266,15 @@ QString JointTool::joinText(const JoinSnap& s) const {
 // What Play will do with the joint about to be made, said before the click (the ghost shows only what the joint lets): a base
 // that is no body yet becomes a fixed one; a mover that is fixed stays; gravity turns a hinge's mover only if its centre is
 // off the axis and the axis is not upright, slides a slider's only along a not-level axis.
-QString JointTool::playForecast(uint32_t second, const Vector3* centre) const {
-    const uint32_t mover = moverOf(joinFrom_.at.target, second), base = mover == second ? joinFrom_.at.target : second;
+QString JointTool::playForecast(const JoinSnap& s, uint32_t second, const Vector3* centre) const {
+    const uint32_t mover = moverOf(s.at.target, second), base = mover == second ? s.at.target : second;
     const ke::Entity* m = ke::findEntity(builder_->graph(), mover);
     const ke::Entity* b = ke::findEntity(builder_->graph(), base);
     if (!m || !b) return QString();
     QStringList said;
     if (!b->rigid.enabled) said << QString(uiText("Kinetica", "«%1» — не тело: станет неподвижной опорой")).arg(QString::fromStdString(b->name));
-    const Vector3 g = builder_->graph().world.gravity, axis = joinAxis(joinFrom_), r = (centre ? *centre : m->position) - joinFrom_.at.point;
-    const ke::JointType type = joinKind(joinFrom_);
+    const Vector3 g = builder_->graph().world.gravity, axis = joinAxis(s), r = (centre ? *centre : m->position) - s.at.point;
+    const ke::JointType type = joinKind(s);
     const float weight = float(ke::length(g)) + 1e-6f;
     const QString name = QString::fromStdString(m->name);
     if (m->rigid.enabled && m->rigid.fixed) said << QString(uiText("Kinetica", "«%1» закреплено — двигаться не будет")).arg(name);
@@ -272,8 +300,8 @@ QString JointTool::playForecast(uint32_t second, const Vector3* centre) const {
 
 namespace {
 
-// Whether two shapes' boxes (turned with them) touch or overlap, within a centimetre: then they already stand together.
-bool touching(const ke::Entity& a, const ke::Entity& b) {
+// How far apart two shapes' boxes (turned with them) stand, m; 0 or less: they touch or overlap.
+float gapOf(const ke::Entity& a, const ke::Entity& b) {
     const auto bounds = [](const ke::Entity& e, Vector3& lo, Vector3& hi) {
         const ke::Quaternion q = ke::entityRotation(e);
         lo = Vector3(1e9f), hi = Vector3(-1e9f);
@@ -284,8 +312,7 @@ bool touching(const ke::Entity& a, const ke::Entity& b) {
     };
     Vector3 la, ha, lb, hb;
     bounds(a, la, ha), bounds(b, lb, hb);
-    const Vector3 gap = ke::vmax(lb - ha, la - hb);
-    return ke::maxComp(gap) < 0.01f;
+    return float(ke::maxComp(ke::vmax(lb - ha, la - hb)));
 }
 
 } // namespace
@@ -297,7 +324,7 @@ JointTool::Align JointTool::alignTo(const JoinSnap& second) const {
     if (float(ke::length(second.at.point - first.at.point)) < 0.005f) return a; // they meet already
     const ke::Entity* one = ke::findEntity(builder_->graph(), first.at.target);
     const ke::Entity* two = ke::findEntity(builder_->graph(), second.at.target);
-    if (!one || !two || touching(*one, *two)) return a; // parts that touch stand where they belong: joined as they are
+    if (!one || !two || gapOf(*one, *two) < 0.01f) return a; // parts that touch stand where they belong: joined as they are
     a.mover = moverOf(first.at.target, second.at.target);
     a.base = a.mover == first.at.target ? second.at.target : first.at.target;
     const JoinSnap& own = a.mover == first.at.target ? first : second;
@@ -311,11 +338,11 @@ JointTool::Align JointTool::alignTo(const JoinSnap& second) const {
     return a;
 }
 
-// The smaller of the two moves (a part on a base), a shape that is no body yet stays; M swaps.
+// The smaller of the two moves (a part on a base); a shape that is no body yet stays, a fixed body stays first of all; M swaps.
 uint32_t JointTool::moverOf(uint32_t first, uint32_t second) const {
     const auto volume = [this](uint32_t id) {
         const ke::Entity* e = ke::findEntity(builder_->graph(), id);
-        return e ? float(e->size.x * e->size.y * e->size.z) * (e->rigid.enabled ? 1.0f : 1e9f) : 1e9f;
+        return e ? float(e->size.x * e->size.y * e->size.z) * (!e->rigid.enabled ? 1e9f : e->rigid.fixed ? 1e12f : 1.0f) : 1e12f;
     };
     const bool firstMoves = volume(first) < volume(second);
     return firstMoves != swapMover_ ? first : second;
@@ -324,7 +351,7 @@ uint32_t JointTool::moverOf(uint32_t first, uint32_t second) const {
 void JointTool::pickJoint(uint32_t joint) {
     action_->setChecked(true);
     if (!joining_) return;
-    repick_ = joint;
+    repick_ = joint, pair_[0] = pair_[1] = 0;
     emit statusMessage(uiText("Kinetica", "Сустав: щёлкните грань, ребро или угол — его точка и ось встанут туда · Esc — отмена"));
 }
 
@@ -345,6 +372,7 @@ void JointTool::joinPress(const ToolPlace& p) {
     const uint32_t mover = moverOf(joinFrom_.at.target, p.target), base = mover == p.target ? joinFrom_.at.target : p.target;
     const Align align = alignTo(joinSnap(p));
     QJsonObject done;
+    const JoinSnap from = joinFrom_;
     if (align.on) { // turned face to face about its own point, moved onto the other's, joined there: one undo step
         QJsonArray steps;
         if (align.turn.angle() > 1e-4f)
@@ -355,69 +383,58 @@ void JointTool::joinPress(const ToolPlace& p) {
                                                                                {"anchor", jsonOf(align.to)}, {"axis", jsonOf(align.axis)}}}});
         done = ops_->runNow("scene_batch", {{"ops", steps}});
     } else {
-        done = ops_->runNow("assembly_joint", {{"a", int(mover)}, {"b", int(base)}, {"type", joinWord(joinFrom_)},
-                                               {"anchor", jsonOf(joinFrom_.at.point)}, {"axis", jsonOf(joinAxis(joinFrom_))}});
+        done = ops_->runNow("assembly_joint", joinArgs(from, mover, base));
     }
     joinFrom_ = JoinSnap();
+    finish(done, from, p);
+}
+
+// The answer of the joining call in the status bar. Made: one joint, then the selection - Shift asks for one more (two
+// selected parts: they are joined, the tool is done).
+void JointTool::finish(const QJsonObject& done, const JoinSnap& s, const ToolPlace& p) {
     const QString note = done.value("note").toString();
-    emit statusMessage(done.value("ok").toBool() ? uiText("Kinetica", "Соединено: ") + joinText(joinFrom_) + (note.isEmpty() ? QString() : ". " + note)
-                                                 : uiText("Kinetica", "Сустав: ") + done.value("error").toString());
-    if (done.value("ok").toBool() && !keepJoining_) setActive(false); // one joint, then the selection; Shift: one more
+    const bool ok = done.value("ok").toBool();
+    emit statusMessage(ok ? uiText("Kinetica", "Соединено: ") + joinText(s) + (note.isEmpty() ? QString() : ". " + note)
+                          : uiText("Kinetica", "Сустав: ") + done.value("error").toString());
+    if (ok && (!keepJoining_ || pair_[0])) setActive(false);
     else showJoint(p);
 }
 
-// What a click would make: the snap points of the face as dots, the joint's own glyph at the chosen one at a size steady on
-// screen, its axis drawn long; after the first click, the part that will move swinging (sliding, wobbling) as the joint lets
-// it - the motion seen before the second click.
+// What a click would make: the snap points of the face as dots, at the chosen one the joint's glyph as the scene will draw it
+// (the core makes it on a copy); after the first click - or with two parts selected, at once - the part that will move going
+// every way the joint lets it: the motion seen before the joint is made.
 void JointTool::showJoint(const ToolPlace& p) {
     const JoinSnap hover = joinSnap(p);
-    const JoinSnap& s = joinFrom_.at.found ? joinFrom_ : hover;
+    const bool pair = pair_[0], onPair = pair && p.found && (p.target == pair_[0] || p.target == pair_[1]);
+    const JoinSnap& s = pair ? (onPair ? hover : joinFrom_) : joinFrom_.at.found ? joinFrom_ : hover;
+    const QString problem = pair ? pairProblem() : QString();
+    ke::JointVis v; // the joint the click makes, as the core makes it
     glyphs_.clear();
     ghost_.clear();
-    if (s.at.found) {
-        const GizmoView view = view_->gizmoView();
-        Vector3 right, up;
-        view.screenAxes(right, up);
-        for (const Vector3& m : (joinFrom_.at.found ? joinFrom_ : hover).marks) { // a dot: a small cross, 4 px
+    const GizmoView view = view_->gizmoView();
+    Vector3 right, up;
+    view.screenAxes(right, up);
+    const auto dots = [&](const std::vector<Vector3>& marks) { // a dot: a small cross, 4 px
+        for (const Vector3& m : marks) {
             const float r = 4.0f * view.worldPerPixel(m);
             for (const Vector3& d : {right * r, up * r})
                 glyphs_.insert(glyphs_.end(), {m.x - d.x, m.y - d.y, m.z - d.z, 0.0f, m.x + d.x, m.y + d.y, m.z + d.z, 0.0f});
         }
+    };
+    const bool other = !pair && joinFrom_.at.found && p.found && p.target != joinFrom_.at.target;
+    uint32_t a = s.at.target, b = 0;
+    if (pair) a = moverOf(pair_[0], pair_[1]), b = a == pair_[0] ? pair_[1] : pair_[0];
+    else if (other) a = moverOf(joinFrom_.at.target, p.target), b = a == p.target ? joinFrom_.at.target : p.target;
+    if (s.at.found && problem.isEmpty()) {
+        if (!pair || onPair) dots(pair || !joinFrom_.at.found ? hover.marks : joinFrom_.marks);
+        if (made(joinArgs(s, a, b), v)) {
+            JointGlyphLines lines; // the glyph the joint will have in the scene, at the size it will be drawn
+            appendJointGlyph(lines, v, std::max(float(v.size), 28.0f * view.worldPerPixel(s.at.point)));
+            for (const auto* part : {&lines.shape, &lines.limit}) glyphs_.insert(glyphs_.end(), part->begin(), part->end());
+        }
         const float size = 26.0f * view.worldPerPixel(s.at.point);
-        ke::JointVis v;
-        v.type = joinKind(s);
-        v.anchorA = v.anchorB = s.at.point;
-        v.axis = joinAxis(s);
-        v.reference = across(v.axis);
-        v.size = size;
-        appendJointGlyph(glyphs_, v, size);
-        // The axis as an arrow (the way the angle counts; a slider's both ways), its tail through the point.
         const Vector3 eye = view.eye(), o = s.at.point;
-        if (v.type == ke::JointType::Hinge) appendArrow(glyphs_, o - v.axis * (1.5f * size), o + v.axis * (3.0f * size), eye, 0.6f * size);
-        if (v.type == ke::JointType::Slider && joinType_ != "planar")
-            for (float k : {-1.0f, 1.0f}) appendArrow(glyphs_, o, o + v.axis * (k * 3.0f * size), eye, 0.6f * size);
-        if (joinType_ == "shock") { // a coil spring along the axis, beside the travel's arrows
-            const Vector3 side = v.reference * (0.45f * size);
-            Vector3 prev = o - v.axis * (2.0f * size);
-            for (int z = 1; z <= 14; ++z) {
-                const Vector3 q = o + v.axis * (-2.0f * size + 4.0f * size * float(z) / 14.0f) + (z % 2 ? side : side * -1.0f);
-                glyphs_.insert(glyphs_.end(), {prev.x, prev.y, prev.z, 0.0f, q.x, q.y, q.z, 0.0f});
-                prev = q;
-            }
-        }
-        if (joinType_ == "cylinder") // it slides along its axis too
-            for (float k : {-1.0f, 1.0f}) appendArrow(glyphs_, o, o + v.axis * (k * 2.2f * size), eye, 0.5f * size);
-        if (joinType_ == "planar") // it slides every way in the plane square to the axis
-            for (const Vector3& d : {v.reference, ke::cross(v.axis, v.reference)})
-                for (float k : {-1.0f, 1.0f}) appendArrow(glyphs_, o, o + d * (k * 2.5f * size), eye, 0.5f * size);
-        if (joinType_ == "universal") { // its two crossed axes, each a hinge's ring
-            ke::JointVis second = v;
-            second.type = ke::JointType::Hinge, second.axis = v.reference, second.reference = v.axis;
-            appendJointGlyph(glyphs_, second, 0.8f * size);
-            appendArrow(glyphs_, o - v.axis * (1.5f * size), o + v.axis * (3.0f * size), eye, 0.6f * size);
-            appendArrow(glyphs_, o - v.reference * (1.2f * size), o + v.reference * (2.4f * size), eye, 0.6f * size);
-        }
-        if (joinFrom_.at.found) { // a rubber band from the axis to the mouse, wherever it is: to the part under it, else in the air
+        if (!pair && joinFrom_.at.found) { // a rubber band from the axis to the mouse, wherever it is: to the part under it, else in the air
             Vector3 to = p.point;
             if (!p.found || p.target == joinFrom_.at.target) {
                 const Ray r = view_->camera().screenRay(last_, view_->size());
@@ -427,36 +444,31 @@ void JointTool::showJoint(const ToolPlace& p) {
             }
             appendArrow(glyphs_, o, to, eye, 0.6f * size);
         }
-        if (joinFrom_.at.found && p.found && p.target != joinFrom_.at.target) {
-            for (const Vector3& m : hover.marks) { // the other part's snap points too: one of them, and the part comes to it
-                const float r = 4.0f * view.worldPerPixel(m);
-                for (const Vector3& d : {right * r, up * r})
-                    glyphs_.insert(glyphs_.end(), {m.x - d.x, m.y - d.y, m.z - d.z, 0.0f, m.x + d.x, m.y + d.y, m.z + d.z, 0.0f});
-            }
-            const Align align = alignTo(hover);
-            const uint32_t mover = align.on ? align.mover : moverOf(joinFrom_.at.target, p.target);
-            if (const ke::Entity* e = ke::findEntity(builder_->graph(), mover)) {
-                std::vector<Vector3> edges = ghostEdges(builder_->graph(), *e);
-                if (align.on)
-                    for (Vector3& x : edges) x = align.to + align.turn.rotate(x - align.from); // where it will stand
-                const Vector3 at = align.on ? align.to : s.at.point, axis = align.on ? ke::normalize(align.axis) : v.axis;
-                ghost_.push_back({std::move(edges), at, axis, across(axis), int(v.type), false, 0.5f * float(ke::maxComp(e->size))});
-            }
+        if (other) dots(hover.marks); // the other part's snap points too: one of them, and the part comes to it
+        const Align align = other ? alignTo(hover) : Align();
+        const uint32_t mover = align.on ? align.mover : a;
+        if (const ke::Entity* e = pair || other ? ke::findEntity(builder_->graph(), mover) : nullptr) {
+            std::vector<Vector3> edges = ghostEdges(builder_->graph(), *e);
+            if (align.on)
+                for (Vector3& x : edges) x = align.to + align.turn.rotate(x - align.from); // where it will stand
+            ke::JointVis moved = v; // brought face to face first: the joint where it will stand
+            if (align.on) moved.anchorA = moved.anchorB = align.to, moved.frameB = ke::Quaternion::fromTwoVectors(v.axis, ke::normalize(align.axis)) * v.frameB;
+            ghost_.push_back({std::move(edges), moved, false, 0.5f * float(ke::maxComp(e->size))});
         }
     }
     if (ghost_.empty()) animation_->stop(), view_->setMagnetPreview({}, glyphs_);
     else if (!animation_->isActive()) animation_->start(), view_->setMagnetPreview(ghostLines(ghost_, phase_), glyphs_);
-    static const char* const kinds[] = {"центр грани", "ребро", "угол", "точка", "ось цилиндра", "центр шара"};
+    static const char* const kinds[] = {"центр грани", "ребро", "угол", "точка", "ось цилиндра", "центр шара", "где сходятся"};
     const QString where = s.at.found ? QString("%1 · %2").arg(uiText("Kinetica", kinds[s.kind]), joinText(s)) : QString();
-    const bool other = p.found && joinFrom_.at.found && p.target != joinFrom_.at.target;
+    if (pair) return showPair(s, onPair, where, problem);
     QString forecastLabel;
     if (other) {
         const Align align = alignTo(hover);
         const ke::Entity* m = align.on ? ke::findEntity(builder_->graph(), align.mover) : nullptr;
         const Vector3 centre = m ? align.to + align.turn.rotate(m->position - align.from) : Vector3(0.0f);
         forecastLabel = m ? QString(uiText("Kinetica", "2/2 · щёлкните — «%1» подъедет сюда, грань к грани, и встанет на сустав"))
-                                    .arg(QString::fromStdString(m->name)) + "\n" + playForecast(p.target, &centre)
-                          : QString(uiText("Kinetica", "2/2 · щёлкните — соединить, где стоят")) + "\n" + playForecast(p.target) + "\n" +
+                                    .arg(QString::fromStdString(m->name)) + "\n" + playForecast(joinFrom_, p.target, &centre)
+                          : QString(uiText("Kinetica", "2/2 · щёлкните — соединить, где стоят")) + "\n" + playForecast(joinFrom_, p.target) + "\n" +
                                 uiText("Kinetica", "M — двигать другую · крестик детали, стоящей поодаль, — подвести её");
     }
     view_->setMagnetLabel(repick_ ? (s.at.found ? QString(uiText("Kinetica", "%1 · щёлкните — сустав встанет сюда\nA — другая ось · Tab — перевернуть · Ctrl — без привязки")).arg(where)
@@ -465,9 +477,31 @@ void JointTool::showJoint(const ToolPlace& p) {
                                                             : QString(uiText("Kinetica", "1/2 · наведите на деталь")))
                           : other ? forecastLabel : QString(uiText("Kinetica", "2/2 · ведите на вторую деталь")));
     emit statusMessage(!joinFrom_.at.found
-                           ? (s.at.found ? QString(uiText("Kinetica", "Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–4 вид, A ось, Tab, Ctrl без привязки, Esc выход")).arg(where)
+                           ? (s.at.found ? QString(uiText("Kinetica", "Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–8 вид, A ось, Tab, Ctrl без привязки, Esc выход")).arg(where)
                                          : QString(uiText("Kinetica", "Сустав, шаг 1/2: наведите на деталь — центр грани, ребро или угол подскажут вид")))
                        : other ? QString(uiText("Kinetica", "Сустав, шаг 2/2 · %1: щёлкните — детали соединятся; призрак показывает, как пойдёт · M — двигать другую")).arg(where)
                                : QString(uiText("Kinetica", "Сустав, шаг 2/2: ведите стрелку на ВТОРУЮ деталь и щёлкните · Esc — заново")));
 }
 
+// The words for two selected parts, by the cursor and once in the status bar: what Enter or a click makes now, what Play
+// will do, a warning when they stand apart, the keys muted; or why they cannot be joined.
+void JointTool::showPair(const JoinSnap& s, bool onPair, const QString& where, const QString& problem) {
+    const ke::Entity* one = ke::findEntity(builder_->graph(), pair_[0]);
+    const ke::Entity* two = ke::findEntity(builder_->graph(), pair_[1]);
+    const QString names = one && two ? QString("«%1» + «%2»").arg(QString::fromStdString(one->name), QString::fromStdString(two->name)) : QString();
+    const ke::Vector2 joint = view_->gizmoView().project(s.at.point); // the mouse not in the view yet: the words by the joint
+    const QPointF at = hasLast_ ? QPointF(-1, -1) : QPointF(joint.x, joint.y);
+    if (!problem.isEmpty()) {
+        view_->setMagnetLabel(problem + "\n" + uiText("Kinetica", "Esc — выйти"), at);
+        return emit statusMessage(problem);
+    }
+    QStringList said{onPair ? QString(uiText("Kinetica", "%1 · щёлкните — сустав здесь")).arg(where)
+                            : QString(uiText("Kinetica", "%1 · Enter — поставить")).arg(where)};
+    if (!onPair) said << uiText("Kinetica", "или щёлкните грань, ребро или угол одной из двух");
+    said << playForecast(s, s.at.target == pair_[0] ? pair_[1] : pair_[0]);
+    const float gap = one && two ? gapOf(*one, *two) : 0.0f;
+    if (gap > 0.01f) said << QString(uiText("Kinetica", "стоят поодаль на %1 см — сустав повиснет между ними")).arg(double(gap) * 100.0, 0, 'f', 0);
+    said << uiText("Kinetica", "1–8 вид · A ось · Tab перевернуть · M кто движется · Esc");
+    view_->setMagnetLabel(said.join("\n"), at);
+    emit statusMessage(QString(uiText("Kinetica", "Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–8 вид, A ось, Tab, M, Esc")).arg(names, where));
+}

@@ -39,6 +39,7 @@
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QVector3D>
+#include <QVector4D>
 
 #include <functional>
 #include <map>
@@ -48,6 +49,15 @@
 #include <utility>
 
 class QTimer;
+
+// Lines of one colour over the view: pairs x y z 0 in the world. A tool's picture is a few of them, the main thing first.
+struct LineLayer {
+    std::vector<float> lines;
+    QVector4D colour;
+    float pixels = 1.0f; // wide as a joint's glyph: 2
+};
+// The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
+inline const QVector4D kJointColour{1.0f, 0.82f, 0.3f, 1.0f};
 
 class Viewport : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
@@ -127,7 +137,9 @@ public:
     const NavCube& navCube() const { return navCube_; }
     // What the mouse buttons and keys do right now, for the status bar (hintChanged when it changes).
     QString mouseHint() const;
-    void setMagnetLabel(const QString& text) { magnetLabel_ = text; update(); }
+    QString createLabel() const { return createMode_ ? createTool_.label(createWhat_) : QString(); } // the words by the cursor while making a thing
+    // The tool's words by the cursor; `at` (pixels): by that point instead - the mouse not in the view yet.
+    void setMagnetLabel(const QString& text, QPointF at = QPointF(-1, -1)) { magnetLabel_ = text, magnetLabelAt_ = at; update(); }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
     bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;
@@ -136,6 +148,7 @@ public:
     // The scene builder's feedback (indices into the frame's bodies): the bodies of the selected thing
     // get an outline; in edit mode the body under the mouse a lighter one and geometry without a role a faint one.
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
+    void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
     // Per body (index into the frame's bodies): locked, the mouse passes through it to what is behind.
@@ -289,14 +302,21 @@ public:
     void setOrbitPivot(const QVector3D& pivot, bool on);
     bool orbitPivotShown() const { return orbiting_; }
     void setEditPicker(std::function<std::vector<PickHit>(const Ray&)> picker) { picker_ = std::move(picker); }
-    // The assembly magnet: its tool takes the left button in edit mode; the ghost of the link about to
-    // be put and its joint's glyph, line pairs x y z 0 (empty: nothing under the mouse).
+    // The view's magnets: their tool takes the left button in edit mode; the ghost of the link about to
+    // be put (white) and its joint's glyph (yellow), line pairs x y z 0 (empty: nothing under the mouse) -
+    // or a picture of its own layers, drawn over everything in their order.
     void setMagnetMode(bool on);
     void setMagnetPreview(std::vector<float> ghost, std::vector<float> joint);
+    void setMagnetLayers(std::vector<LineLayer> layers);
+    const std::vector<LineLayer>& magnetLayers() const { return magnetLayers_; }
     // Making things with the mouse (CreateTool, ViewportTools.h): on, its tool takes the left button in edit
     // mode and makes `what` after `what`, step by step, until Esc or a right click with nothing begun,
     // another tool or the magnet, or play.
     void setCreateMode(bool on, const CreateWhat& what = {});
+    // The magnet «На грань» hands its click or drag over to the drawing: `what` from a place of a face, in the face's frame, as
+    // if the click there had begun it; the rest of the drag and the steps after are the drawing's, and the mode ends with the
+    // shape made or dropped - the magnet has the mouse again.
+    void drawFrom(const CreateWhat& what, const DrawStart& start);
     bool magnetMode() const { return magnetMode_; } // the magnet or «Сустав» has the mouse
     bool createMode() const { return createMode_; }
     const CreateWhat& createWhat() const { return createWhat_; }
@@ -377,9 +397,9 @@ signals:
     void magnetDragged(QPointF pos);
     void magnetReleased(QPointF pos);
     void magnetKey(int key);
-    // Making things: one is drawn - a shape's centre (standing on the surface) and size; a light's or a
-    // camera's place and the point it looks at.
-    void created(CreateWhat what, ke::Vector3 position, ke::Vector3 size, ke::Vector3 target);
+    // Making things: one is drawn - a shape's centre (standing on the surface), size and its own y (`axis`: up, or the
+    // normal of the face it was drawn on); a light's or a camera's place and the point it looks at.
+    void created(CreateWhat what, ke::Vector3 position, ke::Vector3 size, ke::Vector3 target, ke::Vector3 axis);
     // Edit mode: an image file dropped on an object (ViewportTextureDrop.cpp) - its texture.
     void imageDropped(uint32_t id, QString file);
     void fileDropped(QString file); // a file the window opens (setOpensFile): a model, a robot (URDF)...
@@ -464,6 +484,8 @@ private:
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
     void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);
+    // Line pairs `pixels` wide: each a band of two triangles facing the eye (a GL line is one pixel), smoothed by multisampling.
+    void drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels);
     GpuMesh& gpuMesh(const std::shared_ptr<const ke::TriMesh>& m, bool smooth);
     void pruneMeshCache(); // needs the GL context current (paintGL)
     void setSurfaceTexture(const ke::SurfaceTexture& texture);
@@ -579,12 +601,13 @@ private:
     CreateTool createTool_;
     bool magnetMode_ = false, createMode_ = false;
     CreateWhat createWhat_;
-    std::vector<float> magnetGhost_, magnetJoint_;
+    std::vector<LineLayer> magnetLayers_;
     ViewportTool* grabbed_ = nullptr; // tool that received the press, keeps the drag
     bool framedOnce_ = false;
     std::string lastSceneName_;    // the scene is framed again when another one is loaded
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
+    uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
     std::vector<int> hoverBodies_, ghostBodies_;
     bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
     QColor runFrame_;                   // the frame round the view while the scene runs (invalid: none)
@@ -636,6 +659,7 @@ private:
     QElapsedTimer flyClock_;
     QString lastHint_;
     QString magnetLabel_; // «Сустав»'s step, by the cursor (drawEditLabel)
+    QPointF magnetLabelAt_{-1, -1};
     bool editMode_ = false, gizmoVisible_ = false;
     Gizmo gizmo_;
     std::vector<GizmoPiece> gizmoPieces_; // reused every frame: drawing the gizmo allocates nothing

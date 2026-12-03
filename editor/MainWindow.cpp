@@ -21,6 +21,7 @@
 #include "StereoPanel.h"
 
 #include "core/Probe.h"
+#include "scene/Assembly.h"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -653,6 +654,7 @@ void MainWindow::connectSceneBuilder() {
         return hits;
     });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
+        view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
         if (id != 0) inspectorTabs_->setCurrentIndex(1); // selecting shows the object
         updateToolShelf();
     });

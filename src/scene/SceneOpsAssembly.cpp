@@ -322,8 +322,26 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
     }
 }
 
+// Where two objects meet: per axis the middle of their boxes' overlap - or of the gap, where they stand apart (the middle of
+// the face they touch by); and the normal of that face - the axis the boxes overlap least along (or stand furthest apart
+// along), pointing from b to a.
+Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
+    const AABB boxA = objectBounds(g, a), boxB = objectBounds(g, b);
+    Vector3 at;
+    for (int d = 0; d < 3; ++d) at[d] = (std::max(boxA.lo[d], boxB.lo[d]) + std::min(boxA.hi[d], boxB.hi[d])) * 0.5_r;
+    int k = 1;
+    Real most = -1e30_r;
+    for (int d = 0; d < 3; ++d) {
+        const Real gap = std::max(boxA.lo[d] - boxB.hi[d], boxB.lo[d] - boxA.hi[d]);
+        if (gap > most) most = gap, k = d;
+    }
+    normal = Vector3(0.0_r);
+    normal[k] = boxA.center()[k] >= boxB.center()[k] ? 1.0_r : -1.0_r;
+    return at;
+}
+
 // assembly_actuator: a hinge or a slider with a servo tuned to what it carries, put where the two meet - what a person
-// means by "join these two with a motor". The anchor: given, else between the two boxes' nearest points (the link's
+// means by "join these two with a motor". The anchor: given, else where the two meet (meeting; the link's
 // centre on the world). The servo (tuneServo) holds the pose it is made in, target 0.
 bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::string kind = a["kind"].text("rotary");
@@ -339,11 +357,8 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (a.has("anchor")) {
         if (!vectorArg(a, "anchor", anchor)) return e = "anchor is a world point [x, y, z]", false;
     } else if (eb != 0 && boxA.valid() && objectBounds(g, eb).valid()) {
-        const AABB boxB = objectBounds(g, eb);
-        auto nearest = [](const AABB& box, const Vector3& p) {
-            return Vector3(std::clamp(p.x, box.lo.x, box.hi.x), std::clamp(p.y, box.lo.y, box.hi.y), std::clamp(p.z, box.lo.z, box.hi.z));
-        };
-        anchor = (nearest(boxA, boxB.center()) + nearest(boxB, boxA.center())) * 0.5_r;
+        Vector3 normal;
+        anchor = meeting(g, ea, eb, normal);
     } else {
         anchor = boxA.valid() ? boxA.center() : link->position;
     }
@@ -629,27 +644,31 @@ std::vector<SceneOp> assemblySceneOps() {
         for (int k = 0; k < 3; ++k) along.push(axis[k]);
         return r.set("id", done.entity), r.set("entity", done.entity), r.set("joint", done.joint), r.set("axis", along), true;
     }});
-    ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction (a shock: a slider "
+    ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction - none given, "
+                                     "where the two meet, about the normal of the faces that meet (a shock: upright); the answer says both (a shock: a slider "
                                      "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5 - a's when b is fixed or the world, "
                                      "else the heavier one's shared by its shocks, the earlier ones set to the new share unless changed by hand). A shape that "
                                      "is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid and fixed - "
                                      "since a joint holds bodies; the answer's note says which",
-                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', anchor: [x,y,z], axis?: [x,y,z]}",
+                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', anchor?: [x,y,z], axis?: [x,y,z]}",
                    {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
-        Vector3 anchor, axis(0, 1, 0);
+        Vector3 anchor, axis(0, 1, 0), normal(0, 1, 0);
         const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
-        if (!kindOk(a["type"]) || !vectorArg(a, "anchor", anchor) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)))
-            return e = "needs two shapes (b 0: the world), a known kind and an anchor", false;
-        vectorArg(a, "axis", axis);
+        if (!kindOk(a["type"]) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)) || (a.has("anchor") ? !vectorArg(a, "anchor", anchor) : eb == 0))
+            return e = "needs two shapes (b 0: the world, and then an anchor) and a known kind", false;
+        if (!a.has("anchor")) anchor = meeting(g, ea, eb, normal);
+        if (a["type"].text("") == "shock" && !a.has("anchor")) normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
+        if (!vectorArg(a, "axis", axis)) axis = normal;
         const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
         const std::string note = bodiesForJoint(g, ea, eb); // geometry alone is never built - and a shock's spring weighs the body
         if (a["type"].text("") == "shock") makeShock(g, joint, ea, eb);
         else setKind(g, joint, a["type"]);
         if (!note.empty()) r.set("note", note);
-        return r.set("id", joint), r.set("joint", joint), true;
+        if (const JointObject* j = findJoint(g, joint)) jointWorldFrame(g, *j, anchor, axis);
+        return r.set("id", joint), r.set("joint", joint), r.set("anchor", vectorValue(anchor)), r.set("axis", vectorValue(axis)), true;
     }});
     ops.push_back({"assembly_actuator", "Join two shapes with a motor in one step: a hinge (rotary) or a slider (linear) along a world "
-                                        "axis, put where they meet (anchor: else between their nearest points), with a servo tuned to "
+                                        "axis, put where they meet (anchor: else the middle of the face they touch by), with a servo tuned to "
                                         "what it carries - it holds the pose it is made in, drooping a degree at most, critically damped. "
                                         "Then assembly_drive target turns or slides it. Geometry alone becomes a body (the note says)",
                    "{kind?: rotary|linear, a: int, b?: int, axis?: [x,y,z], anchor?: [x,y,z]}", {}, actuatorOp});

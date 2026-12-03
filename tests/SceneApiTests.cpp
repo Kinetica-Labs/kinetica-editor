@@ -212,7 +212,7 @@ void testSceneApiOperationsList() {
     const Value sim = call(scene, "ops_list", R"({"families": ["sim"]})");
     std::vector<std::string> names;
     for (const Value& op : sim["ops"].items()) names.push_back(op["name"].text());
-    CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_state", "sim_step", "sim_stop"}), "the sim family is five operations (%zu)", names.size());
+    CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_preview", "sim_state", "sim_step", "sim_stop"}), "the sim family is six operations (%zu)", names.size());
     CHECK(call(scene, "ops_list", R"({"families": ["edit", "scene_x"]})")["ops"].items().size() == 2, "a family is the text before the first underscore: edit_undo, edit_redo");
 }
 
@@ -448,4 +448,25 @@ void testSceneApiHyperOperations() {
     call(scene, "sim_step", R"({"frames": 1})");
     const Value measured = scene.call("sim_measure", parseJson("{\"objects\": [" + std::to_string(crate["id"].integer()) + "]}"));
     CHECK(measured["names"][std::to_string(crate["id"].integer())].text() == "Ящик", "sim_measure names the bodies it measures");
+}
+
+// sim_preview: a box in the air, made a body on a copy, falls in the first second onto the floor (its centre at half its
+// height, 21 places from time 0 every 1/20 s); the scene stays as authored - not a body, not built; asked without ids, the
+// paths of the bodies that move - none, the box being no body; a time of none, a call that reads, an id not there: refused.
+void testSceneApiPreview() {
+    Scene scene(KE_DATA);
+    const Value box = call(scene, "scene_add", R"({"shape": "box", "position": [0, 1, 0]})");
+    const std::string id = std::to_string(box["id"].integer());
+    const std::string ask = "{\"ops\": [{\"op\": \"scene_role\", \"args\": {\"ids\": [" + id + "], \"role\": \"rigid\", \"on\": true}}], \"ids\": [" + id + "]}";
+    const Value seen = call(scene, "sim_preview", ask.c_str());
+    const Value& path = seen["paths"][id];
+    const auto y = [&](size_t k) { return path.items()[k].items()[1].number(); };
+    CHECK(seen["ok"].truth() && path.size() == 21 && std::fabs(y(0) - 1.0) < 1e-6 && std::fabs(y(20) - 0.1) < 0.01 && y(5) < 0.99,
+          "a box in the air made a body on a copy: it falls onto the floor in the first second (%zu places)", path.size());
+    const Entity* still = findEntity(scene.graph(), uint32_t(box["id"].integer()));
+    CHECK(still && !still->rigid.enabled && !scene.simulation() && scene.mode() == PlayMode::Edit, "the scene stays as authored: no body, no world built");
+    CHECK(call(scene, "sim_preview")["paths"].size() == 0, "without ids: the bodies that move - none here");
+    CHECK(!call(scene, "sim_preview", R"({"time": 0})")["ok"].truth() && !call(scene, "sim_preview", R"({"ops": [{"op": "scene_get", "args": {}}]})")["ok"].truth() &&
+              !call(scene, "sim_preview", R"({"ids": [999]})")["ok"].truth(),
+          "no time, a call that only reads, an object not there: refused");
 }

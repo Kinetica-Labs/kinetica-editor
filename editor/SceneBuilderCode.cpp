@@ -97,12 +97,10 @@ QJsonObject callOf(const GraphEdit& e, const SceneGraph& before, const SceneGrap
     return args;
 }
 
-const char* kShapeWords[] = {"box", "sphere", "cylinder", "cone", "plane", "mesh"};
 const char* kLightWords[] = {"sun", "point", "spot"};
 
 } // namespace
 
-const char* shapeWord(ShapeKind k) { return kShapeWords[int(k)]; }
 const char* lightWord(LightKind k) { return kLightWords[int(k)]; }
 const char* roleWord(RoleIcon r) { return ke::roleWord(Role(int(r))); } // RoleIcon is in the order of ke::Role
 

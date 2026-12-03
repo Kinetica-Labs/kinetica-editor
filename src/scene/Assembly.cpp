@@ -339,14 +339,14 @@ std::vector<JointVis> jointVisuals(const SceneGraph& g) {
         v.axis = fb.rotate(e);
         v.reference = fb.rotate(Vector3(0, 1, 0)); // the zero of the angle, fixed to b
         v.angle = jointPosition(g, j);
-        const JointDrive& d = j.dof[k].drive;
-        v.servo = d.enabled && d.stiffness > 0 && d.constant == 0, v.target = d.target;
         v.limited = j.dof[k].motion == JointMotion::Limited, v.lower = j.dof[k].lower, v.upper = j.dof[k].upper;
-        v.generic = true;
         v.frameA = fa, v.frameB = fb;
         jointCoordinates(g, j, v.coordinates);
-        for (int n = 0; n < 6; ++n)
-            v.motion[n] = j.dof[n].motion, v.lowers[n] = j.dof[n].lower, v.uppers[n] = j.dof[n].upper, v.driven[n] = j.dof[n].drive.enabled;
+        for (int n = 0; n < 6; ++n) {
+            const JointDrive& d = j.dof[n].drive;
+            v.motion[n] = j.dof[n].motion, v.lowers[n] = j.dof[n].lower, v.uppers[n] = j.dof[n].upper, v.driven[n] = d.enabled;
+            v.servo[n] = d.enabled && d.stiffness > 0 && d.constant == 0, v.targets[n] = d.target;
+        }
         if (const Entity* a = findEntity(g, j.a)) // a model's ring by its collider (a capsule), not by the whole mesh's box
             v.size = a->shape != ShapeKind::Mesh ? minComp(a->size) / 2
                    : a->collider.enabled && !a->collider.fitToGeometry ? minComp(a->collider.size) / 2 : maxComp(a->size) * 0.12_r;

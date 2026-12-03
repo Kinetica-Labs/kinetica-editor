@@ -54,7 +54,7 @@ int runAnimationTests(QMainWindow& w, SceneBuilder& b, Viewport*, const QString&
     finished();
     const QImage first(root + "/traced/frame_0001.png"), last(root + "/traced/frame_0003.png");
     const double moved = difference(first, last);
-    std::printf("  traced: %d frames, 96 px across, the box moved: %.1f grey levels between the first and the last\n", frames(root + "/traced"), moved);
+    std::printf("  traced: %lld frames, 96 px across, the box moved: %.1f grey levels between the first and the last\n", frames(root + "/traced"), moved);
     c.check(started.value("ok").toBool() && started.value("total").toInt() == 3 && started.value("running").toBool() && !second.value("ok").toBool(),
             "sequence_render starts a job of three frames for one second at two a second, and refuses a second while it runs");
     c.check(frames(root + "/traced") == 3 && first.width() == 96 && moved > 1.0, "the three frames are there, as wide as asked, and the box has moved between the first and the last");

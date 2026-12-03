@@ -23,6 +23,8 @@ int main() {
     run("document: the history keeps 100 steps, forgets and counts the oldest, and has its edges", testHistoryLimitAndEdges);
     run("document: a failed change restores the graph to the bit, a good one is a step", testDocumentTransact);
     run("document: an id is never given twice - not after a new scene, a load or an undo", testDocumentIds);
+    run("document: a shape made on a face stands by its normal; scene_add turns it", testFaceFrame);
+    run("document: the next shape guessed - the mirrors of a table's leg, the step of a row; scene_suggest", testSuggestNext);
     run("document: a load and a new scene are one step each", testDocumentLoadAndNewScene);
     run("document: the floor is the text the window gave", testFloorSceneIsTheWindowsFloor);
     run("document: the answer of an undo against the recorded ones", testHistoryAnswers);
@@ -34,6 +36,7 @@ int main() {
     run("scene api: a built world takes a light on the way and is stopped by a body; Stop gives the scene back", testSceneApiBuiltWorld);
     run("scene api: the words of this host's refusals", testSceneApiRefusals);
     run("scene api: files - a save, an open in another host, the errors in words", testSceneApiFiles);
+    run("scene api: sim_preview - Play's first second on a copy, the scene untouched", testSceneApiPreview);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);

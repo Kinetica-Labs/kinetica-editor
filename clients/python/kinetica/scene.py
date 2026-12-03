@@ -274,12 +274,15 @@ class Scene:
     def _refs(objects):
         return ", ".join(o.ref for o in objects)
 
-    def add(self, shape="box", name=None, position=None, size=None, role=None, fixed=None, kinematic=None):
+    def add(self, shape="box", name=None, position=None, size=None, role=None, fixed=None, kinematic=None, rotation=None, anchor=None,
+            axis=None):
         """A shape as the toolbar's button adds it - in the air over a free spot, named "Куб 2" - or with what is given:
         its body. No role: geometry that stands where it is put; role="rigid": a body that falls (fixed=True: held still
-        in the world; kinematic=True: it moves as its velocity says and pushes what it meets); role="collider": an obstacle."""
-        given = {k: v for k, v in (("name", name), ("position", position), ("size", size), ("role", role), ("fixed", fixed),
-                                   ("kinematic", kinematic)) if v is not None}
+        in the world; kinematic=True: it moves as its velocity says and pushes what it meets); role="collider": an obstacle.
+        rotation: Euler degrees [x, y, z]. anchor: the point it stands on, axis: where its own y looks - a face's point and normal
+        stand it on the face; position or anchor, rotation or axis."""
+        given = {k: v for k, v in (("name", name), ("position", position), ("anchor", anchor), ("axis", axis), ("size", size),
+                                   ("rotation", rotation), ("role", role), ("fixed", fixed), ("kinematic", kinematic)) if v is not None}
         show = {"name": _q, "role": _q, "fixed": repr, "kinematic": repr}  # the rest are three numbers
         shown = "".join(f", {k}={show.get(k, tuple)(v)}" for k, v in given.items())
         return self.objects[self._call("scene_add", f"scene.add({_q(shape)}{shown})", shape=shape,

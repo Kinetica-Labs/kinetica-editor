@@ -383,10 +383,9 @@ void Viewport::drawGizmo(const QMatrix4x4& vp) {
     glEnable(GL_DEPTH_TEST);
 }
 
-// The amount of the drag in words next to the cursor ("X +0.35 м"), and the typed number; the size of a
-// shape being drawn.
+// The amount of the drag in words next to the cursor ("X +0.35 м"), and the typed number; the step of a shape being drawn.
 void Viewport::drawEditLabel(QPainter& p) {
-    QString text = createMode_ ? createTool_.sizeText(createWhat_) : gizmo_.dragging() ? QString::fromStdString(gizmo_.dragLabel())
+    QString text = createMode_ ? createTool_.label(createWhat_) : gizmo_.dragging() ? QString::fromStdString(gizmo_.dragLabel())
                    : magnetMode_ ? magnetLabel_ : QString();
     if (editTool_.draggingHandle()) { // a point's value as it goes, by the cursor
         const ShapeHandle& h = editTool_.draggedHandle();
@@ -402,14 +401,15 @@ void Viewport::drawEditLabel(QPainter& p) {
     const QStringList lines = text.split('\n');
     QFont bold = p.font();
     bold.setBold(lines.size() > 1);
-    static const QRegularExpression keys("^(A|Tab|Ctrl|Shift|Esc|M|[0-9])( |\\b)");
+    static const QRegularExpression keys("^(A|Tab|Ctrl|Shift|Esc|M|Enter|[0-9])( |\\b)");
     double width = 0, height = 0;
     for (int i = 0; i < lines.size(); ++i) {
         const QFontMetrics fm(i == 0 ? bold : p.font());
         width = std::max(width, double(fm.horizontalAdvance(lines[i]))), height += fm.height();
     }
-    QRectF box(lastMouse_ + QPointF(18, -30), QSizeF(width + 16, height + 8));
-    if (box.right() > this->width() - 4) box.moveRight(lastMouse_.x() - 18); // by the right edge: on the cursor's left, whole
+    const QPointF at = magnetMode_ && !createMode_ && magnetLabelAt_.x() >= 0 ? magnetLabelAt_ : lastMouse_;
+    QRectF box(at + QPointF(18, -30), QSizeF(width + 16, height + 8));
+    if (box.right() > this->width() - 4) box.moveRight(at.x() - 18); // by the right edge: on the cursor's left, whole
     if (box.left() < 4) box.moveLeft(4);
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(20, 22, 27, 215));
@@ -426,26 +426,38 @@ void Viewport::drawEditLabel(QPainter& p) {
     p.setFont(plain);
 }
 
-// Each joint as what it lets the links do (JointGlyphs.h), over everything: a generic joint as a
-// gizmo of its six freedoms coloured by axis (its frames too when debugging joints), any other in its
-// type's colour.
+// Each joint as what it lets its links do (JointGlyphs.h), in the joints' one colour - a freedom at its limit red, a servo's
+// target blue -, two pixels wide; the selected joint brighter, three wide and a quarter bigger, with its frame's axes. Over
+// everything - a joint's ring lies mostly inside its link - and on a dark edge two pixels wider, so it reads on a body of
+// its own colour as on the sky.
 void Viewport::drawJoints(const QMatrix4x4& vp) {
     if (snap_->joints.empty()) return;
-    const QVector4D colors[6] = {{1.0f, 0.55f, 0.2f, 1}, {0.3f, 0.8f, 1.0f, 1}, {0.4f, 1.0f, 0.45f, 1},
-                                 {0.9f, 0.45f, 1.0f, 1}, {1.0f, 0.9f, 0.35f, 1}, {0.9f, 0.9f, 0.9f, 1}};
     const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
-    glDisable(GL_DEPTH_TEST);
-    JointGizmoLines gizmo;
-    std::vector<float> typed[6];
+    const QVector4D red(1.0f, 0.3f, 0.25f, 1.0f), bright(1.0f, 0.96f, 0.78f, 1.0f), target(0.45f, 0.8f, 1.0f, 1.0f);
+    JointGlyphLines calm, chosen;
     const GizmoView view = gizmoView();
     for (const auto& j : snap_->joints) {
-        const float size = std::max(float(j.size), 28.0f * view.worldPerPixel(j.anchorB)); // never smaller than 28 px: seen on a big part too
-        if (j.generic) appendJointGizmo(gizmo, j, size);
-        else appendJointGlyph(typed[std::clamp(int(j.type), 0, 5)], j, size);
+        const bool picked = j.id && j.id == selectedJoint_;
+        const float size = std::max(float(j.size), 28.0f * view.worldPerPixel(j.anchorB)) * (picked ? 1.25f : 1.0f); // never under 28 px
+        appendJointGlyph(picked ? chosen : calm, j, size, picked);
     }
-    for (int k = 0; k < 3; ++k) drawLines(gizmo.axis[k], GL_LINES, vp, axes[k]);
-    drawLines(gizmo.dim, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.8f));
-    for (int type = 0; type < 6; ++type) drawLines(typed[type], GL_LINES, vp, colors[type]);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (const JointGlyphLines* g : {&calm, &chosen}) {
+        drawLines(g->fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.2f));
+        drawLines(g->limitFill, GL_TRIANGLES, vp, QVector4D(red.toVector3D(), 0.3f));
+    }
+    const QVector4D edge(0.05f, 0.06f, 0.08f, 0.6f);
+    const std::pair<const std::vector<float>*, float> wide[] = {{&calm.shape, 2.0f}, {&chosen.shape, 3.0f}, {&calm.limit, 3.0f}, {&chosen.limit, 3.0f},
+                                                               {&chosen.axis[0], 2.5f}, {&chosen.axis[1], 2.5f}, {&chosen.axis[2], 2.5f}};
+    for (const auto& [lines, pixels] : wide) drawThick(*lines, vp, edge, pixels + 2.0f);
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawLines(g->target, GL_TRIANGLES, vp, target);
+    drawThick(calm.shape, vp, kJointColour, 2.0f);
+    drawThick(chosen.shape, vp, bright, 3.0f);
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawThick(g->limit, vp, red, 3.0f);
+    for (int k = 0; k < 3; ++k) drawThick(chosen.axis[k], vp, axes[k], 2.5f);
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -465,13 +477,16 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
     glEnable(GL_DEPTH_TEST);
 }
 
-// The magnet's ghost: the edges of the link about to be put (white) and its joint (yellow); the shape
-// being drawn (white), or the cross where it would start.
+// A magnet's picture, its layers in order (setMagnetLayers); the shape being drawn (white), or the cross where it
+// would start.
 void Viewport::drawGhosts(const QMatrix4x4& vp) {
     if (!editMode_ || !(magnetMode_ || createMode_)) return;
     glDisable(GL_DEPTH_TEST);
-    drawLines(createMode_ ? createTool_.ghost() : magnetGhost_, GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
-    drawLines(magnetJoint_, GL_LINES, vp, QVector4D(1.0f, 0.85f, 0.25f, 1.0f));
+    if (createMode_) drawLines(createTool_.ghost(), GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
+    else
+        for (const LineLayer& layer : magnetLayers_)
+            if (layer.pixels > 1.0f) drawThick(layer.lines, vp, layer.colour, layer.pixels);
+            else drawLines(layer.lines, GL_LINES, vp, layer.colour);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -509,6 +524,25 @@ void Viewport::drawDebugProbe(const QMatrix4x4& vp) {
         for (const auto& [c, d] : batches) drawLines(d, GL_LINES, vp, QVector4D(c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, alpha));
     }
     glDisable(GL_BLEND);
+}
+
+void Viewport::drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels) {
+    if (segments.empty()) return;
+    const GizmoView view = gizmoView();
+    const Vector3 eye = view.eye();
+    Vector3 right, up;
+    view.screenAxes(right, up);
+    std::vector<float> bands;
+    bands.reserve(segments.size() * 3);
+    for (size_t i = 0; i + 7 < segments.size(); i += 8) {
+        const Vector3 a(segments[i], segments[i + 1], segments[i + 2]), b(segments[i + 4], segments[i + 5], segments[i + 6]);
+        Vector3 across = ke::cross(b - a, eye - (a + b) * 0.5f); // square to the segment and to the eye
+        across = ke::length(across) > 1e-9f ? ke::normalize(across) : right; // seen end on: a dot
+        const Vector3 wa = across * (0.5f * pixels * view.worldPerPixel(a)), wb = across * (0.5f * pixels * view.worldPerPixel(b));
+        const Vector3 c[4] = {a - wa, b - wb, b + wb, a + wa};
+        for (int k : {0, 1, 2, 0, 2, 3}) bands.insert(bands.end(), {c[k].x, c[k].y, c[k].z, 0.0f});
+    }
+    drawLines(bands, GL_TRIANGLES, vp, color);
 }
 
 void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color) {
@@ -909,8 +943,8 @@ void Viewport::countFrame(qint64 paintNs) {
 // ---------------------------------------------------------------------------
 // 2D overlay
 // ---------------------------------------------------------------------------
-// The scene's name and under it a creating tool's next step, or in play the clock (the mode itself is said once, by the
-// simulation bar under the view; the frame's numbers by the HUD, F3); then the navigation cube and the marks.
+// The scene's name and under it, in play, the clock (the mode itself is said once, by the simulation bar under the view; the
+// frame's numbers by the HUD, F3; a creating tool's step by the cursor and in the status bar); then the navigation cube and the marks.
 void Viewport::drawOverlay() {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -927,8 +961,7 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
-    if (editMode_ && createMode_) p.drawText(14, 42, createTool_.hint(createWhat_)); // what the next click does
-    else if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(time, 0, 'f', 2));
+    if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(time, 0, 'f', 2));
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();

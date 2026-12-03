@@ -863,6 +863,9 @@ void RobotWorld::fill(const PhysicsWorld& physics, Frame& out, bool contacts) co
             out.goals.push_back({e.id, w.position, entityRotation(w)});
         }
     out.joints = jointVisuals(live_);
+    for (JointVis& v : out.joints) // a joint the engine could not build is not there: its links go free
+        for (const LiveJoint& live : joints_)
+            if (live.spec.id == v.id) v.held = live.joint >= 0;
     out.sensors = sensorVisuals(live_);
     for (SensorVis& v : out.sensors) { // the glyph shows what the robot reads: a sonar's distance, an encoder's coordinate, a lidar's scan
         const LiveSensor* x = sensor(v.id);

@@ -325,8 +325,8 @@ public:
     // A stereo camera on the selected body's face toward the view; with nothing selected, free, standing where the view is and looking at the scene's things.
     void addStereoCameraHere();
     bool transact(const std::function<bool(ke::SceneGraph&, std::string&)>& change, std::string& error);
-    // The shape under a ray as drawn (not its group: the magnet needs the shape itself) and the point hit.
-    bool pickShape(const Ray& ray, uint32_t& id, ke::Vector3& point, ke::Vector3* normal = nullptr);
+    // The shape under a ray as drawn (not its group: the magnet needs the shape itself), the point and the polygon hit.
+    bool pickShape(const Ray& ray, PickHit& hit);
     // Edit mode: the simulation built from the graph and left on pause, not one frame stepped (the
     // API steps exact frame counts from there). False when it cannot be built.
     bool loadPaused();
@@ -779,7 +779,6 @@ SceneIcon lightIcon(ke::LightKind k);
 SceneIcon forceIcon(ke::ForceShape s, ke::ForceMode m); // each of the four forces its own
 // The words of the API (SceneBuilderCode.cpp): "box", "sun", "rigid" - as the scene file and kinetica
 // say them; and back (-1: no such word).
-const char* shapeWord(ke::ShapeKind k);
 const char* lightWord(ke::LightKind k);
 const char* roleWord(RoleIcon r);
 QString tuple(const ke::Vector3& v); // a point as Python writes it, numbers as the scene file does: (0.4, 0.1, -0.25)

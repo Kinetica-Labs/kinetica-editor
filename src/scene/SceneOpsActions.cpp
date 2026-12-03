@@ -6,8 +6,10 @@
 
 #include "core/Format.h"
 #include "scene/Collider.h"
+#include "scene/FaceFrame.h"
 #include "scene/Kinematics.h"
 #include "scene/SceneActions.h"
+#include "scene/Suggest.h"
 #include "spatial/ConvexParts.h"
 
 #include <algorithm>
@@ -56,15 +58,24 @@ void merge(Value& into, const Value& from) {
 bool addShapeOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const int shape = wordIndex(a["shape"].text("box"), kShapes);
     if (shape < 0) return e = "shape is box, sphere, cylinder, cone or plane", false;
-    Vector3 position, size;
-    bool at = false, sized = false;
-    if (!optionalVector(a, "position", position, at, e) || !optionalVector(a, "size", size, sized, e)) return false;
+    Vector3 position, size, rotation, anchor, axis;
+    bool at = false, sized = false, turned = false, anchored = false, aligned = false;
+    if (!optionalVector(a, "position", position, at, e) || !optionalVector(a, "size", size, sized, e) || !optionalVector(a, "rotation", rotation, turned, e) ||
+        !optionalVector(a, "anchor", anchor, anchored, e) || !optionalVector(a, "axis", axis, aligned, e))
+        return false;
     if (sized && !(size.x > 0 && size.y > 0 && size.z > 0)) return e = "size is [x, y, z], each above 0 m", false;
+    if (at && anchored) return e = "position (the centre) or anchor (the point it stands on), not both", false;
+    if (turned && aligned) return e = "rotation (Euler degrees) or axis (where its own y looks), not both", false;
+    if (aligned && !(length2(axis) > 0)) return e = "axis is [x, y, z], a direction: not zero", false;
     const uint32_t id = addShape(g, ShapeKind(shape));
     Entity& x = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     if (sized && !at) x.position.y += 0.5_r * (size.y - x.size.y); // still standing as high over the floor
     if (sized) x.size = size;
     if (at) x.position = position;
+    if (turned) x.rotationDeg = rotation;
+    const FaceFrame frame(aligned ? axis : Vector3(0.0_r, 1.0_r, 0.0_r));
+    if (aligned) x.rotationDeg = frame.degrees();
+    if (anchored) x.position = frame.standing(anchor, x.size.y);
     if (a.has("name")) x.name = a["name"].text("");
     Role role = Role::Rigid;
     const bool fixed = a["fixed"].truth(false), kinematic = a["kinematic"].truth(false);
@@ -79,6 +90,22 @@ bool addShapeOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (made.id == id) made.rigid.fixed = fixed, made.rigid.kinematic = kinematic, made.rigid.density = density > 0 ? Real(density) : made.rigid.density;
     merge(r, answerOf({id}));
     if (!note.empty()) r.set("note", note);
+    return true;
+}
+
+// The likeliest next steps after a shape (Suggest.h), each a ready call.
+bool suggestOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const int count = int(a["count"].integer(3));
+    if (count < 1 || count > 10) return e = "count is 1 to 10 guesses", false;
+    const uint32_t after = uint32_t(a["id"].integer(0));
+    if (after && !findEntity(g, after)) return e = "id: no shape " + std::to_string(after), false;
+    Value ops = Value::list();
+    for (const Suggestion& s : suggestNext(g, after, count)) {
+        Value op = Value::map();
+        op.set("op", s.op), op.set("args", s.args), op.set("note", s.why), op.set("share", double(s.share));
+        ops.push(op);
+    }
+    r.set("ops", ops);
     return true;
 }
 
@@ -490,9 +517,20 @@ std::vector<SceneOp> actionSceneOps() {
         {"scene_add", "A shape as the toolbar's button adds it: in the air over a free spot, named after its shape; role: a moving body "
                       "(rigid, with its collider) or a static obstacle (collider), as scene_role gives it; fixed: a rigid body held still in the world; "
                       "kinematic: one that moves as its velocity and spin say and pushes what it meets, itself pushed by nothing; density: a rigid "
-                      "body's kg/m³ (500 unless given; a light crate 150). A cylinder's axis is its own y",
-         "{shape: box|sphere|cylinder|cone|plane, name?: str, position?: [x,y,z], size?: [x,y,z], role?: rigid|collider, fixed?: bool, kinematic?: bool, density?: number}",
+                      "body's kg/m³ (500 unless given; a light crate 150). A cylinder's axis is its own y; rotation: Euler degrees. anchor: the point it stands "
+                      "on - its centre half its height above it; axis: where its own y looks (up unless given) - a face's point and normal stand "
+                      "it on that face, as the window's magnet «На грань» does, and a joint there takes the same anchor and axis. Position or "
+                      "anchor, rotation or axis",
+         "{shape: box|sphere|cylinder|cone|plane, name?: str, position?: [x,y,z], anchor?: [x,y,z], axis?: [x,y,z], size?: [x,y,z], rotation?: [x,y,z], "
+         "role?: rigid|collider, fixed?: bool, kinematic?: bool, density?: number}",
          {}, addShapeOp},
+        {"scene_suggest", "What a person most likely does next after a shape (id; none: the newest), the likeliest first - each a ready "
+                          "call {op, args} with a note of its rule: body (a shape that does not move yet made a rigid body - half the "
+                          "shapes in the journal became one), then the next shape: step (the last two alike a step apart, the next one on), "
+                          "mirror x|z|xz (through the body it stands on: one leg of a table gives the other three, one wheel the others; a "
+                          "place taken or in the air left out). share: how often the rule's guess, shown first, was the step made on the "
+                          "edit journal. The window shows the first over the new shape with sim_preview's forecast: Tab does it",
+         "{id?: int, count?: int}", suggestOp, {}},
         {"scene_import", "A model's file (OBJ, STL) as a new shape, as «Файл → Импорт…» brings it: named after the file, its largest "
                          "side 1 m with its proportions kept (scene_set shape size, or scene_scale, to change it), standing on the floor "
                          "over a free spot; position puts its centre. A geometry only: its role (scene_role) and collider "

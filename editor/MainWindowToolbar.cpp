@@ -13,6 +13,7 @@
 #include "UiLanguage.h"
 #include "JointTool.h"
 #include "MagnetController.h"
+#include "SurfaceMagnet.h"
 
 #include "EditorOps.h"
 #include "Icons.h"
@@ -73,10 +74,10 @@ void MainWindow::buildMainToolbar() {
     for (QAction* a : {playAct_, recordAct_, pauseAct_, stopAct_}) addRun(a);
     tb->addSeparator(); // what acts on a made body - links it, pushes it, measures it - before undo
     // a link on a face, with a joint; a joint between two shapes that stand (MagnetController)
-    for (QAction* a : {magnet_->action(), joint_->action()}) {
+    for (QAction* a : {magnet_->action(), joint_->action(), surface_->action()}) {
         tb->addAction(a);
         if (auto* b = qobject_cast<QToolButton*>(tb->widgetForAction(a))) {
-            b->setPopupMode(QToolButton::MenuButtonPopup);
+            if (a->menu()) b->setPopupMode(QToolButton::MenuButtonPopup); // an arrow only where there is a list
             createButtons_.push_back(b); // narrows with the shapes on a narrow window
         }
     }
@@ -146,11 +147,11 @@ void MainWindow::addShapeButton(QToolBar* tb, const std::vector<QAction*>& shape
 // one after another. The builder's own create actions still add a shape at
 // once over a free spot, as scene_add with no place does for a script or an agent.
 std::vector<QAction*> MainWindow::shapeCreateActions() {
-    const char* tips[] = {uiText("Kinetica", "Куб: щелчок — готовый куб 0,2 м; протяжка — основание, щелчок — высота; Shift — ставить подряд"),
-                          uiText("Kinetica", "Шар: щелчок — готовый шар 0,2 м; протяжка от центра — радиус"),
-                          uiText("Kinetica", "Цилиндр: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота"),
-                          uiText("Kinetica", "Конус: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота"),
-                          uiText("Kinetica", "Плоскость: щелчок — готовая 1 м; протяжка — от угла до угла")};
+    const char* tips[] = {uiText("Kinetica", "Куб: щелчок или протяжка — основание, щелчок — высота; двойной щелчок — готовый куб 0,2 м; размер можно набрать и Enter; Shift — ставить подряд"),
+                          uiText("Kinetica", "Шар: щелчок или протяжка от центра — радиус; двойной щелчок — готовый шар 0,2 м"),
+                          uiText("Kinetica", "Цилиндр: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м"),
+                          uiText("Kinetica", "Конус: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м"),
+                          uiText("Kinetica", "Плоскость: щелчок или протяжка — от угла до угла; двойной щелчок — готовая 1 м")};
     std::vector<QAction*> out;
     for (int k = 0; k < 5; ++k) {
         CreateWhat what;
@@ -168,10 +169,14 @@ QAction* MainWindow::createAction(const CreateWhat& what, const QIcon& icon, con
     return a;
 }
 
+// A shape chosen with the magnet «На грань» on is what the magnet puts next: the choice and the action stay two (SurfaceMagnet.h).
 void MainWindow::startCreating(const CreateWhat& what) {
     if (!builder_->editing()) return statusBar()->showMessage(uiText("Kinetica", "Создавать можно в режиме правки — остановите сцену"), 6000);
+    if (what.kind == CreateWhat::Kind::Shape) surface_->setShape(what.shape);
+    if (what.kind == CreateWhat::Kind::Shape && surface_->active()) return;
     magnet_->setActive(false);
     joint_->setActive(false);
+    surface_->setActive(false);
     statusBar()->clearMessage(); // the hint line says what the mouse does now
     view_->setCreateMode(true, what);
     view_->setFocus(); // Esc and Backspace go to the view at once
@@ -179,13 +184,15 @@ void MainWindow::startCreating(const CreateWhat& what) {
 
 // The thing made with the mouse as one call of the API, the line a script would write: one undo step, a
 // line in the console and the journal; the window selects it.
-void MainWindow::addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target) {
+void MainWindow::addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis) {
     const auto array = [](const ke::Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
     QString op = "scene_add", py;
     QJsonObject args;
     if (what.kind == CreateWhat::Kind::Shape) {
         args = {{"shape", shapeWord(what.shape)}, {"position", array(position)}, {"size", array(size)}};
-        py = QString("scene.add(\"%1\", position=%2, size=%3)").arg(shapeWord(what.shape), tuple(position), tuple(size));
+        py = QString("scene.add(\"%1\", position=%2, size=%3").arg(shapeWord(what.shape), tuple(position), tuple(size));
+        if (!ke::FaceFrame(axis).flat()) args["axis"] = array(axis), py += ", axis=" + tuple(axis); // drawn on a slanted face
+        py += ")";
     } else if (what.kind == CreateWhat::Kind::Light) {
         op = "scene_add_light";
         args = {{"kind", lightWord(what.light)}, {"position", array(position)}};
