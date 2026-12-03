@@ -1,0 +1,138 @@
+# Kinetica scene (Kinetica 0.3.1)
+# The DEPZ devices that have models (examples/models/depz): a camera passes along the row, turns and goes round them.
+world gravity 0 -9.81 0 size 4 3 4 duration 24
+entity "Пол"
+  object id 2 visible 1 locked 1
+  shape plane size 14 0.02 14 position 0 -0.011 0 rotation 0 0 0 color 0.02 0.022 0.032
+end
+entity "Подиум"
+  object id 3 visible 1 locked 0
+  shape box size 0.44 0.012 0.68 position 0 0.006 0 rotation 0 0 0 color 0.06 0.065 0.08
+end
+entity "Подиум (верх)"
+  object id 4 visible 1 locked 0
+  shape box size 0.38 0.006 0.62 position 0 0.015 0 rotation 0 0 0 color 0.13 0.135 0.16
+end
+entity "DEPZ Varius"
+  object id 10 visible 1 locked 0
+  shape mesh file "../models/depz/depz-varius.obj" size 0.139 0.139 0.139 position 0 0.0345 0.1085 rotation -90 14 0 color 0.8 0.8 0.8
+end
+entity "DEPZ Minima"
+  object id 11 visible 1 locked 0
+  shape mesh file "../models/depz/depz-minima.obj" size 0.0824 0.0824 0.0824 position 0 0.0285 -0.0222 rotation -90 5 0 color 0.8 0.8 0.8
+end
+entity "Датчик ориентации BNO086"
+  object id 12 visible 1 locked 0
+  shape mesh file "../models/depz/depz-imu-bno086.obj" size 0.0352 0.0352 0.0352 position 0 0.0326 -0.101 rotation -90 -5 0 color 0.8 0.8 0.8
+end
+entity "Датчик расстояния ToF TMF8829"
+  object id 13 visible 1 locked 0
+  shape mesh file "../models/depz/depz-tof-tmf8829.obj" size 0.0402 0.0402 0.0402 position 0 0.0371 -0.1587 rotation -90 -14 0 color 0.8 0.8 0.8
+end
+light "Key"
+  object id 20 visible 1 locked 0
+  pose position -1.2 2.2 1.4 rotation 33 12 38 color 1 0.9 0.76
+  kind spot intensity 4.6 range 8 cone 55 softness 18 shadows 1
+end
+light "Fill"
+  object id 21 visible 1 locked 0
+  pose position 1.4 1.9 -1.5 rotation -41 16 -40 color 0.55 0.72 1
+  kind spot intensity 1.6 range 8 cone 60 softness 22 shadows 1
+end
+light "Sun"
+  object id 22 visible 1 locked 0
+  pose position 1 4 2 rotation 50 -4 -15 color 0.9 0.92 1
+  kind sun intensity 0.15 range 5 cone 40 softness 10 shadows 0
+end
+light "Rim"
+  object id 23 visible 1 locked 0
+  pose position -1.6 1.7 -1.4 rotation -40 150 0 color 0.7 0.8 1
+  kind spot intensity 4.2 range 8 cone 55 softness 20 shadows 0
+end
+camera "Камера 1"
+  object id 30 visible 1 locked 0
+  pose position 0.42 0.2 0.3 rotation -22.036227 90 0 color 0.8 0.84 0.9
+  lens fov 38 near 0.02 far 50 active 1
+end
+sequence "Облёт устройств"
+  object id 31 visible 1 locked 0
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  clip time 0 loop 0 active 1 play 0
+  track object 30
+  key time 0 position 0.42 0.2 0.3 rotation -22.036227 90 0 velocity 0 0 0 interp linear
+  key time 6 position 0.42 0.2 -0.3 rotation -22.036227 90 0 velocity 0 0 0 interp linear
+  key time 7.5 position 0.42 0.2 -0.3 rotation -18.230245 125.537678 0 velocity 0 0 0 interp linear
+  key time 7.694444 position 0.444548 0.2 -0.262253 rotation -18.230245 120.537678 0 velocity 0 0 0 interp linear
+  key time 7.888889 position 0.465714 0.2 -0.22251 rotation -18.230245 115.537678 0 velocity 0 0 0 interp linear
+  key time 8.083333 position 0.483335 0.2 -0.181074 rotation -18.230245 110.537678 0 velocity 0 0 0 interp linear
+  key time 8.277778 position 0.497277 0.2 -0.138259 rotation -18.230245 105.537678 0 velocity 0 0 0 interp linear
+  key time 8.472222 position 0.507435 0.2 -0.094393 rotation -18.230245 100.537678 0 velocity 0 0 0 interp linear
+  key time 8.666667 position 0.513731 0.2 -0.049808 rotation -18.230245 95.537678 0 velocity 0 0 0 interp linear
+  key time 8.861111 position 0.516117 0.2 -0.004844 rotation -18.230245 90.537678 0 velocity 0 0 0 interp linear
+  key time 9.055556 position 0.514575 0.2 0.040157 rotation -18.230245 85.537678 0 velocity 0 0 0 interp linear
+  key time 9.25 position 0.509117 0.2 0.084853 rotation -18.230245 80.537678 0 velocity 0 0 0 interp linear
+  key time 9.444444 position 0.499784 0.2 0.128902 rotation -18.230245 75.537678 0 velocity 0 0 0 interp linear
+  key time 9.638889 position 0.486648 0.2 0.171971 rotation -18.230245 70.537678 0 velocity 0 0 0 interp linear
+  key time 9.833333 position 0.469808 0.2 0.213731 rotation -18.230245 65.537678 0 velocity 0 0 0 interp linear
+  key time 10.027778 position 0.449392 0.2 0.253864 rotation -18.230245 60.537678 0 velocity 0 0 0 interp linear
+  key time 10.222222 position 0.425556 0.2 0.292065 rotation -18.230245 55.537678 0 velocity 0 0 0 interp linear
+  key time 10.416667 position 0.398482 0.2 0.328043 rotation -18.230245 50.537678 0 velocity 0 0 0 interp linear
+  key time 10.611111 position 0.368375 0.2 0.361525 rotation -18.230245 45.537678 0 velocity 0 0 0 interp linear
+  key time 10.805556 position 0.335464 0.2 0.392255 rotation -18.230245 40.537678 0 velocity 0 0 0 interp linear
+  key time 11 position 0.3 0.2 0.42 rotation -18.230245 35.537678 0 velocity 0 0 0 interp linear
+  key time 11.194444 position 0.262253 0.2 0.444548 rotation -18.230245 30.537678 0 velocity 0 0 0 interp linear
+  key time 11.388889 position 0.22251 0.2 0.465714 rotation -18.230245 25.537678 0 velocity 0 0 0 interp linear
+  key time 11.583333 position 0.181074 0.2 0.483335 rotation -18.230245 20.537678 0 velocity 0 0 0 interp linear
+  key time 11.777778 position 0.138259 0.2 0.497277 rotation -18.230245 15.537678 0 velocity 0 0 0 interp linear
+  key time 11.972222 position 0.094393 0.2 0.507435 rotation -18.230245 10.537678 0 velocity 0 0 0 interp linear
+  key time 12.166667 position 0.049808 0.2 0.513731 rotation -18.230245 5.537678 0 velocity 0 0 0 interp linear
+  key time 12.361111 position 0.004844 0.2 0.516117 rotation -18.230245 0.537678 0 velocity 0 0 0 interp linear
+  key time 12.555556 position -0.040157 0.2 0.514575 rotation -18.230245 -4.462322 0 velocity 0 0 0 interp linear
+  key time 12.75 position -0.084853 0.2 0.509117 rotation -18.230245 -9.462322 0 velocity 0 0 0 interp linear
+  key time 12.944444 position -0.128902 0.2 0.499784 rotation -18.230245 -14.462322 0 velocity 0 0 0 interp linear
+  key time 13.138889 position -0.171971 0.2 0.486648 rotation -18.230245 -19.462322 0 velocity 0 0 0 interp linear
+  key time 13.333333 position -0.213731 0.2 0.469808 rotation -18.230245 -24.462322 0 velocity 0 0 0 interp linear
+  key time 13.527778 position -0.253864 0.2 0.449392 rotation -18.230245 -29.462322 0 velocity 0 0 0 interp linear
+  key time 13.722222 position -0.292065 0.2 0.425556 rotation -18.230245 -34.462322 0 velocity 0 0 0 interp linear
+  key time 13.916667 position -0.328043 0.2 0.398482 rotation -18.230245 -39.462322 0 velocity 0 0 0 interp linear
+  key time 14.111111 position -0.361525 0.2 0.368375 rotation -18.230245 -44.462322 0 velocity 0 0 0 interp linear
+  key time 14.305556 position -0.392255 0.2 0.335464 rotation -18.230245 -49.462322 0 velocity 0 0 0 interp linear
+  key time 14.5 position -0.42 0.2 0.3 rotation -18.230245 -54.462322 0 velocity 0 0 0 interp linear
+  key time 14.694444 position -0.444548 0.2 0.262253 rotation -18.230245 -59.462322 0 velocity 0 0 0 interp linear
+  key time 14.888889 position -0.465714 0.2 0.22251 rotation -18.230245 -64.462322 0 velocity 0 0 0 interp linear
+  key time 15.083333 position -0.483335 0.2 0.181074 rotation -18.230245 -69.462322 0 velocity 0 0 0 interp linear
+  key time 15.277778 position -0.497277 0.2 0.138259 rotation -18.230245 -74.462322 0 velocity 0 0 0 interp linear
+  key time 15.472222 position -0.507435 0.2 0.094393 rotation -18.230245 -79.462322 0 velocity 0 0 0 interp linear
+  key time 15.666667 position -0.513731 0.2 0.049808 rotation -18.230245 -84.462322 0 velocity 0 0 0 interp linear
+  key time 15.861111 position -0.516117 0.2 0.004844 rotation -18.230245 -89.462322 0 velocity 0 0 0 interp linear
+  key time 16.055556 position -0.514575 0.2 -0.040157 rotation -18.230245 -94.462322 0 velocity 0 0 0 interp linear
+  key time 16.25 position -0.509117 0.2 -0.084853 rotation -18.230245 -99.462322 0 velocity 0 0 0 interp linear
+  key time 16.444444 position -0.499784 0.2 -0.128902 rotation -18.230245 -104.462322 0 velocity 0 0 0 interp linear
+  key time 16.638889 position -0.486648 0.2 -0.171971 rotation -18.230245 -109.462322 0 velocity 0 0 0 interp linear
+  key time 16.833333 position -0.469808 0.2 -0.213731 rotation -18.230245 -114.462322 0 velocity 0 0 0 interp linear
+  key time 17.027778 position -0.449392 0.2 -0.253864 rotation -18.230245 -119.462322 0 velocity 0 0 0 interp linear
+  key time 17.222222 position -0.425556 0.2 -0.292065 rotation -18.230245 -124.462322 0 velocity 0 0 0 interp linear
+  key time 17.416667 position -0.398482 0.2 -0.328043 rotation -18.230245 -129.462322 0 velocity 0 0 0 interp linear
+  key time 17.611111 position -0.368375 0.2 -0.361525 rotation -18.230245 -134.462322 0 velocity 0 0 0 interp linear
+  key time 17.805556 position -0.335464 0.2 -0.392255 rotation -18.230245 -139.462322 0 velocity 0 0 0 interp linear
+  key time 18 position -0.3 0.2 -0.42 rotation -18.230245 -144.462322 0 velocity 0 0 0 interp linear
+  key time 18.194444 position -0.262253 0.2 -0.444548 rotation -18.230245 -149.462322 0 velocity 0 0 0 interp linear
+  key time 18.388889 position -0.22251 0.2 -0.465714 rotation -18.230245 -154.462322 0 velocity 0 0 0 interp linear
+  key time 18.583333 position -0.181074 0.2 -0.483335 rotation -18.230245 -159.462322 0 velocity 0 0 0 interp linear
+  key time 18.777778 position -0.138259 0.2 -0.497277 rotation -18.230245 -164.462322 0 velocity 0 0 0 interp linear
+  key time 18.972222 position -0.094393 0.2 -0.507435 rotation -18.230245 -169.462322 0 velocity 0 0 0 interp linear
+  key time 19.166667 position -0.049808 0.2 -0.513731 rotation -18.230245 -174.462322 0 velocity 0 0 0 interp linear
+  key time 19.361111 position -0.004844 0.2 -0.516117 rotation -18.230245 -179.462322 0 velocity 0 0 0 interp linear
+  key time 19.555556 position 0.040157 0.2 -0.514575 rotation -18.230245 -184.462322 0 velocity 0 0 0 interp linear
+  key time 19.75 position 0.084853 0.2 -0.509117 rotation -18.230245 -189.462322 0 velocity 0 0 0 interp linear
+  key time 19.944444 position 0.128902 0.2 -0.499784 rotation -18.230245 -194.462322 0 velocity 0 0 0 interp linear
+  key time 20.138889 position 0.171971 0.2 -0.486648 rotation -18.230245 -199.462322 0 velocity 0 0 0 interp linear
+  key time 20.333333 position 0.213731 0.2 -0.469808 rotation -18.230245 -204.462322 0 velocity 0 0 0 interp linear
+  key time 20.527778 position 0.253864 0.2 -0.449392 rotation -18.230245 -209.462322 0 velocity 0 0 0 interp linear
+  key time 20.722222 position 0.292065 0.2 -0.425556 rotation -18.230245 -214.462322 0 velocity 0 0 0 interp linear
+  key time 20.916667 position 0.328043 0.2 -0.398482 rotation -18.230245 -219.462322 0 velocity 0 0 0 interp linear
+  key time 21.111111 position 0.361525 0.2 -0.368375 rotation -18.230245 -224.462322 0 velocity 0 0 0 interp linear
+  key time 21.305556 position 0.392255 0.2 -0.335464 rotation -18.230245 -229.462322 0 velocity 0 0 0 interp linear
+  key time 21.5 position 0.42 0.2 -0.3 rotation -18.230245 -234.462322 0 velocity 0 0 0 interp linear
+  key time 24 position 0.42 0.2 -0.3 rotation -18.230245 -234.462322 0 velocity 0 0 0 interp linear
+end
