@@ -162,7 +162,19 @@ def check_bodies(ed, crates=5, balls=3):
     return found["box"] >= crates and found["sphere"] >= balls, f"ящиков {found['box']}, мячей {found['sphere']}"
 
 
-CHECKS = {"panel": check_panel, "servos": check_servos, "ground": check_ground, "bodies": check_bodies}
+def check_riding(ed, names=("Фара", "Камера борта")):
+    """Objects of these names, each hung on a body (its parent a shape): it rides with it."""
+    objects = _objects(ed)
+    shapes = {o["id"] for o in objects if o.get("kind") == "entity"}
+    said = []
+    for name in names:
+        o = next((x for x in objects if x.get("name") == name), None)
+        w = next((line.split() for line in _block(ed, o["id"]).splitlines() if line.split()[:1] == ["object"]), []) if o else []
+        said.append((name, bool(o), "parent" in w and int(w[w.index("parent") + 1]) in shapes))
+    return all(on for _, _, on in said), ", ".join(f"«{n}» " + ("на теле" if on else "не на теле" if there else "нет") for n, there, on in said)
+
+
+CHECKS = {"panel": check_panel, "servos": check_servos, "ground": check_ground, "bodies": check_bodies, "riding": check_riding}
 
 
 # ---- a run ---------------------------------------------------------------------------------------------------------
