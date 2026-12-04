@@ -237,6 +237,7 @@
 | `ops`                  | `[]`     | операции пакета `[{op, args, as?}]` - одним шагом отмены; `as` - имя шага для ссылок `"$имя"`                                   | stable   |            |
 | `overrides`            | `[]`     | переопределения частей сборки: `{name, line, key, values}` - `scene_set` по имени детали внутри неё (как prefab overrides)      | stable   |            |
 | `part`                 | `str`    | часть окна на снимке: view, toolbar, tools, inspector, sequencer, plots, console, laboratory                                    | stable   |            |
+| `parent`               | `int`    | объект, под которым висят, - его место в мире они сохраняют; 0 - корень сцены                                                    | testing  |            |
 | `pattern`              | `str`    | как связать выбранные: touching - каждую пару касающихся, chain - цепочкой в порядке `ids`                                       | testing  |            |
 | `pivot`                | `[3]`    | точка, вокруг которой поворачивают, м                                                                                           | stable   |            |
 | `place`                | `[2]`    | место в кадре: доли ширины и высоты вида от левого верхнего угла                                                                | stable   |            |
@@ -327,7 +328,7 @@
 
 ### testing
 
-`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 

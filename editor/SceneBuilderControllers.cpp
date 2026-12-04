@@ -191,9 +191,9 @@ void SceneBuilder::finishCapture(bool keep) {
 }
 
 // While a binding is being set the keys are its (Esc gives up); everything else goes on as it would (the scene list's eye and lock:
-// listToggle, SceneBuilderPanels.cpp).
+// listEvent, SceneBuilderPanels.cpp).
 bool SceneBuilder::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == list_->viewport() && listToggle(event)) return true;
+    if ((watched == list_ || watched == list_->viewport()) && listEvent(watched, event)) return true;
     if (!capture_.button || (event->type() != QEvent::KeyPress && event->type() != QEvent::ShortcutOverride)) return QObject::eventFilter(watched, event);
     auto* k = static_cast<QKeyEvent*>(event);
     event->accept();

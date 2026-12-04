@@ -14,10 +14,12 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 using namespace ke;
 using namespace selftest;
@@ -141,6 +143,71 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
         for (QTreeWidgetItemIterator it(list); *it; ++it) // a double click on the row opens its card
             if ((*it)->data(0, Qt::UserRole).toUInt() == ids[0]) emit list->itemDoubleClicked(*it, 0);
         c.check(t && t->currentIndex() == 1, "a double click on a row of the scene list opens the object's card");
+        if (t) t->setCurrentIndex(0);
+        const auto rowOf = [&](uint32_t id) -> QTreeWidgetItem* { // the list is rebuilt after every edit: its row anew
+            for (QTreeWidgetItemIterator it(list); *it; ++it)
+                if ((*it)->data(0, Qt::UserRole).toUInt() == id) return *it;
+            return nullptr;
+        };
+        const auto key = [](QWidget* to, int k) {
+            for (QEvent::Type type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                QKeyEvent e(type, k, Qt::NoModifier);
+                QCoreApplication::sendEvent(to, &e);
+            }
+            pump(20);
+        };
+        // F2 renames in the row: Enter names it, Esc leaves the name as it was
+        b.select(ids[0]);
+        if (t) t->setCurrentIndex(0); // a selection made by the program opens the card; the hand is in the list
+        pump(10);
+        const std::string was = entity(b, ids[0])->name;
+        key(list, Qt::Key_F2);
+        auto* field = list->viewport()->findChild<QLineEdit*>();
+        const bool bare = field && field->text() == QString::fromStdString(was);
+        if (field) field->setText(QStringLiteral("Куб Ф2")), key(field, Qt::Key_Return);
+        const bool named = entity(b, ids[0])->name == "Куб Ф2" && rowOf(ids[0]) && rowOf(ids[0])->text(0).contains(QStringLiteral("Куб Ф2"));
+        key(list, Qt::Key_F2);
+        QLineEdit* again = nullptr;
+        for (QLineEdit* f : list->viewport()->findChildren<QLineEdit*>())
+            if (!f->isHidden()) again = f; // the first one closed (the window itself is not shown: isHidden, not isVisible)
+        if (again) again->setText(QStringLiteral("не то")), key(again, Qt::Key_Escape);
+        std::printf("  F2 in the list: a field with the bare name %d, named %d, Esc kept it '%s'\n", int(bare), int(named), entity(b, ids[0])->name.c_str());
+        c.check(bare && named && again && entity(b, ids[0])->name == "Куб Ф2", "F2 renames the selected object in its row: Enter names it, Esc does not");
+        // a row dragged onto another hangs under it where it stands; under its own child it may not; below the rows - back at the root
+        const auto dragRow = [&](uint32_t id, const std::function<QPoint()>& target, const QString& shot) {
+            const QPoint from = list->visualItemRect(rowOf(id)).center() - QPoint(list->width() / 4, 0);
+            QMouseEvent press(QEvent::MouseButtonPress, from, list->viewport()->mapToGlobal(from), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(list->viewport(), &press);
+            const QPoint to = target();
+            for (int i = 1; i <= 8; ++i) {
+                const QPoint at = from + (to - from) * i / 8;
+                QMouseEvent move(QEvent::MouseMove, at, list->viewport()->mapToGlobal(at), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(list->viewport(), &move);
+            }
+            pump(20);
+            if (!dir.isEmpty() && !shot.isEmpty()) windowShot(w).save(dir + "/" + shot);
+            QMouseEvent release(QEvent::MouseButtonRelease, to, list->viewport()->mapToGlobal(to), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(list->viewport(), &release);
+            pump(20);
+        };
+        const auto onto = [&](uint32_t id) { return [&, id] { return list->visualItemRect(rowOf(id)).center() - QPoint(list->width() / 4, 0); }; };
+        const auto worldAt = [&](uint32_t id) {
+            ke::Vector3 p;
+            ke::Quaternion q;
+            ke::worldPose(b.graph(), *b.object(id), p, q);
+            return p;
+        };
+        const ke::Vector3 at0 = worldAt(ids[0]);
+        dragRow(ids[0], onto(ids[1]), "controls-list-drag.png");
+        const bool under = b.object(ids[0])->parent == ids[1] && ke::length(worldAt(ids[0]) - at0) < 1e-4f && t && t->currentIndex() == 0;
+        dragRow(ids[1], onto(ids[0]), "");
+        const bool refused = b.object(ids[1])->parent == 0 && b.object(ids[0])->parent == ids[1];
+        dragRow(ids[0], [&] { return QPoint(list->width() / 4, list->viewport()->height() - 6); }, "");
+        std::printf("  rows dragged: under the second cube %d, the second under its child refused %d, back at the root %d (%.1e m)\n", int(under),
+                    int(refused), int(b.object(ids[0])->parent == 0), double(ke::length(worldAt(ids[0]) - at0)));
+        c.check(under && refused && b.object(ids[0])->parent == 0 && ke::length(worldAt(ids[0]) - at0) < 1e-4f,
+                "a row dragged onto another hangs under it where it stands (the list stays in front), not under its own child; dropped below the "
+                "rows - at the root");
         b.select(0);
     }
     // A selected part's gizmo covers its neighbour (a wheel beside its hub): Ctrl on a handle, not moved, adds what stands under

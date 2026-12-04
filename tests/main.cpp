@@ -139,6 +139,7 @@ int main() {
     run("scene graph: groups, instances and arrays round trip; a child of a turned group", testHierarchyInstancesRoundTrip);
     run("array: line, grid and circle copies where the pattern puts them, seeded jitter", testExpandArrayPatterns);
     run("actions: a group keeps its members' world poses, ungroup gives them back", testActionsGroupKeepsPoses);
+    run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);
     run("actions: a copy of a robot has its joints, the encoders on them, its hold on the world", testActionsDuplicateJoints);
     run("actions: the gizmo's move, turn and scale; an array of a shape", testActionsTransforms);

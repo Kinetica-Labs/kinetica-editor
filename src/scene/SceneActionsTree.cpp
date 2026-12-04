@@ -17,9 +17,9 @@ bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.
 
 SceneObject* objectIn(SceneGraph& g, uint32_t id) { return const_cast<SceneObject*>(findObject(g, id)); }
 
-template <class T>
-T* byId(std::vector<T>& v, uint32_t id) {
-    for (T& o : v)
+template <class V> // a list of the graph, const or not
+auto byId(V& v, uint32_t id) -> decltype(&v.front()) {
+    for (auto& o : v)
         if (o.id == id) return &o;
     return nullptr;
 }
@@ -303,6 +303,40 @@ uint32_t groupObjects(SceneGraph& g, const std::vector<uint32_t>& roots) {
         setWorldPose(g, *o, poses[i].first, poses[i].second);
     }
     return group.id;
+}
+
+Hang canHang(const SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent) {
+    const bool joint = byId(g.joints, parent) != nullptr;
+    if (parent != 0 && !joint && !findObject(g, parent)) return Hang::Missing;
+    for (uint32_t id : roots) {
+        if (!findObject(g, id)) return Hang::Missing;
+        if (byId(g.sensors, id) && parent != 0 && !joint && !findEntity(g, parent)) return Hang::SensorOffBody;
+        if (!byId(g.sensors, id) && (joint || byId(g.sensors, parent))) return Hang::OntoJointOrSensor;
+        if (id == parent || isInside(g, parent, id)) return Hang::UnderItself;
+    }
+    return Hang::Yes;
+}
+
+const char* hangWords(Hang h) {
+    switch (h) {
+    case Hang::Yes: return "";
+    case Hang::Missing: return "no such object";
+    case Hang::SensorOffBody: return "a sensor goes onto a body or a joint";
+    case Hang::OntoJointOrSensor: return "only a sensor goes onto a joint or a sensor";
+    case Hang::UnderItself: return "an object cannot hang under itself or its own child";
+    }
+    return "";
+}
+
+void setParent(SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent) {
+    for (uint32_t id : roots) {
+        SceneObject* o = objectIn(g, id);
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *o, p, q);
+        o->parent = parent;
+        setWorldPose(g, *o, p, q);
+    }
 }
 
 std::vector<uint32_t> ungroupObjects(SceneGraph& g, const std::vector<uint32_t>& groups) {

@@ -89,6 +89,13 @@ std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& 
 uint32_t groupObjects(SceneGraph& g, const std::vector<uint32_t>& roots);
 // The groups dissolved, their members kept where they stand in the world: the members.
 std::vector<uint32_t> ungroupObjects(SceneGraph& g, const std::vector<uint32_t>& groups);
+// Whether `roots` may hang under `parent` (0: the scene's root): a sensor goes onto a body or a joint, anything else onto
+// an object that is no sensor; nothing under itself or its own child. hangWords: why not, as an operation says it.
+enum class Hang { Yes, Missing, SensorOffBody, OntoJointOrSensor, UnderItself };
+Hang canHang(const SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent);
+const char* hangWords(Hang h);
+// `roots` hung under `parent`, each kept where it stands in the world (a drag in the Scene list; canHang first).
+void setParent(SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent);
 // Each shape the hidden template of a row of 5 copies along x, a little more than its width apart: the arrays.
 std::vector<uint32_t> arrayObjects(SceneGraph& g, const std::vector<uint32_t>& shapes);
 void showAll(SceneGraph& g); // every hidden object shown, not an array's template

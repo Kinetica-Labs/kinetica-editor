@@ -276,6 +276,18 @@ bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return merge(r, answerOf(made)), true;
 }
 
+// scene_set_parent: the objects (topmost) hung under another, kept where they stand in the world.
+bool parentOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
+    if (!(e = unknown(g, named)).empty()) return false;
+    if (roots.empty()) return e = "nothing to hang (locked?)", false;
+    const uint32_t parent = uint32_t(a["parent"].integer(0));
+    if (const Hang h = canHang(g, roots, parent); h != Hang::Yes)
+        return e = h == Hang::Missing ? "no object " + std::to_string(parent) : hangWords(h), false;
+    setParent(g, roots, parent);
+    return merge(r, answerOf(roots)), true;
+}
+
 // A tag put on the objects or taken off them - of any kind: a shape, a joint, a sensor, a battery, a sequence.
 bool tagOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::vector<uint32_t> ids = idsArg(a);
@@ -594,6 +606,10 @@ std::vector<SceneOp> actionSceneOps() {
          "{ids, normal: [x,y,z], point?: [x,y,z]}", {}, mirrorOp, true},
         treeOp("scene_group", "A group at the centre of the objects, their poses kept in the world (Ctrl+G)"),
         treeOp("scene_ungroup", "The groups dissolved, their members kept where they stand (Ctrl+Shift+G)"),
+        {"scene_set_parent", "Objects hung under `parent` - 0: the scene's root -, each kept where it stands in the world, as a drag of their "
+                             "rows in the Scene list does: a member of a group, a lamp on a body, a sensor moved to another body or joint. A "
+                             "sensor goes onto a body or a joint, the rest onto an object that is no sensor; nothing under itself or its own child",
+         "{ids, parent: int}", {}, parentOp, true},
         treeOp("scene_array", "Each shape becomes the hidden template of a row of copies: count of them (5), a step apart (its width and a gap, along "
                "x). The row is an object of its own - its pattern line holds the rest (a grid, a circle, a turn a copy: scene_set)",
                "{ids, count?: int, step?: [x,y,z]}"),

@@ -5,6 +5,7 @@
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "scene/Collider.h"
+#include "scene/SceneActions.h"
 
 #include "IkSolverView.h"
 #include "scene/Assembly.h"
@@ -33,9 +34,14 @@
 #include <QSignalBlocker>
 #include <QStandardItemModel>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QFrame>
 
 #include <map>
 #include <set>
+#include <utility>
 
 using namespace ke;
 
@@ -154,7 +160,19 @@ void SceneBuilder::buildSceneList() {
     list_->setToolTip(uiText("Kinetica", "Всё, что есть в сцене. Глаз — видимость, замок — мышь не трогает. Delete — удалить. "
                       "⧉ — экземпляр: правка одного меняет все"));
     connect(list_, &QTreeWidget::itemClicked, this, &SceneBuilder::onListClicked);
-    list_->viewport()->installEventFilter(this); // the eye and the lock switch at the press (listToggle)
+    list_->viewport()->installEventFilter(this); // the eye and the lock at the press, a row dragged (listEvent)
+    list_->installEventFilter(this);             // F2, Esc
+    dropMark_ = new QFrame(list_->viewport());
+    dropMark_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    dropMark_->hide();
+    connect(list_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* row, int column) { // the name typed into the row
+        const uint32_t id = row->data(0, Qt::UserRole).toUInt();
+        if (column != 0 || id == 0 || std::exchange(renaming_, 0) != id) return;
+        QTimer::singleShot(0, this, [this, id, name = row->text(0).trimmed()] { rename(id, name); }); // after the editor has gone
+    });
+    connect(list_->itemDelegate(), &QAbstractItemDelegate::closeEditor, this, [this] {
+        if (std::exchange(renaming_, 0)) QTimer::singleShot(0, this, [this] { refreshList(); }); // Esc: the row's own words back
+    });
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection); // every selected object is highlighted
     connect(list_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
         const bool adding = (QApplication::keyboardModifiers() | listKeys_) & (Qt::ShiftModifier | Qt::ControlModifier);
@@ -743,13 +761,139 @@ void SceneBuilder::assignImage(uint32_t id, const QString& file) {
 // The eye or the lock pressed in the scene list switches at once and leaves the selection as it was, as an outliner's toggles do:
 // were the press to select the row first, the list would be rebuilt under the mouse and the click that was to switch them lost -
 // a locked object could not be unlocked there.
-bool SceneBuilder::listToggle(QEvent* event) {
-    if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonDblClick) return false;
+bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
+    const QEvent::Type type = event->type();
+    if (watched == list_) { // the keys of the list itself (the name being typed has its own field)
+        const bool key = type == QEvent::KeyPress || type == QEvent::ShortcutOverride; // Esc while dragging is the drag's, not the window's
+        const int k = key ? static_cast<QKeyEvent*>(event)->key() : 0;
+        if (k == Qt::Key_Escape && !listDragged_.empty()) return event->accept(), type == QEvent::KeyPress ? (endListDrag(), true) : true;
+        if (k == Qt::Key_F2 && selectedId_ && type == QEvent::KeyPress) return startRename(selectedId_), true;
+        return false;
+    }
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease)
+        return false;
     const auto* m = static_cast<QMouseEvent*>(event);
-    listKeys_ = m->modifiers();
-    const QModelIndex at = list_->indexAt(m->position().toPoint());
-    const uint32_t id = at.isValid() ? at.siblingAtColumn(0).data(Qt::UserRole).toUInt() : 0;
-    if (m->button() != Qt::LeftButton || (at.column() != 1 && at.column() != 2) || !objectById(id)) return false;
-    at.column() == 1 ? toggleVisible(id) : toggleLocked(id);
+    const QPoint at = m->position().toPoint();
+    switch (type) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick: {
+        listKeys_ = m->modifiers();
+        const QModelIndex index = list_->indexAt(at);
+        const uint32_t id = index.isValid() ? index.siblingAtColumn(0).data(Qt::UserRole).toUInt() : 0;
+        listPress_ = m->button() == Qt::LeftButton && index.column() == 0 && objectById(id) && !objectById(id)->locked ? at : QPoint(-1, -1);
+        if (m->button() != Qt::LeftButton || (index.column() != 1 && index.column() != 2) || !objectById(id)) return false;
+        index.column() == 1 ? toggleVisible(id) : toggleLocked(id);
+        return true;
+    }
+    case QEvent::MouseMove:
+        if (!(m->buttons() & Qt::LeftButton) || listPress_.x() < 0) return false;
+        if (listDragged_.empty()) { // past the drag distance: the selected rows go, or the pressed one alone
+            if ((at - listPress_).manhattanLength() < QApplication::startDragDistance()) return false;
+            const uint32_t id = list_->indexAt(listPress_).siblingAtColumn(0).data(Qt::UserRole).toUInt();
+            listDragged_ = isSelected(id) ? selectionRoots() : ke::topmost(graph_, {id});
+            if (listDragged_.empty()) return listPress_ = QPoint(-1, -1), false;
+        }
+        listDragTo(at);
+        return true;
+    case QEvent::MouseButtonRelease: {
+        listPress_ = QPoint(-1, -1);
+        if (listDragged_.empty()) return false;
+        QRect mark;
+        const std::vector<uint32_t> dragged = listDragged_;
+        endListDrag();
+        const QScopedValueRollback<bool> picking(listPicking_, true); // the list stays in front with what was dropped selected
+        if (list_->viewport()->rect().contains(at)) hangUnder(dragged, listDropParent(at, mark)); // let go outside: nothing
+        return true; // not a click on the row it was dropped on
+    }
+    default:
+        return false;
+    }
+}
+
+uint32_t SceneBuilder::listDropParent(const QPoint& at, QRect& mark) const {
+    const int width = list_->viewport()->width();
+    const QTreeWidgetItem* row = list_->itemAt(at);
+    if (!row) { // below the rows: back to the root, a line under the last one
+        const QTreeWidgetItem* last = list_->topLevelItem(list_->topLevelItemCount() - 1);
+        while (last && last->childCount()) last = last->child(last->childCount() - 1);
+        mark = QRect(0, last ? list_->visualItemRect(last).bottom() : 0, width, 2);
+        return 0;
+    }
+    const uint32_t id = row->data(0, Qt::UserRole).toUInt();
+    const QRect r = list_->visualItemRect(row);
+    const int edge = r.height() / 4;
+    if (at.y() > r.top() + edge && at.y() < r.bottom() - edge) return mark = QRect(0, r.top(), width, r.height()), id; // onto it: under it
+    mark = QRect(r.left(), at.y() <= r.top() + edge ? r.top() - 1 : r.bottom(), width - r.left(), 2); // at its edge: beside it
+    const SceneObject* o = object(id);
+    return o ? o->parent : 0;
+}
+
+void SceneBuilder::listDragTo(const QPoint& at) {
+    QRect mark;
+    const uint32_t parent = listDropParent(at, mark);
+    const bool inside = list_->viewport()->rect().contains(at);
+    const ke::Hang hang = ke::canHang(graph_, listDragged_, parent);
+    const bool can = inside && hang == ke::Hang::Yes;
+    const QColor c = list_->palette().color(QPalette::Highlight);
+    dropMark_->setStyleSheet(mark.height() > 2 ? QString("border: 2px solid %1; border-radius: 3px;").arg(c.name()) : QString("background: %1;").arg(c.name()));
+    dropMark_->setGeometry(mark);
+    dropMark_->setVisible(can);
+    list_->viewport()->setCursor(can ? Qt::DragMoveCursor : inside ? Qt::ForbiddenCursor : Qt::ArrowCursor);
+    const uint32_t now = can ? parent : inside ? UINT32_MAX - 1 - uint32_t(hang) : UINT32_MAX; // outside the list: let go - nothing
+    if (std::exchange(dropParent_, now) == now) return;
+    const QString what = listDragged_.size() == 1 ? objectTitle(listDragged_[0]) : uiCount(int(listDragged_.size()), UiCount::Object);
+    emit statusMessage(now == UINT32_MAX ? uiText("Kinetica", "Отпустите здесь — ничего не изменится") : hang == ke::Hang::SensorOffBody   ? uiText("Kinetica", "Сюда нельзя: датчик ставится на тело или сустав")
+                       : hang == ke::Hang::OntoJointOrSensor ? uiText("Kinetica", "Сюда нельзя: в сустав и в датчик кладётся только датчик")
+                       : !can                             ? uiText("Kinetica", "Сюда нельзя: объект не кладётся внутрь себя или того, что в нём")
+                       : parent ? QString(uiText("Kinetica", "Отпустите — «%1» будет внутри «%2»")).arg(what, objectTitle(parent))
+                                : QString(uiText("Kinetica", "Отпустите — «%1» в корне сцены")).arg(what));
+}
+
+void SceneBuilder::endListDrag() {
+    listDragged_.clear();
+    dropParent_ = UINT32_MAX;
+    dropMark_->hide();
+    list_->viewport()->unsetCursor();
+}
+
+void SceneBuilder::startRename(uint32_t id) {
+    const SceneObject* o = object(id);
+    if (!o || o->locked) return;
+    for (QTreeWidgetItemIterator it(list_); *it; ++it)
+        if ((*it)->data(0, Qt::UserRole).toUInt() == id) {
+            const QSignalBlocker quiet(list_); // the bare name to edit, not the row's words (« — rigid»)
+            (*it)->setFlags((*it)->flags() | Qt::ItemIsEditable);
+            (*it)->setText(0, QString::fromStdString(o->name));
+            renaming_ = id;
+            list_->editItem(*it, 0);
+            return;
+        }
+}
+
+bool SceneBuilder::rename(uint32_t id, const QString& name) {
+    SceneObject* o = objectById(id);
+    if (!o || name.isEmpty() || o->name == name.toStdString()) return refreshList(), false;
+    remember();
+    o->name = name.toStdString();
+    refreshList();
+    fillInspector();
+    applyEdit(id);
+    return true;
+}
+
+bool SceneBuilder::hangUnder(const std::vector<uint32_t>& ids, uint32_t parent) {
+    const std::vector<uint32_t> roots = ke::topmost(graph_, ids);
+    if (roots.empty() || ke::canHang(graph_, roots, parent) != ke::Hang::Yes ||
+        std::all_of(roots.begin(), roots.end(), [&](uint32_t id) { return object(id)->parent == parent; })) return false;
+    QStringList named;
+    for (uint32_t id : roots) named << QString::number(id);
+    flushCode();
+    remember();
+    coreEdit([&](SceneGraph& g) { ke::setParent(g, roots, parent); return 0; });
+    refreshList();
+    setSelection(roots, roots.back());
+    applyEdit(0);
+    codeAction("scene_set_parent", QString("ed.scene_set_parent(ids=[%1], parent=%2)").arg(named.join(", ")).arg(parent),
+               {{"ids", jsonIds(roots)}, {"parent", int(parent)}}, false);
     return true;
 }

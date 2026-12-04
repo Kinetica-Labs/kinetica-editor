@@ -199,7 +199,10 @@ now. Four buttons in the top right corner hide and show the panels; `F11` leaves
 *The inspector at work: Scene - a row clicked selects the object; Object - roles, place, size, components; the collider Sphere; World - the world's settings.*
 
 In the Scene list a click on a row selects the object and keeps the list in front (`Ctrl` adds to the selection), a double
-click opens its Object card. The eye and the lock switch at a press and leave the selection alone. The mouse in the view neither
+click opens its Object card, `F2` or Rename in the row's menu edits the name in the row (`Enter` keeps it, `Esc` leaves it). A row
+can be dragged: onto another - the object goes inside it; to a row's edge - beside it; below the rows - to the scene's root; it
+stays where it is in the world. Where it may not go (under itself, a sensor not onto a body) the cursor says so. The eye and the
+lock switch at a press and leave the selection alone. The mouse in the view neither
 selects nor moves a locked object - it comes back by the lock in its row, or by a right click on the row: Unlock, Show object.
 On an unlocked one the right click opens the same menu as in the view.
 

@@ -79,6 +79,7 @@ class TexturePanel;
 class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
+class QFrame;
 class QLabel;
 class QTableWidget;
 class QMenu;
@@ -208,6 +209,9 @@ public:
     void toggleRole(RoleIcon role);
     void toggleVisible(uint32_t id);
     void toggleLocked(uint32_t id);
+    void startRename(uint32_t id);             // its row's name edited in place (F2, the row's menu): Enter names it, Esc leaves it
+    bool rename(uint32_t id, const QString& name); // one undo step; an empty or the same name changes nothing
+    bool hangUnder(const std::vector<uint32_t>& ids, uint32_t parent); // scene_set_parent of the topmost: a drop in the list
     void frameSelected(); // the camera shows the selected objects (F); nothing selected: all
     void frameAll() { frameObjects(); } // Home
     // The collider wireframes of all objects (the toolbar's "Коллайдеры"); the selected one always.
@@ -499,9 +503,19 @@ private:
     void finishCapture(bool keep);
     ke::ControllerObject* controllerIn(uint32_t id);
     bool eventFilter(QObject* watched, QEvent* event) override; // the keys while a binding is being set; the list's eye and lock
-    bool listToggle(QEvent* event);
+    // The Scene list's hand (SceneBuilderPanels.cpp): the eye and the lock switch at the press, F2 renames, a row dragged
+    // past the drag distance hangs under the row it is dropped on - beside it at a row's edge, at the root below the rows.
+    bool listEvent(QObject* watched, QEvent* event);
+    uint32_t listDropParent(const QPoint& at, QRect& mark) const; // the parent a drop there gives, and where its mark is drawn
+    void listDragTo(const QPoint& at); // the mark and the cursor say whether the dragged rows may go there
+    void endListDrag();
     bool listPicking_ = false; // a row of the scene list is being picked (pickingInList)
-    Qt::KeyboardModifiers listKeys_; // the keys the last press on the list carried (Ctrl, Shift: add to the selection)                             // the eye or the lock pressed in the scene list: switched, row not selected
+    Qt::KeyboardModifiers listKeys_; // the keys the last press on the list carried (Ctrl, Shift: add to the selection)
+    QPoint listPress_{-1, -1};          // where the left button went down on a row's name
+    std::vector<uint32_t> listDragged_; // the rows being dragged (empty: no drag)
+    QFrame* dropMark_ = nullptr;        // the row framed, or a line between rows, where the dragged ones would go
+    uint32_t dropParent_ = UINT32_MAX;  // the parent the mark stands for now (its words go to the status line once)
+    uint32_t renaming_ = 0;             // the object whose row's name is being edited
 
     // History: every change can be undone (Ctrl+Z) and redone (Ctrl+Shift+Z)
     void remember(bool mergeWithLast = false);

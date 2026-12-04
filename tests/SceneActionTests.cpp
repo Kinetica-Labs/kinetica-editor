@@ -65,6 +65,37 @@ void testActionsGroupKeepsPoses() {
     CHECK(freed.size() == 2 && !findObject(g, group) && findObject(g, a)->parent == 0 && gap(worldAt(g, b), pb) < 1e-6_r, "ungroup gives them back");
 }
 
+// An object hung under another (a drag in the Scene list) stays where it stands in the world, turned as it was; a sensor
+// moves onto a body or a joint; nothing goes under its own child, and only a sensor onto a joint or a sensor.
+void testActionsSetParentKeepsPoses() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Sphere);
+    for (Entity& e : g.entities)
+        if (e.id == b) e.rotationDeg = Vector3(0, 30, 10), e.position = Vector3(1, 0.5_r, -0.4_r);
+    const uint32_t joint = addJoint(g, JointType::Hinge, a, b, worldAt(g, a), Vector3(0, 0, 1));
+    const uint32_t sonar = attachSensor(g, a, snapToFace(g, a, BoxFace::PlusX, Vector3(0.02_r)), SensorKind::Sonar);
+    const auto pose = [&](uint32_t id) {
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *findObject(g, id), p, q);
+        return std::make_pair(p, q);
+    };
+    const auto same = [](std::pair<Vector3, Quaternion> u, std::pair<Vector3, Quaternion> v) {
+        return gap(u.first, v.first) < 1e-5_r && std::abs(std::abs(dot(u.second, v.second)) - 1) < 1e-5_r;
+    };
+    const auto wasA = pose(a), wasSonar = pose(sonar);
+    CHECK(canHang(g, {a}, b) == Hang::Yes, "a box may hang under a sphere");
+    setParent(g, {a}, b);
+    CHECK(findObject(g, a)->parent == b && same(pose(a), wasA), "under the turned sphere the box stands and turns as before");
+    CHECK(canHang(g, {b}, a) == Hang::UnderItself && canHang(g, {a}, a) == Hang::UnderItself, "nothing under its own child or itself");
+    CHECK(canHang(g, {b}, joint) == Hang::OntoJointOrSensor && canHang(g, {b}, sonar) == Hang::OntoJointOrSensor && canHang(g, {sonar}, sonar) == Hang::SensorOffBody, "a body neither under a joint nor under a sensor");
+    CHECK(canHang(g, {sonar}, joint) == Hang::Yes, "a sensor goes onto a joint");
+    setParent(g, {sonar}, joint);
+    CHECK(findObject(g, sonar)->parent == joint && same(pose(sonar), wasSonar), "the sonar on the joint stays where it was");
+    setParent(g, {a}, 0);
+    CHECK(findObject(g, a)->parent == 0 && same(pose(a), wasA), "back at the root, still in its place");
+}
+
 // Deleting a group takes its member, the member's sensor and the joint it held; the other link stays.
 // A duplicate carries the body's sensor and its own thrust; a sensor's own copy stays on its mount.
 void testActionsDeleteAndDuplicate() {

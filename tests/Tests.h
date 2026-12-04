@@ -148,6 +148,7 @@ void testHierarchyInstancesRoundTrip();
 void testExpandArrayPatterns();
 // SceneActionTests.cpp
 void testActionsGroupKeepsPoses();
+void testActionsSetParentKeepsPoses();
 void testActionsDeleteAndDuplicate();
 void testActionsDuplicateJoints();
 void testActionsTransforms();

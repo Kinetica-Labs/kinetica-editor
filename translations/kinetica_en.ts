@@ -981,6 +981,41 @@ The picture is being prepared…</translation>
         <translation>Lock</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Переименовать</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: датчик ставится на тело или сустав</source>
+        <translation>Not here: a sensor goes onto a body or a joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: в сустав и в датчик кладётся только датчик</source>
+        <translation>Not here: only a sensor goes into a joint or a sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: объект не кладётся внутрь себя или того, что в нём</source>
+        <translation>Not here: an object goes neither inside itself nor inside what is in it</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите — «%1» будет внутри «%2»</source>
+        <translation>Release: “%1” goes inside “%2”</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите — «%1» в корне сцены</source>
+        <translation>Release: “%1” at the scene's root</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите здесь — ничего не изменится</source>
+        <translation>Release here: nothing changes</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindow.cpp" line="407"/>
         <source>Инструменты</source>
         <translation>Tools</translation>

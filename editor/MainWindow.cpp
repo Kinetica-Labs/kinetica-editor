@@ -382,6 +382,10 @@ QMenu* MainWindow::buildListContextMenu(uint32_t id) {
     }
     if (!builder_->isSelected(id)) builder_->select(id);
     addObjectActions(menu);
+    auto* rename = new QAction(uiText("Kinetica", "Переименовать"), menu); // under its title, as in a file list
+    rename->setShortcut(QKeySequence(Qt::Key_F2));
+    connect(rename, &QAction::triggered, this, [this, id] { builder_->startRename(id); });
+    menu->insertAction(menu->actions().value(1), rename);
     return menu;
 }
 
