@@ -12,6 +12,10 @@
 
 #include "core/Probe.h"
 
+#include <QPointer>
+#include <QMouseEvent>
+#include <QSpinBox>
+#include <QLineEdit>
 #include <QTimer>
 #include <QJsonObject>
 #include <QFile>
@@ -263,10 +267,14 @@ struct Options {
 //     went to click, Ctrl+A, type);
 //   - the wheel over a field that has not the keyboard scrolls the panel, it does not turn the number: a panel scrolled
 //     under the pointer turned a width to -299998 without a word (a tester's report).
+//   - a number dragged with the button held, as a colour grader's and a 3D package's fields are: up or right more, down
+//     or left less, a step per 4 pixels, Shift a tenth of it, Ctrl ten; a click without moving stays a click. The edits of
+//     one drag come within the merge window of the inspector's typing: one undo step.
 class NumberFields : public QObject {
 public:
     using QObject::QObject;
     bool eventFilter(QObject* to, QEvent* e) override {
+        if (scrub(to, e)) return true;
         if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::Shortcut) applyTyped(qobject_cast<QWidget*>(to));
         if (e->type() == QEvent::FocusIn || e->type() == QEvent::Wheel) {
             auto* box = qobject_cast<QAbstractSpinBox*>(to);
@@ -291,6 +299,55 @@ public:
     }
 
 private:
+    QPointer<QAbstractSpinBox> scrubbed_; // pressed, not yet released
+    QPoint last_;
+    double travelled_ = 0;                // pixels along up-or-right since the last whole step
+    bool dragging_ = false;
+
+    static QAbstractSpinBox* numberUnder(QObject* to) {
+        auto* box = qobject_cast<QAbstractSpinBox*>(to);
+        if (!box && to->parent()) box = qobject_cast<QAbstractSpinBox*>(to->parent()); // its line edit
+        return box && (qobject_cast<QDoubleSpinBox*>(box) || qobject_cast<QSpinBox*>(box)) && box->isEnabled() && !box->isReadOnly() ? box : nullptr;
+    }
+
+    bool scrub(QObject* to, QEvent* e) {
+        const auto type = e->type();
+        if (type == QEvent::Enter || type == QEvent::FocusIn || type == QEvent::FocusOut) // the arrows say «drag me»; typing shows the caret
+            if (auto* box = numberUnder(to); box && box->findChild<QLineEdit*>())
+                box->findChild<QLineEdit*>()->setCursor(box->hasFocus() && type != QEvent::FocusOut ? Qt::IBeamCursor : Qt::SizeVerCursor);
+        if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease) return false;
+        const auto* m = static_cast<QMouseEvent*>(e);
+        if (type == QEvent::MouseButtonPress) {
+            auto* box = m->button() == Qt::LeftButton ? numberUnder(to) : nullptr;
+            scrubbed_ = box && !box->hasFocus() ? box : nullptr; // a field being typed in: its press places the caret
+            last_ = m->globalPosition().toPoint(), travelled_ = 0, dragging_ = false;
+            return false;
+        }
+        if (!scrubbed_ || !(type == QEvent::MouseButtonRelease || (m->buttons() & Qt::LeftButton))) return false;
+        if (type == QEvent::MouseButtonRelease) {
+            const bool was = std::exchange(dragging_, false);
+            if (was) QApplication::restoreOverrideCursor(), scrubbed_->clearFocus();
+            scrubbed_ = nullptr;
+            return was;
+        }
+        const QPoint now = m->globalPosition().toPoint(), d = now - last_;
+        if (!dragging_ && std::abs(d.x()) + std::abs(d.y()) < 4) return false;
+        if (!dragging_) dragging_ = true, QApplication::setOverrideCursor(Qt::SizeVerCursor), scrubbed_->findChild<QLineEdit*>()->deselect();
+        last_ = now;
+        travelled_ += d.x() - d.y();
+        const int steps = int(travelled_ / 4);
+        travelled_ -= steps * 4;
+        const double scale = m->modifiers() & Qt::ShiftModifier ? 0.1 : m->modifiers() & Qt::ControlModifier ? 10 : 1;
+        if (auto* real = qobject_cast<QDoubleSpinBox*>(scrubbed_.data()); real && steps) {
+            const double floor = real->property("realMinimum").isValid() ? real->property("realMinimum").toDouble() : real->minimum();
+            const double from = real->text() == real->specialValueText() && !real->specialValueText().isEmpty() ? std::max(floor, 0.0) : real->value();
+            real->setValue(std::clamp(from + steps * scale * real->singleStep(), floor, real->maximum()));
+        } else if (auto* whole = qobject_cast<QSpinBox*>(scrubbed_.data()); whole && steps) {
+            whole->setValue(whole->value() + steps * std::max(1, int(scale)) * whole->singleStep());
+        }
+        return true;
+    }
+
     // The field with the keyboard - the application's, and the pressed window's own (an inactive window keeps its own) -
     // takes what was typed in it, unless the press is on that field.
     static void applyTyped(QWidget* pressed) {

@@ -50,6 +50,7 @@ Value pathSetpoints(const Simulation& s);
 Value bodyStates(const Simulation& s);
 // {id: {target | velocity | duty | strength: number} or {force, torque: [x, y, z]}} into the world; what went wrong, "; "-joined
 // in the order of the keys as text (empty: all done).
-std::string applyCommands(Simulation& s, const Value& commands);
+// note: what was done but should be known - a joint two masters drive in one frame (said once a run); null - into the result.
+std::string applyCommands(Simulation& s, const Value& commands, std::string* note = nullptr);
 
 } // namespace ke

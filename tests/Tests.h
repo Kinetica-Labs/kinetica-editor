@@ -200,6 +200,7 @@ void testAssemblyJointAxesByTheMechanism();
 void testWorldOpsNeedAWorld();
 void testWorldOpsFramesArg();
 void testWorldOpsRobotCommand();
+void testWorldOpsTwoMasters();
 void testWorldOpsImpulse();
 void testWorldOpsForceFire();
 void testWorldOpsSensorsAndControllers();

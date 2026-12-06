@@ -186,15 +186,11 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addPhysicsButtons(tb);
     addTool(joint_->action());
-    addForceButton(tb);
-    tb->addSeparator();
-    addSensorButton(tb);
-    { // «Скрипт»: your own code on the selected object - in sight on the bar whatever tab the inspector shows
+    { // Create a script on the selected object from any inspector tab.
         auto* script = new QToolButton;
         script->setObjectName("scriptButton");
-        script->setText(uiText("Kinetica", "Скрипт"));
-        QIcon icon = QIcon::fromTheme("text-x-python");
-        script->setIcon(icon.isNull() ? style()->standardIcon(QStyle::SP_FileDialogContentsView) : icon);
+        script->setText(uiText("Kinetica", "Создать скрипт"));
+        script->setIcon(svgIcon("tools/script", 48));
         script->setIconSize(tb->iconSize());
         script->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте: файл <имя>.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода"));
@@ -206,6 +202,9 @@ void MainWindow::buildMainToolbar() {
         tb->addWidget(script);
         createButtons_.push_back(script);
     }
+    addForceButton(tb);
+    tb->addSeparator();
+    addSensorButton(tb);
     tb->addSeparator();
     addTool(surface_->action());
     addMirrorButton(tb);

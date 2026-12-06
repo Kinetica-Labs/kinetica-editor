@@ -254,7 +254,9 @@ bool sensorRead(Simulation* world, uint32_t, const Value& a, Value& answer, std:
 bool robotCommand(Simulation* world, uint32_t, const Value& a, Value& answer, std::string& error) {
     if (!world) return fail(error, "the scene is not running: ▶ or sim_step first - commands drive a running world");
     if (qtKeys(a["commands"]).empty()) return fail(error, "commands: {id: {target | velocity | duty | strength: number}}");
-    error = applyCommands(*world, a["commands"]);
+    std::string note;
+    error = applyCommands(*world, a["commands"], &note);
+    if (!note.empty()) answer.set("note", note);
     return error.empty();
 }
 
@@ -528,7 +530,7 @@ Value stepAnswer(const Simulation& s, int requested, int completed, bool state) 
     return out;
 }
 
-std::string applyCommands(Simulation& s, const Value& commands) {
+std::string applyCommands(Simulation& s, const Value& commands, std::string* note) {
     if (!s.robot() || !s.physics()) return "the scene is not built";
     std::string wrong;
     const auto say = [&wrong](const std::string& why) { wrong += (wrong.empty() ? "" : "; ") + why; };
@@ -545,6 +547,13 @@ std::string applyCommands(Simulation& s, const Value& commands) {
             std::string why;
             if (!s.robot()->command(*s.physics(), qtKeyId(key), word, Real(what[word].number()), why)) say(why);
         }
+    }
+    for (const uint32_t joint : s.robot()->takeFoughtJoints()) { // said once: from here on the author knows
+        const JointObject* j = findJoint(s.robot()->live(), joint);
+        const std::string words = "joint " + std::to_string(joint) + (j ? " «" + j->name + "»" : std::string()) +
+                                  " has two masters - the controller and a command drive it in one frame, the last one wins and it jerks; keep one";
+        if (note) *note += (note->empty() ? "" : "; ") + words;
+        else say(words);
     }
     return wrong;
 }

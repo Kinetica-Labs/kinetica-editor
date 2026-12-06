@@ -189,6 +189,24 @@ void testWorldOpsRobotCommand() {
           "a pair of surrogates sorts below U+FFFF: %s", call(&s, "robot_command", wide).error.c_str());
 }
 
+// Two masters of one joint in one frame - the panel jogging it and a command (a script's tick) - are said once a run in the
+// command's note, and the command still goes; one master is silent.
+void testWorldOpsTwoMasters() {
+    Simulation s;
+    build(s, 2);
+    const Result alone = call(&s, "robot_command", "{\"commands\":{\"3\":{\"target\":0.2}}}");
+    CHECK(alone.ok && !alone.answer.has("note"), "one master: no note");
+    CHECK(call(&s, "controller_input", "{\"values\":{\"jog\":1}}", 8).ok, "the panel jogs the hinge");
+    std::string first, later;
+    for (int k = 0; k < 5; ++k) {
+        s.stepFrame();
+        const Result r = call(&s, "robot_command", "{\"commands\":{\"3\":{\"target\":0.2}}}");
+        CHECK(r.ok, "the command still goes: %s", r.error.c_str());
+        (k == 0 ? first : later) += r.answer["note"].text("");
+    }
+    CHECK(first.find("joint 3 «Плечо» has two masters") == 0 && later.empty(), "said once, by name: «%s», then «%s»", first.c_str(), later.c_str());
+}
+
 void testWorldOpsImpulse() {
     Simulation s;
     build(s);

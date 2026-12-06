@@ -16,6 +16,7 @@
 #include "sim/LiveSensors.h"
 
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -159,6 +160,9 @@ public:
     // driver's "duty" (-1..1), a force's "strength" (a thruster's throttle), held until commanded again. The authored scene is untouched: Stop builds the world from it
     // again, the command forgotten. False and why: no such joint or driver, no such word, no drive for it.
     bool command(PhysicsWorld& physics, uint32_t id, const std::string& what, Real value, std::string& error);
+    // Joints that two masters drove within one frame - the controller (jog, grip) and a command (a plugin's tick, a
+    // script): the last one wins each frame and the joint jerks between them. Each named once per run, then forgotten here.
+    std::vector<uint32_t> takeFoughtJoints();
     // A force and a torque on a body over the next frame (N, N m; world), at its centre of mass, at every substep, then
     // forgotten - how a plugin extends the physics (wind, a magnet, a thruster). Given again it
     // adds up within the frame. False and why: the entity has no moving body.
@@ -239,6 +243,12 @@ private:
     };
     std::vector<ControlLive> controls_;
     std::unordered_set<uint32_t> handed_; // joints whose drive the panel set (grip, jog): an edit that leaves them keeps it
+    enum Master { ByController, ByCommand };
+    std::map<uint32_t, std::pair<long long, long long>> masters_; // joint -> the frame the controller, a command last drove it
+    std::set<uint32_t> fought_;                                     // named already this run
+    std::vector<uint32_t> newlyFought_;
+    long long frame_ = 0;
+    void drove(uint32_t joint, Master who);
     std::unordered_map<int, std::pair<Vector3, Vector3>> pushes_; // body -> force, torque over the next frame (push)
     void driveControllers(PhysicsWorld& physics, Real dt);
     void moveGoal(PhysicsWorld& physics, const ControllerAction& a, const Vector3& v, Real dt);

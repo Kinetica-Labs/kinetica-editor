@@ -87,7 +87,12 @@ void MainWindow::syncControllers() {
             if (!commands.isEmpty() && live->load())
                 ctrl->post([self, live, commands](ke::Simulation& s) {
                     if (!live->load()) return; // stopped meanwhile: the world is gone
-                    const QString why = QString::fromStdString(ke::applyCommands(s, coreValue(commands)));
+                    std::string fought;
+                    const QString why = QString::fromStdString(ke::applyCommands(s, coreValue(commands), &fought));
+                    if (!fought.empty()) // done, and worth knowing: a joint the panel and the script both drive - once a run
+                        QMetaObject::invokeMethod(self, [self, fought] {
+                            if (self) emit self->plugins_->output(uiText("Kinetica", "такт"), QString::fromStdString(fought));
+                        }, Qt::QueuedConnection);
                     if (!why.isEmpty()) // a command that did nothing is said, once a run - not sixty times a second
                         QMetaObject::invokeMethod(self, [self, why] {
                             if (self && !self->commandWarned_) self->commandWarned_ = true, emit self->plugins_->output(uiText("Kinetica", "такт"), uiText("Kinetica", "команда не выполнена: ") + why);

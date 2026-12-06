@@ -642,6 +642,7 @@ void RobotWorld::playFields(PhysicsWorld& physics) {
 void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
     contactEvents_.clear();
     contactsKnown_ = false;
+    ++frame_;
     playFields(physics);
     if (!controls_.empty()) driveControllers(physics, dt);
     leadGoals(physics, dt);

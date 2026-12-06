@@ -741,6 +741,25 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
     c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
     c.check(!tabbed.value("ok").toBool() && tabbed.value("error").toString().contains("ui_key {key: 'Tab'"),
             "a tab inside ui_type's text is refused, naming ui_key Tab - it once vanished and glued two numbers into one field");
+    // A number dragged with the button held, as a colour grader's fields are: 40 pixels up are 10 steps, one undo step.
+    QLineEdit* line = density->findChild<QLineEdit*>();
+    const double before = read("density"), step = density->singleStep();
+    const QPoint at = line->rect().center();
+    const auto mouse = [&](QEvent::Type type, QPoint p, Qt::MouseButtons held) {
+        QMouseEvent e(type, QPointF(p), QPointF(line->mapToGlobal(p)), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, held, Qt::NoModifier);
+        QCoreApplication::sendEvent(line, &e);
+        pump(20);
+    };
+    mouse(QEvent::MouseButtonPress, at, Qt::LeftButton);
+    for (int k = 1; k <= 8; ++k) mouse(QEvent::MouseMove, at - QPoint(0, 5 * k), Qt::LeftButton);
+    mouse(QEvent::MouseButtonRelease, at - QPoint(0, 40), Qt::NoButton);
+    pump(100);
+    const double dragged = read("density");
+    ops->runNow("edit_undo", {});
+    pump(60);
+    std::printf("  «Плотность» dragged 40 px up: %.4g -> %.4g kg/m3 (a step %.4g); one undo: %.4g\n", before, dragged, step, read("density"));
+    c.check(std::fabs(dragged - (before + 10 * step)) < 1e-6 && std::fabs(read("density") - before) < 1e-6 && !density->hasFocus(),
+            "a number field dragged up 40 px with the button held: 10 steps more, one undo step brings it back, no keyboard left in it");
 }
 
 // The window's buttons as code: each action of a hand's session is its one line of the object model
