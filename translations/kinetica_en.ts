@@ -3044,8 +3044,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="808"/>
-        <source>Открыть plugin.py</source>
-        <translation>Open plugin.py</translation>
+        <source>Открыть код плагина</source>
+        <translation>Open the plugin's code</translation>
     </message>
     <message><source>Редактор кода…</source><translation>Code Editor…</translation></message>
     <message><source>Редактор кода</source><translation>Code Editor</translation></message>

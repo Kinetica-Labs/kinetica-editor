@@ -82,7 +82,7 @@ private:
     struct Plugin {
         QString name, file, token, state, error;
         QProcess* process = nullptr;
-        class QMenu* menu = nullptr; // «Плагины → <name>»: its commands and «Открыть plugin.py», while it runs
+        class QMenu* menu = nullptr; // «Плагины → <name>»: its commands and «Открыть код плагина», while it runs
         std::vector<Command> commands;
         QStringList stderrTail;
         QByteArray unfinished; // the start of a line whose end has not come yet: Python writes a traceback's last line in pieces

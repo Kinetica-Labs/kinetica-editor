@@ -792,6 +792,21 @@ void PluginHost::addOps() {
             components.append(c);
         }
         builder_->setPluginComponents(p->name, components);
+        if (!p->menu) { // its own submenu, commands or none: whose command it is, and its code a click away
+            p->menu = new QMenu(p->name, window_);
+            p->menu->setObjectName("pluginMenu:" + p->name);
+            menu_->insertMenu(commandsEnd_, p->menu);
+            p->menu->addSeparator();
+            const QString code = p->file.endsWith("Cargo.toml") ? QFileInfo(p->file).absolutePath() + "/src/main.rs" : p->file; // Rust: its code, not its manifest
+            QAction* open = p->menu->addAction(uiText("Kinetica", "Открыть код плагина"));
+            open->setObjectName("pluginOpen:" + p->name);
+            open->setToolTip(code);
+            connect(open, &QAction::triggered, this, [this, file = code] {
+                const QString error = openCodeSource(file);
+                if (!error.isEmpty())
+                    if (auto* w = qobject_cast<QMainWindow*>(window_)) w->statusBar()->showMessage(error, 10000);
+            });
+        }
         QJsonArray made;
         for (const QJsonValue& v : a.value("commands").toArray()) {
             const QJsonObject c = v.toObject();
@@ -840,19 +855,6 @@ void PluginHost::addOps() {
                     if (other != cmd.action && other->shortcuts().contains(QKeySequence(cmd.key))) owner = other->text().remove('&');
                 if (owner.isEmpty()) cmd.action->setShortcut(QKeySequence(cmd.key));
                 else emit output(p->name, uiText("Kinetica", "клавиша ") + cmd.key + uiText("Kinetica", " уже у «") + owner + uiText("Kinetica", "»: у «") + cmd.label + uiText("Kinetica", "» её нет, выберите другую"));
-            }
-            if (!p->menu) { // its own submenu: whose command it is, and its file a click away
-                p->menu = new QMenu(p->name, window_);
-                p->menu->setObjectName("pluginMenu:" + p->name);
-                menu_->insertMenu(commandsEnd_, p->menu);
-                p->menu->addSeparator();
-                QAction* open = p->menu->addAction(uiText("Kinetica", "Открыть plugin.py"));
-                open->setToolTip(p->file);
-                connect(open, &QAction::triggered, this, [this, file = p->file] {
-                    const QString error = openCodeSource(file);
-                    if (!error.isEmpty())
-                        if (auto* w = qobject_cast<QMainWindow*>(window_)) w->statusBar()->showMessage(error, 10000);
-                });
             }
             p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator
             connect(cmd.action, &QAction::triggered, this, [this, plugin, op = cmd.op] {
