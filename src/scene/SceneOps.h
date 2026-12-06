@@ -34,7 +34,7 @@ std::vector<SceneOp> coreSceneOps();       // list, get, put, set, remove, the w
 std::vector<SceneOp> actionSceneOps();     // add, delete, duplicate, group, roles, move, turn, scale
 std::vector<SceneOp> assemblySceneOps();   // a face's place, links, ready presets, joints, sensors, power
 std::vector<SceneOp> kinematicSceneOps();  // inverse kinematics: an effector to a point with a turn
-std::vector<SceneOp> controllerSceneOps(); // a controller: added as a ready panel for an arm (SceneOpsControllers.cpp)
+std::vector<SceneOp> controllerSceneOps(); // an empty named controller or a panel for an arm or joint
 std::vector<SceneOp> animationSceneOps();  // the Sequencer: keys, the playhead, the clip (SceneOpsAnimation.cpp)
 
 // Arguments and answers as the operations read and write them.

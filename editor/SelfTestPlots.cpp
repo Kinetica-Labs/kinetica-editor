@@ -107,6 +107,7 @@ void fallingCube(QMainWindow& w, SceneBuilder& b) {
     b.createActions()[0]->trigger(); // Куб
     b.editEntity(last(b).id, [](Entity& e) { e.position = Vector3(0.0f, 3.0f, 0.0f); e.rotationDeg = Vector3(25, 30, 10); });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     b.select(0); // made and set up; now the newcomer looks at the scene
     pump(200);
 }

@@ -331,3 +331,60 @@ void testWorldOpsLiveState() {
     CHECK(toJson(sensorReadings(a)) == toJson(sensorReadings(b)) && toJson(bodyStates(a)) == toJson(bodyStates(b)), "sensor readings and body states too");
     CHECK(bodyStates(a).has("4") && !bodyStates(a).has("1") && bodyStates(a)["4"]["mass"].number() > 0, "the moving bodies by id, no static one");
 }
+
+void testWorldContactEvents() {
+    SceneGraph g;
+    g.entities.push_back(solid(11, "Platform", {0, 0.5_r, 0}, true));
+    g.entities.back().size = {2, 1, 2};
+    g.entities.push_back(solid(3, "Box", {0, 1.3_r, 0}, false));
+    Simulation s;
+    startWorld(s, g);
+    auto& robot = *s.robot();
+    s.stepFrame();
+    CHECK(robot.contactEvents().empty(), "events are opt-in");
+    robot.watchContacts(true);
+    int begun = 0, stayed = 0, ended = 0;
+    bool sleepingStay = false, supported = false, touching = false, ordered = true;
+    const int body = robot.bodyOf(3);
+    for (int i = 0; i < 180; ++i) {
+        s.stepFrame();
+        for (const auto& e : robot.contactEvents()) {
+            if (e.pair != ContactPair{3, 11}) continue;
+            if (e.phase == ContactEvent::Phase::Begin) {
+                ordered &= !touching;
+                touching = true;
+                ++begun;
+            }
+            if (e.phase == ContactEvent::Phase::Stay) {
+                ++stayed;
+                ordered &= touching;
+                sleepingStay |= !s.physics()->state(body).awake;
+            }
+            if (e.phase == ContactEvent::Phase::End) {
+                ordered &= touching;
+                touching = false;
+                ++ended;
+            }
+            supported |= e.sample.points > 1 && e.sample.impulse > 0 && e.sample.normal.y < -0.9_r;
+        }
+    }
+    CHECK(ordered && touching && begun == ended + 1 && stayed > 100 && sleepingStay && supported,
+          "multiple support points form one pair, canonical normal from box to platform, stay during sleep");
+    const int endedBeforeLift = ended;
+    auto state = s.physics()->state(body);
+    s.physics()->applyImpulse(body, {0, 4 * state.mass, 0}, state.centre);
+    for (int i = 0; i < 12; ++i) {
+        s.stepFrame();
+        const Value events = contactEvents(robot);
+        for (const auto& e : events.items())
+            if (e["phase"].text() == "end" && e["a"].number() == 3 && e["b"].number() == 11) {
+                ++ended;
+                CHECK(e["points"].number() == 0 && !e.has("normal") && e["time"].number() > 0, "end has no current manifold");
+            }
+    }
+    CHECK(ended == endedBeforeLift + 1, "an impulse lifts the box and the contact ends exactly once");
+    robot.watchContacts(false);
+    CHECK(robot.contactEvents().empty(), "disabling clears the last step");
+    startWorld(s, g);
+    CHECK(s.robot()->contactEvents().empty(), "the next run starts with no contact history");
+}

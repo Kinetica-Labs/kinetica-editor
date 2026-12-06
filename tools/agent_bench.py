@@ -41,8 +41,10 @@ def free_port():
 
 
 def metrics(lines):
-    """What a run's stream (claude -p --output-format stream-json) says: its calls, refusals, turns, tokens, cost."""
-    out = {"calls": 0, "errors": 0, "turns": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "report": "", "ops": {}}
+    """What a run's stream (claude -p --output-format stream-json) says: its calls, refusals - each with its operation and
+    the editor's words, so a count says why -, turns, tokens, cost."""
+    out = {"calls": 0, "errors": 0, "turns": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "report": "", "ops": {}, "refused": []}
+    asked = {}  # a call's id -> its operation
     for line in lines:
         try:
             d = json.loads(line)
@@ -53,6 +55,7 @@ def metrics(lines):
                 if c.get("type") == "tool_use":
                     out["calls"] += 1
                     op = c["name"].split("__")[-1]
+                    asked[c.get("id")] = c.get("input", {}).get("op", op) if op == "editor_call" else op  # what a refusal names
                     out["ops"][op] = out["ops"].get(op, 0) + 1
         elif d.get("type") == "user":
             for c in d["message"].get("content", []):
@@ -60,6 +63,7 @@ def metrics(lines):
                     text = json.dumps(c.get("content"), ensure_ascii=False)
                     if c.get("is_error") or '\\"ok\\": false' in text:
                         out["errors"] += 1
+                        out["refused"].append({"op": asked.get(c.get("tool_use_id"), "?"), "error": text[:300]})
         elif d.get("type") == "result":
             u = d.get("usage", {})
             out["turns"] = d.get("num_turns", 0)

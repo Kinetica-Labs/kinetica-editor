@@ -1,6 +1,7 @@
 // Plugins as processes (see PluginHost.h): the folders scanned, a process a plugin, its commands as the editor's
 // operations and buttons, its calls held for it and answered, a saved file restarting it, a fall said on a banner.
 #include "PluginHost.h"
+#include "CodeEditor.h"
 #include "UiLanguage.h"
 
 #include "RunHooks.h"
@@ -21,8 +22,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
-#include <QUrl>
-#include <QDesktopServices>
 #include <QFormLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -750,7 +749,23 @@ void PluginHost::addOps() {
         if (QFile f(catalogOf(p->file)); f.open(QIODevice::ReadOnly)) words = QJsonDocument::fromJson(f.readAll()).object();
         const QJsonObject a = words.isEmpty() ? given : inWords(given, words).toObject(); // in the window's language
         unregister(*p);
-        builder_->setPluginComponents(p->name, a.value("components").toArray()); // its components: cards, «+ Добавить компонент», points
+        const QDir pluginDir(QFileInfo(p->file).canonicalPath());
+        QJsonArray components;
+        for (const QJsonValue& value : a.value("components").toArray()) {
+            QJsonObject c = value.toObject();
+            const QFileInfo declared(c.value("source_file").toString());
+            const QString path = declared.canonicalFilePath();
+            const QString relative = pluginDir.relativeFilePath(path);
+            if (!declared.isAbsolute() || !declared.isFile() || declared.suffix() != "py" ||
+                relative.startsWith("../") || QDir::isAbsolutePath(relative)) {
+                c["source_file"] = p->file;
+                c.remove("source_line");
+            } else {
+                c["source_file"] = path;
+            }
+            components.append(c);
+        }
+        builder_->setPluginComponents(p->name, components);
         QJsonArray made;
         for (const QJsonValue& v : a.value("commands").toArray()) {
             const QJsonObject c = v.toObject();
@@ -807,7 +822,11 @@ void PluginHost::addOps() {
                 p->menu->addSeparator();
                 QAction* open = p->menu->addAction(uiText("Kinetica", "Открыть plugin.py"));
                 open->setToolTip(p->file);
-                connect(open, &QAction::triggered, this, [file = p->file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file)); });
+                connect(open, &QAction::triggered, this, [this, file = p->file] {
+                    const QString error = openCodeSource(file);
+                    if (!error.isEmpty())
+                        if (auto* w = qobject_cast<QMainWindow*>(window_)) w->statusBar()->showMessage(error, 10000);
+                });
             }
             p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator
             connect(cmd.action, &QAction::triggered, this, [this, plugin, op = cmd.op] {

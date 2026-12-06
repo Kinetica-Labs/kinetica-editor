@@ -57,6 +57,7 @@ struct BodyDesc {
     // Who it does not touch, by marks (bits): bodies a and b have no contact when a.ignores has a bit of b.marks, or
     // b.ignores a bit of a.marks. Both zero: it touches everything, as before.
     uint64_t marks = 0, ignores = 0;
+    bool contacts = true;                             // false: shapes supply inertia only, invisible to contacts, zones and rays
     int group = 0;                                    // > 0: the bodies of one group never touch each other (one robot's links)
 };
 

@@ -5,14 +5,18 @@
 using namespace ke;
 
 bool SceneBuilder::transact(const std::function<bool(SceneGraph&, std::string&)>& change, std::string& error) {
-    if (!doc_.transact(change, error, rememberer())) {
+    const auto rememberEdit = [this] {
+        remember(inspectorClick_.has_value() && !*inspectorClick_);
+        return rememberedNow_;
+    };
+    if (!doc_.transact(change, error, rememberEdit)) {
         if (rememberedNow_ && undoGroup_ > 0) undoGroupTaken_ = false; // a group's first edit failed: the next one takes the step
         updateHistoryActions();
         return false;
     }
     pruneSelection();
     refreshList();
-    fillInspector();
+    if (inspectorClick_.value_or(true)) fillInspector();
     applyEdit(0);
     return true;
 }

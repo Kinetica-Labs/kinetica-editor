@@ -270,7 +270,10 @@ def play(c):
     c.ed.ui_trigger(text=words("Объект"))
     c.begin((0, 0, 1600, 760))
     c.hold(0.6)
-    c.click(c.button(name="roleButton"))  # «Твёрдое»: the first of the two role tiles
+    c.click(c.button(name="toolRigidBody"))
+    c.click(c.button(name="toolRigidBody_dynamic"))
+    c.click(c.button(name="toolCollider"))
+    c.click(c.button(name="toolCollider_auto"))
     c.hold(0.5)
     c.click(c.button(name="actionPlay"))
     c.hold(2.2)
@@ -384,7 +387,7 @@ def magnet(c):
     c.ed.view_look(eye=[2.6, 2.1, 3.2], target=[0, 0.9, 0])  # room for two links over the base
     c.begin((0, 0, 1220, 690))
     c.hold(0.5)
-    c.click(c.button(name="magnetTool"))
+    c.ed.ui_trigger(text="magnetTool")  # historical clip: the action has no toolbar button
     c.move(c.view_point([0, 0.5, 0]), 0.6)
     c.hold(0.6)
     top = c.view_point([0, 0.5, 0])
@@ -574,10 +577,13 @@ def convex(c):
     c.hold(0.5)
     c.click(c.view_point([0.03, 0.2, 0.14]), 0.7)  # the mug's front: selected, its card in the inspector
     c.hold(0.5)
-    c.click(c.button(name="roleButton"), 0.7)  # «Твёрдое»: the first of the two role tiles
+    c.click(c.button(name="toolRigidBody"), 0.7)
+    c.click(c.button(name="toolRigidBody_dynamic"))
+    c.click(c.button(name="toolCollider"), 0.7)
+    c.click(c.button(name="toolCollider_auto"))
     c.hold(0.6)
-    tiles = c.button(name="roleButton")
-    c.wheel((tiles[0], tiles[1] + 200), -6)  # the inspector down to the collider's tiles
+    tab = c.button(text=words("Объект"))
+    c.wheel((tab[0], tab[1] + 200), -6)  # the inspector down to the collider's tiles
     c.hold(0.4)
     tile = c.button(text=words("Выпуклые части"))
     c.move(tile, 0.7)

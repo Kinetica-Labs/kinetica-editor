@@ -15,7 +15,6 @@
 #include "Gizmo.h"
 #include "MainWindow.h"
 #include "PlotChannels.h"
-#include "RoleBar.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "Viewport.h"
@@ -231,6 +230,7 @@ void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
                 same(v->snapshot()->bodies[1].pos, cube.position), "edit mode: the cube does not move (nothing is simulated)");
     b.editEntity(cube.id, [](Entity& e) { e.position.y = 1.0f; });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     pump(700);
     c.check(last(b).rigid.enabled && last(b).position.y == 1.0f && v->snapshot()->bodies[1].pos.y == 1.0f,
             "a rigid cube 1 m up still does not move in edit mode");
@@ -271,7 +271,7 @@ void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
 void testUndoRedo(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.createActions()[1]->trigger(); // Сфера
     clickRole(w, RoleIcon::Rigid);
-    c.check(last(b).rigid.enabled && last(b).collider.enabled, "the rigid component brings its collider along");
+    c.check(last(b).rigid.enabled && !last(b).collider.enabled, "the rigid component can be added on its own");
     const uint32_t highest = last(b).id;
     b.undoAction()->trigger();
     c.check(!last(b).rigid.enabled, "undo takes the rigid component off");
@@ -728,7 +728,7 @@ void testWindowAsCode(Checker& c, QMainWindow& w, SceneBuilder& b) {
             ("a hand's session, one line an action: " + names.join(" ").toStdString()).c_str());
     const QString cubeName = QString::fromStdString(ke::findObject(b.graph(), cube)->name);
     const QString cubeRef = "scene.objects[\"" + cubeName + "\"]", copyRef = "scene.objects[\"" + cubeName + " копия\"]";
-    c.check(py.size() == 14 && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\")" && py[2] == cubeRef + ".duplicate()" &&
+    c.check(py.size() == 14 && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\", independent=True)" && py[2] == cubeRef + ".duplicate()" &&
                 py[3].startsWith(copyRef + ".position = (") && py[4] == "editor.select(" + cubeRef + ", " + copyRef + ")" &&
                 py[8].startsWith(copyRef + ".move((0.25") && py[9].startsWith(copyRef + ".turn(\"y\", 28.64") &&
                 py[10] == "editor.gizmo.tool = \"rotate\"" && py[12] == copyRef + ".delete()" && py[13] == "scene.add_light(\"point\")",

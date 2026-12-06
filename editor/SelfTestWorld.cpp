@@ -29,7 +29,16 @@ int runWorldTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& d
                 std::fabs(g->value() - 9.81) < 1e-5 && steps->value() == PhysicsSettings{}.substeps,
             "gravity, substeps and continuous collisions are visible immediately, with their real defaults");
     if (!g || !steps || !hertz || !continuous || !sleeping) return c.failures;
-    auto* search = panel->findChild<QLineEdit*>("physicsFilter"); search->setText("CCD"); pump(50);
+    auto* search = panel->findChild<QLineEdit*>("physicsFilter");
+    auto* joint = panel->findChild<QDoubleSpinBox*>("jointHertz");
+    if (!joint || !search) return c.check(false, "joint tuning and world search exist"), c.failures;
+    std::printf("  ablation world: joint tuning initially %s\n", joint->isVisible() ? "open" : "folded");
+    c.check(!joint->isVisible(), "joint solver tuning starts folded");
+    search->setText("jointHertz"); pump(50);
+    c.check(joint->isVisible(), "search opens the folded joint tuning");
+    search->clear(); pump(50);
+    c.check(!joint->isVisible(), "clearing search restores the joint section");
+    search->setText("CCD"); pump(50);
     c.check(continuous->isVisible() && !g->isVisible() && !steps->isVisible(), "continuous collisions are searchable by their English name");
     search->setText("угловое"); pump(50);
     c.check(panel->findChild<QDoubleSpinBox*>("angularDamping")->isVisible(), "search reveals a matching field of a folded section");

@@ -25,6 +25,7 @@ itself (``python -m kinetica.plugin plugin.py``). Only the Python standard libra
 """
 import functools
 import inspect
+import itertools
 import json
 import os
 import runpy
@@ -39,6 +40,7 @@ from .scene import Scene
 
 _commands = {}
 _hooks = {"play": [], "tick": [], "stop": []}  # the run's hooks: (function, world)
+_contact_hooks = {"begin": [], "stay": [], "end": []}
 _panel = None
 _link = {}  # the editor's client, name and token once serving: show() speaks through it
 _busy = threading.Lock()  # the author's code runs one piece at a time: a command, or a hook of the run
@@ -277,6 +279,13 @@ _frame = threading.local()  # the hook running on this thread collects its drawi
 draw = _Draw()
 
 
+def path_setpoint(goal):
+    """Current commanded world position (m) and Euler rotation (degrees) of a goal on a path, inside a tick.
+    Returns None outside the tick or for a stationary/missing goal. This is a trajectory reference, not a body sensor.
+    """
+    return getattr(_frame, "goals", {}).get(str(getattr(goal, "id", goal)))
+
+
 _components = {}  # name -> the class
 
 
@@ -297,6 +306,11 @@ def component(label=None, help=None):
         name = "".join("_" + ch.lower() if ch.isupper() else ch for ch in cls.__name__).lstrip("_")
         cls._kinetica = {"name": name, "label": label or cls.__name__, "help": help or (inspect.getdoc(cls) or "").strip(),
                          "fields": {k: v for k, v in vars(cls).items() if isinstance(v, field)}}
+        try:
+            cls._kinetica["source_file"] = inspect.getsourcefile(cls)
+            _, cls._kinetica["source_line"] = inspect.getsourcelines(cls)
+        except (OSError, TypeError):
+            pass  # generated classes still have the plugin's entry file
         cls.instances = classmethod(_instances)
         _components[name] = cls
         return cls
@@ -367,6 +381,24 @@ def _quit(scene):
             _quits.pop(0)(scene)
         except Exception:
             traceback.print_exc()
+
+
+def on_contact_begin(fn):
+    """Once when two scene objects first touch: fn(scene, contact)."""
+    _contact_hooks["begin"].append(fn)
+    return fn
+
+
+def on_contact_stay(fn):
+    """At each later collision pass where the same pair is still touching."""
+    _contact_hooks["stay"].append(fn)
+    return fn
+
+
+def on_contact_end(fn):
+    """Once when the pair separates. The event has no current contact point."""
+    _contact_hooks["end"].append(fn)
+    return fn
 
 
 def on_tick(fn=None, *, world=False):
@@ -593,8 +625,15 @@ def _serve(file):
                          "help": (inspect.getdoc(c["fn"]) or "").strip(),
                          "args": args, "order": [k for k in args if not (c["tool"] and k in _CLICK)]})
     _link.update(client=control, name=name, token=token)
-    components = [{"name": m["name"], "label": m["label"], "help": m["help"], "order": list(m["fields"]),
-                   "fields": {k: f.schema(k) for k, f in m["fields"].items()}} for m in (c._kinetica for c in _components.values())]
+    components = []
+    for cls in _components.values():
+        meta = cls._kinetica
+        schema = {"name": meta["name"], "label": meta["label"], "help": meta["help"], "order": list(meta["fields"]),
+                  "fields": {key: value.schema(key) for key, value in meta["fields"].items()}}
+        for key in ("source_file", "source_line"):
+            if key in meta:
+                schema[key] = meta[key]
+        components.append(schema)
     if os.environ.get("KE_RUN_PORT"):  # the hooks answer on their own wire, taken before the editor is told of the plugin
         _run_wire(scene, int(os.environ["KE_RUN_PORT"]), name, token)
     control.call("plugin_register", name=name, token=token, file=os.path.abspath(file), commands=commands,
@@ -632,6 +671,10 @@ def _run_wire(scene, port, name, token):
     simulation waits for a tick's answer, and this wire takes it there without the editor's window in between. One JSON
     line each way an event, in order: play, every tick, stop. No hooks: no wire. Returns the thread, or None."""
     hooks = [event for event, fns in _hooks.items() if fns] + (["tick:world"] if any(w for _, w in _hooks["tick"]) else [])
+    if any(_contact_hooks.values()):
+        if "tick" not in hooks:
+            hooks.append("tick")
+        hooks.append("tick:contacts")
     if not hooks:
         return None
     wire = socket.create_connection(("127.0.0.1", port))
@@ -651,6 +694,7 @@ def _run_wire(scene, port, name, token):
             for line in lines:
                 call = json.loads(line)
                 _frame.draws, _frame.shown = [], {}
+                _frame.goals = call.get("args", {}).get("goals", {}) if call["event"] == "tick" else {}
                 try:
                     with _busy:
                         commands = _run_hooks(scene, call["event"], call.get("args", {}))
@@ -658,6 +702,7 @@ def _run_wire(scene, port, name, token):
                 except Exception as error:  # the author's mistake, with its line; the run goes on
                     say({"call": call["call"], "error": _where(error)})
                 _frame.draws = _frame.shown = None
+                _frame.goals = {}
         except OSError:  # the editor closed the wire: the plugin is being stopped
             pass
 
@@ -667,6 +712,26 @@ def _run_wire(scene, port, name, token):
 
 
 def _run_hooks(scene, event, args):
+    if event != "tick" or "contact_events" not in args:
+        return _run_frame_hooks(scene, event, args)
+    commands = {}
+    try:
+        scene._contact_step.pairs = set()
+        for _, batch in itertools.groupby(args["contact_events"], key=lambda hit: hit["time"]):
+            hits = list(batch)
+            scene._contact_step.pairs = {(hit["a"], hit["b"]) for hit in hits if hit["phase"] != "end"}
+            for hit in hits:
+                for fn in _contact_hooks[hit["phase"]]:
+                    for target, what in (fn(scene, hit) or {}).items():
+                        commands.setdefault(str(target), {}).update(what)
+        for target, what in _run_frame_hooks(scene, event, args).items():
+            commands.setdefault(target, {}).update(what)
+        return commands
+    finally:
+        del scene._contact_step.pairs
+
+
+def _run_frame_hooks(scene, event, args):
     """The hooks of one event; a tick's commands, merged and keyed as JSON wants them."""
     commands = {}
     for fn, world in _hooks.get(event, []):

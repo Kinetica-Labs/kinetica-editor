@@ -84,7 +84,9 @@ AGENT = {"assembly_list", "assembly_describe", "assembly_add", "assembly_save", 
          # (test_editor_mcp holds it): a model takes an operation it is not given as a tool for one that does not exist - the
          # bench's ride_along never found scene_set_parent (the list's drag), build_car missed the wheels
          "assembly_check", "scene_describe", "assembly_connect", "assembly_wheel", "scene_mirror", "scene_turn",
-         "scene_set_parent", "scene_add_camera", "scene_add_light"}
+         "scene_set_parent", "scene_add_camera", "scene_add_light",
+         "scene_role", "scene_add_force", "assembly_encoder", "component_set", "component_remove", "sensor_spec",
+         "sim_impulse"}  # a push to check what rides on a body: three ride_along runs drove the car instead, 28-51 calls
 # An operation's kind (ops_list) as MCP's annotations of its tool.
 HINTS = {"query": {"readOnlyHint": True}, "edit": {"readOnlyHint": False, "destructiveHint": False},
          "window": {"readOnlyHint": False, "destructiveHint": False}, "action": {"readOnlyHint": False}}

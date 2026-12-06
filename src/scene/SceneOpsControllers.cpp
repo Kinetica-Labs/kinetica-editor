@@ -70,6 +70,15 @@ bool addJointController(SceneGraph& g, const Value& a, Value& r, std::string& e)
 
 bool addController(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (a.has("joint")) return addJointController(g, a, r, e);
+    if (a.has("name") && a.keys().size() == 1) {
+        ControllerObject panel;
+        panel.id = nextId(g);
+        panel.name = a["name"].text("");
+        if (panel.name.empty()) return e = "give the new controller a name", false;
+        g.controllers.push_back(panel);
+        r.set("id", panel.id), r.set("actions", Value::list());
+        return true;
+    }
     const uint32_t id = uint32_t(a["goal"].number());
     const Entity* goal = nullptr;
     for (const Entity& x : g.entities)
@@ -93,12 +102,12 @@ bool addController(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 
 std::vector<SceneOp> controllerSceneOps() {
     return {{"controller_add",
-             "A controller: for an arm's IK goal (preset 'arm') actions move (across the floor), lift, turn and - when the goal's "
+             "A named empty controller (add actions and bindings with scene_set), or a controller for an arm's IK goal (preset 'arm') actions move (across the floor), lift, turn and - when the goal's "
              "effector has fingers - grip, bound to W S A D, R F, Z X, Space and the left mouse button, and to a game controller's "
              "sticks, right trigger and A; for a joint with a servo one axis action (`action`, default 'move') that moves its target "
              "at speed (rad/s or m/s) while its value is held (-1..1). Its actions and bindings are then the scene's data "
              "(scene_get / scene_put); controller_input sets its values while the scene runs",
-             "{goal: int, preset?: 'arm', name?: str} | {joint: int, action?: str, speed?: number, name?: str}", {}, addController, false}};
+             "{goal: int, preset?: 'arm', name?: str} | {joint: int, action?: str, speed?: number, name?: str} | {name: str}", {}, addController, false}};
 }
 
 } // namespace ke

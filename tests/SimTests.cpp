@@ -16,6 +16,7 @@
 #include "scene/SceneOps.h"
 #include "sim/Channels.h"
 #include "sim/Simulation.h"
+#include "sim/WorldOps.h"
 
 #include <algorithm>
 #include <chrono>
@@ -807,6 +808,11 @@ void testSimGoalWalksItsPath() {
     for (int k = 0; k < 30; ++k) s.stepFrame(); // half a second: some 0.1 m of the 0.23 m walked
     Frame half;
     s.fill(half);
+    const Value reference = pathSetpoints(s)[std::to_string(goal)];
+    CHECK(reference["position"].size() == 3 && reference["rotation"].size() == 3, "a moving goal publishes its commanded pose");
+    CHECK(!half.goals.empty() && std::abs(reference["position"].items()[0].number() - half.goals[0].position.x) < 1e-5,
+          "the controller sees the very pose displayed by the viewport");
+    CHECK(liveState(s)["goals"][std::to_string(goal)]["position"].size() == 3, "path reference is observable in the full frame");
     const bool walking = half.goals.size() == 1 && length(half.goals[0].position - start) > 0.05_r && length(half.goals[0].position - end) > 0.05_r;
     for (int k = 0; k < 270; ++k) s.stepFrame();
     const Vector3 hand = s.physics()->state(s.robot()->bodyOf(4)).position;

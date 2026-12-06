@@ -22,7 +22,7 @@ ke::Vector3 pointOf(const QJsonValue& v) {
 }
 
 // The words of a guess, by its rule; none: not shown.
-QString wordsOf(const QString& note) { return note == "body" ? uiText("Kinetica", "Tab — сделать телом") : QString(); }
+QString wordsOf(const QString& note) { return note == "body" ? uiText("Kinetica", "Tab — добавить твёрдое тело") : QString(); }
 
 } // namespace
 
@@ -74,9 +74,9 @@ void NextHint::offer(int after) {
     if (path.size() >= 2) {
         const ke::Vector3 from = pointOf(path.first()), to = pointOf(path.last());
         const float moved = float(ke::length(to - from)), drop = float(from.y - to.y);
-        said += "\n" + (moved < 0.01f ? QString(uiText("Kinetica", "в Пуске: останется на месте"))
-                         : drop > 0.7f * moved ? QString(uiText("Kinetica", "в Пуске: упадёт на %1 см")).arg(qRound(drop * 100))
-                                               : QString(uiText("Kinetica", "в Пуске: съедет на %1 см")).arg(qRound(moved * 100)));
+        said += "\n" + (moved < 0.01f ? QString(uiText("Kinetica", "После Tab и пуска: останется на месте"))
+                         : drop > 0.7f * moved ? QString(uiText("Kinetica", "После Tab и пуска: упадёт на %1 см")).arg(qRound(drop * 100))
+                                               : QString(uiText("Kinetica", "После Tab и пуска: съедет на %1 см")).arg(qRound(moved * 100)));
         if (moved >= 0.01f) {
             Viewport::Drawing trail, end;
             for (const QJsonValue& p : path) trail.points.push_back(pointOf(p));

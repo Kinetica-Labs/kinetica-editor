@@ -164,6 +164,12 @@ private:
     CameraTool camera_;
 };
 
+// Separate strokes so the reflected shape and the actual joint axes remain legible through the support.
+struct ShapeGuides {
+    std::vector<float> outline, image, axes;
+    void clear() { outline.clear(); image.clear(); axes.clear(); }
+};
+
 // What the creation mode makes: a shape of «Фигура ▾», a light of «Свет ▾» or a camera.
 struct CreateWhat {
     enum class Kind { Shape, Light, Camera };
@@ -177,6 +183,10 @@ struct CreateWhat {
     uint32_t on = 0;
     QString joint;
     ke::Vector3 face{0.0f}, normal{0.0f}, jointAxis{0.0f}, mirror{0.0f}, mirrorAt{0.0f};
+    ke::Vector3 readySize() const;
+    ke::Vector3 readyCentre(const ke::Vector3& anchor, const ke::FaceFrame& frame, bool centred) const;
+    ke::Vector3 jointAnchor(const ke::Vector3& centre) const;
+    void shapeGuides(ShapeGuides& guides, const ke::Vector3& centre, const ke::Vector3& size, const ke::FaceFrame& frame) const;
 };
 
 // Where a drawing begins when the magnet «На грань» hands it over (SurfaceMagnet.h): the place on a face and the face's frame;
@@ -219,7 +229,7 @@ public:
     bool type(Viewport& v, const QKeyEvent* e);                  // a key of a size typed; Enter ends the step with it (false: not one)
     bool back(Viewport& v);                                    // Backspace: a step back (false: nothing begun)
     bool cancel(Viewport& v);                                  // Esc: the thing begun dropped (false: nothing begun)
-    const std::vector<float>& ghost() const { return ghost_; } // line pairs x y z 0: the thing, or the start's cross
+    const ShapeGuides& guides() const { return guides_; }
     QString hint(const CreateWhat& what) const;                // the status bar: the step, its words, the keys - one line
     QString label(const CreateWhat& what) const;               // by the cursor: the step's words, a line each
 
@@ -250,6 +260,6 @@ private:
     bool keep_ = false;                       // Shift held at the last press or release: the mode stays after this one
     QPointF pressPos_, risePos_, rightPos_, lastPos_;
     ke::Vector3 position_{0.0f}, size_{0.0f}; // the shape as it stands now: its centre and size; a light's place
-    std::vector<float> ghost_;
+    ShapeGuides guides_;
     CameraTool camera_;
 };

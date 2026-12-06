@@ -325,12 +325,13 @@ class Roles:
     def __repr__(self):
         return f"<Roles {self._words()}>"
 
-    def _switch(self, word, on):
+    def _switch(self, word, on, independent=False):
         b = self.body
-        b.scene._call("scene_role", f"{b.ref}.roles.{'add' if on else 'remove'}({_q(word)})", ids=[b.id], role=word, on=on)
+        extra = ", independent=True" if independent else ""
+        b.scene._call("scene_role", f"{b.ref}.roles.{'add' if on else 'remove'}({_q(word)}{extra})", ids=[b.id], role=word, on=on, **({"independent": True} if independent else {}))
 
-    def add(self, word):
-        self._switch(word, True)
+    def add(self, word, *, independent=False):
+        self._switch(word, True, independent)
 
     def remove(self, word):
         self._switch(word, False)

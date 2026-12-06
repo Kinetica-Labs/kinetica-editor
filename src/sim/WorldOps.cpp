@@ -381,6 +381,22 @@ Value sensorReadings(const Simulation& s) {
     return out;
 }
 
+Value pathSetpoints(const Simulation& s) {
+    Value out = Value::map();
+    if (!s.robot()) return out;
+    const SceneGraph& live = s.robot()->live();
+    for (const Entity& entity : live.entities) {
+        if (!entity.goalOf || entity.path.empty()) continue;
+        Vector3 position;
+        Quaternion rotation;
+        worldPose(live, entity, position, rotation);
+        Value pose = Value::map();
+        pose.set("position", listOf(position)), pose.set("rotation", listOf(eulerDegrees(rotation)));
+        out.set(std::to_string(entity.id), pose);
+    }
+    return out;
+}
+
 Value bodyStates(const Simulation& s) {
     Value out = Value::map();
     const RobotWorld* robot = s.robot();
@@ -404,6 +420,23 @@ Value bodyStates(const Simulation& s) {
 // The live state on the simulation's thread: the time, every body's pose and velocity, every joint's
 // coordinates and drive, every sensor's reading (and its truth), which entities touch, and what the world could
 // not build.
+Value contactEvents(const RobotWorld& world) {
+    Value events = Value::list();
+    for (const auto& e : world.contactEvents()) {
+        Value row = Value::map();
+        using Phase = ContactEvent::Phase;
+        row.set("phase", e.phase == Phase::Begin ? "begin" : e.phase == Phase::Stay ? "stay" : "end");
+        row.set("a", e.pair.first), row.set("b", e.pair.second), row.set("time", double(e.timeNs) * 1e-9);
+        row.set("points", e.sample.points), row.set("impulse", e.sample.impulse), row.set("depth", e.sample.depth);
+        if (e.sample.points) {
+            row.set("point", listOf(e.sample.point));
+            row.set("normal", listOf(e.sample.normal));
+        }
+        events.push(row);
+    }
+    return events;
+}
+
 Value liveState(const Simulation& s, const Value& ids) {
     Value out = Value::map();
     out.set("time", double(s.time())), out.set("frame", double(s.frame()));
@@ -431,24 +464,17 @@ Value liveState(const Simulation& s, const Value& ids) {
     // The contact points of the last substep by the pair of entities they join (0: the floor), their normal
     // force (the impulse over that substep) and the deepest overlap.
     const double h = double(s.frameDt) / robot->engineSteps(robot->graph().world.physics.substeps);
-    struct Touch { int points = 0; double force = 0, depth = 0; };
-    std::map<std::pair<uint32_t, uint32_t>, Touch> touches;
-    for (const ContactPoint& c : physics->contacts()) {
-        uint32_t a = robot->objectIdOfBody(c.a), b = robot->objectIdOfBody(c.b);
-        if (a > b) std::swap(a, b);
-        Touch& t = touches[{a, b}];
-        ++t.points;
-        t.force += double(c.normalImpulse) / h;
-        t.depth = std::max(t.depth, double(c.depth));
-    }
-    for (const auto& [pair, t] : touches) {
+    for (const auto& [pair, hit] : robot->contactPairs(*physics)) {
         Value c = Value::map();
-        c.set("a", pair.first), c.set("b", pair.second), c.set("points", t.points), c.set("count", t.points), c.set("force", t.force), c.set("depth", t.depth);
+        c.set("a", pair.first), c.set("b", pair.second), c.set("points", hit.points), c.set("count", hit.points);
+        c.set("force", hit.impulse / h), c.set("depth", hit.depth);
         contacts.push(c);
     }
     for (const std::string& n : robot->notes()) notes.push(n);
     out.set("shapes", shapes);
     out.set("joints", joints);
+    Value goals = pathSetpoints(s);
+    if (goals.size()) out.set("goals", std::move(goals));
     Value grips = Value::list(); // did the hand take it: each goal's gripper as the gripper reports it
     for (const Frame::GripInfo& g : robot->grips(*physics)) {
         static const char* words[] = {"open", "closing", "holding", "empty"};

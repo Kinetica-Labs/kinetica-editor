@@ -81,7 +81,7 @@ add_library(kecore STATIC
   src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
-  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
+  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
@@ -202,6 +202,7 @@ if(Qt6_FOUND)
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
     editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp
     editor/ScriptRunner.h editor/ScriptRunner.cpp
+    editor/CodeEditor.h editor/CodeEditor.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
     editor/SequencerViews.h editor/SequencerTimeline.cpp editor/SequencerCurves.cpp
     editor/SceneBuilderSelection.cpp editor/SceneBuilderApi.cpp editor/SceneBuilderCode.cpp
@@ -210,7 +211,7 @@ if(Qt6_FOUND)
     editor/SceneBuilderControllers.cpp
     editor/ObjectInspector.h editor/ObjectInspector.cpp
     editor/InspectorWidgets.h editor/InspectorWidgets.cpp
-    editor/RoleBar.h         editor/RoleBar.cpp
+    editor/PhysicsRoleUi.h   editor/PhysicsRoleUi.cpp
     editor/Icons.h           editor/Icons.cpp
     editor/ManyPanels.h      editor/ManyPanels.cpp
     editor/ClonePopover.h    editor/ClonePopover.cpp
@@ -278,13 +279,16 @@ if(Qt6_FOUND)
     shaders/background.vert shaders/background.frag shaders/outline.frag shaders/mesh.vert shaders/mesh.frag
     shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag
     shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
-  # The application's icon is embedded, so a launch from a terminal has it too; so are the pictures of the four forces and the lidar.
+  # Embed the application and toolbar icons so they travel with the executable.
   qt_add_resources(kinetica app_identity PREFIX "/app" BASE resources FILES
     resources/icons/kinetica-16.png resources/icons/kinetica-24.png resources/icons/kinetica-32.png resources/icons/kinetica-48.png
     resources/icons/kinetica-64.png resources/icons/kinetica-128.png resources/icons/kinetica-256.png
     resources/icons/menu-arrow.png resources/icons/menu-arrow@2x.png
     resources/icons/force-push.png
-    resources/icons/lidar.png)
+    resources/icons/lidar.png
+    resources/icons/role-collider.png resources/icons/role-rigid.png resources/icons/collider-box.png
+    resources/icons/body-dynamic.png resources/icons/body-kinematic.png resources/icons/body-static.png
+    resources/icons/render-quick.png resources/icons/render-beautiful.png)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
   endif()

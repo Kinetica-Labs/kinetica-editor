@@ -121,7 +121,7 @@ void WorldPanel::buildContacts() {
 }
 
 void WorldPanel::buildJoints() {
-    auto* s = section(uiText("Kinetica", "Суставы"), true);
+    auto* s = section(uiText("Kinetica", "Суставы"), false);
     number(s, uiText("Kinetica", "Жёсткость суставов"), "jointHertz", 1, 10000, 1, uiText("Kinetica", "Гц"),
            uiText("Kinetica", "Частота, с которой движок держит звенья вместе: выше — меньше провисание и перебег предела. "
            "Движок держит не жёстче четверти частоты подшагов."), &PhysicsSettings::jointHertz);

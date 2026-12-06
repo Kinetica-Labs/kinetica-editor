@@ -3,6 +3,21 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message><source>Коллайдер у %1 из %2</source><translation>Collider on %1 of %2</translation></message>
+    <message><source>Твёрдое тело у %1 из %2</source><translation>Rigid body on %1 of %2</translation></message>
+    <message><source> · разные формы</source><translation> · mixed shapes</translation></message>
+    <message><source> · разные типы движения</source><translation> · mixed motion types</translation></message>
+    <message><source>Твёрдое тело для сустава</source><translation>Rigid body for joint</translation></message>
+    <message><source>%1 · %2%5 · опора %3 · наклон оси %4° — щелчок ставит как показано, протяжка задаёт размер</source><translation>%1 · %2%5 · anchor %3 · axis tilt %4° — click to place the preview, drag to set the size</translation></message>
+    <message><source>Для следующей фигуры</source><translation>For the next shape</translation></message>
+    <message><source>Для «%1»</source><translation>For “%1”</translation></message>
+    <message><source>Для выделенных фигур</source><translation>For the selected shapes</translation></message>
+    <message><source>Динамическое — движет физика</source><translation>Dynamic — moved by physics</translation></message>
+    <message><source>Кинематическое — заданное движение</source><translation>Kinematic — prescribed motion</translation></message>
+    <message><source>Статическое — неподвижно</source><translation>Static — stays in place</translation></message>
+    <message><source>Без коллайдера</source><translation>No collider</translation></message>
+    <message><source>Без твёрдого тела</source><translation>No rigid body</translation></message>
+    <message><source>При рисовании — компонент новой фигуры. Вне рисования — компонент выделенных фигур.</source><translation>While drawing, choose a component for the new shape. Otherwise, change the selected shapes.</translation></message>
     <message>
         <location filename="../editor/ApiConsole.cpp" line="124"/>
         <source>нужно имя операции: ed.scene_list()</source>
@@ -2350,8 +2365,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="129"/>
-        <source>Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Только форма — роль плитками справа</source>
-        <translation>Create a cube, sphere, cylinder, cone, plane or imported mesh. Add components in the inspector.</translation>
+        <source>Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Физические компоненты задают кнопки рядом</source>
+        <translation>Create a box, sphere, cylinder, cone, plane or imported model. Choose physics components using the adjacent buttons.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="169"/>
@@ -3002,6 +3017,17 @@ The picture is being prepared…</translation>
         <source>Открыть plugin.py</source>
         <translation>Open plugin.py</translation>
     </message>
+    <message><source>Редактор кода…</source><translation>Code Editor…</translation></message>
+    <message><source>Редактор кода</source><translation>Code Editor</translation></message>
+    <message><source>Имя или путь к программе. Пустое поле — VS Code.</source><translation>Executable name or path. Leave blank for VS Code.</translation></message>
+    <message><source>Открыть %1</source><translation>Open %1</translation></message>
+    <message><source>Открыть в %1</source><translation>Open in %1</translation></message>
+    <message><source>Скопировать путь к файлу</source><translation>Copy File Path</translation></message>
+    <message><source>Параметры компонента</source><translation>Component Settings</translation></message>
+    <message><source>Правый щелчок — действия с компонентом</source><translation>Right-click for component actions</translation></message>
+    <message><source>Файл исходного кода не найден: %1</source><translation>Source file not found: %1</translation></message>
+    <message><source>Не удалось создать рабочую область VS Code.</source><translation>Could not create the VS Code workspace.</translation></message>
+    <message><source>Не удалось запустить редактор кода «%1». Проверьте «Настройки → Редактор кода».</source><translation>Could not start the code editor “%1”. Check Settings → Code Editor.</translation></message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="854"/>
         <source>Плагин «%1» перезапущен за %2 мс</source>
@@ -7344,8 +7370,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–8 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-8 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-7 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -7513,21 +7539,6 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/JointTool.cpp" line="457"/>
         <source>2/2 · щёлкните — «%1» подъедет сюда, грань к грани, и встанет на сустав</source>
         <translation>2/2 · click - «%1» comes here, face to face, and joins</translation>
-    </message>
-    <message>
-        <location filename="../editor/JointTool.cpp" line="57"/>
-        <source>8  Амортизатор — пружина с демпфером, несёт вес</source>
-        <translation>8  Shock absorber - a spring with a damper, carries the weight</translation>
-    </message>
-    <message>
-        <location filename="../editor/JointTool.cpp" line="235"/>
-        <source>амортизатор</source>
-        <translation>shock absorber</translation>
-    </message>
-    <message>
-        <location filename="../editor/JointTool.cpp" line="260"/>
-        <source>в Пуске: пружина поджата под вес — «%1» стоит, где стоит, и пружинит</source>
-        <translation>in Play: the spring is set short by the weight - «%1» stands where it stands, and bounces</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="133"/>
@@ -8090,8 +8101,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
-        <source>Tab — сделать телом</source>
-        <translation>Tab - make it a body</translation>
+        <source>Tab — добавить твёрдое тело</source>
+        <translation>Tab — add Rigid Body</translation>
     </message>
     <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
@@ -8100,18 +8111,18 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
-        <source>в Пуске: останется на месте</source>
-        <translation>in Play: stays where it is</translation>
+        <source>После Tab и пуска: останется на месте</source>
+        <translation>After Tab and Play: stays where it is</translation>
     </message>
     <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
-        <source>в Пуске: упадёт на %1 см</source>
-        <translation>in Play: falls %1 cm</translation>
+        <source>После Tab и пуска: упадёт на %1 см</source>
+        <translation>After Tab and Play: falls %1 cm</translation>
     </message>
     <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
-        <source>в Пуске: съедет на %1 см</source>
-        <translation>in Play: slides %1 cm</translation>
+        <source>После Tab и пуска: съедет на %1 см</source>
+        <translation>After Tab and Play: slides %1 cm</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
@@ -8339,12 +8350,12 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <translation>they stand %1 cm apart - the joint hangs between them</translation>
     </message>
     <message>
-        <source>1–8 вид · A ось · Tab перевернуть · M кто движется · Esc</source>
-        <translation>1-8 kind · A axis · Tab flip · M which moves · Esc</translation>
+        <source>1–7 вид · A ось · Tab перевернуть · M кто движется · Esc</source>
+        <translation>1-7 kind · A axis · Tab flip · M which moves · Esc</translation>
     </message>
     <message>
-        <source>Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–8 вид, A ось, Tab, M, Esc</source>
-        <translation>Joint %1 · %2: Enter - put it, a click on either - there · 1-8 kind, A axis, Tab, M, Esc</translation>
+        <source>Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–7 вид, A ось, Tab, M, Esc</source>
+        <translation>Joint %1 · %2: Enter - put it, a click on either - there · 1-7 kind, A axis, Tab, M, Esc</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>

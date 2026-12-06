@@ -71,6 +71,7 @@ uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent,
 // A mirror: a point of its plane and the plane's normal (unit).
 struct MirrorPlane {
     Vector3 point, normal;
+    Matrix3x3 reflection() const;
 };
 // The joints among copied links (`copied`: an entity -> its copy, the copies standing where they are to be): every
 // joint whose moving link was copied and whose other one was too, or is the world, again between the copies - with
@@ -99,9 +100,8 @@ void setParent(SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t paren
 // Each shape the hidden template of a row of 5 copies along x, a little more than its width apart: the arrays.
 std::vector<uint32_t> arrayObjects(SceneGraph& g, const std::vector<uint32_t>& shapes);
 void showAll(SceneGraph& g); // every hidden object shown, not an array's template
-// A role given to the entities (an instance: its master) or taken; giving one switches on what it needs
-// (a rigid body its collider). What was switched on besides, in words for a person ("" - nothing).
-std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on);
+// Change the selected masters. An independent rigid role preserves the collider; legacy callers add Auto.
+std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on, bool independent = false);
 // A turn by `degrees` about `axis` (normalised here) - the one way every client makes it from the two
 // numbers, so a turn said as a line and the turn a hand made with the gizmo are the same bits.
 Quaternion turnOf(const Vector3& axis, Real degrees);

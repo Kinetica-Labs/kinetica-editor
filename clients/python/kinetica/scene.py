@@ -6,6 +6,7 @@
     scene.stop()                          # back to the scene as it was before it ran
 """
 import json
+import threading
 
 from .client import PROTOCOL_VERSION, Client, OperationError
 from .core import Core
@@ -196,6 +197,7 @@ class Scene:
         if isinstance(client, str):
             raise TypeError("Scene() takes a connection or nothing; to open a file: Scene().open(path)")
         self._client = client if client is not None else Core(executable)  # the wire (client.py, core.py): a call goes through an operation's own method or `ed`, never past them
+        self._contact_step = threading.local()
         self.objects = Objects(self)
         self.world = World(self)
         self.editor = Editor(self)
@@ -288,11 +290,14 @@ class Scene:
         return self.objects[self._call("scene_add", f"scene.add({_q(shape)}{shown})", shape=shape,
                                        **{k: v if k in show else list(v) for k, v in given.items()})["id"]]
 
-    def add_light(self, kind="sun", at=None, position=None, target=None):
+    def add_light(self, kind="sun", at=None, position=None, target=None, name=None):
         """The sun high at a slant, a lamp ("point") or a spot ("spot") over `at` - else over the selected
-        object or the scene's centre; with `position` it stands there, shining at `target`."""
+        object or the scene's centre; with `position` it stands there, shining at `target`. `name`: else Лампа 1..."""
         args = {k: list(v) for k, v in (("at", at), ("position", position), ("target", target)) if v is not None}
         shown = "".join(f", {k}={_t(v)}" for k, v in args.items())
+        if name is not None:
+            args["name"] = name
+            shown += f", name={_q(name)}"
         return self.objects[self._call("scene_add_light", f"scene.add_light({_q(kind)}{shown})", kind=kind, **args)["id"]]
 
     def add_force(self, shape="directional", mode="impulse", at=None, strength=None, radius=None, body=None, axis=None, space=None):
@@ -332,9 +337,9 @@ class Scene:
                 shown += f", {key}={value!r}"
         return self.objects[self._call("assembly_joint", f"scene.add_joint({shown})", **args)["id"]]
 
-    def add_camera(self, eye=None, target=None, kind=None, at=None):
+    def add_camera(self, eye=None, target=None, kind=None, at=None, name=None):
         """A camera at `eye` (else the editor's eye), looking at `target` (else the scene's centre). kind="target": a
-        target camera that always looks there - or at object `at`, which it follows in play."""
+        target camera that always looks there - or at object `at`, which it follows in play. `name`: else Камера 1..."""
         args = {k: list(v) for k, v in (("eye", eye), ("target", target)) if v is not None}
         shown = ", ".join(f"{k}={_t(v)}" for k, v in args.items())
         if kind is not None:
@@ -343,6 +348,9 @@ class Scene:
         if at is not None:
             args["at"] = at.id
             shown += (", " if shown else "") + f"at={at.ref}"
+        if name is not None:
+            args["name"] = name
+            shown += (", " if shown else "") + f"name={_q(name)}"
         return self.objects[self._call("scene_add_camera", f"scene.add_camera({shown})", **args)["id"]]
 
     def _act(self, op, method, objects):
@@ -449,6 +457,16 @@ class Scene:
         driver: {"duty": -1..1}, force: {"strength": N}, body: {"force": [x, y, z], "torque": [x, y, z]}} - a joint's, a
         driver's and a force's held until commanded again, a body's force over the next frame. Stop forgets them."""
         return self._call("robot_command", commands={str(getattr(k, "id", k)): v for k, v in commands.items()})
+
+    def is_touching(self, a, b):
+        """Whether two scene objects (or ids) currently touch. Id 0 denotes the built-in floor."""
+        pair = tuple(sorted((getattr(a, "id", a), getattr(b, "id", b))))
+        if pair[0] == pair[1]:
+            return False
+        pairs = getattr(self._contact_step, "pairs", None)
+        if pairs is not None:
+            return pair in pairs
+        return any((c["a"], c["b"]) == pair for c in self._call("sim_state").get("contacts", []))
 
     def push(self, body, impulse, point=None):
         """One impulse on a running body, N s (at `point`, world metres; else at its centre of mass)."""

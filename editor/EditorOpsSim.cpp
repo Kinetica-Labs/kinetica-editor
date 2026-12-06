@@ -507,11 +507,26 @@ void EditorOps::addViewOps() {
             "by its text or tooltip, or a visible tab by its text", "{text: str}", [this](const QJsonObject& a) {
         const QString want = a.value("text").toString();
         if (want.isEmpty()) return error("text: the button's, item's or tab's words or name (ui_actions lists them)"); // "" begins every tooltip
+        // A label such as Cylinder belongs to both Shape and Collider. The open menu owns the choice.
+        if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+            for (QAction* item : menu->actions())
+                if (item->isEnabled() && !item->isSeparator() && !item->menu() &&
+                    (item->text().remove('&') == want || item->objectName() == want)) {
+                    menu->close();
+                    item->trigger();
+                    return ok();
+                }
+        }
         for (QAction* act : window_->findChildren<QAction*>())
             if (act->isEnabled() && (act->text().remove('&') == want || act->objectName() == want)) return act->trigger(), ok();
         for (QAbstractButton* b : window_->findChildren<QAbstractButton*>())
-            if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want)))
+            if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want))) {
+                if (auto* tool = qobject_cast<QToolButton*>(b); tool && tool->menu() && tool->popupMode() == QToolButton::InstantPopup) {
+                    tool->menu()->popup(tool->mapToGlobal(QPoint(0, tool->height())));
+                    return ok();
+                }
                 return b->click(), ok();
+            }
         return activateVisibleTab(window_, want);
     });
 }

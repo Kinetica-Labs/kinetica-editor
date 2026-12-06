@@ -294,7 +294,7 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     const auto is = [&s](std::vector<SensorKind> kinds) { return [&s, kinds] { return std::count(kinds.begin(), kinds.end(), s.kind) > 0; }; };
     const auto encoder = is({SensorKind::Encoder}), noisy = is({SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar}); // a datasheet's
     const auto rotary = [&s] { return s.dof >= DofRx; };
-    sensorFields_ = new FieldForm([this](bool click) { commitDraft(sensorById(selectedId_), sensorDraft_, click); });
+    sensorFields_ = new FieldForm([this](bool click) { commitDraft(sensorById(selectedId_), sensorDraft_, &SceneGraph::sensors, click); });
     FieldForm& f = *sensorFields_;
     f.number(uiText("Kinetica", "Штрихов"), 1, 1e6, 1, 0, [&s] { return s.lines; }, [&s](double v) { s.lines = int(v); }).name("sensorLines").shown(encoder)
         .label([rotary] { return rotary() ? uiText("Kinetica", "Штрихов/оборот (PPR)") : uiText("Kinetica", "Штрихов/метр"); }).tip(uiText("Kinetica", "Штрихов диска на оборот (у линейного — на метр): шагов в 4 раза больше"));

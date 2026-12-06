@@ -37,12 +37,15 @@ int framesArg(const Value& args);
 // contacts, triggers, grips and what the world could not build. {time, frame} alone when no world is built.
 // `ids` (a list of entity ids; none: all): only those bodies' poses and velocities - no joints, sensors or contacts: a cheap read for a
 // client that steps often and needs a few bodies.
+Value contactEvents(const RobotWorld& world);
 Value liveState(const Simulation& s, const Value& ids = Value());
 // liveState and what sim_step did: the frames asked, the frames stepped, whether it stopped short.
 Value stepAnswer(const Simulation& s, int requested, int completed, bool state = true);
 
 // What every sensor reads as the robot reads it (a list): no truth. Also what a plugin's tick gets.
 Value sensorReadings(const Simulation& s);
+// World poses of the commanded handles on paths, keyed by entity id. The reference seen in the frame, independent of the effector.
+Value pathSetpoints(const Simulation& s);
 // The moving bodies as the engine has them (a map by entity id): a physics plugin's input.
 Value bodyStates(const Simulation& s);
 // {id: {target | velocity | duty | strength: number} or {force, torque: [x, y, z]}} into the world; what went wrong, "; "-joined

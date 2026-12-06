@@ -123,6 +123,12 @@ bool importOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return r.set("size", vectorValue(x.size)), true;
 }
 
+// The name a new object is given, else the one the scene gave it (Лампа 2, Камера 1): the answer with its id.
+bool named(SceneGraph& g, uint32_t id, const Value& a, Value& r) {
+    if (a.has("name")) const_cast<SceneObject*>(findObject(g, id))->name = a["name"].text("");
+    return merge(r, answerOf({id})), true;
+}
+
 bool addLightOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const int kind = wordIndex(a["kind"].text("sun"), kLights);
     if (kind < 0) return e = "kind is sun, point or spot", false;
@@ -135,7 +141,7 @@ bool addLightOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     bool placed = false, aimed = false;
     if (!optionalVector(a, "position", position, placed, e) || !optionalVector(a, "target", target, aimed, e)) return false;
     if (!aimed) target = at;
-    return merge(r, answerOf({placed ? placeLight(g, LightKind(kind), position, target) : addLight(g, LightKind(kind), at)})), true;
+    return named(g, placed ? placeLight(g, LightKind(kind), position, target) : addLight(g, LightKind(kind), at), a, r);
 }
 
 bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
@@ -194,7 +200,7 @@ bool addCameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     }
     const uint32_t id = addCamera(g, eye, target);
     if (kind == "target" || at) aimCamera(g, id, at, &target);
-    return merge(r, answerOf({id})), true;
+    return named(g, id, a, r);
 }
 
 // camera_aim: a target camera at an object or a point, or a free camera again.
@@ -326,7 +332,7 @@ bool roleOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     for (uint32_t id : entities)
         for (const Entity& x : g.entities)
             if (on && x.id == id && isHandle(x)) return e = "«" + x.name + "» - цель: намерение, а не тело, ролей у неё нет", false;
-    const std::string note = setRoles(g, entities, role, on);
+    const std::string note = setRoles(g, entities, role, on, a["independent"].truth());
     merge(r, answerOf(named));
     if (!note.empty()) r.set("note", note);
     return true;
@@ -584,7 +590,7 @@ std::vector<SceneOp> actionSceneOps() {
          "{file: str, position?: [x,y,z]}", {}, importOp},
         {"scene_add_light", "A light as the menu adds it: the sun high at a slant, a lamp or a spot over `at` (else the scene's centre); "
                             "with `position` it stands there shining at `target` (else at `at`)",
-         "{kind: sun|point|spot, at?: [x,y,z], position?: [x,y,z], target?: [x,y,z]}", {}, addLightOp},
+         "{kind: sun|point|spot, name?: str, at?: [x,y,z], position?: [x,y,z], target?: [x,y,z]}", {}, addLightOp},
         {"scene_add_force", "A force as the menu adds it: a push along its own +Y axis or a radial burst or pull, once (impulse) or all the time "
                             "(constant). A force with no body is a field: it acts on the bodies whose centres are within its radius (a new directional one: 1.5 m; 0: every body) alike, whatever they weigh - strength: m/s of velocity for an impulse, m/s^2 of acceleration for a constant one; a new one stands at 'at' or in the scene centre. body: a directional force made that shape's own - its child at its centre of mass (or at 'at'), acting on it alone at the force's own point, so off the centre it turns the body; its strength is N s or N and, unless given, is sized by the body's mass (an impulse: 3 m/s of velocity; a constant one: 12 m/s^2). axis: its own +Y in the world - the way a push goes, "
                             "the axis a torque turns about (else up; a face's point and its inward normal: a push into the face). space: a body's "
@@ -592,7 +598,7 @@ std::vector<SceneOp> actionSceneOps() {
          "{shape: 'directional'|'radial'|'torque', mode: 'impulse'|'constant', at?: [x,y,z], axis?: [x,y,z], strength?: number, radius?: m, body?: int, "
          "space?: 'local'|'world'}", {}, addForceOp},
         {"scene_add_camera", "A camera at `eye`, looking at `target` (else the scene's centre); kind target: a target camera that always "
-                             "looks there - at object `at` (wherever it goes) or the point", "{eye?: [x,y,z], target?: [x,y,z], kind?: 'free'|'target', at?: int}",
+                             "looks there - at object `at` (wherever it goes) or the point", "{eye?: [x,y,z], target?: [x,y,z], kind?: 'free'|'target', at?: int, name?: str}",
          {}, addCameraOp},
         {"camera_aim", "A target camera: it always looks at object `at` (wherever the running world takes it) or "
                        "at `point`, or (neither) at where it looks now; free: true - a free camera again, looking where it looked",
@@ -616,7 +622,7 @@ std::vector<SceneOp> actionSceneOps() {
         {"scene_show_all", "Every hidden object shown again (Alt+H), not the templates of arrays", "{}", {},
          [](SceneGraph& g, const Value&, Value&, std::string&) { return showAll(g), true; }},
         {"scene_role", "A role given to the shapes or taken from them, as the role bar does; no `on`: switched as a click",
-         "{ids, role: rigid|collider, on?: bool}", {}, roleOp, true},
+         "{ids, role: rigid|collider, on?: bool, independent?: bool}", {}, roleOp, true},
         {"scene_tag", "A tag - one word, 'target', 'keep' - put on objects of any kind or taken off them; no `on`: switched. scene_list "
                       "{tag} finds by it, scene_get says an object's tags. For a plugin or a script to find what it is to act on",
          "{ids, tag: str, on?: bool}", {}, tagOp, true},

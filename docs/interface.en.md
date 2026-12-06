@@ -75,7 +75,7 @@ The cube appears selected, and its card opens on the right. In it, in order:
 |---|---|---|
 | 1 | Size, m | `0.24` · `0.15` · `0.2` |
 | 2 | Position, m | `-0.5` · `0.075` · `0` |
-| 3 | The <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button | pressed - now it is a body, not just a picture |
+| 3 | Rigid Body ▾ → Dynamic, Collider ▾ → Auto | both enabled |
 
 ![The brick and its card](images/ui/en/first-3-brick.png)
 
@@ -97,11 +97,11 @@ With the brick selected: Edit → Create Array…. In the array's card:
 
 ### Step 4. A ball
 
-<img src="images/ui/icons/shape.png" height="22" alt=""> Shape → Sphere, then the <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button. In the card:
+<img src="images/ui/icons/shape.png" height="22" alt=""> Shape → Sphere. Add Rigid Body and Collider, then set the sphere’s properties.
 
 | # | Field | Value |
 |---|---|---|
-| 1 | The <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button | pressed |
+| 1 | Rigid Body ▾ → Dynamic, Collider ▾ → Auto | both enabled |
 | 2 | Position, m | `0` · `0.4` · `1.7` |
 | | Size, m | `0.3` · `0.3` · `0.3` |
 | 3 | Density, kg/m3 | `4000` - heavy |
@@ -171,7 +171,6 @@ The toolbar is everything that creates and runs:
 | Buttons | What for |
 |---|---|
 | <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
-| <img src="images/ui/icons/magnet.png" height="22" alt=""> Magnet | assemble a mechanism face to face |
 | Joint | join two standing parts: an edge - a hinge along it, a face's centre - a shaft, a corner - a ball |
 | On Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
@@ -183,6 +182,11 @@ On the right is the inspector with three tabs:
 | Scene: the tree of objects | Object: the card of the selection | World: gravity and physics |
 |---|---|---|
 | ![The Scene tab](images/ui/en/map-scene.png) | ![The Object tab](images/ui/en/map-object.png) | ![The World tab](images/ui/en/map-world.png) |
+
+The Scene tree lists plugin components under their owners. Python components show a `.py` label.
+Click a component or its editor icon to open the source. Right-click to open the source, copy the file path or show the component settings.
+Choose the editor in Settings → Code Editor….
+The VS Code workspace includes the plugin folder and the Kinetica Python SDK. The Python and Pylance extensions provide completion and navigation.
 
 On the left are the tools, at the bottom the Sequencer and the console:
 
@@ -246,6 +250,8 @@ animations, URDF - a robot with its joints. Back out - File → Export…: the s
 
 *A shape by mouse: Shape ▾ → Cube → drag the footprint on the floor → lift the height, click → Move → drag the X arrow: the label says how far.*
 
+The Object inspector shows the new shape’s pose, geometry and appearance. Immediately before **Joint** on the toolbar, choose a contact shape under **Collider ▾** or a motion type under **Rigid Body ▾**. Each action adds its own card. The × on that card removes the component.
+
 ### Move, rotate, scale
 
 Select an object and a tool on the left. An arrow, an arc or a cube leads along one axis; the small square between the
@@ -281,7 +287,7 @@ arrows - across a plane.
 
 ### Roles: what physics knows
 
-The two large buttons of the card are the shape's roles.
+Select the wheel you have drawn. Choose **Collider ▾ → Cylinder** for contact along its rim. Under **Rigid Body ▾**, choose whether physics moves the wheel, its motion is prescribed, or it stays fixed. A radio indicator marks the body’s single motion type. **No collider** and **No rigid body** each remove just that component. Undo reverses one choice.
 
 | Role | What it means |
 |---|---|
@@ -301,7 +307,7 @@ many parts came out. The body may move or stand. An agent: `scene_collider {id, 
 
 ![The mug made solid, the tile Convex parts cuts it into pieces, a ball falls in and lies on the bottom](images/gif/en/convex.gif)
 
-*The mug → Solid → the tile Convex parts: the green frame of sixteen pieces in the view → a ball over the mug → Play: it falls in and lies on the bottom, not on a lid.*
+*The mug → Rigid Body and Collider on the toolbar → the tile Convex parts: the green frame of sixteen pieces in the view → a ball over the mug → Play: it falls in and lies on the bottom, not on a lid.*
 
 ### Three kinds of body
 
@@ -444,35 +450,27 @@ first lesson was made. Convert to Separate Objects in the array's card makes the
 
 ## 4. Assembling a robot
 
-### The magnet
+### Combining tools
 
-<img src="images/ui/icons/magnet.png" height="22" alt=""> Magnet assembles a mechanism face to face - three moves:
+Turn on On Face, choose a shape, then choose a kind in Joint ▾. Use Joint ▾ alone to connect two existing parts.
+These actions cover all five ready-link recipes.
 
-| 1. Point at a face | 2. Hold and drag - the menu | 3. A click or a choice - the link stands |
+| Link | Shape | Joint |
 |---|---|---|
-| ![The ghost of a link over a face](images/ui/en/magnet-ghost.png) | ![The magnet's menu of ready links](images/ui/en/magnet-menu.png) | ![The link on a hinge](images/ui/en/magnet-link.png) |
+| Rotation | Box | Hinge |
+| Linear travel | Box | Slider |
+| Wheel | Cylinder | Hinge along the cylinder axis |
+| Fixed link | Box | Weld |
+| Free rotation | Box | Ball |
 
-A plain click puts the ready link with the star - the one the editor finds fitting for this place.
-
-| Key | What it does |
-|---|---|
-| `1`–`5` | choose a ready link: Rotation, Travel, Wheel, Fixed Joint, Ball Joint |
-| `0` | the hint for the place |
-| `A` / `Tab` | rotate the axis / flip it |
-| `M` | mirror |
-| `Esc` | leave the magnet |
-
-
-![The magnet puts a link on the base's face, then a second; an IMU on the link](images/gif/en/magnet.gif)
-
-*Magnet → over a face: the link's ghost → a click: a link on a hinge → a click on the new link → Esc → Sensor ▾ → IMU on the selected link.*
-
+Add Mirror for a matching part. To place a force at a specific point, combine On Face and Force ▾.
+After placing the part, select its body or joint and add a sensor, such as an IMU on the body or an encoder on the hinge.
 
 ![A joint put by the plank's edge at the post, Play - the plank swings on it](images/gif/en/joint.gif)
 
 *Joint → over the plank's top edge at the post: the hinge's axis and the swinging ghost → a click → a click on the post → Play: the plank falls and swings like a lid.*
 
-Select two parts and choose a kind in Joint ▾ (or turn Joint on and press `1`-`8`): the joint stands at once where they
+Select two parts and choose a kind in Joint ▾ (or turn Joint on and press `1`-`7`): the joint stands at once where they
 meet - the middle of the face they touch by, the axis along its normal - and the ghost moves. `Enter` makes it; a click on
 a face, an edge or a corner of either puts it there. The tool takes no third part, will not join two fixed parts or two
 joined already and says why, and warns of parts standing apart. An agent does the same: `assembly_joint {a, b, type}`
@@ -480,8 +478,9 @@ with no `anchor` and `axis`; the answer says where the joint stands.
 
 After a joint the tool stays on for the next one, as the magnet does; `Esc` leaves it. A part with no physics becomes a
 body: a fixed support only as the first part of a new mechanism (a pendulum's beam, an arm's base), a free body when it
-is added to parts joined already (a wheel to its hub). A shock's spring is set short by its sag under the weight
-(1.55 cm): in Play the part stands where it is drawn.
+is added to parts joined already (a wheel to its hub).
+
+Open “Амортизатор — ползун с пружиной” in Examples. Expand “Груз” and select “Ползун”. Its vertical travel is ±12 cm. Set damping to zero and press Play to compare the oscillation with the original 6 N·s/m.
 
 At the bottom of Joint ▾ are all the selected at once, one undo step. Connect touching puts a joint of the kind ticked
 above (★: a hinge) on each pair that touches, where they meet (a wheel's or a ball's on its axis); the part already in a mechanism holds (a wheel hangs on its
@@ -541,11 +540,11 @@ While On Face is on, Joint and Mirror do not turn it off: they are held with it,
 wide. One button is just its own action: a shape on a face. On Face + a kind of Joint ▾ (or the button itself - the kind
 ticked in the menu; ★ by the place: a corner a ball, else a hinge) puts the shape on that joint at once: the point on the
 face under its centre, a round part's on its axis. The axis is the blue line at the cursor, one of three (the line says «axis 1 of
-3», `A` the next): the likeliest by the mechanism comes first - a round part turns on its own axis, a slider or a shock travels
+3», `A` the next): the likeliest by the mechanism comes first - a round part turns on its own axis, a slider travels
 along the weight, a hinge next to a hinge is never coaxial with it (a steering knuckle by its wheel turns upright, a shoulder on
 its turntable across it). `assembly_joint` with no `axis` takes the same order: its answer's `axes` lists all three. + a plane of Mirror ▾ makes its mirror
-pair too, the plane through the centre of what it all hangs on (the body). Any of the eight kinds fits - hinge, slider, ball, weld,
-cylinder, universal, planar, shock. Only a shape takes words: while the magnet puts a force, a rope or a spring, Joint and
+pair too, the plane through the centre of what it all hangs on (the body). Any of the seven kinds fits - hinge, slider, ball, weld,
+cylinder, universal, planar. Only a shape takes words: while the magnet puts a force, a rope or a spring, Joint and
 Mirror are grey. The order of pressing does not matter, the pressed buttons stay pressed, the status line says the phrase («Face centre · Cylinder + hinge + mirror»). All of it is one
 undo step: a `scene_batch` of `scene_add`, `assembly_joint` and `scene_mirror`. The same button again lets its word go,
 `Esc` turns the magnet off and lets them all go.
@@ -625,7 +624,7 @@ into the scene.
 
 ![A cube made Solid, Play - it falls, the frame green; Stop - the cube in the air again](images/gif/en/play.gif)
 
-*A cube in the air → the tile Solid → Play: it falls, the view's frame and the toolbar green → Stop: the cube where it stood.*
+*A cube in the air → Rigid Body and Collider on the toolbar → Play: it falls, the view's frame and the toolbar green → Stop: the cube where it stood.*
 
 ### Plots
 
@@ -680,7 +679,7 @@ real time.
 
 ### Pictures and the view's quality
 
-The «Render ▾» button on the top bar, after Undo and Redo - how the view is drawn: «Quick» (the default, a plain sphere with its wires on the button) and «Beautiful» (the same sphere glossy, with a spark); the button's picture shows the one that is on. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
+The «Render ▾» button after Undo and Redo on the toolbar shows the current viewport mode. «Quick», the default, shows a cube with flat colors on each face. «Beautiful» shows the same cube with an edge highlight and a contact shadow. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
 the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change.
 
 File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»

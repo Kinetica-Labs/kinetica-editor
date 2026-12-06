@@ -674,6 +674,7 @@ void Viewport::setCreateMode(bool on, const CreateWhat& what) {
     if (!on && !createMode_) return;
     createMode_ = on;
     createWhat_ = what;
+    emit creationModeChanged();
     createTool_.reset();
     if (on) gizmo_.setHover(GizmoHandle::None), setHoveredEntity(0);
     if (!magnetMode_) setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);

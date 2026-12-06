@@ -6,7 +6,7 @@
 // The first click puts the axis; a rubber band follows the mouse; over the other part its ghost moves as the joint lets
 // it and the label forecasts Play; the second click joins them (assembly_joint) - or, the parts standing apart and the
 // click on a snap point of the other, brings the smaller there face to face first (Fusion's Joint; one undo step,
-// scene_batch). Keys: 0-8 the kind (the guess, hinge, slider, ball, weld, cylinder, universal, planar, shock), A another
+// scene_batch). Keys: 0-7 the kind (the guess, hinge, slider, ball, weld, cylinder, universal, planar), A another
 // axis, Tab flips it, M the other part moves, Ctrl no snap, Shift one more, Esc back a step or out. A joint card's «Указать
 // в виде…» (pickJoint) is one click that puts that joint there. Two parts selected first, the tool on (or a kind from its
 // menu): the joint stands at once where they meet, its ghost moving; Enter makes it, a click on a face, an edge or a corner of
@@ -94,7 +94,7 @@ private:
     QAction* action_ = nullptr;
     QTimer* animation_ = nullptr;
     bool joining_ = false;          // on: a plain click joins
-    QString joinType_ = "auto";     // auto (the guess), hinge, slider, ball, weld, cylinder, universal, planar, shock
+    QString joinType_ = "auto";     // auto (the guess), hinge, slider, ball, weld, cylinder, universal, planar
     std::function<bool()> holdFor_; // another command on: the button is a word of its phrase
     QString held_;                  // the kind held for it (empty: none)
     bool holding_ = false;          // the button's look set while held: its toggle is not a start

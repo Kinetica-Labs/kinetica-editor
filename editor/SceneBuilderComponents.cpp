@@ -3,6 +3,7 @@
 // an edit one component_set, one undo step and one Python line -, «Плагины» in «+ Добавить компонент», and the fields that
 // have a handle, an orange point on the shape: a radius, a length, a point, dragged where they are seen.
 #include "SceneBuilder.h"
+#include "CodeEditor.h"
 #include "UiLanguage.h"
 
 #include "ApiConsole.h"
@@ -12,6 +13,8 @@
 #include "scene/SceneOps.h"
 
 #include <QJsonArray>
+#include <QFileInfo>
+#include <QPushButton>
 #include <QLabel>
 #include <QMenu>
 #include <QTimer>
@@ -71,6 +74,7 @@ void SceneBuilder::setPluginComponents(const QString& plugin, const QJsonArray& 
     for (auto it = componentTypes_.begin(); it != componentTypes_.end();)
         it = it->first.startsWith(plugin + ".") ? componentTypes_.erase(it) : std::next(it);
     for (const QJsonValue& t : types) componentTypes_[plugin + "." + t.toObject().value("name").toString()] = t.toObject();
+    refreshList();
     fillInspector();
     emitShapeHandles();
 }
@@ -147,6 +151,17 @@ void SceneBuilder::fillPluginCards() {
             note->setObjectName("roleRowLabel");
             card->body()->addWidget(note);
             continue;
+        }
+        const QString source = schema.value("source_file").toString();
+        if (!source.isEmpty()) {
+            auto* open = new QPushButton(QString(uiText("Kinetica", "Открыть %1")).arg(QFileInfo(source).fileName()));
+            open->setObjectName("componentOpenSource");
+            open->setToolTip(source);
+            connect(open, &QPushButton::clicked, this, [this, source, line = schema.value("source_line").toInt()] {
+                const QString error = openCodeSource(source, line);
+                if (!error.isEmpty()) emit statusMessage(error);
+            });
+            card->body()->addWidget(open);
         }
         auto pending = std::make_shared<QJsonObject>();
         auto* form = new FieldForm([this, id, type, pending](bool) { // one field changed: one component_set, after the form's own signal

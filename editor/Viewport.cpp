@@ -482,8 +482,12 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
 void Viewport::drawGhosts(const QMatrix4x4& vp) {
     if (!editMode_ || !(magnetMode_ || createMode_)) return;
     glDisable(GL_DEPTH_TEST);
-    if (createMode_) drawLines(createTool_.ghost(), GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
-    else
+    if (createMode_) {
+        const auto& guides = createTool_.guides();
+        drawLines(guides.outline, GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
+        drawLines(guides.image, GL_LINES, vp, kMirrorPreviewColour);
+        drawThick(guides.axes, vp, kJointColour, 2.0f);
+    } else
         for (const LineLayer& layer : magnetLayers_)
             if (layer.pixels > 1.0f) drawThick(layer.lines, vp, layer.colour, layer.pixels);
             else drawLines(layer.lines, GL_LINES, vp, layer.colour);

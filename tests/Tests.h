@@ -149,6 +149,7 @@ void testExpandArrayPatterns();
 // SceneActionTests.cpp
 void testActionsGroupKeepsPoses();
 void testActionsSetParentKeepsPoses();
+void testActionsMissingModelHasNoBounds();
 void testActionsDeleteAndDuplicate();
 void testActionsDuplicateJoints();
 void testActionsTransforms();
@@ -197,6 +198,7 @@ void testWorldOpsForceFire();
 void testWorldOpsSensorsAndControllers();
 void testWorldOpsMeasure();
 void testWorldOpsLiveState();
+void testWorldContactEvents();
 // WireTests.cpp
 void testWireTranscript();
 void testWireFraming();

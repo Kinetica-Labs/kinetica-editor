@@ -5,6 +5,7 @@
 
 #include "core/Format.h"
 #include "scene/Assembly.h"
+#include "scene/ArgsSchema.h"
 #include "scene/Describe.h"
 #include "scene/SceneEdits.h"
 #include "scene/SensorSpec.h"
@@ -269,8 +270,9 @@ bool batch(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (!op || !op->edit || name == "scene_batch") return e = "'" + name + "' is no edit a batch can hold", false;
         Value answer = Value::map();
         std::string unresolved; // its own: the caller's error may hold words of before
-        const Value args = referred(step["args"], results, named, unresolved);
+        const Value args = step.has("args") ? referred(step["args"], results, named, unresolved) : Value::map();
         if (!unresolved.empty()) return e = name + ": " + unresolved, false;
+        if (const std::string why = argsProblem(args, argsSchema(op->args)); !why.empty()) return e = name + ": " + why, false;
         if (!op->edit(g, args, answer, e)) return e = name + ": " + e, false;
         if (const std::string as = step["as"].text(""); !as.empty()) {
             if (named.count(as) || std::all_of(as.begin(), as.end(), [](char c) { return c >= '0' && c <= '9'; }))

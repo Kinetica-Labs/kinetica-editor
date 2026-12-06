@@ -332,7 +332,7 @@ def first(s):
 # button by sight. No words on them: one set for both languages. Centres in the window's pixels.
 # The toolbar's buttons by their names: where each stands is asked of the window (ui_actions), so a new order of the bar
 # does not cut one icon under another's name.
-BAR_ICONS = {"shape": "shapesButton", "light": "lightsButton", "camera": "camerasButton", "magnet": "magnetTool",
+BAR_ICONS = {"shape": "shapesButton", "light": "lightsButton", "camera": "camerasButton",
              "sensor": "sensorsButton", "force": "forcesButton", "play": "actionPlay", "record": "actionRecord",
              "undo": "actionUndo", "redo": "actionRedo"}
 RUN_ICONS = {"pause": "actionPause", "stop": "actionStop"}  # these two are alive only while the scene plays

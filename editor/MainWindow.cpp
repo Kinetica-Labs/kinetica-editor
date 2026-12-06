@@ -5,6 +5,7 @@
 // (keys, mouse schemes, many objects), MainWindowToolbar.cpp (the top bar) and MainWindowPlay.cpp
 // (the simulation status row, K, Ctrl+K, the white-window check).
 #include "MainWindow.h"
+#include "CodeEditor.h"
 #include <utility>
 #include "Icons.h"
 
@@ -13,7 +14,7 @@
 #include "EditorOps.h"
 #include "UiLanguage.h"
 
-#include "RoleBar.h"
+#include "Icons.h"
 #include "PlotPanel.h"
 #include "SceneBuilder.h"
 #include "SequencerPanel.h"
@@ -160,6 +161,7 @@ void MainWindow::buildRunActions() {
     playAct_->setObjectName("actionPlay");
     pauseAct_ = new QAction(controlIcon(ControlIcon::Pause, 48), uiText("Kinetica", "Пауза"), this);
     pauseAct_->setObjectName("actionPause");
+    pauseAct_->setShortcut(Qt::Key_Space);
     pauseAct_->setToolTip(uiText("Kinetica", "Пауза (пробел)"));
     connect(pauseAct_, &QAction::triggered, this, [this] { builder_->pause(); });
     stopAct_ = new QAction(controlIcon(ControlIcon::Stop, 48), uiText("Kinetica", "Стоп"), this);
@@ -245,6 +247,11 @@ void MainWindow::buildMenus() {
     };
     addLanguage("ru", "Русский");
     addLanguage("en", "English");
+    auto* codeEditor = settings->addAction(uiText("Kinetica", "Редактор кода…"));
+    codeEditor->setObjectName("actionCodeEditor");
+    connect(codeEditor, &QAction::triggered, this, [this] {
+        if (configureCodeEditor(this)) builder_->refreshCodeEditorShortcuts();
+    });
     // The orange plate and the console that open while an agent or a script drives the window (showDrivenByApi): a person recording the screen turns them off.
     auto* plate = settings->addAction(uiText("Kinetica", "Плашка «Агент управляет»"));
     plate->setObjectName("agentPlate");
@@ -341,6 +348,11 @@ void MainWindow::onModeChanged() {
     if (edit) view_->clearPlayDrawings(); // Stop: the run's pictures go with it
     playAct_->setEnabled(m != SceneBuilder::Mode::Playing);
     pauseAct_->setEnabled(m == SceneBuilder::Mode::Playing);
+    QAction* next = m == SceneBuilder::Mode::Playing ? pauseAct_ : playAct_;
+    if (playPauseButton_ && playPauseButton_->defaultAction() != next) {
+        playPauseButton_->removeAction(playPauseButton_->defaultAction());
+        playPauseButton_->setDefaultAction(next);
+    }
     stopAct_->setEnabled(!edit);
     syncRecord();
     syncControllers();

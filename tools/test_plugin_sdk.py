@@ -35,6 +35,9 @@ def control(scene, dt, sensors):
 @on_tick(world=True)
 def wind(scene, dt, bodies):
     show(pushed=bodies[3]["mass"])
+    goal = plugin.path_setpoint(11)
+    if goal is not None:
+        show(target_x=goal["position"][0])
     return {3: {"force": [bodies[3]["mass"], 0, 0]}}
 
 
@@ -62,6 +65,30 @@ def beat(path):
 
 
 class PluginSdk(unittest.TestCase):
+    def test_subframe_contacts_and_local_queries(self):
+        from unittest.mock import Mock, patch
+        from kinetica import Scene
+
+        scene = Scene(client=Mock())
+        seen = []
+
+        def record(scene, hit):
+            pair = (hit["b"], hit["a"])
+            seen.append((hit["phase"], scene.is_touching(*pair)))
+            return {9: {"duty": 0.0}}
+
+        hits = [{"a": 1, "b": 5, "time": t, "phase": phase}
+                for t, phase in enumerate(("begin", "stay", "end"), 1)]
+        with patch.dict(plugin._contact_hooks, {phase: [record] for phase in plugin._contact_hooks}), \
+                patch.dict(plugin._hooks, {"tick": []}):
+            commands = plugin._run_hooks(scene, "tick", {"contact_events": hits})
+        self.assertEqual(seen, [("begin", True), ("stay", True), ("end", False)])
+        self.assertEqual(commands, {"9": {"duty": 0.0}})
+        scene._client.call.assert_not_called()
+        scene._client.call.return_value = {"contacts": [{"a": 0, "b": 12}]}
+        self.assertTrue(scene.is_touching(12, 0))
+        self.assertFalse(scene.is_touching(12, 12))
+
     def test_a_pool_ends_with_its_plugin(self):
         """process_pool: its worker beats while the plugin lives; the plugin's process killed (as the editor ends it),
         the worker ends too - its beats stop."""
@@ -229,9 +256,10 @@ class PluginSdk(unittest.TestCase):
             return json.loads(lines.readline())
 
         self.assertEqual(event(1, "play"), {"call": 1, "commands": {}, "draw": []})
-        answer = event(2, "tick", dt=0.016, sensors=[{"id": 5, "kind": "encoder", "reading": 0.25}], bodies={"3": {"mass": 2.0}})
+        answer = event(2, "tick", dt=0.016, sensors=[{"id": 5, "kind": "encoder", "reading": 0.25}],
+                       bodies={"3": {"mass": 2.0}}, goals={"11": {"position": [1, 2, 3], "rotation": [0, 90, 0]}})
         self.assertEqual(answer, {"call": 2, "commands": {"7": {"target": 0.5}, "3": {"force": [2.0, 0, 0]}}, "draw": [],
-                                  "show": {"pushed": 2.0}})  # what the hook showed on the panel: with the frame's answer
+                                  "show": {"pushed": 2.0, "target_x": 1}})  # what the hook showed on the panel: with the frame's answer
         wrong = event(3, "tick", dt=0.016, sensors=[], bodies={"3": {"mass": 2.0}})
         self.assertEqual(wrong["call"], 3)
         self.assertRegex(wrong["error"], r"^test_plugin_sdk\.py:\d+: KeyError: 5$")

@@ -39,7 +39,7 @@ struct PluginComponent {
 // collide as a capsule. The body is always DRAWN with its geometry; the collider is only for
 // contacts (the editor shows it as a thin wireframe). A collider alone makes a STATIC obstacle (a
 // wall, a floor); with the rigid role it is the collider of a moving body; a rigid role without
-// one falls back to Auto (with a note: the editor adds a collider together with the rigid role).
+// one only collides when the legacy autoCollider flag is set. New editor bodies can have inertia alone.
 // Auto: the geometry itself - a box for a box, a sphere for a sphere, a thin box for a plane, a
 // the convex hull of anything else; offset and rotation are then ignored. The other kinds sit at
 // `offset` / `rotationDeg` in the object's frame: Box, Sphere and Capsule sized by `size` or fitted
@@ -67,6 +67,7 @@ struct ColliderRole {
 };
 struct RigidRole {
     bool enabled = false;
+    bool autoCollider = true; // Legacy bodies with an omitted collider use their shape for contacts.
     Real density = 500;        // kg/m^3
     // Given instead of what the shape and the density make - an imported link's, a part weighed on scales; each by
     // itself, what is not given stays the shape's own:

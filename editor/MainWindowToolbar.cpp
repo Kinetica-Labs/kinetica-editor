@@ -10,13 +10,15 @@
 // then the icons get smaller. fitMainToolbar() picks the first step at which everything fits, on
 // every resize of the window.
 #include "MainWindow.h"
+#include "MagnetController.h"
 #include "UiLanguage.h"
 #include "JointTool.h"
-#include "MagnetController.h"
 #include "SurfaceMagnet.h"
 
 #include "EditorOps.h"
 #include "Icons.h"
+#include "PhysicsRoleUi.h"
+#include "scene/Collider.h"
 #include "SceneBuilder.h"
 #include "Viewport.h"
 
@@ -28,8 +30,11 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QProxyStyle>
+#include <QStyleOptionButton>
+#include <QStyleOptionMenuItem>
 #include <QResizeEvent>
 #include <QStatusBar>
+#include <set>
 #include <QToolBar>
 #include <QTabWidget>
 #include <QDockWidget>
@@ -42,10 +47,104 @@ namespace {
 // it tells the button that its style changed, so it measures itself again.
 void setLook(QToolButton* b, bool tight, bool iconOnly) {
     const Qt::ToolButtonStyle style = iconOnly ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextUnderIcon;
-    const QString sheet = tight ? "QToolButton { min-width: 0; padding: 4px 4px; }" : QString();
+    QString sheet = tight ? "QToolButton { min-width: 0; padding: 4px 4px; }" : QString();
+    if (!iconOnly && b->popupMode() == QToolButton::MenuButtonPopup) {
+        // The separate menu hit target is 18 px wide. Keep the caption outside that strip.
+        sheet += "QToolButton { padding-right: 20px; }"
+                 "QToolButton::menu-button { right: 0px; }";
+    }
+    if (iconOnly && b->property("physicsMenu").toBool())
+        sheet += "QToolButton::menu-indicator { image: url(:/app/icons/menu-arrow.png); width: 8px; height: 5px; subcontrol-position: bottom right; }";
     if (b->styleSheet() == sheet && b->toolButtonStyle() == style) return;
     b->setStyleSheet(sheet);
     b->setToolButtonStyle(style);
+}
+
+// A menu's icons at `size` px, not a menu's usual 16: a picture that differs from its neighbour by small marks.
+class MenuIcons : public QProxyStyle {
+public:
+    explicit MenuIcons(int size) : size_(size) {}
+    int pixelMetric(PixelMetric m, const QStyleOption* o, const QWidget* w) const override {
+        return m == PM_SmallIconSize ? size_ : QProxyStyle::pixelMetric(m, o, w);
+    }
+
+private:
+    int size_;
+};
+
+// Keep the selection mark and the component picture visible side by side.
+class PhysicsMenuStyle final : public MenuIcons {
+public:
+    PhysicsMenuStyle() : MenuIcons(24) {}
+    QSize sizeFromContents(ContentsType type, const QStyleOption* option, const QSize& contents, const QWidget* widget) const override {
+        QSize size = MenuIcons::sizeFromContents(type, option, contents, widget);
+        if (type == CT_MenuItem) size.rwidth() += indicatorColumn(option, widget);
+        return size;
+    }
+
+    void drawControl(ControlElement element, const QStyleOption* option, QPainter* painter, const QWidget* widget) const override {
+        const auto* item = qstyleoption_cast<const QStyleOptionMenuItem*>(option);
+        if (element != CE_MenuItem || !item || item->menuItemType != QStyleOptionMenuItem::Normal)
+            return MenuIcons::drawControl(element, option, painter, widget);
+
+        QStyleOptionMenuItem row(*item);
+        row.checkType = QStyleOptionMenuItem::NotCheckable;
+        row.checked = false;
+        row.icon = {};
+        row.maxIconWidth += indicatorColumn(item, widget);
+        MenuIcons::drawControl(element, &row, painter, widget);
+        if (item->checkType == QStyleOptionMenuItem::NotCheckable) return;
+
+        const bool exclusive = item->checkType == QStyleOptionMenuItem::Exclusive;
+        if (exclusive || item->checked) {
+            QStyleOptionButton mark;
+            mark.palette = item->palette;
+            mark.state = (item->state & (State_Enabled | State_Active)) | (item->checked ? State_On : State_Off);
+            QRect slot(0, 0, pixelMetric(PM_ExclusiveIndicatorWidth, &mark, widget), pixelMetric(PM_ExclusiveIndicatorHeight, &mark, widget));
+            slot.moveCenter(item->rect.center());
+            slot.moveLeft(item->rect.left() + 4);
+            mark.rect = visualRect(item->direction, item->rect, slot);
+            drawPrimitive(exclusive ? PE_IndicatorRadioButton : PE_IndicatorMenuCheckMark, &mark, painter, widget);
+        }
+
+        const int px = pixelMetric(PM_SmallIconSize, item, widget);
+        QRect picture(0, 0, px, px);
+        picture.moveCenter(item->rect.center());
+        picture.moveLeft(item->rect.left() + 4 + indicatorColumn(item, widget));
+        item->icon.paint(painter, visualRect(item->direction, item->rect, picture),
+                         Qt::AlignCenter, item->state & State_Enabled ? QIcon::Normal : QIcon::Disabled);
+    }
+
+private:
+    int indicatorColumn(const QStyleOption* option, const QWidget* widget) const {
+        return pixelMetric(PM_ExclusiveIndicatorWidth, option, widget) + 6;
+    }
+};
+
+QString physicsChoice(const ke::Entity& e, RoleIcon role) {
+    if (!roleEnabled(e, role)) return {};
+    if (role == RoleIcon::Collider) return ke::colliderKindWord(e.collider.kind);
+    return e.rigid.fixed ? "static" : e.rigid.kinematic ? "kinematic" : "dynamic";
+}
+
+// The same edit for an existing master or the "$shape" of a drawing batch. Write only the fields
+// that change: contact dimensions, velocities and the other component belong to the object.
+void appendPhysicsChoice(QJsonArray& steps, const QJsonValue& id, const ke::Entity& e, RoleIcon role, const QString& choice) {
+    const bool on = !choice.isEmpty();
+    if (on != roleEnabled(e, role))
+        steps.append(QJsonObject{{"op", "scene_role"}, {"args", QJsonObject{{"ids", QJsonArray{id}}, {"role", roleWord(role)},
+                                                                            {"on", on}, {"independent", true}}}});
+    if (!on) return;
+    const auto field = [&](const char* key, const QJsonValue& value) {
+        steps.append(QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", id}, {"line", roleWord(role)}, {"key", key}, {"values", QJsonArray{value}}}}});
+    };
+    if (role == RoleIcon::Collider) {
+        if (choice != ke::colliderKindWord(e.collider.kind)) field("kind", choice);
+    } else {
+        const bool fixed = choice == "static", kinematic = choice == "kinematic";
+        if (fixed != e.rigid.fixed) field("fixed", int(fixed));
+        if (kinematic != e.rigid.kinematic) field("kinematic", int(kinematic));
+    }
 }
 
 } // namespace
@@ -71,19 +170,28 @@ void MainWindow::buildMainToolbar() {
         tb->addAction(a);
         runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
     };
-    for (QAction* a : {playAct_, recordAct_, pauseAct_, stopAct_}) addRun(a);
-    tb->addSeparator(); // what acts on a made body - links it, pushes it, measures it - before undo
-    // a link on a face, with a joint; a joint between two shapes that stand (MagnetController)
-    for (QAction* a : {magnet_->action(), joint_->action(), surface_->action()}) {
-        tb->addAction(a);
-        if (auto* b = qobject_cast<QToolButton*>(tb->widgetForAction(a))) {
-            if (a->menu()) b->setPopupMode(QToolButton::MenuButtonPopup); // an arrow only where there is a list
-            createButtons_.push_back(b); // narrows with the shapes on a narrow window
+    playPauseButton_ = new QToolButton(tb);
+    playPauseButton_->setAutoRaise(true);
+    playPauseButton_->setDefaultAction(playAct_);
+    tb->addWidget(playPauseButton_);
+    runButtons_.push_back(playPauseButton_);
+    for (QAction* a : {recordAct_, stopAct_}) addRun(a);
+    const auto addTool = [this, tb](QAction* action) {
+        tb->addAction(action);
+        if (auto* button = qobject_cast<QToolButton*>(tb->widgetForAction(action))) {
+            if (action->menu()) button->setPopupMode(QToolButton::MenuButtonPopup);
+            createButtons_.push_back(button);
         }
-    }
-    addMirrorButton(tb);
+    };
+    tb->addSeparator();
+    addPhysicsButtons(tb);
+    addTool(joint_->action());
     addForceButton(tb);
+    tb->addSeparator();
     addSensorButton(tb);
+    tb->addSeparator();
+    addTool(surface_->action());
+    addMirrorButton(tb);
     tb->addSeparator();
     for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) addRun(a);
     tb->addSeparator();
@@ -92,6 +200,154 @@ void MainWindow::buildMainToolbar() {
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tb->addWidget(spacer);
     addCompactButtons(tb);
+}
+
+// The button highlight previews the next shape. The menus also edit the selected shapes.
+bool MainWindow::choosingShapePhysics() const {
+    return surface_->takesWords() || (view_->createMode() && view_->createWhat().kind == CreateWhat::Kind::Shape);
+}
+
+void MainWindow::addPhysicsButtons(QToolBar* tb) {
+    const auto add = [this, tb](RoleIcon role, const char* name) {
+        auto* button = new QToolButton(tb);
+        button->setObjectName(name);
+        button->setProperty("physicsMenu", true);
+        button->setText(roleTitle(role) + " ▾");
+        button->setIcon(roleIcon(role, 48));
+        button->setIconSize(tb->iconSize());
+        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setPopupMode(QToolButton::InstantPopup);
+        button->setCheckable(true);
+        button->setToolTip(roleTip(role) + "\n" + uiText("Kinetica", "При рисовании — компонент новой фигуры. Вне рисования — компонент выделенных фигур."));
+        auto* menu = new QMenu(button);
+        menu->setToolTipsVisible(true);
+        auto* icons = new PhysicsMenuStyle;
+        icons->setParent(menu);
+        menu->setStyle(icons);
+        menu->addSection(QString()); // refreshed with the target of the edit
+        // A body has exactly one motion type. Removing the component is a separate command.
+        auto* motion = role == RoleIcon::Rigid ? new QActionGroup(menu) : nullptr;
+        if (motion) motion->setExclusive(true);
+
+        const auto option = [&](const QString& word, const QString& text, const QIcon& icon = {}, const QString& tip = {}) {
+            auto* action = menu->addAction(icon, text);
+            action->setObjectName(QString(name) + "_" + (word.isEmpty() ? "none" : word));
+            action->setData(word);
+            action->setIconVisibleInMenu(!icon.isNull());
+            action->setCheckable(!motion || !word.isEmpty());
+            if (motion && action->isCheckable()) motion->addAction(action);
+            action->setToolTip(tip.isEmpty() ? text : tip);
+            connect(action, &QAction::triggered, this, [this, role, word] { choosePhysics(role, word); });
+        };
+        if (role == RoleIcon::Collider) {
+            for (auto kind : kColliderTiles) option(ke::colliderKindWord(kind), colliderName(kind), colliderIcon(kind, 24), colliderTip(kind));
+        } else {
+            for (const auto& motion : kBodyMotions)
+                option(motion.word, uiText("Kinetica", motion.description), QIcon(motion.iconPath));
+        }
+        menu->addSeparator();
+        option({}, role == RoleIcon::Collider ? uiText("Kinetica", "Без коллайдера") : uiText("Kinetica", "Без твёрдого тела"));
+        button->setMenu(menu);
+        tb->addWidget(button);
+        createButtons_.push_back(button);
+        return button;
+    };
+    colliderButton_ = add(RoleIcon::Collider, "toolCollider");
+    rigidButton_ = add(RoleIcon::Rigid, "toolRigidBody");
+    const auto changed = [this] {
+        if (!choosingShapePhysics()) {
+            drawRigid_.clear();
+            drawCollider_.clear();
+            surface_->setPhysicsWords(false, false);
+        }
+        refreshPhysicsButtons();
+    };
+    connect(view_, &Viewport::creationModeChanged, this, changed);
+    connect(surface_, &SurfaceMagnet::wordsChanged, this, [this, changed](bool takes) {
+        // setShape announces even before free drawing starts. Keep roles armed on an empty selection.
+        if (!takes && !surface_->active() && !builder_->selectedId()) refreshPhysicsButtons();
+        else changed();
+    });
+    connect(builder_, &SceneBuilder::modeChanged, this, changed);
+    connect(builder_, &SceneBuilder::selectionChanged, this, &MainWindow::refreshPhysicsButtons);
+    connect(builder_, &SceneBuilder::editSnapshot, this, &MainWindow::refreshPhysicsButtons);
+    refreshPhysicsButtons();
+}
+
+void MainWindow::choosePhysics(RoleIcon role, const QString& choice) {
+    auto* button = role == RoleIcon::Rigid ? rigidButton_ : colliderButton_;
+    if (!button->isEnabled()) return;
+    if (choosingShapePhysics() || !builder_->selectedId()) {
+        (role == RoleIcon::Rigid ? drawRigid_ : drawCollider_) = choice;
+        surface_->setPhysicsWords(!drawRigid_.isEmpty(), !drawCollider_.isEmpty());
+    } else {
+        QJsonArray steps;
+        std::set<uint32_t> seen;
+        for (uint32_t id : builder_->orderedSelection()) {
+            const uint32_t master = builder_->masterOf(id);
+            if (seen.insert(master).second)
+                appendPhysicsChoice(steps, int(master), *ke::findEntity(builder_->graph(), master), role, choice);
+        }
+        if (!steps.isEmpty()) {
+            const auto result = ops_->runNow("scene_batch", {{"ops", steps}});
+            if (!result.value("ok").toBool()) statusBar()->showMessage(result.value("error").toString(), 6000);
+        }
+    }
+    refreshPhysicsButtons();
+}
+
+void MainWindow::refreshPhysicsButtons() {
+    const bool draw = choosingShapePhysics() || !builder_->selectedId();
+    bool enabled = builder_->editing() && (!surface_->active() || surface_->takesWords()) &&
+                   (!view_->createMode() || view_->createWhat().kind == CreateWhat::Kind::Shape);
+    std::vector<const ke::Entity*> selected;
+    if (!draw) {
+        for (uint32_t id : builder_->orderedSelection()) {
+            const auto* e = ke::findEntity(builder_->graph(), id);
+            if (!e || ke::isHandle(*e)) { enabled = false; break; }
+            selected.push_back(ke::findEntity(builder_->graph(), builder_->masterOf(id)));
+        }
+    }
+    QString target = uiText("Kinetica", "Для следующей фигуры");
+    if (!draw) {
+        const auto* active = ke::findEntity(builder_->graph(), builder_->selectedId());
+        target = active && selected.size() == 1 ? QString(uiText("Kinetica", "Для «%1»")).arg(QString::fromStdString(active->name))
+                                                : uiText("Kinetica", "Для выделенных фигур");
+    }
+    for (RoleIcon role : {RoleIcon::Collider, RoleIcon::Rigid}) {
+        auto* button = role == RoleIcon::Rigid ? rigidButton_ : colliderButton_;
+        const QString& next = role == RoleIcon::Rigid ? drawRigid_ : drawCollider_;
+        QString heading = target;
+        if (enabled && selected.size() > 1) {
+            size_t present = 0;
+            std::set<QString> kinds;
+            for (const auto* entity : selected) {
+                const QString kind = physicsChoice(*entity, role);
+                if (kind.isEmpty()) continue;
+                ++present;
+                kinds.insert(kind);
+            }
+            heading = QString(role == RoleIcon::Collider ? uiText("Kinetica", "Коллайдер у %1 из %2")
+                                                  : uiText("Kinetica", "Твёрдое тело у %1 из %2")).arg(present).arg(selected.size());
+            if (kinds.size() > 1)
+                heading += role == RoleIcon::Collider ? uiText("Kinetica", " · разные формы") : uiText("Kinetica", " · разные типы движения");
+        }
+        button->menu()->actions().first()->setText(heading);
+        button->setEnabled(enabled);
+        button->setChecked(enabled && draw && !next.isEmpty());
+        for (auto* a : button->menu()->actions()) {
+            if (a->isSeparator()) continue;
+            const QString word = a->data().toString();
+            if (!a->isCheckable()) { // remove the component from every selected body that owns it
+                a->setEnabled(enabled && (draw ? !next.isEmpty() : std::any_of(selected.begin(), selected.end(),
+                    [role](auto* e) { return roleEnabled(*e, role); })));
+                continue;
+            }
+            a->setEnabled(enabled);
+            a->setChecked(enabled && (draw ? next == word : std::all_of(selected.begin(), selected.end(),
+                [&](auto* e) { return physicsChoice(*e, role) == word; })));
+        }
+    }
 }
 
 // Compact text buttons at the right end: the examples, the Laboratory, the graphs. They keep their words at every width.
@@ -131,7 +387,7 @@ void MainWindow::addShapeButton(QToolBar* tb, const std::vector<QAction*>& shape
     button->setIcon(shapeIcon(ke::ShapeKind::Box, 48));
     button->setIconSize(tb->iconSize());
     button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-    button->setToolTip(uiText("Kinetica", "Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Только форма — роль плитками справа"));
+    button->setToolTip(uiText("Kinetica", "Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Физические компоненты задают кнопки рядом"));
     button->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(button);
     menu->setToolTipsVisible(true);
@@ -215,11 +471,18 @@ void MainWindow::addDrawn(const CreateWhat& what, const ke::Vector3& position, c
         py += ")";
     }
     const bool joined = !what.joint.isEmpty(), mirrored = ke::length2(what.mirror) > 0.0f;
-    if (what.on && (joined || mirrored)) { // the magnet's phrase: the shape, the joint that holds it, its mirror image - one step
+    const bool shape = what.kind == CreateWhat::Kind::Shape;
+    if ((shape && (!drawRigid_.isEmpty() || !drawCollider_.isEmpty())) || (what.on && (joined || mirrored))) { // the magnet's phrase: the shape, the joint that holds it, its mirror image - one step
         QJsonArray steps{QJsonObject{{"as", "shape"}, {"op", op}, {"args", args}}};
+        if (shape) {
+            const ke::Entity fresh;
+            appendPhysicsChoice(steps, "$shape", fresh, RoleIcon::Rigid, drawRigid_);
+            appendPhysicsChoice(steps, "$shape", fresh, RoleIcon::Collider, drawCollider_);
+        }
+        const int jointStep = steps.size();
         if (joined) { // on the face, under the shape's centre (a round one's on its axis); about the axis the magnet picked (A)
-            const ke::Vector3 n = ke::normalize(what.normal), anchor = position - n * ke::dot(position - what.face, n);
-            steps.append(QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$shape"}, {"b", int(what.on)}, {"type", what.joint},
+            const ke::Vector3 anchor = what.jointAnchor(position);
+            steps.append(QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"independent", true}, {"a", "$shape"}, {"b", int(what.on)}, {"type", what.joint},
                                                                                       {"anchor", array(anchor)}, {"axis", array(what.jointAxis)}}}});
         }
         if (mirrored)
@@ -228,7 +491,7 @@ void MainWindow::addDrawn(const CreateWhat& what, const ke::Vector3& position, c
         if (!done.value("ok").toBool()) return statusBar()->showMessage(uiText("Kinetica", "Создание: ") + done.value("error").toString(), 6000);
         const QJsonArray results = done.value("results").toArray();
         builder_->selectMany({uint32_t(results.first().toObject().value("id").toInt())});
-        if (const QString note = joined ? results.at(1).toObject().value("note").toString() : QString(); !note.isEmpty()) statusBar()->showMessage(note, 6000);
+        if (const QString note = joined ? results.at(jointStep).toObject().value("note").toString() : QString(); !note.isEmpty()) statusBar()->showMessage(note, 6000);
         return;
     }
     args["_py"] = py;
@@ -283,18 +546,6 @@ void MainWindow::addLightButtons(QToolBar* tb) {
     tb->addWidget(cameras);
     createButtons_.push_back(cameras);
 }
-
-// A menu's icons at `size` px, not a menu's usual 16: a picture that differs from its neighbour by small marks.
-class MenuIcons : public QProxyStyle {
-public:
-    explicit MenuIcons(int size) : size_(size) {}
-    int pixelMetric(PixelMetric m, const QStyleOption* o, const QWidget* w) const override {
-        return m == PM_SmallIconSize ? size_ : QProxyStyle::pixelMetric(m, o, w);
-    }
-
-private:
-    int size_;
-};
 
 // "Датчик ▾": a sensor has no shape of its own - it is put on the selected shape (a face toward the view) or on the
 // joint the shape hangs on, as a property.
@@ -481,8 +732,11 @@ void MainWindow::setToolbarLevel(int level) {
         b->setIconSize(QSize(icon, icon));
         setLook(b, level >= 1, level >= 2);
     }
-    for (QToolButton* b : runButtons_)
-        if (b) setLook(b, level >= 1, level >= 3);
+    for (QToolButton* b : runButtons_) {
+        if (!b) continue;
+        b->setIconSize(QSize(icon, icon));
+        setLook(b, level >= 1, level >= 3);
+    }
     // Keep the settings buttons captioned, but give them less padding on narrow windows.
     for (QToolButton* b : createBar_->findChildren<QToolButton*>("compactButton")) {
         const QString sheet = level >= 1 ? QString("QToolButton { min-width: 0; padding: 6px %1px; margin-left: 2px; }")

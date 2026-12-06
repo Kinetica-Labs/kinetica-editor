@@ -96,6 +96,26 @@ void testActionsSetParentKeepsPoses() {
     CHECK(findObject(g, a)->parent == 0 && same(pose(a), wasA), "back at the root, still in its place");
 }
 
+void testActionsMissingModelHasNoBounds() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) // turned as the arm's base and forearm are
+        e.shape = ShapeKind::Mesh, e.meshFile = "no/such/model.obj", e.rotationDeg = e.id == a ? Vector3(-90, 0, 0) : Vector3(0, -179.99998_r, -90.00001_r);
+    CHECK(!objectBounds(g, a).valid(), "a model whose file is missing has no box (its empty one turned was 0 x inf: NaN)");
+    const uint32_t group = groupObjects(g, {a, b});
+    Vector3 p;
+    Quaternion q;
+    worldPose(g, *findObject(g, group), p, q);
+    CHECK(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z), "two such models grouped: the group stands at a number, the scene reads back");
+    Value made = Value::map();
+    std::string error;
+    Value joint = Value::map();
+    joint.set("a", int64_t(a)), joint.set("b", int64_t(b));
+    CHECK(findSceneOp("assembly_joint")->edit(g, joint, made, error), "a joint between them: %s", error.c_str());
+    const std::string block = getObject(g, uint32_t(made["id"].integer()));
+    CHECK(block.find("nan") == std::string::npos, "it is put where they stand, not at NaN: %s", block.c_str());
+}
+
 // Deleting a group takes its member, the member's sensor and the joint it held; the other link stays.
 // A duplicate carries the body's sensor and its own thrust; a sensor's own copy stays on its mount.
 void testActionsDeleteAndDuplicate() {
@@ -442,7 +462,9 @@ void testSceneOpsRegistry() {
               "scene_list of a kind there is not is refused, naming the kinds: %s", error.c_str());
     }
     Value batch = Value::map(), steps = Value::list(), add = Value::map(), role = Value::map(), roleArgs = Value::map();
-    add.set("op", "scene_add"), add.set("args", Value::map());
+    Value addArgs = Value::map();
+    addArgs.set("shape", "box");
+    add.set("op", "scene_add"), add.set("args", addArgs);
     roleArgs.set("ids", idsValue({g.entities[0].id})), roleArgs.set("role", "teapot");
     role.set("op", "scene_role"), role.set("args", roleArgs);
     steps.push(add), steps.push(role), batch.set("ops", steps);

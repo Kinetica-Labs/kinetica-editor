@@ -140,6 +140,7 @@ int main() {
     run("array: line, grid and circle copies where the pattern puts them, seeded jitter", testExpandArrayPatterns);
     run("actions: a group keeps its members' world poses, ungroup gives them back", testActionsGroupKeepsPoses);
     run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
+    run("actions: a model whose file is missing has no bounds; grouped, nothing turns NaN", testActionsMissingModelHasNoBounds);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);
     run("actions: a copy of a robot has its joints, the encoders on them, its hold on the world", testActionsDuplicateJoints);
     run("actions: the gizmo's move, turn and scale; an array of a shape", testActionsTransforms);
@@ -185,6 +186,7 @@ int main() {
     run("world ops: force_fire - the order of its checks, a constant force refused, a field's velocity given", testWorldOpsForceFire);
     run("world ops: sensor_read and controller_input", testWorldOpsSensorsAndControllers);
     run("world ops: sim_measure against the engine's own channels", testWorldOpsMeasure);
+    run("world ops: contact events begin, persist while asleep, end, and reset", testWorldContactEvents);
     run("world ops: the live state against the Simulation, the flags of a static, a kinematic and a sleeping body", testWorldOpsLiveState);
     std::printf(g_failures ? "\n%d FAILURE(S)\n" : "\nALL PASSED\n", g_failures);
     return g_failures;

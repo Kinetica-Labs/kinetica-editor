@@ -59,7 +59,7 @@ void SceneBuilder::syncListSelection() {
         QTreeWidgetItem* item = *it;
         const uint32_t id = item->data(0, Qt::UserRole).toUInt();
         item->setSelected(isSelected(id));
-        if (id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        if (id && id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
     }
 }
 

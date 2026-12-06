@@ -57,6 +57,7 @@ struct LineLayer {
     float pixels = 1.0f; // wide as a joint's glyph: 2
 };
 // The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
+inline const QVector4D kMirrorPreviewColour{0.45f, 0.78f, 1.0f, 0.95f};
 inline const QVector4D kJointColour{1.0f, 0.82f, 0.3f, 1.0f};
 
 class Viewport : public QOpenGLWidget, protected QOpenGLExtraFunctions {
@@ -382,6 +383,7 @@ signals:
     void entityToggled(uint32_t id);                  // edit mode: Shift / Ctrl + click on an object
     void boxSelected(QRectF rect, Qt::KeyboardModifiers modifiers); // edit mode: the selection box, released
     void frameSelectedRequested();                    // edit mode: a double click (F)
+    void creationModeChanged();
     void hintChanged(QString hint);                   // what the buttons and keys do now changed
     // Looking through a camera, the view was moved (orbit, pan, zoom, fly, an axis view): the camera goes there.
     void lookThroughMoved(ke::Vector3 eye, ke::Vector3 forward, ke::Vector3 up);

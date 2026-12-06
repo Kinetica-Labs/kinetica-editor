@@ -43,7 +43,7 @@ QIcon sceneIcon(SceneIcon kind, int size = 28);
 enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, Battery, Driver, Joint, Controller, Sensor, Count }; // ke::SensorKind first
 QIcon deviceIcon(DeviceIcon kind, int size = 28);
 
-// The render: the quick way (a plain sphere), the beautiful way (the same sphere glossy, with a spark) - the toolbar's «Рендер ▾» shows the one that is on - and the pictures made for output (a clapper).
+// The render button shows the active viewport quality with a flat or studio-lit cube. A clapper marks output actions.
 enum class RenderIcon { Quick, Beautiful, Output, Count };
 QIcon renderIcon(RenderIcon kind, int size = 28);
 

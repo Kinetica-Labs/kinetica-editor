@@ -70,7 +70,8 @@ struct GraphEdit {
 // The core edits that turn `before` into `after`: what is gone removed first (with what goes with it),
 // what is new put, and what changed set word span by word span - from the first word that differs to
 // the last, after the key nearest before it - where a line keeps its count of words (a moved shape:
-// "position x y z"), else put whole; the world's lines when they changed - each as the API's edit
+// "position x y z"). Toggling a joint axis limit sets its new motion line. Other structural changes put
+// the whole block; the world's lines when they changed - each as the API's edit
 // (scene_set, scene_put, scene_remove), so a change by hand is said as the code that makes it.
 std::vector<GraphEdit> diffEdits(const SceneGraph& before, const SceneGraph& after);
 

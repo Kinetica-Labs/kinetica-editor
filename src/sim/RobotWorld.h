@@ -31,11 +31,30 @@ void describeLights(const SceneGraph& g, Frame& out);
 // The collider of an entity as the engine's shapes in the entity's frame (Auto when it has none).
 std::vector<ShapeDesc> colliderShapes(const Entity& e, const TriMesh& localMesh);
 
+struct ContactSample {
+    int points = 0;
+    double impulse = 0, depth = 0;
+    Vector3 point{}, normal{};
+};
+using ContactPair = std::pair<uint32_t, uint32_t>;
+
+struct ContactEvent {
+    enum class Phase { Begin, Stay, End };
+    Phase phase;
+    ContactPair pair;
+    int64_t timeNs;
+    ContactSample sample;
+};
+
 class RobotWorld {
 public:
     explicit RobotWorld(SceneGraph graph);
     // The bodies and joints in `physics`; what could not be built is said in notes().
     void build(PhysicsWorld& physics);
+    // Solver contact points grouped by scene object (0 is the built-in floor).
+    std::map<ContactPair, ContactSample> contactPairs(const PhysicsWorld& physics) const;
+    void watchContacts(bool enable);
+    const std::vector<ContactEvent>& contactEvents() const { return contactEvents_; }
     // One step of dt in `substeps` substeps: before each, the drives' forces on the links.
     // A take - the Sequencer's record of a run: from the world's time `from` (now, if that is past), every dynamic body's
     // pose on its parent a frame - a robot's links that its joints and IK move as well as a thrown box; not the bodies the
@@ -254,6 +273,10 @@ private:
     mutable bool drawnKnown_ = false;
     mutable std::vector<ContactPoint> contacts_; // contactsNow: the engine's, until the next step
     mutable bool contactsKnown_ = false;
+    bool watchingContacts_ = false;
+    std::map<ContactPair, ContactSample> previousContacts_;
+    std::vector<ContactEvent> contactEvents_;
+    void sampleContactEvents(const PhysicsWorld& physics);
     int framesToLostCheck_ = 0;
     std::vector<Entity> flat_;                       // worldEntities(graph_): world poses, instances, array copies
     std::unordered_map<uint32_t, int> bodyOfEntity_; // entity id -> body

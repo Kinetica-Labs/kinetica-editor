@@ -66,6 +66,7 @@ void droppedCube(QMainWindow& w, SceneBuilder& b) {
     b.createActions()[0]->trigger(); // Куб
     b.editEntity(last(b).id, [](Entity& e) { e.position = Vector3(0.0f, 0.4f, 0.0f); e.rotationDeg = Vector3(0, 30, 0); });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     b.frameSelected(); // the camera close to the cube: its corners on the floor are what the pictures show
     pump(200);
 }

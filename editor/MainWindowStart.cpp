@@ -9,7 +9,6 @@
 #include "EditorServer.h"
 #include "ExamplesGallery.h"
 #include "FirstStartHint.h"
-#include "RoleBar.h"
 #include "SceneBuilder.h"
 #include "scene/SceneActions.h"
 #include "SimController.h"

@@ -437,6 +437,7 @@ private:
         d.density = float(body.density);
         d.baseMaterial.friction = float(s.friction);
         d.baseMaterial.restitution = float(s.restitution);
+        if (!body.contacts) d.filter.categoryBits = d.filter.maskBits = 0;
         d.filter.groupIndex = -body.group; // Box3D: a negative group never collides with itself
         d.userData = handle(index);        // the body's index, for mayTouch and triggered
         d.enableCustomFiltering = body.marks != 0 || body.ignores != 0; // asked about only the pairs that have a rule

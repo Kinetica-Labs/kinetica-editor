@@ -14,7 +14,7 @@
 
 #include "InspectorWidgets.h"
 #include "ObjectInspector.h"
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 
 #include <QAction>
 #include <QJsonArray>
@@ -214,16 +214,16 @@ void SceneBuilder::setRoleOfSelected(RoleIcon role, bool on) {
     QStringList lines;
     for (Entity* e : selectedEntities()) {
         ids.push_back(e->id);
-        lines << codeRefs({e->id}) + QString(".roles.%1(\"%2\")").arg(on ? "add" : "remove", roleWord(role));
+        lines << codeRefs({e->id}) + QString(".roles.%1(\"%2\"%3)").arg(on ? "add" : "remove", roleWord(role), on ? ", independent=True" : "");
     }
     flushCode();
     remember();
-    const std::string note = ke::setRoles(graph_, ids, ke::Role(int(role)), on);
+    const std::string note = ke::setRoles(graph_, ids, ke::Role(int(role)), on, true);
     if (!note.empty()) emit statusMessage(uiText("Kinetica", note.c_str()));
     fillInspector();
     refreshList();
     applyEdit(selectedId_);
-    codeAction("scene_role", lines.join("; "), {{"ids", jsonIds(ids)}, {"role", roleWord(role)}, {"on", on}}, false);
+    codeAction("scene_role", lines.join("; "), {{"ids", jsonIds(ids)}, {"role", roleWord(role)}, {"on", on}, {"independent", true}}, false);
 }
 
 
@@ -235,7 +235,11 @@ void SceneBuilder::onDetailsEdited() { applyWidgetEdit(true); }
 
 void SceneBuilder::onWorldEdited(const WorldSettings& settings) {
     if (filling_) return;
-    remember(); graph_.world = settings; fillWorld(); applyEdit(0);
+    SceneGraph before, after;
+    before.world = graph_.world;
+    after.world = settings;
+    commitInspectorFields(before, after, true);
+    fillWorld();
 }
 
 QWidget* SceneBuilder::worldPanel() const { return worldPanel_; }
@@ -578,8 +582,11 @@ void SceneBuilder::onSimulationSnapshot(const Frame& s) {
         return a.id == b.id && a.position.x == b.position.x && a.position.y == b.position.y && a.position.z == b.position.z &&
                a.rotation.w == b.rotation.w && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y && a.rotation.z == b.rotation.z;
     };
+    const auto sameForce = [&](const Frame::ForcePose& a, const Frame::ForcePose& b) {
+        return same(a, b) && a.strength == b.strength && a.centre.x == b.centre.x && a.centre.y == b.centre.y && a.centre.z == b.centre.z;
+    };
     const bool moved = !std::equal(s.cameras.begin(), s.cameras.end(), liveCameras_.begin(), liveCameras_.end(), same) ||
-                       !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), same);
+                       !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), sameForce);
     liveCameras_ = s.cameras;
     liveForces_ = s.forces;
     const bool fired = s.firedForces != firedForces_;

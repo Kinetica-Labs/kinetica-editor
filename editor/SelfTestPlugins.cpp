@@ -25,6 +25,7 @@
 #include <QSettings>
 #include <QJsonDocument>
 #include <QApplication>
+#include <QClipboard>
 #include <QKeyEvent>
 #include <QToolBar>
 #include "scene/Assembly.h"
@@ -36,6 +37,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+#include <QTabWidget>
+#include <QTreeWidget>
 
 using namespace ke;
 using namespace selftest;
@@ -75,6 +78,10 @@ void testRunHooks(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host,
     b.newScene();
     const auto id = [ops](const char* op, QJsonObject args) { return uint32_t(ops->runNow(op, args).value("id").toInt()); };
     const uint32_t cube = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{2.0, 1.5, 0.0}}, {"size", QJsonArray{0.2, 0.2, 0.2}}, {"role", "rigid"}});
+    const uint32_t drop = id("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{-0.8, 0.48, 0.0}},
+                                           {"size", QJsonArray{0.2, 0.2, 0.2}}});
+    const uint32_t platform = id("scene_add", {{"shape", "box"}, {"role", "collider"}, {"position", QJsonArray{-0.8, 0.15, 0.0}},
+                                               {"size", QJsonArray{0.6, 0.3, 0.6}}});
     const uint32_t base = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 0.5, 0.0}}, {"size", QJsonArray{0.2, 0.2, 0.2}},
                                            {"role", "rigid"}, {"fixed", true}});
     const uint32_t arm = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.3, 0.5, 0.0}}, {"size", QJsonArray{0.4, 0.05, 0.05}}, {"role", "rigid"}});
@@ -85,7 +92,27 @@ void testRunHooks(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host,
     QDir().mkpath(folder + "/ticker");
     write(file, QString(R"py(import time
 
-from kinetica.plugin import on_play, on_stop, on_tick
+from kinetica.plugin import on_contact_begin, on_contact_stay, on_contact_end, on_play, on_stop, on_tick
+
+phases = []
+lifted = False
+
+
+@on_contact_begin
+@on_contact_stay
+@on_contact_end
+def floor_contact(scene, hit):
+    global lifted
+    if {DROP, PLATFORM} != {hit["a"], hit["b"]}:
+        return
+    phase = hit["phase"]
+    assert scene.is_touching(hit["b"], hit["a"]) == (phase != "end")
+    if not phases or phases[-1] != phase:
+        phases.append(phase)
+        if phase == "stay" and not lifted:
+            lifted = True
+            return {DROP: {"force": [0, 5000, 0]}}
+
 
 ticks = 0
 last = 0  # when the last tick was answered, ms of the wall clock
@@ -94,9 +121,11 @@ frames = []  # the frame each tick's encoder reading is of (the frame the run st
 
 @on_play
 def start(scene):
-    global ticks
+    global ticks, lifted
     ticks = 0
+    lifted = False
     frames.clear()
+    phases.clear()
 
 
 turned = []
@@ -122,11 +151,12 @@ def control(scene, dt, sensors):
 
 @on_stop
 def stop(scene):
+    print("phases", phases, "lifted", lifted)
     print("ticks", ticks)
     print("rotation", all(turned) and len(turned) > 0)
     print("frames", frames[:6], frames == list(range(len(frames))) and len(frames) > 10)
     print("last", last)
-)py").replace("CUBE", QString::number(cube)).replace("JOINT", QString::number(joint)));
+)py").replace("CUBE", QString::number(cube)).replace("DROP", QString::number(drop)).replace("PLATFORM", QString::number(platform)).replace("JOINT", QString::number(joint)));
     QStringList printed;
     const auto heard = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
     host->start(true);
@@ -170,6 +200,9 @@ def stop(scene):
     c.check(printed.filter("rotation").value(0) == "rotation True", "...and sees each body's rotation, to push it along its own axes");
     c.check(std::fabs(angle - 0.5f) < 0.05f && seen.contains("encoder") && seen.endsWith("False"),
             "a controller's on_tick sees its encoder's reading, not the truth, and turns the servo by its command");
+    const QString contactTrace = printed.filter("phases ").value(0);
+    std::printf("  %s\n", qPrintable(contactTrace));
+    c.check(contactTrace.contains("'begin', 'stay', 'end'") && contactTrace.endsWith("True"), "scene contact hooks see begin/stay/end and a returned force lifts the cube");
     c.check(told && counted == "ticks 61", "the lockstep: one tick a frame - the starting one too -, before the next is stepped");
     c.check(frames.endsWith("True"), "sim_step's run: the ticks see the frame it starts from, then each frame once, in order");
     // ▶ as a person presses it: the same - the frame it starts from first, no frame twice, none passed (the lockstep is set
@@ -219,14 +252,66 @@ class Turbine:
     pump(100);
     const Entity* e = findEntity(b.graph(), cube);
     const bool added = add && e && e->components.size() == 1 && e->components[0].type == "turbines.turbine" && b.undoTaken() == steps + 1;
-    auto* card = w.findChild<QWidget*>("pluginComponent:turbines.turbine");
+    auto* tabs = w.findChild<QTabWidget*>("inspectorTabs");
+    b.select(cube);
+    if (tabs) tabs->setCurrentIndex(1);
+    const auto activeCard = [&w]() -> QWidget* {
+        for (auto* candidate : w.findChildren<QWidget*>("pluginComponent:turbines.turbine"))
+            if (!candidate->isHidden()) return candidate;
+        return nullptr;
+    };
     std::vector<ShapeHandle> points = v->shapeHandles();
     int radius = -1;
     for (size_t i = 0; i < points.size(); ++i)
         if (points[i].plugin && points[i].label == "Радиус") radius = int(i);
-    const bool shown = card && card->isVisibleTo(&w) && points.size() == 2 && radius >= 0;
-    c.check(declared && added && shown, "a plugin's component comes in «+ Добавить компонент», is added in one undo step, draws its card "
-                                        "and shows its handled fields as orange points");
+    c.check(declared && added && points.size() == 2 && radius >= 0,
+            "a plugin's component is added from «+ Добавить компонент» in one undo step and shows its handles");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const auto componentRows = tree ? tree->findItems("Ветряк", Qt::MatchExactly | Qt::MatchRecursive)
+                                    : QList<QTreeWidgetItem*>();
+    c.check(componentRows.size() == 1 && componentRows.front()->parent() &&
+                componentRows.front()->parent()->data(0, Qt::UserRole).toUInt() == cube &&
+                componentRows.front()->text(2) == ".py" &&
+                !componentRows.front()->data(0, Qt::UserRole).isValid(),
+            "the Scene tree shows the plugin component under its owner without a scene object id");
+    if (tabs && componentRows.size() == 1) {
+        QSettings settings;
+        const QVariant previous = settings.value("tools/codeEditor");
+        settings.setValue("tools/codeEditor", folder + "/uninstalled-editor");
+        b.refreshCodeEditorShortcuts();
+        QTreeWidgetItem* row = componentRows.front();
+        c.check(!row->icon(1).isNull() && row->toolTip(1).contains("uninstalled-editor"),
+                "the Scene tree's source shortcut names the configured editor");
+        b.select(0);
+        tabs->setCurrentIndex(0);
+        tree->itemClicked(row, 1); // a missing editor fails without starting a process
+        c.check(tabs->currentIndex() == 0 && b.selectedId() == 0,
+                "the source shortcut leaves the Scene tab and object selection alone");
+        tree->customContextMenuRequested(tree->visualItemRect(row).center());
+        auto* menu = tree->findChild<QMenu*>("componentContextMenu");
+        auto* launch = menu ? menu->findChild<QAction*>("componentContextOpenSource") : nullptr;
+        auto* copy = menu ? menu->findChild<QAction*>("componentContextCopyPath") : nullptr;
+        auto* properties = menu ? menu->findChild<QAction*>("componentContextProperties") : nullptr;
+        c.check(menu && menu->isVisible() && launch && launch->text().contains("uninstalled-editor") &&
+                    copy && properties && tabs->currentIndex() == 0 && b.selectedId() == 0,
+                "a component menu names the editor and leaves the Scene tab and selection alone");
+        if (copy) copy->trigger();
+        c.check(QApplication::clipboard()->text() == folder + "/turbines/plugin.py",
+                "the component menu copies the Python source path");
+        if (properties) properties->trigger();
+        c.check(tabs->currentIndex() == 1 && b.selectedId() == cube && activeCard(),
+                "the Properties action opens the owner's component card");
+        auto* card = activeCard();
+        auto* open = card ? card->findChild<QPushButton*>("componentOpenSource") : nullptr;
+        c.check(open && open->toolTip() == folder + "/turbines/plugin.py" &&
+                    b.componentType("turbines.turbine").value("source_line").toInt() > 0,
+                "the component inspector exposes the Python source file and line");
+        if (menu) menu->hide();
+        if (previous.isValid()) settings.setValue("tools/codeEditor", previous);
+        else settings.remove("tools/codeEditor");
+        b.refreshCodeEditorShortcuts();
+        b.select(cube);
+    }
     if (radius < 0) return;
     v->setFocusBox(AABB(Vector3(-3, -1, -3), Vector3(3, 2, 3)));
     v->frameScene();
@@ -258,7 +343,7 @@ class Turbine:
     b.select(0), b.select(cube);
     pump(100);
     QString note;
-    if (auto* gone = w.findChild<QWidget*>("pluginComponent:turbines.turbine"))
+    if (auto* gone = activeCard())
         for (QLabel* l : gone->findChildren<QLabel*>()) note += l->text();
     const std::string text = b.graph().save();
     ke::SceneGraph back;
@@ -270,7 +355,10 @@ class Turbine:
     const double written = at == std::string::npos ? 0 : QByteArray::fromStdString(words.substr(at + 8)).split(' ').first().toDouble();
     const bool kept = std::fabs(written - 2.0) < 0.03 && back.load(text, error) && back.save() == text;
     std::printf("  the plugin gone: «%s»; the scene keeps its words %s: «%s»\n", qPrintable(note.left(80)), kept ? "yes" : "no", words.c_str());
-    c.check(note.contains("не запущен") && kept, "its plugin gone, the card says so and the scene keeps the component to the bit");
+    const auto unavailable = tree ? tree->findItems("turbines.turbine", Qt::MatchStartsWith | Qt::MatchRecursive)
+                                  : QList<QTreeWidgetItem*>();
+    c.check(note.contains("не запущен") && kept && unavailable.size() == 1,
+            "its plugin gone, the card and the tree say so and the scene keeps the component to the bit");
 }
 
 // A plugin's tool and its pictures: «@command(tool=True)» is an orange button on the shelf; pressed, a click on the cube's

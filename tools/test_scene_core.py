@@ -321,7 +321,7 @@ class SceneCore(unittest.TestCase):
                                    ("scene_add", {"shap": "box"}, "нет поля «shap» (может, «shape»?); поля: "),
                                    ("scene_add", {"shape": "boxx"}, "«boxx» не из списка (может, «box»?): box, sphere"),
                                    ("scene_set", {"id": box.id, "line": "rigid", "key": "mas", "values": [1]},
-                                    "cannot read 'mas' - did you mean 'mass'? the keys here: density, friction")]:
+                                    "cannot read 'mas' - did you mean 'mass'? the keys here: auto_collider, density, friction")]:
                 with self.assertRaises(ke.OperationError) as caught:
                     getattr(scene.ed, op)(**args)
                 self.assertIn(said, str(caught.exception))

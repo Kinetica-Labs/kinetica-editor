@@ -40,7 +40,7 @@ constexpr float kAcross = 0.2f; // the primitive's size on a face: 20 cm every w
 // places of its kind the same yellow, faint.
 const QVector4D kColours[SurfaceMagnet::Layers] = {{0.3f, 0.9f, 0.8f, 0.2f},   {0.3f, 0.9f, 0.8f, 0.95f}, {0.95f, 0.97f, 1.0f, 0.9f},
                                                    {0.75f, 0.77f, 0.8f, 0.75f}, {1.0f, 0.35f, 0.3f, 1.0f},  {0.4f, 0.95f, 0.4f, 1.0f},
-                                                   {0.35f, 0.6f, 1.0f, 1.0f},   {1.0f, 0.85f, 0.25f, 0.5f}, {1.0f, 0.85f, 0.25f, 1.0f}};
+                                                   {0.35f, 0.6f, 1.0f, 1.0f},   {1.0f, 0.85f, 0.25f, 0.5f}, {1.0f, 0.85f, 0.25f, 1.0f}, kMirrorPreviewColour, kJointColour};
 
 // The places of the list: the button's name for each, and its snap kind.
 const char* const kSourceNames[SurfaceMagnet::Sources] = {"На грань", "В центр грани", "На ребро", "В угол"};
@@ -225,20 +225,13 @@ SurfaceMagnet::Target SurfaceMagnet::targetOf(const ToolPlace& place) const {
 }
 
 // The primitive at the place: standing on the anchor along the axis, or its centre on it - as scene_add puts it.
-SurfaceMagnet::Pose SurfaceMagnet::poseOf(const Target& t) const {
-    Pose pose;
-    pose.size = ke::Vector3(kAcross, shape_ == ke::ShapeKind::Plane ? plateThickness() : kAcross, kAcross);
-    pose.position = t.centred ? t.anchor : ke::FaceFrame(t.axis).standing(t.anchor, pose.size.y);
-    return pose;
-}
-
 // Why the primitive stands as it does, in lines, the least needed to see it: the triangle of the mesh the ray crossed and its plane
 // as a grid of 5 cm about the point, the ghost, the tilt of the axis from the vertical as an arc, the frame at the anchor - the axis
 // as an arrow longer than the ghost, the two others square to it - and the places of the kind chosen: the others faint (an edge as
 // its segment, a point as a small cross), a faint line from the mouse to the one taken. Sizes in metres, as the ghost's: they grow
 // and shrink with it. The anchor - where a joint to it would hold - is a cross in a ring square to the axis (an edge taken drawn
 // bright too), the one mark of a size on the screen (a ring of 9 px): seen at any distance.
-std::vector<LineLayer> SurfaceMagnet::picture(const ToolPlace& place, const Target& t, const Pose& pose) const {
+std::vector<LineLayer> SurfaceMagnet::picture(const ToolPlace& place, const Target& t) const {
     std::vector<LineLayer> layers(Layers);
     for (int k = 0; k < Layers; ++k) layers[size_t(k)].colour = kColours[k];
     const ke::FaceFrame face(place.normal), frame(t.axis);
@@ -253,11 +246,6 @@ std::vector<LineLayer> SurfaceMagnet::picture(const ToolPlace& place, const Targ
     }
     const GizmoView view = view_->gizmoView();
     if (!force_) { // a force's ghost is its own mark (preview): no shape, no frame of one
-        ke::Entity e;
-        e.shape = shape_;
-        e.size = pose.size;
-        const std::vector<ke::Vector3> edges = meshEdgeGuide(ke::entityLocalMesh(e));
-        for (size_t i = 0; i + 1 < edges.size(); i += 2) segment(layers[Ghost].lines, pose.position + frame.world(edges[i]), pose.position + frame.world(edges[i + 1]));
         const float tilt = tiltOf(frame);
         if (tilt > 0.0087f) { // half a degree: an axis that is not upright
             const ke::Vector3 up(0.0f, 1.0f, 0.0f);
@@ -310,22 +298,31 @@ void SurfaceMagnet::preview(QPointF pos) {
     }
     if (force_) return showForce(place, t);
     if (tether_) {
-        std::vector<LineLayer> layers = picture(place, t, poseOf(t));
-        layers[Ghost].lines.clear();
+        std::vector<LineLayer> layers = picture(place, t);
         view_->setMagnetLayers(layers);
         return emit statusMessage(QString(uiText("Kinetica", "%1 от %2 — нажмите и протяните к опоре: к грани другого тела или в воздух; 1–4 куда, Esc выход"))
                                       .arg(tether_ == 2 ? uiText("Kinetica", "Пружина") : uiText("Kinetica", "Трос"), tuple(millimetres(t.anchor))));
     }
-    std::vector<LineLayer> layers = picture(place, t, poseOf(t));
+    std::vector<LineLayer> layers = picture(place, t);
+    const auto what = shapeAt(t);
+    const ke::FaceFrame frame(t.axis);
+    const auto size = what.readySize();
+    ShapeGuides guides;
+    what.shapeGuides(guides, what.readyCentre(t.anchor, frame, t.centred), size, frame);
+    layers[Ghost].lines = std::move(guides.outline);
+    layers[MirrorShape].lines = std::move(guides.image);
+    layers[JointAxes].lines = std::move(guides.axes);
+    layers[JointAxes].pixels = 2.0f;
     QString axisWords;
-    if (!joint_.isEmpty() && jointWord() != "ball" && jointWord() != "weld") { // the joint's axis through the anchor, the anchor's colour
-        const ke::Vector3 a = jointAxis(t) * 0.12f;
-        segment(layers[Anchor].lines, t.anchor - a, t.anchor + a);
+    if (!layers[JointAxes].lines.empty()) {
         axisWords = QString(uiText("Kinetica", " · ось %1 из 3, A — другая")).arg(axisPick_ % 3 + 1);
     }
     view_->setMagnetLayers(layers);
     const float degrees = tiltOf(ke::FaceFrame(t.axis)) * 180.0f / 3.14159265f;
-    emit statusMessage(QString(uiText("Kinetica", "%1 · %2%5 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход"))
+    const auto hint = hasShapeWords()
+            ? uiText("Kinetica", "%1 · %2%5 · опора %3 · наклон оси %4° — щелчок ставит как показано, протяжка задаёт размер")
+            : uiText("Kinetica", "%1 · %2%5 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход");
+    emit statusMessage(QString(hint)
                            .arg(name, uiText("Kinetica", shapeName(shape_)), tuple(millimetres(t.anchor)))
                            .arg(std::lround(degrees))
                            .arg(phrase() + axisWords));
@@ -334,7 +331,7 @@ void SurfaceMagnet::preview(QPointF pos) {
 // A force's ghost - its mark as the core makes it, on a copy (forceMark), a field's reach in the tilt's grey - and what a click or
 // the drag's release puts.
 void SurfaceMagnet::showForce(const ToolPlace& place, const Target& t) {
-    std::vector<LineLayer> layers = picture(place, t, poseOf(t));
+    std::vector<LineLayer> layers = picture(place, t);
     const QJsonObject args = forceArgs(t);
     bool idle = false;
     layers[Ghost].lines = forceMark(builder_->graph(), args, idle, layers[Anchor].lines, layers[Tilt].lines);
@@ -390,11 +387,21 @@ void SurfaceMagnet::setMirror(const ke::Vector3& normal) {
     if (active_ && hasLast_) preview(last_);
 }
 
+void SurfaceMagnet::setPhysicsWords(bool rigid, bool collider) {
+    if (rigidWord_ == rigid && colliderWord_ == collider) return;
+    rigidWord_ = rigid;
+    colliderWord_ = collider;
+    if (takesWords() && hasLast_) preview(last_);
+}
+
 QString SurfaceMagnet::phrase() const {
     static const std::pair<const char*, const char*> kinds[] = {{"auto", "сустав по месту"}, {"hinge", "шарнир"}, {"slider", "ползун"}, {"ball", "шар"},
                                                                 {"weld", "сварка"}, {"cylinder", "цилиндрическое"}, {"universal", "карданное"},
-                                                                {"planar", "плоское"}, {"shock", "амортизатор"}};
+                                                                {"planar", "плоское"}};
     QString out;
+    if (rigidWord_) out += " + " + QString(uiText("Kinetica", "Твёрдое тело"));
+    else if (!joint_.isEmpty()) out += " + " + QString(uiText("Kinetica", "Твёрдое тело для сустава"));
+    if (colliderWord_) out += " + " + QString(uiText("Kinetica", "Коллайдер"));
     for (const auto& [word, text] : kinds)
         if (joint_ == word) out += " + " + QString(uiText("Kinetica", text));
     if (ke::length2(mirror_) > 0.0f) out += uiText("Kinetica", " + отражение");
@@ -411,7 +418,7 @@ ke::Vector3 SurfaceMagnet::jointAxis(const Target& t) const {
     return axes[size_t(axisPick_) % axes.size()];
 }
 
-void SurfaceMagnet::draw(const Target& t, QPointF pos, bool held) {
+CreateWhat SurfaceMagnet::shapeAt(const Target& t) const {
     CreateWhat what;
     what.shape = shape_;
     what.on = t.body, what.face = t.anchor, what.normal = t.normal;
@@ -421,6 +428,11 @@ void SurfaceMagnet::draw(const Target& t, QPointF pos, bool held) {
         const ke::AABB base = ke::objectBounds(builder_->graph(), ke::mechanismBase(builder_->graph(), t.body));
         what.mirrorAt = base.valid() ? base.center() : t.anchor;
     }
+    return what;
+}
+
+void SurfaceMagnet::draw(const Target& t, QPointF pos, bool held) {
+    const auto what = shapeAt(t);
     DrawStart start;
     start.at = t.anchor, start.frame = ke::FaceFrame(t.axis), start.centred = t.centred, start.press = pos, start.held = held;
     view_->setMagnetLayers({});
@@ -444,8 +456,14 @@ void SurfaceMagnet::release(QPointF pos) {
         pressedOn_ = {};
         return emit statusMessage(uiText("Kinetica", "Протяните от грани: к другому телу или в воздух — щелчок не задаёт второй точки"));
     }
-    const Target t = targetOf(placeUnder(builder_, view_, pos));
-    if (t.found) draw(t, pos, false);
+    if (!pressedOn_.found) return;
+    const Target t = pressedOn_;
+    pressedOn_ = {};
+    if (!hasShapeWords()) return draw(t, pos, false);
+    const auto what = shapeAt(t);
+    const ke::FaceFrame frame(t.axis);
+    view_->setMagnetLayers({});
+    emit view_->created(what, what.readyCentre(t.anchor, frame, t.centred), what.readySize(), ke::Vector3(0), millimetres(frame.up));
 }
 
 // The force at the place as scene_add_force takes it: a push or a thrust into the face (Tab: out of it), a torque about the
@@ -503,7 +521,7 @@ void SurfaceMagnet::stretch(QPointF pos) {
                         ke::dot(t.anchor - ray.origin, ray.dir) < plane + std::max(0.3f, ke::length(air - a)); // not far behind
     end_ = onBody ? t.anchor : air, endBody_ = onBody && !stillObstacle(t.body) ? t.body : 0;
     stretched_ = true;
-    std::vector<LineLayer> layers = onBody ? picture(place, t, poseOf(t)) : picture(pressedPlace_, pressedOn_, poseOf(pressedOn_));
+    std::vector<LineLayer> layers = onBody ? picture(place, t) : picture(pressedPlace_, pressedOn_);
     ke::JointVis v;
     v.type = ke::JointType::Distance, v.anchorA = a, v.anchorB = end_, v.limited = tether_ == 1, v.upper = ke::length(a - end_);
     const ke::Entity* body = ke::findEntity(builder_->graph(), pressedOn_.body);

@@ -14,6 +14,7 @@ ids an entity); RECIPES gives the few a schema cannot (which line of the scene f
     python3 tools/op_algebra.py            # singles and every pair: about two minutes; the exit code is the laws broken
     python3 tools/op_algebra.py --sample 300 --json out.json
     python3 tools/op_algebra.py --walk 3 --json walk.json   # the automaton: 3 covers of walks, about a minute
+    python3 tools/op_algebra.py --reach    # every scene of the repository built again by operations alone, 2 s
 
 The automaton: a scene's state is infinite, its class finite (the world's mode, the kinds of object held); walks are a
 sequence covering array - every ordered triple of the 53 actions in that order in one of them - and each is undone
@@ -342,14 +343,256 @@ def walk(rounds=1, limit=None):
             "basis": basis(sorted(transitions))}
 
 
+
+# ---- reach: every scene of the repository built again by operations alone - no block text, no scene_put ----------------
+# Each object is made by its kind's own creator (Create), its lines given by scene_set (Set: a line it has not got added
+# whole, one it has key by key), then hung where it was written; its block read back must equal the scene's, ids aside.
+# What fails names a hole of the basis: a kind with no creator, a line Set cannot give.
+SCENES = ["examples/scenes/*.kscene", "data/assemblies/*.kscene", "tests/data/scene-format-*.kscene"]
+MAKING = ["entity", "light", "camera", "force", "sequence", "group", "array", "joint", "wheel", "sensor", "driver",
+          "battery", "controller"]  # each after what it hangs on
+SENSORS = ("encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar")
+UNPOSED = ("joint", "battery", "driver", "controller")  # hung by what they link, not by a parent
+
+
+def words(line):
+    return re.findall(r'"[^"]*"|\S+', line)
+
+
+def blocks_of(text):
+    """The object blocks of a scene's text: {kind, name, lines, id, parent}."""
+    out, cur = [], None
+    for line in text.splitlines():
+        if line.startswith("  ") and cur is not None:
+            cur["lines"].append(line.strip())
+        elif line.strip() == "end" and cur is not None:
+            out.append(cur), (cur := None)
+        elif line and not line.startswith(("#", " ")) and words(line)[0] not in ("world", "physics"):
+            cur = {"kind": words(line)[0], "name": words(line)[1], "lines": []}
+    for b in out:
+        b["id"], b["parent"] = key_of(b, "object", "id"), key_of(b, "object", "parent")
+    return out
+
+
+def line_of(b, part):
+    return next((l for l in b["lines"] if l.split()[0] == part), "")
+
+
+def key_of(b, part, key):
+    w = words(line_of(b, part))
+    return int(w[w.index(key) + 1]) if key in w[:-1] else 0
+
+
+class Grammar:
+    """The scene file's words as the core's schema has them: each part's keys, whether a lead names the line, its id places."""
+    def __init__(self, ed):
+        self.keys, self.lead, self.ids = {}, {}, {}
+        for kind in (k["kind"] for k in ed.schema_list()["kinds"]):
+            for part in ed.schema_get(kind=kind)["parts"]:
+                at, lead = (kind, part["word"]), part.get("lead", "").split()
+                self.keys[at] = [k["word"] for k in part["keys"]]
+                self.lead[at] = bool(lead) and lead[0] != "nothing:"
+                self.ids[at] = {k["word"] for k in part["keys"] if k.get("form", "").startswith("id")} | \
+                    ({lead[0]} if len(lead) > 1 and lead[1].startswith("<id>") else set())
+
+    def remap(self, kind, line, given):
+        w = words(line)
+        for i in range(1, len(w) - 1):
+            if w[i] in self.ids.get((kind, w[0]), ()) and w[i + 1].isdigit() and w[i + 1] != "0":
+                w[i + 1] = str(given.get(int(w[i + 1]), "?" + w[i + 1]))
+        return w
+
+    def head(self, kind, w):
+        """How many words name the line: its part, and its lead's words up to the first key (drive rx, action grip axis)."""
+        n = 1
+        while self.lead.get((kind, w[0])) and n < len(w) and w[n] not in self.keys.get((kind, w[0]), ()):
+            n += 1
+        return n
+
+
+def create(ed, b, given, folder, scene):
+    """Create: the kind's own creator, told what it must be; the new id, or the creator's refusal in words."""
+    k, par = b["kind"], given.get(b["parent"], 0)
+    w = lambda part: words(line_of(b, part))  # noqa: E731
+    after = lambda ws, key: ws[ws.index(key) + 1].strip('"')  # noqa: E731
+    if k == "entity":
+        shape = w("shape")
+        model = os.path.join(folder, after(shape, "file")) if shape[1] == "mesh" else ""
+        return ed.scene_import(file=os.path.normpath(model)) if os.path.exists(model) else ed.scene_add(shape="box" if model else shape[1])
+    if k == "light":
+        return ed.scene_add_light(kind=w("kind")[1])
+    if k == "camera":
+        return ed.scene_add_camera()
+    if k == "force":
+        shape = after(w("effect"), "shape")  # a torque turns the body it stands on: told it
+        return ed.scene_add_force(shape=shape, mode=after(w("effect"), "mode"), **({"body": par} if par else {}))
+    if k == "sequence":
+        return ed.sequence_add()
+    if k == "group":
+        return ed.scene_group(ids=[given[c["id"]] for c in scene if c["parent"] == b["id"] and c["id"] in given])
+    if k == "array":
+        return ed.scene_array(ids=[given[key_of(b, "pattern", "template")]])
+    if k == "joint":
+        other = given.get(key_of(b, "link", "b"), 0)
+        # a weld - no freedom of its own -, then each freedom its block has is a line Set adds
+        return ed.assembly_joint(a=given[key_of(b, "link", "a")], b=other, type="weld", **({} if other else {"anchor": [0, 0, 0]}))
+    if k == "wheel":
+        r = ed.assembly_wheel(target=par, side="left", model="point")  # a module: its encoder and driver are blocks of
+        ed.scene_delete(ids=[r["encoder"], r["driver"]])  # their own in the scene, made by their own creators
+        return r
+    if k == "sensor":
+        kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in SENSORS)
+        if kind == "encoder":
+            return ed.assembly_encoder(joint=par)
+        if kind in ("wrench", "effort"):
+            return ed.assembly_sensor(joint=par, kind=kind)
+        body = par or ed.scene_add(shape="box")["id"]  # one standing on its own: made on a stand, hung at the root, the stand gone
+        r = ed.assembly_sensor(target=body, kind=kind, **({} if kind == "imu" else {"face": "+y"}))
+        if not par:
+            ed.scene_set_parent(ids=[r["id"]], parent=0), ed.scene_delete(ids=[body])
+        return r
+    if k == "driver":
+        battery = key_of(b, "bridge", "battery")
+        joint = given[key_of(b, "bridge", "joint")]
+        dof = after(w("bridge"), "dof")
+        power = lambda: ed.assembly_power(joint=joint, **({"battery": given[battery]} if battery in given else {}))
+        try:
+            r = power()
+        except ke.OperationError:  # an older scene keeps a driver on a joint whose motor was removed: wire it to a
+            ed.assembly_drive(joint=joint, dof=dof, kind="dcmotor", voltage=12, resistance=1, constant=0.1)  # motor for a
+            r = power()  # moment; the property pass gives the joint its authored drive back
+            ed.assembly_drive(joint=joint, dof=dof, on=False)
+        given.setdefault(battery, r["battery"])
+        return {"id": r.get("driver", r.get("id"))}
+    if k == "battery":
+        return {"id": given[b["id"]]} if b["id"] in given else {"error": "made only with its driver"}
+    if k == "controller":
+        return ed.controller_add(name=b["name"].strip('"'))
+    return {"error": "no creator"}
+
+
+def set_lines(ed, grammar, b, n, given, objects):
+    """Set: each line of the block (its object line only when `objects`), as scene_set takes it; the refusals."""
+    have = [words(l.strip()) for l in ed.scene_get(id=n)["text"].splitlines()[2:-1]]
+    refused = []
+    if b["kind"] == "sensor" and not objects and not line_of(b, "model") and any(h[0] == "model" for h in have):
+        ed.scene_set(id=n, line="model", values=[""])
+    for line in (l for l in b["lines"] if (l.split()[0] == "object") == objects):
+        w = grammar.remap(b["kind"], line, given)
+        lead = grammar.head(b["kind"], w)
+        name = w[:lead]
+        alike = sum(1 for l in b["lines"] if words(l)[:lead] == words(line)[:lead])
+        calls = []
+        if b["kind"] == "sensor" and w[0] in ("model", "spec"):  # a datasheet: its own operation
+            calls = [("sensor_spec", {"sensor": n, "model": w[1].strip('"')} if w[0] == "model" else
+                      {"sensor": n, "spec": {w[i]: float(w[i + 1]) for i in range(1, len(w) - 1, 2)}})]
+        elif b["kind"] == "controller" and w[0] in ("action", "bind"):
+            # The leading words identify the row, including which binding of an action.
+            calls = [("scene_set", {"id": n, "line": " ".join(w), "values": []})]
+        elif alike > 1:  # one of several alike - a track's keys, waypoints: the line names itself, added when absent
+            calls = [("scene_set", {"id": n, "line": " ".join(w), "values": []})]
+        elif not any(h[:lead] == name for h in have):  # a line it has not got: added whole
+            calls = [("scene_set", {"id": n, "line": " ".join(name), "values": [v.strip('"') for v in w[lead:]]})]
+        else:  # one it has: key by key
+            keys, groups = grammar.keys.get((b["kind"], w[0]), []), []
+            for v in w[lead:]:
+                if v in keys and (not groups or groups[-1][1]):
+                    groups.append((v, []))
+                elif groups:
+                    groups[-1][1].append(v.strip('"'))
+            calls = [("scene_set", {"id": n, "line": " ".join(name), "key": k, "values": vs}) for k, vs in groups if k != "id"]
+        for op, args in calls:
+            try:
+                getattr(ed, op)(**args)
+            except Exception as e:  # noqa: BLE001 - a refusal is the finding
+                refused.append(f"{b['kind']}.{w[0]}: {str(e)[:80]}")
+    return refused
+
+
+def reach(patterns=None):
+    """Every scene of the repository built again by operations alone: per scene and per block whether it came back the
+    same, and why not."""
+    files = sorted(f for p in patterns or SCENES for f in __import__("glob").glob(os.path.join(ROOT, p)))
+    out = {"scenes": [], "blocks": 0, "same": 0, "kinds": {}, "holes": {}}
+    with ke.Scene() as scene:
+        ed = scene.ed
+        grammar = Grammar(ed)
+        for f in files:
+            ed.scene_open(file=f)  # the scene as this program writes it: words of older files in their present form
+            source = blocks_of(ed.scene_get()["text"])
+            world = ed.world_get()["text"]
+            ed.scene_new()
+            for o in ed.scene_list()["objects"]:
+                ed.scene_remove(id=o["id"])
+            if ed.scene_list()["objects"]:
+                raise AssertionError("Reconstruction must start with an empty graph")
+            ed.world_set(text=world)
+            given, made, holes = {}, {}, []
+            for kind in MAKING:
+                for b in (x for x in source if x["kind"] == kind):
+                    try:
+                        r = create(ed, b, given, os.path.dirname(f), source)
+                    except Exception as e:  # noqa: BLE001
+                        r = {"error": str(e)}
+                    if "error" in r:
+                        holes.append(f"{kind}: {r['error'][:90]}")
+                        continue
+                    given[b["id"]] = made[b["id"]] = r["id"]
+                    ed.scene_set(id=r["id"], line=kind, values=[b["name"].strip('"')])
+                    holes += set_lines(ed, grammar, b, r["id"], given, False)
+            for b in (x for x in source if x["id"] in made):  # hung last, then the lines again: a new parent keeps the world pose
+                if not b["parent"] and b["kind"] not in UNPOSED:
+                    ed.scene_set_parent(ids=[made[b["id"]]], parent=0)
+                holes += set_lines(ed, grammar, b, made[b["id"]], given, True) + set_lines(ed, grammar, b, made[b["id"]], given, False)
+            same = 0
+            for b in source:
+                k = out["kinds"].setdefault(b["kind"], [0, 0])
+                k[1] += 1
+                want = [f"{b['kind']} {b['name']}"] + [" ".join(grammar.remap(b["kind"], l, given)) for l in b["lines"]]
+                got = [" ".join(words(l)) for l in ed.scene_get(id=made[b["id"]])["text"].splitlines()[:-1]] if b["id"] in made else []
+                if got == want:
+                    same += 1
+                    k[0] += 1
+                elif got:
+                    holes.append(f"{b['kind']} differs: " + " | ".join([x for x in got if x not in want][:1] + ["≠"] + [x for x in want if x not in got][:1])[:150])
+            if ed.world_get()["text"] != world or len(ed.scene_list()["objects"]) != len(made):
+                holes.append("unexpected world settings or extra objects after reconstruction")
+            for h in holes:
+                out["holes"][h] = out["holes"].get(h, 0) + 1
+            out["scenes"].append({"file": os.path.relpath(f, ROOT), "blocks": len(source), "same": same})
+            out["blocks"] += len(source)
+            out["same"] += same
+    return out
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     a.add_argument("--sample", type=int, help="this many pairs at random instead of all")
     a.add_argument("--json", help="write the results here")
     a.add_argument("--walk", type=int, nargs="?", const=1, metavar="ROUNDS",
                    help="the automaton instead: ROUNDS covers of walks, each covering every ordered triple of actions")
+    a.add_argument("--reach", action="store_true", help="every scene of the repository built again by operations alone")
+    a.add_argument("scenes", nargs="*", help="scene paths or glob patterns for --reach (default: repository examples and fixtures)")
     args = a.parse_args(argv)
+    if args.scenes and not args.reach:
+        a.error("scene paths require --reach")
     began = time.monotonic()
+    if args.reach:
+        r = reach(args.scenes)
+        if not r["scenes"]:
+            a.error("no scenes matched")
+        whole = sum(1 for x in r["scenes"] if x["same"] == x["blocks"])
+        print(f"Сцен собрано операциями один в один: {whole} из {len(r['scenes'])}; блоков: {r['same']} из {r['blocks']}; "
+              f"{time.monotonic() - began:.0f} с")
+        for kind, (same, n) in sorted(r["kinds"].items(), key=lambda x: x[1][0] - x[1][1]):
+            print(f"  {kind:10} {same:3} из {n:3}")
+        print("Дыры базиса:")
+        for h, n in sorted(r["holes"].items(), key=lambda x: -x[1])[:25]:
+            print(f"  {n:3} {h}")
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
+        return int(bool(r["holes"] or r["blocks"] != r["same"]))
     if args.walk:
         r = walk(args.walk)
         print(f"Действий: {len(r['actions'])}; проходов: {r['walks']} (каждая упорядоченная тройка действий — в одном из них); "

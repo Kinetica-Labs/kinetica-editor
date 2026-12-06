@@ -258,6 +258,7 @@
 | `range`                | `[]`     | значения кривых [низ, верх]; `[]` - по кривой в виду                                                                            | stable   |            |
 | `reference`            | `number` | координата сустава при нулевом счёте энкодера, рад или м                                                                        | stable   |            |
 | `resistance`           | `number` | сопротивление обмотки, Ом                                                                                                       | stable   |            |
+| `independent` | `bool` | назначить тело, сохранив выбор коллайдера | stable | |
 | `role`                 | `str`    | роль тела: rigid - твёрдое, collider - коллайдер                                                                                | stable   |            |
 | `rolling`              | `number` | коэффициент сопротивления качению                                                                                               | stable   |            |
 | `rotation`             | `[3]`    | поворот углами Эйлера [x, y, z], градусы (соглашения, п. 0)                                                                     | stable   |            |
@@ -556,6 +557,7 @@ by Kinetica X, newer than this program (Y)…».
 | `anchor_a` | link | точка сустава в осях тела a, м | stable |  |
 | `anchor_b` | link | точка сустава в осях тела b, м | stable |  |
 | `angular_damping` | physics, rigid | затухание вращения, 1/с | stable |  |
+| `auto_collider` | rigid | значение 0 сохраняет тело без неявного коллайдера | stable | |
 | `angular_velocity` | rigid | угловая скорость [x, y, z], рад/с - слово всех стандартов 3D | stable |  |
 | `array` | строка | массив копий шаблона | stable |  |
 | `auto` | collider | форма коллайдера по форме тела | stable |  |
@@ -869,6 +871,11 @@ by Kinetica X, newer than this program (Y)…».
 | `on_play` | вызов при ▶ | stable |
 | `on_stop` | вызов при ■ Стоп | stable |
 | `on_quit` | вызов, когда плагин кончается: редактор закрыт, перезапускает плагин или пропал - остановить прибор, закрыть порт | stable  |
+| `on_contact_begin` | вызов, когда два объекта сцены впервые коснулись: `fn(scene, contact)` | stable |
+| `on_contact_stay` | вызов на каждом следующем проходе столкновений, пока та же пара касается | stable |
+| `on_contact_end` | вызов, когда пара разошлась; точки касания у события нет | stable |
+| `path_setpoint` | задание цели на пути в этом кадре: положение (м) и поворот (градусы) - уставка, не датчик тела | stable |
+| `Scene.is_touching` | касается ли сейчас одна сущность другой | stable |
 | `on_tick` | вызов каждого кадра, пока сцена играет | stable |
 | `OperationError` | ошибка операции: `{ok: false, error}` | stable |
 | `Operations` | любая операция по имени: `ed.<операция>(**аргументы)` | stable |

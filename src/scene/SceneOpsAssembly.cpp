@@ -7,6 +7,7 @@
 
 #include "scene/Assembly.h"
 #include "scene/CameraHousing.h"
+#include "scene/Collider.h"
 #include "scene/SceneActions.h"
 #include "scene/SensorSpec.h"
 #include "core/Format.h"
@@ -252,14 +253,16 @@ bool driveOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 // and fixed when the joint starts a mechanism (neither part joined to anything yet: a pendulum's beam, an arm's base), free
 // when it extends one (a wheel on a car's hub: fixed, the car would hang on it). Called before the joint is added. The
 // words for the answer's note (empty: both were bodies already).
-std::string bodiesForJoint(SceneGraph& g, uint32_t a, uint32_t b) {
+std::string bodiesForJoint(SceneGraph& g, uint32_t a, uint32_t b, bool independent = false) {
     const bool extends = std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) {
         return j.a == a || j.b == a || (b != 0 && (j.a == b || j.b == b));
     });
     std::string made;
     for (Entity& x : g.entities) {
         if ((x.id != a && x.id != b) || x.id == 0 || x.rigid.enabled) continue;
-        x.rigid.enabled = x.collider.enabled = true;
+        x.rigid.enabled = true;
+        if (independent) x.rigid.autoCollider = false;
+        else x.collider.enabled = true;
         x.rigid.fixed = x.id == b && !extends;
         made += std::string(made.empty() ? "" : ", ") + "«" + x.name + "» " + (x.rigid.fixed ? "твёрдое и закреплено" : "твёрдое");
     }
@@ -277,7 +280,7 @@ bool tetherOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const Real stiffness = Real(a["stiffness"].number(0)), damping = Real(a["damping"].number(0));
     if (!(length >= 0.01_r && length <= 1000)) return e = "length is from 0.01 to 1000 m (the points are as near as that)", false;
     if (!(stiffness >= 0 && stiffness <= 1e7 && damping >= 0 && damping <= 1e6)) return e = "stiffness is 0..1e7 N/m, damping 0..1e6 N s/m", false;
-    const std::string note = bodiesForJoint(g, ea, eb);
+    const std::string note = bodiesForJoint(g, ea, eb, a["independent"].truth());
     const bool spring = a["type"].text("") == "spring";
     const uint32_t id = addTether(g, spring, ea, pa, eb, pb, length, stiffness, damping);
     const JointObject* j = findJoint(g, id);
@@ -328,7 +331,14 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
 // along), pointing from b to a. A round part meeting by its round face's centre - a ball, a cylinder or a cone by its end -
 // is met on its axis: a wheel's bearing at the wheel's centre, never where the hub's smaller face happens to be.
 Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
-    const AABB boxA = objectBounds(g, a), boxB = objectBounds(g, b);
+    const auto boxOf = [&](uint32_t id) { // one with no box (a model whose file is not there): the point it stands at
+        AABB box = objectBounds(g, id);
+        Vector3 p;
+        Quaternion q;
+        if (!box.valid() && findObject(g, id)) worldPose(g, *findObject(g, id), p, q), box.expand(p);
+        return box;
+    };
+    const AABB boxA = boxOf(a), boxB = boxOf(b);
     Vector3 at;
     for (int d = 0; d < 3; ++d) at[d] = (std::max(boxA.lo[d], boxB.lo[d]) + std::min(boxA.hi[d], boxB.hi[d])) * 0.5_r;
     int k = 1;
@@ -580,6 +590,28 @@ static SceneOp encoderSceneOp() {
 // may report a crossing that its true shape does not have.
 constexpr Real kApartM = 0.002_r, kApartRad = 0.02_r, kCrossM = 0.005_r;
 
+// Bounds for one body's collision geometry. Child objects, including actuator glyphs, have their own identity.
+AABB collisionBounds(const SceneGraph& g, const Entity& e) {
+    if (!e.visible || !(e.collider.enabled || e.rigid.autoCollider)) return {};
+    const TriMesh mesh = entityLocalMesh(e, g.baseDirectory);
+    Entity physical = e;
+    if (!e.collider.enabled) physical.collider.kind = ColliderKind::Auto;
+    const ColliderRole c = heldCollider(physical, mesh);
+    const Quaternion body = entityRotation(e);
+    AABB world;
+    if (!sizedByNumbers(c.kind)) {
+        for (const Vector3& p : mesh.positions) world.expand(e.position + body.rotate(p));
+        return world;
+    }
+    const Vector3 centre = e.position + body.rotate(c.offset);
+    const Vector3 half = c.size * 0.5_r;
+    if (c.kind == ColliderKind::Sphere) return AABB(centre - half, centre + half);
+    const Quaternion q = body * colliderTurn(c);
+    for (int i = 0; i < 8; ++i)
+        world.expand(centre + q.rotate(Vector3(i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z)));
+    return world;
+}
+
 SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
@@ -613,15 +645,20 @@ SceneOp checkOp() {
             }
         }
         std::sort(held.begin(), held.end());
-        for (size_t i = 0; i < g.entities.size(); ++i) {
-            const Entity& p = g.entities[i];
-            if (!p.rigid.dynamic() || !std::binary_search(held.begin(), held.end(), p.id)) continue;
-            const AABB pa = objectBounds(g, p.id);
-            for (size_t k = i + 1; k < g.entities.size(); ++k) {
-                const Entity& q = g.entities[k];
-                if (!q.rigid.dynamic() || !std::binary_search(held.begin(), held.end(), q.id) || joined(p.id, q.id)) continue;
-                const AABB qa = objectBounds(g, q.id);
-                if (!pa.valid() || !qa.valid()) continue;
+        const std::vector<Entity> entities = worldEntities(g);
+        std::vector<AABB> bounds(entities.size());
+        for (size_t i = 0; i < entities.size(); ++i) {
+            const Entity& e = entities[i];
+            if (e.rigid.dynamic() && std::binary_search(held.begin(), held.end(), e.id)) bounds[i] = collisionBounds(g, e);
+        }
+        for (size_t i = 0; i < entities.size(); ++i) {
+            const Entity& p = entities[i];
+            const AABB& pa = bounds[i];
+            if (!pa.valid()) continue;
+            for (size_t k = i + 1; k < entities.size(); ++k) {
+                const Entity& q = entities[k];
+                const AABB& qa = bounds[k];
+                if (!qa.valid() || joined(p.id, q.id)) continue;
                 const Vector3 depth = vmin(pa.hi, qa.hi) - vmax(pa.lo, qa.lo);
                 const Real least = std::min({depth.x, depth.y, depth.z});
                 if (least > kCrossM) report("overlap", p.id, q.id, p.name + " and " + q.name + ": bounding boxes cross by " + format("%.1f mm", double(least) * 1000));
@@ -664,7 +701,7 @@ std::vector<SceneOp> assemblySceneOps() {
                                        "next in the order given (chain: the first is the base, each hangs on the one before) - each as assembly_joint "
                                        "makes it with no place given: where the two meet, of `type` (hinge). Pairs joined already are left. The joints "
                                        "are the answer",
-                   "{ids, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', pattern?: 'touching'|'chain'}", {},
+                   "{ids, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', pattern?: 'touching'|'chain', independent?: bool}", {},
                    [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         const std::vector<uint32_t> ids = idsArg(a);
         const std::string pattern = a["pattern"].text("touching");
@@ -699,6 +736,7 @@ std::vector<SceneOp> assemblySceneOps() {
             if (std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return (j.a == ma && j.b == mb) || (j.a == mb && j.b == ma); })) continue;
             Value args = Value::map(), answer = Value::map();
             args.set("a", int64_t(ma)), args.set("b", int64_t(mb));
+            if (a.has("independent")) args.set("independent", a["independent"]);
             if (a.has("type")) args.set("type", a["type"].text(""));
             if (!joint->edit(g, args, answer, e)) return false;
             made.push(answer["joint"].integer());
@@ -722,7 +760,7 @@ std::vector<SceneOp> assemblySceneOps() {
                                      "spring pulls them to length at rest with stiffness N/m and damping N s/m (none: a's weight hangs on it at 1.5 Hz, "
                                      "damping ratio 0.1)",
                    "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock'|'rope'|'spring', anchor?: [x,y,z], "
-                   "axis?: [x,y,z], to?: [x,y,z], length?: number (m), stiffness?: number (N/m), damping?: number (N s/m)}",
+                   "axis?: [x,y,z], to?: [x,y,z], length?: number (m), stiffness?: number (N/m), damping?: number (N s/m), independent?: bool}",
                    {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (a["type"].text("") == "rope" || a["type"].text("") == "spring") return tetherOp(g, a, r, e);
         if (a.has("to") || a.has("length") || a.has("stiffness") || a.has("damping"))
@@ -738,7 +776,7 @@ std::vector<SceneOp> assemblySceneOps() {
         if (a["type"].text("") == "shock") normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
         const std::vector<Vector3> axes = jointAxes(g, ea, eb, anchor, normal, a["type"].text("hinge"));
         if (!vectorArg(a, "axis", axis)) axis = axes[0];
-        const std::string note = bodiesForJoint(g, ea, eb); // geometry alone is never built - and a shock's spring weighs the body
+        const std::string note = bodiesForJoint(g, ea, eb, a["independent"].truth()); // geometry alone is never built - and a shock's spring weighs the body
         const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
         if (a["type"].text("") == "shock") makeShock(g, joint, ea);
         else setKind(g, joint, a["type"]);

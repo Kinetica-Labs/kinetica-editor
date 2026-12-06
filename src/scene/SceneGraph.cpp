@@ -61,6 +61,7 @@
 
 #include "core/Format.h"
 #include "scene/ArgsSchema.h"
+#include "scene/Collider.h"
 #include "scene/SensorSpec.h"
 
 #include <array>
@@ -167,6 +168,8 @@ bool fail(std::string& bad, const std::string& what) {
 
 } // namespace
 
+const char* colliderKindWord(ColliderKind kind) { return kColliderNames[int(kind)]; }
+
 const char* shapeWord(ShapeKind shape) { return kShapeNames[int(shape)]; }
 
 std::vector<LineWord> lineWords(const std::string& line) {
@@ -209,7 +212,7 @@ static std::string named(const std::string& word) {
 
 // The collider role, a line of its own with every field (written only when the role is on).
 static void saveCollider(std::ostringstream& o, const ColliderRole& c) {
-    o << "  collider kind " << kColliderNames[int(c.kind)] << " fit " << (c.fitToGeometry ? 1 : 0) << " size " << vec(c.size)
+    o << "  collider kind " << colliderKindWord(c.kind) << " fit " << (c.fitToGeometry ? 1 : 0) << " size " << vec(c.size)
       << " offset " << vec(c.offset) << " rotation " << vec(c.rotationDeg) << (c.trigger ? " trigger 1" : "");
     const ColliderRole plain; // the convex parts' numbers written when set: a file without them reads everywhere
     if (c.hulls != plain.hulls) o << " hulls " << c.hulls;
@@ -388,6 +391,7 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
           << num(e.rigid.restitution) << " fixed " << (e.rigid.fixed ? 1 : 0) << " velocity " << vec(e.rigid.velocity)
           << " angular_velocity " << vec(e.rigid.angularVelocity) << (e.rigid.kinematic ? " kinematic 1" : ""); // written when set: a file
                                                                                   // without one reads everywhere - as the next three
+        if (!e.rigid.autoCollider && !e.collider.enabled) o << " auto_collider 0";
         if (e.rigid.mass > 0) o << " mass " << num(e.rigid.mass);
         if (e.rigid.centerGiven) o << " center_of_mass " << vec(e.rigid.centerOfMass);
         if (e.rigid.inertiaGiven) o << " inertia " << vec(e.rigid.inertiaDiagonal) << " " << vec(e.rigid.inertiaProducts);
@@ -735,6 +739,7 @@ static const Key<SurfaceTexture> kTextureKeys[] = {
     {"repeats", "number above 0, to 10000", "1/m", [](LineReader& r, SurfaceTexture& t, std::string&) { return above(r, t.repeats, 0, 10000); }},
 };
 static const Key<RigidRole> kRigidKeys[] = {
+    {"auto_collider", "flag: use the shape for contacts when no collider was specified", "", flag<RigidRole, &RigidRole::autoCollider>},
     {"density", "number", "kg/m³", number<RigidRole, &RigidRole::density>},
     {"friction", "number", "", number<RigidRole, &RigidRole::friction>},
     {"restitution", "number 0..1", "", number<RigidRole, &RigidRole::restitution>},
@@ -1314,7 +1319,7 @@ static bool readLine(const std::vector<std::string>& w, SceneGraph& g, Block& bl
     if (w[0] == "end") {
         // A file from before colliders were a role of their own: its rigid bodies collide as their
         // geometry - the Auto collider, now written out.
-        if (block == Block::Entity && g.entities.back().rigid.enabled) g.entities.back().collider.enabled = true;
+        if (block == Block::Entity && g.entities.back().rigid.enabled && g.entities.back().rigid.autoCollider) g.entities.back().collider.enabled = true;
         block = Block::None;
         return true;
     }

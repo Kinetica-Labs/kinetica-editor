@@ -439,6 +439,11 @@ void testSimForceOnBody() {
     CHECK(!thrust.robot()->command(*thrust.physics(), 99, "strength", 1, why) && why == "no force 99 (strength is a force's)", "no such force: %s", why.c_str());
     for (int k = 0; k < 60; ++k) thrust.stepFrame();
     CHECK(near(momentumOf(thrust, 1) - was, Vector3(0, 20, 0), 1e-3_r), "commanded to 20 N, a second gives 20 N s more");
+    Frame commanded;
+    thrust.fill(commanded);
+    CHECK(commanded.forces.size() == 1 && commanded.forces.front().strength == 20 &&
+          near(commanded.forces.front().centre, thrust.physics()->state(thrust.robot()->bodyOf(1)).centre),
+          "the frame carries the applied thrust and the current centre of mass of its body");
     // A thruster turns with its body; a push of the world's keeps the way it had at the play. The box spins once a second about z
     // under 8 N along its +y at its centre: in that second the body's own push goes round and adds up to next to nothing, the
     // world's to 8 N s along y.

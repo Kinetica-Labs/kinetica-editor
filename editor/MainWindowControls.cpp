@@ -10,7 +10,7 @@
 #include "CameraPicker.h"
 #include "ClonePopover.h"
 #include "ControlScheme.h"
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 #include "SceneBuilder.h"
 #include "Viewport.h"
 

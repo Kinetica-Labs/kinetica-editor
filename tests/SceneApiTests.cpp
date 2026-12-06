@@ -424,7 +424,12 @@ void testSceneApiHyperOperations() {
     const auto wheel = std::find_if(checked.graph().entities.begin(), checked.graph().entities.end(), [](const Entity& e) { return e.name == "Колесо ЗП"; });
     CHECK(wheel != checked.graph().entities.end(), "the sports car has the rear right wheel");
     if (wheel != checked.graph().entities.end()) {
-        const std::string move = "{\"id\": " + std::to_string(wheel->id) + R"(, "line": "shape", "key": "position", "values": [-0.35, 0.5, 0.32]})";
+        const uint32_t wheelId = wheel->id;
+        const std::string args = "{\"body\":" + std::to_string(wheelId) +
+                                 R"(, "shape":"directional", "mode":"constant", "at":[-6,1,6]})";
+        const Value field = call(checked, "scene_add_force", args.c_str());
+        CHECK(field["ok"].truth() && call(checked, "assembly_check")["clean"].truth(), "a force glyph on a wheel contributes no collision bounds");
+        const std::string move = "{\"id\": " + std::to_string(wheelId) + R"(, "line": "shape", "key": "position", "values": [-0.35, 0.5, 0.32]})";
         call(checked, "scene_set", move.c_str());
         const Value off = call(checked, "assembly_check");
         const Value& first = off["problems"].items().empty() ? off : off["problems"].items()[0];

@@ -135,10 +135,19 @@ void RobotWorld::describeCameras(Frame& out) const {
         out.cameras.push_back(pose);
     }
     for (const Force& f : live_.forces) {
-        if (!led(f.id)) continue;
-        Frame::CameraPose pose;
+        Frame::ForcePose pose;
         pose.id = f.id;
+        pose.strength = f.strength;
         worldPose(live_, f, pose.position, pose.rotation);
+        if (const Entity* owner = forceBody(live_, f)) {
+            Quaternion turn;
+            worldPose(live_, *owner, pose.centre, turn);
+            if (owner->rigid.centerGiven) pose.centre += turn.rotate(owner->rigid.centerOfMass);
+            if (f.space == ForceSpace::World) {
+                Vector3 unused;
+                worldPose(graph_, f, unused, pose.rotation); // same fixed direction as actForce
+            }
+        }
         out.forces.push_back(pose);
     }
     out.firedForces = firedIds_;
@@ -195,6 +204,7 @@ void RobotWorld::build(PhysicsWorld& physics) {
     for (const Entity& e : flat_) {
         if (!e.visible || entityIsGeometryOnly(e)) continue;
         BodyDesc d;
+        d.contacts = e.collider.enabled || e.rigid.autoCollider;
         d.marks = bits(e.tags);
         if (e.collider.enabled) d.ignores = bits(e.collider.ignores);
         d.type = animated.count(e.id) ? BodyDesc::Type::Kinematic // the sequence's: led along its track, it pushes what it meets
@@ -626,6 +636,7 @@ void RobotWorld::playFields(PhysicsWorld& physics) {
 }
 
 void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
+    contactEvents_.clear();
     contactsKnown_ = false;
     playFields(physics);
     if (!controls_.empty()) driveControllers(physics, dt);
@@ -654,6 +665,8 @@ void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
             physics.step(dt / Real(n), inner);
         }
         clockNs_ += std::llround(double(dt) / n * 1e9);
+        contactsKnown_ = false;
+        if (watchingContacts_) sampleContactEvents(physics);
         Probe::Timer timer("physics/sensors ms");
         for (const auto& x : sensors_) x->step(physics, *this, dt / Real(n), clockNs_);
     }

@@ -100,7 +100,7 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
         return [=] { return mainFreedom(jointDraft_) >= DofRx ? FieldForm::Unit{turn, angle ? kDeg : 1, angle ? 5.0 : 0} : FieldForm::Unit{travel, 1, angle ? 0.01 : 0}; };
     };
     const auto when = [kind](std::vector<int> kinds) { return [=] { return std::count(kinds.begin(), kinds.end(), kind()) > 0; }; };
-    jointFields_ = new FieldForm([this](bool click) { commitDraft(jointById(selectedId_), jointDraft_, click); });
+    jointFields_ = new FieldForm([this](bool click) { commitDraft(jointById(selectedId_), jointDraft_, &SceneGraph::joints, click); });
     // Where the joint is and which way its axis points, in the world: a click that set it in the wrong place is mended
     // here (a newcomer's pendulum turned through its post, with nowhere to move the axis).
     const auto frame = [this](Vector3& at, Vector3& axis) { jointWorldFrame(graph_, jointDraft_, at, axis); };

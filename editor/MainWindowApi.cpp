@@ -25,6 +25,7 @@
 
 void MainWindow::buildOperators() {
     ops_ = new EditorOps(builder_, view_, ctrl_.get(), this);
+    builder_->setOperators(ops_);
     ops_->onRecordingChanged([this] { // ■ Stop ends a take too, and the run's end: both record buttons go out with it
         syncRecord();
         if (sequencer_) sequencer_->sync();

@@ -45,6 +45,7 @@ class QMenu;
 class SceneBuilder;
 class Viewport;
 struct LineLayer;
+struct CreateWhat;
 
 class SurfaceMagnet : public QObject {
     Q_OBJECT
@@ -52,7 +53,7 @@ public:
     enum Source { Point, Centre, Edge, Corner, Sources }; // which place of the face: the list under the arrow, in its order
     // The picture's layers in the view's order, the last on top: the plane, the polygon, the ghost, the tilt, the frame, the
     // snap points, the anchor.
-    enum Layer { Plane, Polygon, Ghost, Tilt, AxisX, Normal, AxisZ, Snaps, Anchor, Layers };
+    enum Layer { Plane, Polygon, Ghost, Tilt, AxisX, Normal, AxisZ, Snaps, Anchor, MirrorShape, JointAxes, Layers };
 
     SurfaceMagnet(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObject* parent);
     QAction* action() const { return action_; } // the toolbar's button, on / off, named after the place chosen
@@ -67,6 +68,7 @@ public:
     // image too, across `normal` through the centre of the body's mechanism (zero: none). Off, the magnet lets both go.
     void setJoint(const QString& kind);
     void setMirror(const ke::Vector3& normal);
+    void setPhysicsWords(bool rigid, bool collider);
     QString phrase() const; // the held words as the status line says them: « + шарнир + отражение», empty without
 
 signals:
@@ -83,13 +85,10 @@ private:
         std::vector<SnapCandidate> snaps; // the face's places of the kind chosen
         int chosen = -1;                  // the one taken among them
     };
-    struct Pose {
-        ke::Vector3 position{0.0f}, size{0.0f}; // the primitive there: its centre and size
-    };
     QMenu* buildMenu();
     Target targetOf(const ToolPlace& place) const;
-    Pose poseOf(const Target& target) const;
-    std::vector<LineLayer> picture(const ToolPlace& place, const Target& target, const Pose& pose) const;
+    CreateWhat shapeAt(const Target& target) const;
+    std::vector<LineLayer> picture(const ToolPlace& place, const Target& target) const;
     void preview(QPointF pos);
     void press(QPointF pos);
     void drag(QPointF pos);
@@ -106,6 +105,7 @@ private:
     void putTether();
     bool stillObstacle(uint32_t id) const;
     void key(int key);
+    bool hasShapeWords() const { return rigidWord_ || colliderWord_ || !joint_.isEmpty() || ke::length2(mirror_) > 0; }
     void wordsMayChange(); // what it puts or whether it is on changed: the words it cannot take go
     void pick(int source);
 
@@ -125,6 +125,7 @@ private:
     Target pressedOn_;        // the place there: a drag draws from it, a force goes there
     float pulled_ = 0;        // a force's drag off the face, m: a push's arrow, a field's radius; 0 - a click, the core's sizes
     int tether_ = 0;          // 1 a rope, 2 a spring is what it puts (not shape_ or a force)
+    bool rigidWord_ = false, colliderWord_ = false;
     QString joint_;           // held: the joint's kind (empty: none)
     int axisPick_ = 0;        // A: which of the joint's axes, the likeliest first
     ke::Vector3 mirror_{0.0f}; // held: the mirror's normal (zero: none)

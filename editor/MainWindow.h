@@ -23,6 +23,8 @@ class PlotPanel;
 class SceneBuilder;
 class Viewport;
 struct CreateWhat;
+enum class RoleIcon;
+class QToolButton;
 class QAction;
 class QComboBox;
 class QGroupBox;
@@ -98,6 +100,13 @@ private:
     // The big "Создать" bar (MainWindowToolbar.cpp): shapes, lights, camera, run / pause / stop / step,
     // undo / redo, the examples; on a narrow window it drops captions and shrinks icons, never cuts words.
     void buildMainToolbar();
+    void addPhysicsButtons(class QToolBar* tb);
+    void refreshPhysicsButtons();
+    bool choosingShapePhysics() const;
+    void choosePhysics(RoleIcon role, const QString& choice);
+    QToolButton* rigidButton_ = nullptr;
+    QToolButton* colliderButton_ = nullptr;
+    QString drawRigid_, drawCollider_; // empty means no component on the next shape
     void addShapeButton(class QToolBar* tb, const std::vector<QAction*>& shapes); // "Фигура ▾": the primitives and a model
     // The primitives of «Фигура ▾»: each draws its shape with the mouse in the view (CreateTool,
     // ViewportTools.h) until Esc; a drawn shape is one call of scene_add.
@@ -239,6 +248,7 @@ private:
     QAction* graphsAct_ = nullptr;
     QAction* collidersAct_ = nullptr; // every object's collider as a green wireframe, not only the selected one's
     class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект"
+    class QToolButton* playPauseButton_ = nullptr;
     QAction* playAct_ = nullptr;
     QAction* recordAct_ = nullptr; // ▶ with a take: sim_record (MainWindowPlay.cpp)
     class ControllerKeys* controllerKeys_ = nullptr; // a person's keys to the scene's panels while it plays

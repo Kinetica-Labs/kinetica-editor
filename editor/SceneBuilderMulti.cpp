@@ -7,7 +7,7 @@
 #include "SceneBuilder.h"
 #include "TexturePanel.h"
 
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 
 #include "InspectorWidgets.h"
 #include "ObjectInspector.h"
@@ -17,6 +17,8 @@
 #include <QSignalBlocker>
 
 #include <algorithm>
+#include <set>
+#include <type_traits>
 
 using namespace ke;
 
@@ -140,17 +142,37 @@ void SceneBuilder::markMixed() {
 void SceneBuilder::applyWidgetEdit(bool details) {
     (void)details; // the object card and the details are compared alike
     if (filling_ || selection_.empty()) return;
-    const Entity after = readWidgets();
-    remember(true);
-    for (uint32_t id : selection_) {
-        SceneObject* o = objectById(id);
-        if (!o) continue;
-        takeObject(shown_, after, *o);
-        if (entityById(id)) takeShape(shown_, after, *entityById(masterOf(id)));
-    }
-    shown_ = after;
-    refreshList();
-    if (selection_.size() > 1) fillInspector(); // a field all now share shows its number again
+    const Entity typed = readWidgets();
+    const std::set<uint32_t> selected(selection_.begin(), selection_.end());
+    std::set<uint32_t> masters;
+    for (uint32_t id : selected)
+        if (entityById(id)) masters.insert(masterOf(id));
+    SceneGraph before, after;
+    const auto stage = [&](auto list) {
+        for (const auto& object : graph_.*list) {
+            using Object = std::decay_t<decltype(object)>;
+            const bool direct = selected.count(object.id) != 0;
+            const bool shape = std::is_same_v<Object, Entity> && masters.count(object.id) != 0;
+            if (!direct && !shape) continue;
+            (before.*list).push_back(object);
+            (after.*list).push_back(object);
+            Object& draft = (after.*list).back();
+            if (direct) takeObject(shown_, typed, draft);
+            if constexpr (std::is_same_v<Object, Entity>)
+                if (shape) takeShape(shown_, typed, draft);
+        }
+    };
+    stage(&SceneGraph::entities);
+    stage(&SceneGraph::groups);
+    stage(&SceneGraph::arrays);
+    stage(&SceneGraph::lights);
+    stage(&SceneGraph::cameras);
+    stage(&SceneGraph::sensors);
+    stage(&SceneGraph::wheels);
+    stage(&SceneGraph::forces);
+    stage(&SceneGraph::sequences);
+    shown_ = typed;
+    commitInspectorFields(before, after, false);
+    if (selection_.size() > 1) fillInspector();
     else refreshHeader();
-    applyEdit(selectedId_);
 }

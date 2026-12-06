@@ -1,5 +1,5 @@
 // The editor's icons (see Icons.h), each painted on a 100 x 100 canvas that is scaled to the
-// requested size (the four forces and the lidar are pictures laid on it). Light comes from the top left: faces turned to it are lighter, the others darker,
+// requested size. Bitmap icons are sampled at the target pixel density. Light comes from the top left: faces turned to it are lighter, the others darker,
 // and a gentle shadow sits under every shape so it reads as a solid thing standing on a floor.
 #include "Icons.h"
 #include <QSvgRenderer>
@@ -178,11 +178,6 @@ QColor shapeColor(ke::ShapeKind k) {
     }
     return QColor(180, 180, 180);
 }
-
-// ---------------------------------------------------------------------------
-// Components: the rigid body
-// ---------------------------------------------------------------------------
-void drawRigidBlock(QPainter& p) { drawCube(p, QColor(150, 158, 172)); }
 
 // ---------------------------------------------------------------------------
 // Controls: one light colour on the dark toolbar, green for "run"
@@ -472,36 +467,23 @@ void drawWireAuto(QPainter& p) {
     p.drawPolygon(star, 8);
 }
 
+// Scale an embedded toolbar image to the physical pixels of the cached icon.
+void drawPicture(QPainter& p, const char* file) {
+    const int pixels = qRound(100 * p.worldTransform().m11() * p.device()->devicePixelRatioF());
+    const QImage picture = QImage(QString(":/app/icons/") + file).scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    p.drawImage(QRectF(0, 0, 100, 100), picture);
+}
+
 Draw colliderDraw(ke::ColliderKind k) {
     switch (k) {
     case ke::ColliderKind::Auto: return drawWireAuto;
-    case ke::ColliderKind::Box: return drawWireCube;
+    case ke::ColliderKind::Box: return [](QPainter& p) { drawPicture(p, "collider-box.png"); };
     case ke::ColliderKind::Sphere: return drawWireSphere;
     case ke::ColliderKind::Capsule: return drawWireCapsule;
     case ke::ColliderKind::ConvexHull: return drawWireHull;
     case ke::ColliderKind::Cylinder: return drawWireCylinder;
     case ke::ColliderKind::Mesh: return drawWireMesh;
     case ke::ColliderKind::ConvexParts: return drawWireParts;
-    }
-    return [](QPainter&) {};
-}
-
-// The collider as a component: a grey block inside a green wire cage.
-void drawColliderRole(QPainter& p) {
-    p.save();
-    p.translate(50, 50);
-    p.scale(0.55, 0.55);
-    p.translate(-50, -50);
-    drawRigidBlock(p);
-    p.restore();
-    guideStroke(p, [&p] { p.drawRoundedRect(QRectF(12, 12, 76, 76), 10, 10); });
-}
-
-Draw roleDraw(RoleIcon r) {
-    switch (r) {
-    case RoleIcon::Rigid: return drawRigidBlock;
-    case RoleIcon::Collider: return drawColliderRole;
-    case RoleIcon::Count: break;
     }
     return [](QPainter&) {};
 }
@@ -647,12 +629,13 @@ void drawCameraIcon(QPainter& p) {
     p.drawEllipse(QPointF(22, 51), 4, 4);
 }
 
-// The four forces are pictures (resources/icons/force-*.png), scaled down once to the pixels they take: a block or a
-// ring round a point (where), an orange flash or chevrons (once or all the time).
-void drawPicture(QPainter& p, const char* file) {
-    const int pixels = qRound(100 * p.worldTransform().m11() * p.device()->devicePixelRatioF());
-    const QImage picture = QImage(QString(":/app/icons/") + file).scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    p.drawImage(QRectF(0, 0, 100, 100), picture);
+Draw roleDraw(RoleIcon role) {
+    switch (role) {
+    case RoleIcon::Rigid: return [](QPainter& p) { drawPicture(p, "role-rigid.png"); };
+    case RoleIcon::Collider: return [](QPainter& p) { drawPicture(p, "role-collider.png"); };
+    case RoleIcon::Count: break;
+    }
+    return [](QPainter&) {};
 }
 
 // A force's line icon (data/icons/forces/<name>.svg) on the 100 x 100 canvas of the scene pictures.
@@ -991,30 +974,13 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// The render: a plain sphere (quick), a glossy sphere with a spark (beautiful), a clapper (output)
+// A cube under two lighting conditions for the live viewport and a clapper for output.
 // ---------------------------------------------------------------------------
-void drawSpark(QPainter& p, qreal cx, qreal cy, qreal r, const QColor& c) {
-    const QPointF star[] = {{cx, cy - r}, {cx + r * 0.22, cy - r * 0.22}, {cx + r, cy}, {cx + r * 0.22, cy + r * 0.22},
-                            {cx, cy + r}, {cx - r * 0.22, cy + r * 0.22}, {cx - r, cy}, {cx - r * 0.22, cy - r * 0.22}};
-    p.setPen(outline(c));
-    p.setBrush(c);
-    p.drawPolygon(star, 8);
-}
-
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
-    if (kind == RenderIcon::Quick) { // the same ball as «Красиво», drawn plain: flat, its wires showing
-        const QColor c(128, 140, 160);
-        shadow(p, 52, 89, 34);
-        p.setPen(outline(c));
-        p.setBrush(c);
-        p.drawEllipse(QPointF(50, 50), 36, 36);
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(shade(c, 150), 2.4, Qt::SolidLine, Qt::RoundCap));
-        p.drawEllipse(QPointF(50, 50), 36, 12); // the equator
-        p.drawEllipse(QPointF(50, 50), 12, 36); // a meridian
+    if (kind == RenderIcon::Quick) {
+        drawPicture(p, "render-quick.png");
     } else if (kind == RenderIcon::Beautiful) {
-        drawSphere(p, QColor(78, 150, 235));
-        drawSpark(p, 79, 22, 15, QColor(255, 218, 96));
+        drawPicture(p, "render-beautiful.png");
     } else {
         const QColor body(98, 108, 124), dark(62, 68, 80);
         shadow(p, 50, 90, 38);

@@ -3,6 +3,7 @@
 // plugins' folder, and starting them all again. Plugins start with a person's window (main.cpp); an unattended run -
 // the self-test, pictures - starts none of them, so it does not depend on what a user installed.
 #include "MainWindow.h"
+#include "CodeEditor.h"
 #include "UiLanguage.h"
 
 #include "ApiConsole.h"
@@ -73,6 +74,13 @@ void MainWindow::syncControllers() {
     const bool world = runHooks_->ticking(true); // the bodies' truth gathered only when a physics plugin takes it
     ctrl_->setLockstep([self, hooks, ctrl, live, world](ke::Simulation& s) {
         QJsonObject packet{{"time", double(s.time())}, {"dt", double(s.frameDt)}, {"frame", double(s.frame())}, {"sensors", coreJson(ke::sensorReadings(s))}};
+        if (auto* robot = s.robot()) {
+            const bool contacts = hooks->wantsContacts();
+            robot->watchContacts(contacts); // the initial handover precedes the first physics step
+            if (contacts) packet.insert("contact_events", coreJson(ke::contactEvents(*robot)));
+        }
+        const ke::Value goals = ke::pathSetpoints(s);
+        if (goals.size()) packet.insert("goals", coreJson(goals));
         if (world) packet.insert("bodies", coreJson(ke::bodyStates(s)));
         hooks->send("tick", packet, [self, ctrl, live, frame = s.frame()](QJsonObject commands) { // on the wire's thread
             if (!commands.isEmpty() && live->load())
@@ -166,7 +174,10 @@ void MainWindow::buildPlugins() {
             if (!r.value("ok").toBool()) return statusBar()->showMessage(r.value("error").toString(), 10000);
             const QString file = r.value("file").toString();
             statusBar()->showMessage(uiText("Kinetica", "Плагин создан: ") + file + uiText("Kinetica", " — его кнопка в «Плагины»; сохраните файл, и он перезапустится"), 15000);
-            if (!auto_.active) QDesktopServices::openUrl(QUrl::fromLocalFile(file)); // a person writes it on
+            if (!auto_.active) {
+                const QString error = openCodeSource(file);
+                if (!error.isEmpty()) statusBar()->showMessage(error, 10000);
+            }
         }, "ui");
     });
     QAction* add = menu->addAction(uiText("Kinetica", "Добавить папку плагинов…"));

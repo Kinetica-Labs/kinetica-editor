@@ -21,12 +21,8 @@
 //
 // The builder owns an ke::SceneGraph (saved as *.kscene) and shows two tabs, a hierarchy
 // and an inspector: "Сцена" (what is there, the eye and the lock of each thing, and the world) and
-// "Объект" (the selected thing, top to bottom: a quick palette of components, the "Объект" card
-// every thing has - name, visibility, lock, colour, position, rotation, size -, the "Геометрия" card
-// - what it looks like, which physics never changes -, then only the COMPONENTS it has, each a card
-// with an ✕, and "+ Добавить компонент"). The collider is a component of its own: alone it makes a
-// fixed obstacle, with "Твёрдое тело" a moving body; adding "Твёрдое тело" adds a collider "Авто"
-// of its own. The collider is drawn as a thin green wireframe over the
+// "Объект" shows the common object fields, then shape and appearance, then a card for each attached
+// component. Collider adds contacts and rigid body adds dynamics. The collider is drawn over the
 // geometry: always for the selected object, for all with "Коллайдеры".
 //
 // Many objects at once: the selection may hold several objects, and a thing in
@@ -69,6 +65,7 @@
 #include <vector>
 
 class ComponentCard;
+class EditorOps;
 class GroupPanel;
 class InlineBanner;
 class ObjectInspector;
@@ -92,7 +89,6 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class QVBoxLayout;
 class QWidget;
-class RoleBar;
 class Vec3Row;
 
 // The collider kind's place among the inspector's tiles (SceneBuilderPanels.cpp: from the plainest to the truest).
@@ -154,6 +150,8 @@ public:
     // Play mode: the simulation's newest picture (the live pose of the selected object on pause).
     void onSimulationSnapshot(const ke::Frame& s);
     void playRangeEnded(); // a take's run reached its end (playEnd): paused there, the take closed (EditorOps::closeTake)
+    void setOperators(EditorOps* ops) { operators_ = ops; }
+
     // Where a take ends: the play range's end (world duration) or, none set, the limit of a take (EditorOps). Only a take's
     // run stops by itself: without one the world goes on past it - physics is not the animation (the sequence holds its
     // last keys there, or loops: scene/Animation.h).
@@ -196,6 +194,7 @@ public:
     // fields: {name: schema with handle?}, order}) - set again when it registers, emptied when it goes.
     void setPluginComponents(const QString& plugin, const QJsonArray& types);
     QJsonObject componentType(const std::string& type) const; // {} : no running plugin declares it
+    void refreshCodeEditorShortcuts(); // update the editor icons in the scene tree
     void setComponent(uint32_t id, const QString& type, const QJsonObject& values); // one component_set from the window
     void removeComponent(uint32_t id, const QString& type);
     // A line of the window said for what lives outside the builder (the tool shelf: the gizmo's tool).
@@ -265,7 +264,7 @@ public:
     void showPlaceRows(uint32_t id); // «Где» and «Поворот» hidden where the place is another's (a sensor on a joint)
     // In the air over a free spot, named after its shape ("Куб 2"); `adjust` changes it before it joins.
     void addEntity(ke::ShapeKind shape, const std::function<void(ke::Entity&)>& adjust = {});
-    void setRoleOfSelected(RoleIcon role, bool on); // the role bar's click with its outcome given
+    void setRoleOfSelected(RoleIcon role, bool on); // set one component on the selected shapes
     // Inverse kinematics in the window (SceneBuilderSelection.cpp): «Цель IK» makes a goal cube at the selected
     // link (ke::addGoal); dragging a goal drives its arm (ke::reachGoal).
     void addGoalToSelected();
@@ -450,11 +449,12 @@ private:
     void fillSensorCard(const ke::SceneObject& o);
     // A card's draft, edited (FieldForm), goes into the scene as one undo step - a typed number joins the next one typed;
     // a click (a choice, a tick) fills the inspector again, where other fields may show now.
-    template <class T> void commitDraft(T* live, const T& draft, bool click) {
+    template <class T> void commitDraft(const T* live, const T& draft, std::vector<T> ke::SceneGraph::*list, bool click) {
         if (filling_ || !live) return;
-        remember(!click);
-        *live = draft;
-        afterCardEdit(live->id, click);
+        ke::SceneGraph before, after;
+        (before.*list).push_back(*live);
+        (after.*list).push_back(draft);
+        commitInspectorFields(before, after, click);
     }
     // A card over every selected thing of its kind (`find`: what an id stands for, else null): fill shows the active
     // one and "—" where they differ; an edit writes the one field into each of them, the rest of each stays its own.
@@ -465,14 +465,24 @@ private:
             if (T* x = find(id); x && id != selectedId_) all.push_back(x);
         form->fill(int(all.size()), [&](int i) { draft = *all[size_t(i)]; });
     }
-    template <class Form, class T, class Find> void commitSelected(const Form* form, T& draft, Find find, bool click) {
+    template <class Form, class T, class Find> void commitSelected(const Form* form, T& draft, Find find, std::vector<T> ke::SceneGraph::*list, bool click) {
         if (filling_ || !find(selectedId_)) return;
-        remember(!click);
-        for (uint32_t id : selection_)
-            if (T* x = find(id)) draft = *x, form->repeat(), *x = draft;
-        draft = *find(selectedId_);
-        afterCardEdit(selectedId_, click);
+        ke::SceneGraph before, after;
+        auto& originals = before.*list;
+        for (uint32_t id : selection_) {
+            const T* object = find(id);
+            if (!object || std::any_of(originals.begin(), originals.end(), [object](const T& old) { return old.id == object->id; })) continue;
+            originals.push_back(*object);
+            draft = *object;
+            form->repeat();
+            (after.*list).push_back(draft);
+        }
+        commitInspectorFields(before, after, click);
+        if (const T* active = find(selectedId_)) draft = *active;
     }
+    void commitInspectorFields(const ke::SceneGraph& before, const ke::SceneGraph& after, bool click);
+    EditorOps* operators_ = nullptr;
+    std::optional<bool> inspectorClick_; // a card's edit keeps its typing group and its focused widget
     ke::Entity* masterById(uint32_t id); // the shape an id shows (an instance's master), else null
     void afterCardEdit(uint32_t id, bool click);
     void pollLive();                            // the selected sensor's, battery's or driver's readings
@@ -539,6 +549,7 @@ private:
     void refreshColliderGuides();
     void playColliderGuides(const ke::Frame& s);
     const ke::Frame::CameraPose* liveCamera(uint32_t id) const; // a camera's or a force's
+    const ke::Frame::ForcePose* liveForce(uint32_t id) const;
     // The collider of an entity as the running world will build it (ke::colliderShapes), kept until its
     // geometry or collider changes; `key` gets what it depends on (the guides' cache key).
     const std::vector<ke::ShapeDesc>& colliderOf(const ke::Entity& e, std::string* key = nullptr);
@@ -712,7 +723,6 @@ private:
     QLabel* headerIcon_ = nullptr;
     QLabel* headerName_ = nullptr;
     QWidget* headerChips_ = nullptr; // small role icons next to the name
-    RoleBar* roleBar_ = nullptr;
     ObjectInspector* object_ = nullptr;
     QComboBox* shape_ = nullptr;
     QLabel* modelFile_ = nullptr;
@@ -720,7 +730,6 @@ private:
     Vec3Row* size_ = nullptr;
     class QDoubleSpinBox* opacity_ = nullptr; // how solid the shape looks, 1 .. 0.05
     ComponentCard* cards_[int(RoleIcon::Count)] = {};
-    QWidget* sizeRow_ = nullptr;     // the size: a shape's only
     QWidget* shapePart_ = nullptr;   // "Геометрия", the components and "+ Добавить компонент"
     InlineBanner* instanceLink_ = nullptr; // "Экземпляр: связан с «Куб 1»" [Отвязать]
     ComponentCard *groupCard_ = nullptr, *arrayCard_ = nullptr;
@@ -732,7 +741,6 @@ private:
     QPushButton* colliderEditButton_ = nullptr; // «Править коллайдер в виде» (setColliderEdit)
     QWidget* textureTitle_ = nullptr;           // «Текстура» over its panel: hidden with it on a goal's card
     QPushButton* ikMore_ = nullptr;             // «Подробно: решатель IK»: the solver's view folded under it
-    InlineBanner* noCollider_ = nullptr; // in the rigid card: a body without a collider falls through
     class FieldForm *rigidFields_ = nullptr, *colliderFields_ = nullptr;
     ke::Entity shapeDraft_; // the active shape's master, the rigid and collider cards' edits written here first
     // The "Свет" and "Камера" cards over every selected light or camera
@@ -740,7 +748,8 @@ private:
     class FieldForm *lightFields_ = nullptr, *cameraFields_ = nullptr, *cameraAimFields_ = nullptr;
     std::pair<double, double> cameraAim_{0, 0}; // the card's kind (0 free, 1 target) and target (0: its own cube)
     std::unordered_map<uint32_t, ke::Vector3> liveObjectPositions_; // in play, for a target camera looked through: its target's pose
-    std::vector<ke::Frame::CameraPose> liveCameras_, liveForces_;   // in play: where the world has the cameras and forces it moves (Frame)
+    std::vector<ke::Frame::CameraPose> liveCameras_;
+    std::vector<ke::Frame::ForcePose> liveForces_;
     std::vector<uint32_t> firedForces_;                             // in play: the impulses that have fired (Frame::firedForces) - their arrows are not drawn
     ke::Light lightDraft_;
     // The "Сила" card over every selected force: its fields, the draft they edit, the tags «Действует на» lists

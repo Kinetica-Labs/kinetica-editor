@@ -414,6 +414,41 @@ void segment(std::vector<float>& out, const ke::Vector3& a, const ke::Vector3& b
 
 } // namespace
 
+ke::Vector3 CreateWhat::readySize() const {
+    const float across = shape == ke::ShapeKind::Plane ? 1.0f : 0.2f;
+    return {across, shape == ke::ShapeKind::Plane ? plateThickness() : across, across};
+}
+
+ke::Vector3 CreateWhat::readyCentre(const ke::Vector3& anchor, const ke::FaceFrame& frame, bool centred) const {
+    return millimetres(centred ? anchor : frame.standing(anchor, readySize().y));
+}
+
+ke::Vector3 CreateWhat::jointAnchor(const ke::Vector3& centre) const {
+    const ke::Vector3 n = ke::normalize(normal);
+    return centre - n * ke::dot(centre - face, n);
+}
+
+void CreateWhat::shapeGuides(ShapeGuides& guides, const ke::Vector3& centre, const ke::Vector3& size, const ke::FaceFrame& frame) const {
+    ke::Entity e;
+    e.shape = shape;
+    e.size = size;
+    const auto edges = meshEdgeGuide(ke::entityLocalMesh(e));
+    const bool reflected = ke::length2(mirror) > 0;
+    const auto m = ke::MirrorPlane{mirrorAt, mirror}.reflection();
+    const auto imageOf = [&](const ke::Vector3& p) { return mirrorAt + m * (p - mirrorAt); };
+    for (size_t i = 0; i + 1 < edges.size(); i += 2) {
+        segment(guides.outline, centre + frame.world(edges[i]), centre + frame.world(edges[i + 1]));
+        // scene_mirror gives the new shape the proper rotation M R M, including asymmetric primitives such as a cone.
+        if (reflected) segment(guides.image, imageOf(centre + frame.world(m * edges[i])), imageOf(centre + frame.world(m * edges[i + 1])));
+    }
+    if (joint.isEmpty() || joint == "ball" || joint == "weld") return;
+    const auto anchor = jointAnchor(centre);
+    const float reach = std::max(0.12f, std::max({size.x, size.y, size.z}) * 0.65f);
+    const auto tip = jointAxis * reach;
+    segment(guides.axes, anchor - tip, anchor + tip);
+    if (reflected) segment(guides.axes, imageOf(anchor - tip), imageOf(anchor + tip));
+}
+
 std::vector<CreateTool::Step> CreateTool::stepsOf(const CreateWhat& w) const {
     if (w.kind == CreateWhat::Kind::Shape) {
         if (w.shape == ke::ShapeKind::Sphere || w.shape == ke::ShapeKind::Plane) return {Step::Place, Step::Base};
@@ -429,7 +464,7 @@ void CreateTool::reset() {
     typed_.clear();
     height_ = 0;
     frame_ = ke::FaceFrame();
-    ghost_.clear();
+    guides_.clear();
 }
 
 // The magnet's click or drag (Viewport::drawFrom): the footprint goes on from the place in the face's plane.
@@ -503,9 +538,8 @@ void CreateTool::release(Viewport& v, QMouseEvent* e) {
 // Two clicks on a spot, nothing drawn: the shape of its default size, standing there - 0.2 m (a plane 1 m across).
 void CreateTool::readyMade(Viewport& v, const QPointF& pos, bool snap) {
     const CreateWhat what = v.createWhat();
-    const float across = what.shape == ke::ShapeKind::Plane ? 1.0f : 0.2f;
-    size_ = ke::Vector3(across, what.shape == ke::ShapeKind::Plane ? plateThickness() : across, across);
-    position_ = millimetres(centred_ ? start_ : frame_.standing(start_, size_.y));
+    size_ = what.readySize();
+    position_ = what.readyCentre(start_, frame_, centred_);
     made(v, what, pos, snap);
 }
 
@@ -569,13 +603,13 @@ void CreateTool::track(Viewport& v, const QPointF& pos, bool snap) {
     const CreateWhat what = v.createWhat();
     const Ray ray = v.camera().screenRay(pos, v.size());
     if (step_ == 0) {
-        ghost_.clear();
+        guides_.clear();
         v.update();
         ke::Vector3 at;
         if (!surfaceAt(v, pos, at)) return;
         if (snap) snapFlat(at);
         mark(v, at, 10.0f);
-        segment(ghost_, at, at + kUp * (10.0f * v.gizmoView().worldPerPixel(at)));
+        segment(guides_.outline, at, at + kUp * (10.0f * v.gizmoView().worldPerPixel(at)));
         return;
     }
     const Step step = stepsOf(what)[size_t(step_)];
@@ -643,21 +677,21 @@ bool CreateTool::type(Viewport& v, const QKeyEvent* e) {
 
 void CreateTool::mark(Viewport& v, const ke::Vector3& at, float pixels) {
     const float r = pixels * v.gizmoView().worldPerPixel(at);
-    segment(ghost_, at - ke::Vector3(r, 0.0f, 0.0f), at + ke::Vector3(r, 0.0f, 0.0f));
-    segment(ghost_, at - ke::Vector3(0.0f, 0.0f, r), at + ke::Vector3(0.0f, 0.0f, r));
+    segment(guides_.outline, at - ke::Vector3(r, 0.0f, 0.0f), at + ke::Vector3(r, 0.0f, 0.0f));
+    segment(guides_.outline, at - ke::Vector3(0.0f, 0.0f, r), at + ke::Vector3(0.0f, 0.0f, r));
 }
 
 void CreateTool::build(Viewport& v, bool snap) {
     const CreateWhat what = v.createWhat();
-    ghost_.clear();
+    guides_.clear();
     v.update();
     if (isPlaced(what)) { // a stem from the spot, its marker where it stands looking down (raised) or where it aims
         const float up = std::max(height_, 0.0f);
         position_ = millimetres(start_ + kUp * (snap ? snapTo(up, kGrid) : up));
         mark(v, start_, 6.0f);
-        segment(ghost_, start_, position_);
-        if (ke::length(target_ - position_) >= kLeast) placedMarker(ghost_, what, position_, target_, float(v.width()) / float(std::max(1, v.height())));
-        if (stepsOf(what)[size_t(step_)] == Step::Aim) segment(ghost_, position_, target_), mark(v, target_, 8.0f);
+        segment(guides_.outline, start_, position_);
+        if (ke::length(target_ - position_) >= kLeast) placedMarker(guides_.outline, what, position_, target_, float(v.width()) / float(std::max(1, v.height())));
+        if (stepsOf(what)[size_t(step_)] == Step::Aim) segment(guides_.outline, position_, target_), mark(v, target_, 8.0f);
         return;
     }
     const ke::ShapeKind shape = what.shape;
@@ -674,12 +708,11 @@ void CreateTool::build(Viewport& v, bool snap) {
     }
     size_ = millimetres(size_);
     position_ = millimetres(frame_.standing(centre, size_.y)); // standing on the surface
-    ke::Entity e;
-    e.shape = shape;
-    e.size = size_;
-    for (const ke::Vector3& p : meshEdgeGuide(ke::entityLocalMesh(e))) {
-        const ke::Vector3 q = position_ + frame_.world(p);
-        ghost_.insert(ghost_.end(), {q.x, q.y, q.z, 0.0f});
+    if (step_ == 1 && typed_.isEmpty() && QLineF(lastPos_, risePos_).length() <= 4) {
+        const auto size = what.readySize();
+        what.shapeGuides(guides_, what.readyCentre(start_, frame_, centred_), size, frame_);
+    } else {
+        what.shapeGuides(guides_, position_, size_, frame_);
     }
 }
 

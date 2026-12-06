@@ -394,7 +394,10 @@ void FieldForm::show(Row& r) {
     } else if (auto* box = qobject_cast<QComboBox*>(r.widget)) {
         box->clear();
         r.values.clear();
-        for (const Option& o : r.options()) box->addItem(o.text), r.values.push_back(o.value);
+        for (const Option& o : r.options()) {
+            box->addItem(o.icon, o.text);
+            r.values.push_back(o.value);
+        }
         const auto at = std::find(r.values.begin(), r.values.end(), r.get());
         box->setCurrentIndex(at == r.values.end() ? 0 : int(at - r.values.begin()));
     } else if (auto* group = r.widget->findChild<QButtonGroup*>()) {

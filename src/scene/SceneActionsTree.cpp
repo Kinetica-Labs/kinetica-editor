@@ -7,6 +7,7 @@
 #include "scene/Assembly.h"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 namespace ke {
@@ -129,12 +130,13 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids) {
     eraseDead(g.sequences, named); // a sequence named; an object gone leaves its track lost (skipped)
 }
 
-namespace {
-
-// The reflection in a plane through the origin with unit normal n: I - 2 n n^T.
-Matrix3x3 reflection(const Vector3& n) {
+// Reflection of an offset from the plane: I - 2 n n^T.
+Matrix3x3 MirrorPlane::reflection() const {
+    const Vector3& n = normal;
     return Matrix3x3::fromColumns(Vector3(1, 0, 0) - n * (2 * n.x), Vector3(0, 1, 0) - n * (2 * n.y), Vector3(0, 0, 1) - n * (2 * n.z));
 }
+
+namespace {
 
 // A turn seen in the mirror m: M R M, a turn again (two reflections) - what a symmetric shape needs to stand as its image.
 Quaternion mirrored(const Matrix3x3& m, const Quaternion& q) { return Quaternion::fromMatrix3x3(m * q.toMatrix3x3() * m).normalized(); }
@@ -145,13 +147,50 @@ Quaternion turnOfDegrees(const Vector3& degrees) {
     return objectRotation(t);
 }
 
+// A reflected wheel can have an existing reflected hub. Match the hub among
+// the links mounted on the same carrier, at its reflected pose.
+uint32_t mirroredSupport(const SceneGraph& g, const std::vector<JointObject>& joints, uint32_t support, const MirrorPlane& plane) {
+    const Entity* original = findEntity(g, support);
+    if (!original) return support;
+    const JointObject* mounting = nullptr;
+    for (const JointObject& j : joints) {
+        if (j.a != support || !j.b) continue;
+        if (mounting) return support;
+        mounting = &j;
+    }
+    if (!mounting) return support;
+
+    constexpr Real tolerance = 0.002_r;
+    const Matrix3x3 reflect = plane.reflection();
+    Vector3 position;
+    Quaternion orientation;
+    worldPose(g, *original, position, orientation);
+    const Vector3 target = plane.point + reflect * (position - plane.point);
+    if (length(target - position) <= tolerance) return support;
+    const Quaternion targetTurn = mirrored(reflect, orientation);
+
+    uint32_t match = 0;
+    for (const JointObject& j : joints) {
+        if (j.a == support || j.b != mounting->b || jointKind(j) != jointKind(*mounting)) continue;
+        const Entity* candidate = findEntity(g, j.a);
+        if (!candidate || candidate->shape != original->shape || length(candidate->size - original->size) > tolerance) continue;
+        Vector3 at;
+        Quaternion turn;
+        worldPose(g, *candidate, at, turn);
+        if (length(at - target) > tolerance || std::fabs(double(dot(turn, targetTurn))) < 0.99999) continue;
+        if (match && match != candidate->id) return support;
+        match = candidate->id;
+    }
+    return match ? match : support;
+}
+
 // A joint carried into the mirror. A copied link's side is reflected in its own frame: its anchor M l, its frame M F D (the
 // link itself turned M R M). A side not copied - the world, or a link left as it was - goes through the world: the point
 // and the frame reflected, then seen from that link again. D keeps the frame right-handed so that its main freedom moves as
 // the mirror shows it: a turn about the axis is the original's turn seen in the mirror (a wheel rolls the same way), a
 // travel along it goes the mirrored way (a shock's spring still carries the weight).
 void mirrorJoint(const SceneGraph& g, const JointObject& j, JointObject& c, bool copiedA, bool copiedB, const MirrorPlane& plane) {
-    const Matrix3x3 m = reflection(plane.normal);
+    const Matrix3x3 m = plane.reflection();
     const int d = mainFreedom(j);
     const Matrix3x3 keep = Matrix3x3::diag(d >= 0 && d < DofRx ? Vector3(1, 1, -1) : Vector3(-1, 1, 1));
     const auto frame = [&](const Quaternion& f) { return Quaternion::fromMatrix3x3(m * f.toMatrix3x3() * keep).normalized(); };
@@ -170,7 +209,7 @@ void mirrorJoint(const SceneGraph& g, const JointObject& j, JointObject& c, bool
         turn = eulerDegrees((q.conjugate() * frame(world)).normalized());
     };
     side(copiedA, j.a, originA, frameA, c.anchorA, c.frameA);
-    side(copiedB, j.b, originB, frameB, c.anchorB, c.frameB);
+    side(copiedB, c.b, originB, frameB, c.anchorB, c.frameB);
 }
 
 // Everything under `root` that has a place of its own (shapes, groups, lights, cameras, sensors, forces, wheels).
@@ -204,6 +243,7 @@ std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_
         JointObject c = j;
         c.id = nextId(g), c.a = copiedA ? a->second : j.a, c.b = copiedB ? b->second : j.b, c.name += " копия";
         if (mirror) {
+            if (copiedA && !copiedB && j.b) c.b = mirroredSupport(g, joints, j.b, *mirror);
             mirrorJoint(g, j, c, copiedA, copiedB, *mirror);
             const size_t word = j.name.find_last_not_of("0123456789 "); // «Шарнир 1» -> «Шарнир 2»: the other side's own number
             if (word != std::string::npos && word + 1 < j.name.size()) c.name = freeJointName(g, j.name.substr(0, word + 1));
@@ -257,7 +297,7 @@ std::vector<uint32_t> duplicateObjects(SceneGraph& g, const std::vector<uint32_t
 }
 
 std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& roots, const MirrorPlane& plane) {
-    const Matrix3x3 m = reflection(plane.normal);
+    const Matrix3x3 m = plane.reflection();
     std::vector<uint32_t> copies;
     std::map<uint32_t, uint32_t> copied;
     for (uint32_t id : roots) {

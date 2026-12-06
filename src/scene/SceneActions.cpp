@@ -24,8 +24,9 @@ bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.
 
 AABB entityBounds(const SceneGraph& g, const Entity& e) {
     const AABB local = entityLocalMesh(e, g.baseDirectory).bounds();
-    const Matrix3x3 R = entityRotation(e).toMatrix3x3();
     AABB box;
+    if (!local.valid()) return box; // a model whose file is not there: no box (its empty one turned is 0 x inf - NaN)
+    const Matrix3x3 R = entityRotation(e).toMatrix3x3();
     for (int k = 0; k < 8; ++k)
         box.expand(e.position + R * Vector3(k & 1 ? local.hi.x : local.lo.x, k & 2 ? local.hi.y : local.lo.y, k & 4 ? local.hi.z : local.lo.z));
     return box;
@@ -346,7 +347,7 @@ std::string keepComponentsConsistent(Entity& e, Role role) {
 
 } // namespace
 
-std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on) {
+std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on, bool independent) {
     std::vector<uint32_t> masters;
     for (uint32_t id : entities)
         if (!contains(masters, masterOf(g, id))) masters.push_back(masterOf(g, id));
@@ -355,7 +356,8 @@ std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role 
         for (Entity& e : g.entities) {
             if (e.id != id) continue;
             setRole(e, role, on);
-            const std::string note = on ? keepComponentsConsistent(e, role) : std::string();
+            if ((role == Role::Collider && !on) || (role == Role::Rigid && on && independent)) e.rigid.autoCollider = false;
+            const std::string note = on && !independent ? keepComponentsConsistent(e, role) : std::string();
             if (!note.empty() && notes.find(note) == std::string::npos) notes += (notes.empty() ? "" : "; ") + note;
         }
     return notes;

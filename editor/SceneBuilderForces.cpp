@@ -149,7 +149,7 @@ void SceneBuilder::buildForceCard(QVBoxLayout* col) {
     forceCard_->setToolTip(uiText("Kinetica", "Сила толкает твёрдые тела, пока мир идёт, момент крутит своё тело. Цвет — в блоке «Объект»"));
     Force* d = &forceDraft_;
     const auto impulse = [d] { return d->mode == ForceMode::Impulse; };
-    forceFields_ = new FieldForm([this](bool click) { commitSelected(forceFields_, forceDraft_, [this](uint32_t id) { return forceById(id); }, click); });
+    forceFields_ = new FieldForm([this](bool click) { commitSelected(forceFields_, forceDraft_, [this](uint32_t id) { return forceById(id); }, &SceneGraph::forces, click); });
     forceFields_->choice(uiText("Kinetica", "Форма"), QStringList{uiText("Kinetica", "Направленная"), uiText("Kinetica", "Радиальная"), uiText("Kinetica", "Момент")},
                          [d] { return double(int(d->shape)); }, [d](double v) {
                              d->shape = ForceShape(int(v));

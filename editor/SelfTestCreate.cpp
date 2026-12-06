@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QStatusBar>
 #include <QToolButton>
+#include <QToolBar>
 #include <QRegularExpression>
 #include <QJsonArray>
 
@@ -408,6 +409,10 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     {
         auto* magnet = w.findChild<QAction*>("magnetTool");
         auto* joint = w.findChild<QAction*>("jointTool");
+        bool magnetOnToolbar = false;
+        for (auto* toolbar : w.findChildren<QToolBar*>())
+            magnetOnToolbar |= toolbar->actions().contains(magnet);
+        c.check(!magnetOnToolbar, "the toolbar offers the separate operators without the ready-link Magnet button");
         if (magnet && joint) {
             magnet->setChecked(true);
             joint->setChecked(true);
@@ -417,7 +422,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             magnet->setChecked(false);
             c.check(jointWon && magnetWon && !v->magnetMode(), "the magnet and «Сустав»: one on at a time, the view's mode stays with the one on");
         } else {
-            c.check(false, "the toolbar has the magnet and «Сустав»");
+            c.check(false, "the editor has the legacy ready-link action and «Сустав»");
         }
     }
 
@@ -479,7 +484,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
                         std::fabs(dot(made.position - face, normal) - 0.1f) < 2e-3f && length(made.position - face - normal * 0.1f) < 0.03f &&
                         !lines.isEmpty() && lines.last().contains("axis=(") && b.selectedId() == made.id && surface->isChecked() && !v->createMode(),
                     "«На грань»: two clicks on a slanted face put the ready cylinder standing on it by the normal; the magnet stays on");
-            // The next step guessed over it (NextHint): «Tab — сделать телом» a callout on the new cylinder with its share and Play's
+            // The next step guessed over it (NextHint): «Tab — добавить твёрдое тело» a callout on the new cylinder with its share and Play's
             // forecast; Tab, as a real key, makes it a body and takes the callout away; one undo step back.
             const uint32_t madeId = made.id;
             auto* next = w.findChild<QAction*>("nextHint");
@@ -493,11 +498,12 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             v->setFocus(); // as the click gave it to a hand
             ops->runNow("ui_key", {{"key", "Tab"}, {"window", true}});
             pump(30);
-            const bool body = entity(b, madeId) && entity(b, madeId)->rigid.enabled && !v->drawing("next:hint") && !v->drawing("next:path") && next && !next->isEnabled();
+            const bool body = entity(b, madeId) && entity(b, madeId)->rigid.enabled && !entity(b, madeId)->collider.enabled &&
+                              !entity(b, madeId)->rigid.autoCollider && !v->drawing("next:hint") && !v->drawing("next:path") && next && !next->isEnabled();
             b.undoAction()->trigger();
             pump(30);
             c.check(shown && body && entity(b, madeId) && !entity(b, madeId)->rigid.enabled,
-                    "a shape made: «Tab — сделать телом» over it; Tab makes it a body, the hint goes; one undo takes the body back");
+                    "a shape made: «Tab — добавить твёрдое тело» over it; Tab makes it a body, the hint goes; one undo takes the body back");
             box->trigger();
             c.check(surface->isChecked() && v->magnetMode() && !v->createMode(), "«Фигура ▾ → Куб» with «На грань» on: the magnet stays, the cube is what it puts");
             sendMouse(v, QEvent::MouseMove, onScreen(v, face + Vector3(0.1f, -0.045f, 0.0f)), Qt::NoButton, Qt::NoButton); // along the slope
@@ -683,13 +689,14 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         }
     }
 
-    // 8: a shock absorber - a slider whose spring and damper carry the moving part's weight.
+    // The joint menu offers the seven kinematic kinds. An unused number leaves the chosen slider active.
     b.newScene();
     const uint32_t frame = put({0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), hub = put({0.3f, 0.2f, 0}, {0.2f, 0.1f, 0.1f});
     ops->runNow("scene_set", {{"id", int(frame)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
     v->camera().lookAt(QVector3D(1.2f, 1.0f, 1.4f), QVector3D(0.15f, 0.2f, 0.0f));
     pump(100);
     jointAnew(w);
+    key(v, Qt::Key_2);
     key(v, Qt::Key_8);
     std::vector<float> previewed; // what the tool draws for the joint before the second click
     {
@@ -703,13 +710,10 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         clickAt(v, onScreen(v, second));
         pump(30);
     }
-    const QString shock = b.graph().joints.empty() ? QString() : ops->runNow("scene_get", {{"id", int(b.graph().joints[0].id)}}).value("text").toString();
-    std::printf("  key 8, a shock absorber:\n%s", qPrintable(shock));
-    ke::Vector3 shockAt, shockAxis;
-    if (!b.graph().joints.empty()) ke::jointWorldFrame(b.graph(), b.graph().joints[0], shockAt, shockAxis);
-    c.check(shock.contains("Амортизатор") && shock.contains(QRegularExpression("drive t[xyz] stiffness [1-9]")) && hub &&
-                std::fabs(shockAxis.y) > 0.99f,
-            "«Сустав» 8: a shock absorber - a slider with a spring that carries the part, its travel upright");
+    const auto& selectedJoints = b.graph().joints;
+    c.check(!w.findChild<QAction*>("joint_shock") && selectedJoints.size() == 1 && selectedJoints[0].a == hub &&
+                ke::jointKind(selectedJoints[0]) == ke::JointType::Slider && !selectedJoints[0].dof[ke::DofTx].drive.enabled,
+            "the Joint menu offers a plain slider on 2; 8 leaves it selected");
     {
         JointGlyphLines made;
         const std::vector<ke::JointVis> vis = ke::jointVisuals(b.graph());
@@ -786,22 +790,41 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         auto* mirror = w.findChild<QToolButton*>("mirrorButton");
         trigger(w, "create_cylinder");
         surface->setChecked(true);
+        trigger(w, "toolCollider_cylinder");
+        trigger(w, "toolRigidBody_dynamic");
         trigger(w, "joint_hinge");
         trigger(w, "mirrorZ");
-        const bool held = surface->isChecked() && jointAct->isChecked() && mirror->isChecked();
+        const auto* collider = w.findChild<QToolButton*>("toolCollider");
+        const auto* rigid = w.findChild<QToolButton*>("toolRigidBody");
+        const bool held = surface->isChecked() && jointAct->isChecked() && mirror->isChecked() &&
+                          collider && collider->isChecked() && rigid && rigid->isChecked();
         const QString said = w.statusBar()->currentMessage();
         const size_t shapes = b.graph().entities.size();
-        readyAt(v, onScreen(v, side));
+        sendMouse(v, QEvent::MouseMove, onScreen(v, side), Qt::NoButton, Qt::NoButton);
+        const auto& layers = v->magnetLayers();
+        const bool preview = layers.size() == SurfaceMagnet::Layers &&
+                             !layers[SurfaceMagnet::Ghost].lines.empty() &&
+                             layers[SurfaceMagnet::Ghost].lines.size() == layers[SurfaceMagnet::MirrorShape].lines.size() &&
+                             layers[SurfaceMagnet::JointAxes].lines.size() == 16;
+        c.check(preview && b.graph().entities.size() == shapes && b.graph().joints.empty(),
+                "hover previews both wheel outlines and both hinge axes before creating anything");
+        clickAt(v, onScreen(v, side));
         const size_t made = b.graph().entities.size() - shapes, joints = b.graph().joints.size();
+        bool physicalPair = made == 2;
+        for (size_t k = shapes; k < b.graph().entities.size(); ++k)
+            physicalPair = physicalPair && b.graph().entities[k].rigid.dynamic() && b.graph().entities[k].collider.enabled &&
+                           b.graph().entities[k].collider.kind == ColliderKind::Cylinder;
         float zs[2] = {0, 0};
         for (size_t k = 0; k < 2 && made == 2; ++k) zs[k] = b.graph().entities[shapes + k].position.z;
         Vector3 at, axis;
         if (joints) ke::jointWorldFrame(b.graph(), b.graph().joints[0], at, axis);
+        c.check(!v->createMode() && made == 2 && joints == 2 && physicalPair,
+                "one placement click commits both previewed physical wheels and hinges");
         b.undoAction()->trigger();
         pump(30);
         const bool undone = b.graph().entities.size() == shapes && b.graph().joints.empty();
         key(v, Qt::Key_A); // the next of the joint's axes: the upright
-        readyAt(v, onScreen(v, side));
+        clickAt(v, onScreen(v, side));
         Vector3 at2, other;
         if (!b.graph().joints.empty()) ke::jointWorldFrame(b.graph(), b.graph().joints[0], at2, other);
         b.undoAction()->trigger();
@@ -815,12 +838,43 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         std::printf("  greyed with a push %d, back with a shape %d\n", int(greyed), int(back));
         std::printf("  «На грань + шарнир + отражение»: %zu shapes at z %.3f, %.3f, %zu joints, the hinge at (%.3f %.3f %.3f) about z %.2f, after A about y %.2f; «%s»\n",
                     made, double(zs[0]), double(zs[1]), joints, double(at.x), double(at.y), double(at.z), double(axis.z), double(other.y), qPrintable(said.left(80)));
-        c.check(held && made == 2 && joints == 2 && std::fabs(zs[0] - 0.3f) < 0.01f && std::fabs(zs[1] + 0.3f) < 0.01f && std::fabs(at.z - 0.2f) < 0.005f &&
+        c.check(held && physicalPair && made == 2 && joints == 2 && std::fabs(zs[0] - 0.3f) < 0.01f && std::fabs(zs[1] + 0.3f) < 0.01f && std::fabs(at.z - 0.2f) < 0.005f &&
                     std::fabs(axis.z) > 0.99f && std::fabs(other.y) > 0.99f && undone && greyed && back && !surface->isChecked() && !jointAct->isChecked() && !mirror->isChecked(),
                 "a phrase of held buttons: «На грань» + «Шарнир» + «Отразить» put a hinged cylinder and its image in one step, A the next axis; a push greys them; Esc lets the words go");
     }
 
-    // All the selected at once: «Сустав ▾ → Связать касающиеся» joins a hub to the chassis (the kind ticked: a shock), then a
+    // The same phrase on one of two existing hubs puts each wheel on its own hub.
+    {
+        b.newScene();
+        const uint32_t chassis = put({0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
+        const uint32_t rightHub = put({0.2f, 0.3f, 0.23f}, {0.06f, 0.06f, 0.06f});
+        const uint32_t leftHub = put({0.2f, 0.3f, -0.23f}, {0.06f, 0.06f, 0.06f});
+        for (const uint32_t hub : {rightHub, leftHub})
+            ops->runNow("assembly_joint", {{"a", int(hub)}, {"b", int(chassis)}, {"type", "slider"}, {"axis", QJsonArray{0, 1, 0}}});
+        v->camera().lookAt(QVector3D(0.7f, 0.7f, 1.7f), QVector3D(0.15f, 0.3f, 0.15f));
+        pump(60);
+        trigger(w, "create_cylinder");
+        w.findChild<QAction*>("surfaceMagnet")->setChecked(true);
+        trigger(w, "surfaceMagnet_centre");
+        trigger(w, "joint_hinge");
+        trigger(w, "mirrorZ");
+        const size_t entities = b.graph().entities.size(), joints = b.graph().joints.size();
+        clickAt(v, onScreen(v, {0.2f, 0.3f, 0.26f}));
+        bool onOppositeHubs = false;
+        if (b.graph().entities.size() == entities + 2 && b.graph().joints.size() == joints + 2) {
+            const JointObject& right = b.graph().joints[joints];
+            const JointObject& left = b.graph().joints[joints + 1];
+            Vector3 anchor, axis;
+            jointWorldFrame(b.graph(), left, anchor, axis);
+            onOppositeHubs = right.b == rightHub && left.b == leftHub && std::fabs(anchor.z + 0.26f) < 1e-3f;
+        }
+        b.undoAction()->trigger();
+        key(v, Qt::Key_Escape);
+        c.check(onOppositeHubs && b.graph().entities.size() == entities && b.graph().joints.size() == joints,
+                "«В центр грани» + «Шарнир» + «Отразить» attaches the wheels to opposite hubs, one undo step");
+    }
+
+    // All the selected at once: «Сустав ▾ → Связать касающиеся» joins a hub to the chassis (the kind ticked: a slider), then a
     // wheel to the hub (a hinge: the wheel hangs on the hub, the part already in a mechanism); «Отразить ▾ → Слева направо»
     // makes the other side's hub and wheel with both their joints - one step, undone in one.
     {
@@ -828,7 +882,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         const uint32_t body = put({0, 0.3f, 0}, {1.0f, 0.1f, 0.5f}), hub = put({0.35f, 0.2f, 0.22f}, {0.06f, 0.1f, 0.06f}),
                        wheel = put({0.35f, 0.15f, 0.28f}, {0.3f, 0.3f, 0.06f});
         b.selectMany({hub, body});
-        trigger(w, "joint_shock");
+        trigger(w, "joint_slider");
         trigger(w, "joint_connect");
         b.selectMany({wheel, hub});
         trigger(w, "joint_hinge");
