@@ -46,6 +46,12 @@ namespace {
 
 // SensorKind; a stereo camera of a scene file keeps its name, but none is offered: vision is a later stage.
 const char* kSensorNames[] = {QT_TRANSLATE_NOOP("Kinetica", "Энкодер"), "IMU", QT_TRANSLATE_NOOP("Kinetica", "Сонар"), QT_TRANSLATE_NOOP("Kinetica", "Касание"), QT_TRANSLATE_NOOP("Kinetica", "Сила-момент"), QT_TRANSLATE_NOOP("Kinetica", "Усилие привода"), QT_TRANSLATE_NOOP("Kinetica", "Стереокамера"), QT_TRANSLATE_NOOP("Kinetica", "Лидар")};
+// What each one answers, before its name, in the menus: a newcomer looks for what to measure, not for a part number.
+const char* kSensorQuestions[] = {QT_TRANSLATE_NOOP("Kinetica", "Угол сустава"), QT_TRANSLATE_NOOP("Kinetica", "Наклон и вращение"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Расстояние до препятствия"), QT_TRANSLATE_NOOP("Kinetica", "Сила нажатия"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Сила и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Усилие мотора"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Картинка и глубина"), QT_TRANSLATE_NOOP("Kinetica", "Что вокруг")};
+QString sensorMenuText(int k) { return QString(uiText("Kinetica", kSensorQuestions[k])) + " — " + uiText("Kinetica", kSensorNames[k]); }
 const SensorKind kOffered[] = {SensorKind::Encoder, SensorKind::Imu, SensorKind::Sonar, SensorKind::Touch, SensorKind::Wrench, SensorKind::Effort, SensorKind::Stereo, SensorKind::Lidar}; // what a person can put
 bool onJointKind(SensorKind k) { return k == SensorKind::Encoder || k == SensorKind::Wrench || k == SensorKind::Effort; }
 const char* kDofWords[] = {QT_TRANSLATE_NOOP("Kinetica", "ход по x"), QT_TRANSLATE_NOOP("Kinetica", "ход по y"), QT_TRANSLATE_NOOP("Kinetica", "ход по z"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг x"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг y"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг z")};
@@ -154,6 +160,21 @@ static CameraHousing bareEyes() {
     return h;
 }
 
+bool SceneBuilder::sensorPreview(SensorKind kind, Vector3& at, Vector3& look) {
+    const Entity* e = selectedEntity();
+    if (!e) return false;
+    if (onJointKind(kind)) {
+        const JointObject* j = findJoint(graph_, jointOfLink(graph_, e->id));
+        if (j) jointWorldFrame(graph_, *j, at, look);
+        return j != nullptr;
+    }
+    const Vector3 eye = viewEye_ ? viewEye_() : worldPositionOf(e->id) + Vector3(1.0f, 1.0f, 1.0f);
+    const Vector3 toward = kind == SensorKind::Imu ? Vector3(0.0f, 1.0f, 0.0f) : normalize(eye - worldPositionOf(e->id));
+    const FaceSnap snap = snapToFace(graph_, e->id, faceToward(graph_, *e, toward), Vector3(0.0f));
+    at = snap.anchor, look = snap.normal;
+    return snap.found;
+}
+
 void SceneBuilder::addSensor(SensorKind kind) {
     const Entity* e = selectedEntity();
     if (!e) return;
@@ -225,7 +246,7 @@ const std::vector<QAction*>& SceneBuilder::sensorActions() {
     if (!sensorActions_.empty()) return sensorActions_;
     for (const SensorKind kind : kOffered) {
         const int k = int(kind);
-        auto* a = new QAction(deviceIcon(DeviceIcon(k), 24), uiText("Kinetica", kSensorNames[k]), this);
+        auto* a = new QAction(deviceIcon(DeviceIcon(k), 24), sensorMenuText(k), this);
         a->setObjectName(QString("addSensor%1").arg(k));
         a->setData(k);
         connect(a, &QAction::triggered, this, [this, kind] { addSensor(kind); });
@@ -280,7 +301,7 @@ void SceneBuilder::fillSensorMenu(const Entity& e, QMenu* menu) {
     for (const SensorKind kind : kOffered) { // an encoder, a wrench and an effort need the joint the body hangs on
         const int k = int(kind);
         const bool onJoint = onJointKind(kind);
-        QAction* a = menu->addAction(deviceIcon(DeviceIcon(k), 24), uiText("Kinetica", kSensorNames[k]));
+        QAction* a = menu->addAction(deviceIcon(DeviceIcon(k), 24), sensorMenuText(k));
         a->setToolTip(onJoint && !joint ? uiText("Kinetica", "У тела нет сочленения: датчику нечего мерить") : tips[k]);
         a->setEnabled(!onJoint || joint);
         connect(a, &QAction::triggered, this, [this, kind] { addSensor(kind); });

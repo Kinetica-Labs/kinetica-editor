@@ -263,6 +263,9 @@ public:
     // it hangs on; updateSensorActions greys out what does not fit and says why.
     const std::vector<QAction*>& sensorActions();
     void updateSensorActions();
+    // Where a sensor of this kind would go on the selected shape, before the click (what addSensor will do): its point and the
+    // way it looks, in the world; false - nowhere (nothing selected, no joint for a joint's sensor).
+    bool sensorPreview(ke::SensorKind kind, ke::Vector3& at, ke::Vector3& look);
     void fillAddMenu(QMenu* menu); // the components the selection does not have yet: «+ Добавить компонент», menu «Сцена»
     void showPlaceRows(uint32_t id); // «Где» and «Поворот» hidden where the place is another's (a sensor on a joint)
     // In the air over a free spot, named after its shape ("Куб 2"); `adjust` changes it before it joins.

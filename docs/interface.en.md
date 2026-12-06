@@ -597,8 +597,10 @@ The card shows the angle, the target and the torque after <img src="images/ui/ic
 
 ### Sensors
 
-Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor. On a body go an IMU, a sonar, a lidar and a contact sensor; on a joint - an encoder,
-a force/torque sensor and an actuator effort sensor.
+Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor. An item starts with what the sensor
+measures: «Tilt and turn — IMU», «Distance to an obstacle — Sonar», «What is around — Lidar», «Pressing force — Touch»; on a
+joint «Joint angle — Encoder», «Force and torque in a joint», «Motor effort». While the cursor is on an item, the view shows where
+the sensor will sit (a dot) and which way it will look (a ray).
 
 ![The Sensor menu](images/ui/en/sensor-menu.png)
 

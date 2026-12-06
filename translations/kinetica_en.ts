@@ -5138,6 +5138,46 @@ or create one from the toolbar.</translation>
         <translation>Lidar</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Угол сустава</source>
+        <translation>Joint angle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Наклон и вращение</source>
+        <translation>Tilt and turn</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Расстояние до препятствия</source>
+        <translation>Distance to an obstacle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Сила нажатия</source>
+        <translation>Pressing force</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Сила и момент в суставе</source>
+        <translation>Force and torque in a joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Усилие мотора</source>
+        <translation>Motor effort</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Картинка и глубина</source>
+        <translation>Picture and depth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Что вокруг</source>
+        <translation>What is around</translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="67"/>
         <source>В работающем мире этого датчика нет (стереокамера снимает по запросу)</source>
         <translation>This sensor is unavailable in the running simulation. Stereo cameras capture on demand.</translation>

@@ -571,6 +571,18 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     for (int k : {0, 4, 5}) // encoder, wrench, effort
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     connect(menu, &QMenu::aboutToShow, builder_, &SceneBuilder::updateSensorActions);
+    // Before the click, the place: the item under the cursor shows in the view where it will sit and which way it looks.
+    connect(menu, &QMenu::hovered, this, [this](QAction* a) {
+        view_->clearDrawings("ghost:sensor");
+        ke::Vector3 at, look;
+        if (!a->isEnabled() || a->data().isNull() || !builder_->sensorPreview(ke::SensorKind(a->data().toInt()), at, look)) return;
+        Viewport::Drawing dot, ray;
+        dot.points = {at}, dot.size = 12, dot.colour = QColor(110, 205, 255);
+        const ke::Vector3 tip = at + look * 0.15f;
+        ray.segments = {at.x, at.y, at.z, 0, tip.x, tip.y, tip.z, 0}, ray.colour = dot.colour, ray.size = 3;
+        view_->setDrawing("ghost:sensor dot", std::move(dot)), view_->setDrawing("ghost:sensor ray", std::move(ray));
+    });
+    connect(menu, &QMenu::aboutToHide, this, [this] { view_->clearDrawings("ghost:sensor"); });
     sensors->setMenu(menu);
     tb->addWidget(sensors);
     createButtons_.push_back(sensors);

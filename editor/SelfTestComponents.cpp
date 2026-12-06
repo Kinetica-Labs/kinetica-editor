@@ -321,7 +321,7 @@ void testAddComponentMenu(Checker& c, QMainWindow& w, SceneBuilder& b, const QSt
     if (!dir.isEmpty()) windowWithPopup(w, menu).save(dir + "/add-component-menu.png");
     QAction* imu = nullptr;
     for (QAction* a : menu->actions())
-        if (a->text() == "IMU") imu = a;
+        if (a->text().endsWith("IMU")) imu = a; // «Наклон и вращение — IMU»: what it answers, then its name
     menu->hide();
     for (ComponentCard* card : b.inspectorPanel()->findChildren<ComponentCard*>()) card->setOpen(true);
     c.check(!items.contains("Твёрдое тело") && !items.contains("Коллайдер") && imu, "the menu offers only what the object does not have");

@@ -101,6 +101,21 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     const bool open = std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
     c.check(shapes && shapes->menu() && shapes->menu()->actions().size() == 7 && sensors && sensors->menu() && greyed && open,
             "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Датчик ▾», greyed until a body is selected");
+    // Before the click, the place: the IMU's item under the cursor shows a dot on the hand's top face and a ray up from it.
+    QAction* imuItem = nullptr;
+    for (QAction* a : sensors ? sensors->menu()->actions() : QList<QAction*>())
+        if (a->text().endsWith("IMU")) imuItem = a;
+    if (imuItem) emit sensors->menu()->hovered(imuItem);
+    const Viewport::Drawing* shown = v->drawing("ghost:sensor dot");
+    const bool rayShown = v->drawing("ghost:sensor ray") != nullptr;
+    const ke::Vector3 dot = shown && !shown->points.empty() ? shown->points[0] : ke::Vector3(-1.0f); // a copy: closing clears it
+    ke::Vector3 top, look;
+    const bool placed = b.sensorPreview(ke::SensorKind::Imu, top, look);
+    std::printf("  «%s» hovered: a dot at (%.3f, %.3f, %.3f), looking (%.2f, %.2f, %.2f)\n", imuItem ? qPrintable(imuItem->text()) : "-",
+                dot.x, dot.y, dot.z, look.x, look.y, look.z);
+    if (sensors) emit sensors->menu()->aboutToHide();
+    c.check(imuItem && rayShown && placed && ke::length(dot - top) < 1e-5f && look.y > 0.99f && !v->drawing("ghost:sensor dot"),
+            "«Наклон и вращение — IMU»: hovered, the view shows where it will sit - a dot on the top face and its ray - gone when the menu closes");
     b.play();
     waitFrames(v, 30, 10000);
     if (auto* add = w.findChild<QPushButton*>("addGoal")) add->click();
