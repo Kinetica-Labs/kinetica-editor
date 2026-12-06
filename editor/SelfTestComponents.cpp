@@ -680,6 +680,24 @@ void testJointCard(Checker& c, SceneBuilder& b, EditorOps& ops) {
     std::printf("  its place: the axis onto Z %s; the anchor 10 cm along X %s; two undos back %s\n", turned ? "yes" : "no", moved ? "yes" : "no",
                 restored ? "yes" : "no");
     c.check(axisBox && anchorX && turned && moved && restored, "a joint's card turns its axis onto a world axis and moves its anchor, each one undo");
+
+    // Its own spring: «Пружина» ticked shows its three numbers and writes the line spring; a stiffness typed is the scene's;
+    // the spring is no drive - the servo stays; one undo each.
+    auto* spring = card->findChild<QCheckBox*>("jointSpring");
+    const auto field = [card](const char* name) { return card->findChild<QDoubleSpinBox*>(name); };
+    const bool hidden = spring && !spring->isChecked() && !shows(field("jointSpringStiffness"));
+    if (spring) spring->setChecked(true);
+    pump(30);
+    const bool three = shows(field("jointSpringStiffness")) && shows(field("jointSpringDamping")) && shows(field("jointSpringRest"));
+    if (field("jointSpringStiffness")) field("jointSpringStiffness")->setValue(1234);
+    pump(30);
+    const JointFreedom& elbow = joint().dof[DofRx];
+    const bool written = elbow.spring.stiffness == 1234 && elbow.drive.enabled && elbow.drive.stiffness > 0;
+    b.undoAction()->trigger(), pump(30), b.undoAction()->trigger(), pump(30);
+    const bool gone = !joint().dof[DofRx].spring.on() && spring && !spring->isChecked();
+    std::printf("  its spring: hidden at first %s, three numbers %s, 1234 written beside the servo %s, two undos back %s\n", hidden ? "yes" : "no",
+                three ? "yes" : "no", written ? "yes" : "no", gone ? "yes" : "no");
+    c.check(hidden && three && written && gone, "«Пружина» on a joint's card shows its three numbers, writes them beside the drive, each one undo");
 }
 
 // The card «Датчик»: an encoder put on the UR5e's shoulder (on its joint: nothing to pick it «относительно») shows

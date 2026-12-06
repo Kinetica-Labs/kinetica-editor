@@ -85,10 +85,13 @@ void EditorOps::tracedPicture(const QJsonObject& a, const QString& file, const R
 
 void EditorOps::addSimOps() {
     auto mode = [this] { return ok({{"mode", modeWord(builder_->mode())}}); };
-    addSync("sim_play", "Run the scene (built from the graph)", "{}", [this, mode](const QJsonObject&) {
+    addSync("sim_play", "Run the scene (built from the graph); unset: the components' object fields that must be said and are not", "{}",
+            [this, mode](const QJsonObject&) {
         if (runtime_->stopping()) return error("runtime is stopping");
         builder_->play();
-        return mode();
+        QJsonObject r = mode();
+        if (const QStringList unset = builder_->unsetComponentFields(); !unset.isEmpty()) r.insert("unset", QJsonArray::fromStringList(unset));
+        return r;
     });
     addSync("sim_pause", "Pause it", "{}", [this, mode](const QJsonObject&) { builder_->pause(); return mode(); });
     addHostSync("sim_stop", [this, mode](const QJsonObject&) { builder_->stop(); return mode(); });

@@ -352,6 +352,8 @@ void SceneBuilder::play() {
     ctrl_->setEndTime(runEnd());
     setMode(Mode::Playing, was); // first: the plugins' lockstep is set on it (the frame the run starts from handed over
     ctrl_->setRunning(true);     // first), so the simulation's thread steps no frame before the controllers have it
+    if (const QStringList unset = unsetComponentFields(); !unset.isEmpty()) // it runs; what it lacks is said, not guessed at
+        emit statusMessage(QString(uiText("Kinetica", "Пуск без выбранного: %1 — компонент так не работает")).arg(unset.join("; ")));
 }
 
 // A take's run reached its end (SimController::rangeEnded; the simulation has stopped itself on that frame): the scene

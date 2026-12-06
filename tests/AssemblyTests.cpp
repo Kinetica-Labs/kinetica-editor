@@ -600,6 +600,46 @@ void testGoalPathStart() {
           "a path's start is off: from (%g %g), the next from (%g %g), %s", double(began.x), double(began.y), double(next.x), double(next.y), error.c_str());
 }
 
+// A goal facing its way (assembly_path's face_travel): a looped square from the goal's place - 1 m along +x, then 1 m
+// along -z, then back - turns its front (+x) along the way at each point, from the points either side: 45 degrees at the
+// first corner, 135 at the second, -45 at the start (the loop's last leg and the first); the turn at each corner sends +x
+// that way; given with turns, it is refused.
+void testGoalPathFaceTravel() {
+    SceneGraph g = planarArm(2);
+    const uint32_t goal = addGoal(g, 3);
+    Entity* e = nullptr;
+    for (Entity& x : g.entities) e = x.id == goal ? &x : e;
+    const Vector3 o = e->position;
+    Value points = Value::list();
+    for (const Vector3& d : {Vector3(1, 0, 0), Vector3(1, 0, -1), Vector3(0, 0, -1)}) {
+        Value p = Value::list();
+        p.push(double(o.x + d.x)), p.push(double(o.y + d.y)), p.push(double(o.z + d.z));
+        points.push(p);
+    }
+    Value args = Value::map(), answer = Value::map();
+    args.set("goal", goal), args.set("points", points), args.set("loop", true), args.set("face_travel", true);
+    std::string error;
+    const bool ok = findSceneOp("assembly_path")->edit(g, args, answer, error);
+    for (Entity& x : g.entities) e = x.id == goal ? &x : e;
+    const auto front = [](const Vector3& deg) { return Quaternion::fromAxisAngle({0, 1, 0}, deg.y * kPi / 180).rotate({1, 0, 0}); };
+    const bool along = e->pathTurns.size() == 3 && length(front(e->pathTurns[0]) - normalize(Vector3(1, 0, -1))) < 1e-5_r &&
+                       length(front(e->pathTurns[1]) - normalize(Vector3(-1, 0, -1))) < 1e-5_r;
+    args.set("turns", Value::list());
+    Value one = Value::list();
+    one.push(0.0), one.push(0.0), one.push(0.0);
+    Value turns = Value::list();
+    for (int k = 0; k < 3; ++k) turns.push(one);
+    args.set("turns", turns);
+    std::string refused;
+    const bool rejected = !findSceneOp("assembly_path")->edit(g, args, answer, refused);
+    std::printf("  headings: start %.1f, corners %.1f, %.1f, %.1f degrees; with turns: %s\n", double(e->rotationDeg.y),
+                double(e->pathTurns.empty() ? 0 : e->pathTurns[0].y), double(e->pathTurns.size() > 1 ? e->pathTurns[1].y : 0),
+                double(e->pathTurns.size() > 2 ? e->pathTurns[2].y : 0), refused.c_str());
+    CHECK(ok && along && std::fabs(e->rotationDeg.y + 45) < 1e-4_r && std::fabs(e->pathTurns[0].y - 45) < 1e-4_r &&
+              std::fabs(e->pathTurns[1].y - 135) < 1e-4_r && rejected,
+          "a goal facing its way is off: %s", error.c_str());
+}
+
 // A turn on the spot walked as length (Entity::pathTurnLength): a quarter turn at 0.1 m a radian, 0.1 m/s, takes
 // pi/2 s and is half way round at half that time; the path's file keeps the weight, save - load - save to the bit.
 void testGoalPathTurnLength() {

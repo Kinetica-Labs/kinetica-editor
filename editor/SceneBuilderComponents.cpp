@@ -10,6 +10,7 @@
 #include "EditorOps.h"
 #include "InspectorWidgets.h"
 #include "core/Format.h"
+#include "scene/SceneActions.h"
 #include "scene/SceneOps.h"
 
 #include <QJsonArray>
@@ -172,6 +173,33 @@ void SceneBuilder::fillPluginCards() {
         const QJsonObject fields = schema.value("fields").toObject();
         QStringList order;
         for (const QJsonValue& n : schema.value("order").toArray()) order << n.toString();
+        QJsonObject found; // the empty object fields the scene answers for sure: an object named as the field, else the one of its kind on this body
+        for (const QString& name : order) {
+            const QJsonObject f = fields.value(name).toObject();
+            if (!f.contains("ref") || valueIn(c, name, f.value("default")).toInt() != 0) continue;
+            Value listed = Value::map(), of = Value::map();
+            std::string why;
+            of.set("kind", f.value("ref").toString().toStdString());
+            findSceneOp("scene_list")->query(graph_, of, listed, why);
+            std::vector<int> named, onBody;
+            for (const Value& o : listed["objects"].items()) {
+                const uint32_t oid = uint32_t(o["id"].integer());
+                if (QString::fromStdString(o["name"].text()) == f.value("label").toString(name)) named.push_back(int(oid));
+                if (oid != id && ke::isInside(graph_, oid, id)) onBody.push_back(int(oid));
+            }
+            if (named.size() == 1) found.insert(name, named[0]);
+            else if (named.empty() && onBody.size() == 1) found.insert(name, onBody[0]);
+        }
+        if (!found.isEmpty()) {
+            auto* fill = new QPushButton(QString(uiText("Kinetica", "Заполнить по именам: %1")).arg(found.size()));
+            fill->setObjectName("componentFillByNames");
+            fill->setToolTip(uiText("Kinetica", "Пустое поле-объект берёт объект с тем же именем, что у поля («Тяга 1»), а нет такого — "
+                                    "единственный объект этого вида на этом теле. Одна правка, один шаг отмены"));
+            connect(fill, &QPushButton::clicked, this, [this, id, type, found] {
+                QTimer::singleShot(0, this, [this, id, type, found] { setComponent(id, type, found); });
+            });
+            card->body()->addWidget(fill);
+        }
         for (const QString& name : order) {
             const QJsonObject f = fields.value(name).toObject();
             const QString label = f.value("label").toString(name) + (f.contains("unit") ? ", " + f.value("unit").toString() : QString());
@@ -220,6 +248,21 @@ void SceneBuilder::fillPluginCards() {
         form->fill();
         card->body()->addWidget(form);
     }
+}
+
+QStringList SceneBuilder::unsetComponentFields() const {
+    QStringList unset;
+    for (const Entity& e : graph_.entities)
+        for (const PluginComponent& c : e.components) {
+            const QJsonObject schema = componentType(c.type), fields = schema.value("fields").toObject();
+            for (auto it = fields.begin(); it != fields.end(); ++it) {
+                const QJsonObject f = it.value().toObject();
+                if (f.contains("ref") && !f.contains("default") && valueIn(c, it.key(), QJsonValue(0)).toInt() == 0)
+                    unset << QString(uiText("Kinetica", "«%1» на «%2»: «%3»")).arg(schema.value("label").toString(QString::fromStdString(c.type)),
+                                                            QString::fromStdString(e.name), f.value("label").toString(it.key()));
+            }
+        }
+    return unset;
 }
 
 // The orange points of the selected shape's components: each field with a handle - "radius" along the shape's x,

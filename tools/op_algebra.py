@@ -669,7 +669,7 @@ def _pairs_worker(chunk):
             if not bench.back():
                 words, bench = words or "undo of the pair did not give the scene back", Bench()
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
-        out.append((unordered(seen[0], made) == unordered(seen[1], made), words))
+        out.append((unordered(seen[0], made) == unordered(seen[1], made), words, canonical(seen[0], made) == canonical(seen[1], made)))
     bench.scene.close()
     return out
 
@@ -726,10 +726,10 @@ def axes_once(workers=10):
     click = lambda op, a: op in switches and "on" not in a  # noqa: E731 - a switch with no `on`: as a click, by the state
     pairs = []
     for (x, y) in jobs:
-        commute, words = found[(key(*x), key(*y))]
+        commute, words, exact = found[(key(*x), key(*y))]
         if words:
             laws.append({"law": "pair", "ops": [x[0], y[0]], "args": [x[1], y[1]], "detail": words})
-        pairs.append({"a": list(x), "b": list(y), "commute": commute, "meet": overlap(prints[key(*x)], prints[key(*y)]),
+        pairs.append({"a": list(x), "b": list(y), "commute": commute, "exact": exact, "meet": overlap(prints[key(*x)], prints[key(*y)]),
                       "click": click(*x) or click(*y)})
     return {"singles": singles, "variants": len(two), "pairs": pairs, "laws": laws}
 
@@ -771,6 +771,8 @@ def main(argv=None):
               f"два шага: вариантов {r['variants']}, пар {len(r['pairs'])}; {time.monotonic() - began:.0f} с")
         print(f"Разные свойства и переставляются: {sum(1 for x in r['pairs'] if not x['meet'] and x['commute'])}; "
               f"одно свойство: {sum(1 for x in r['pairs'] if x['meet'])}; переключатель без on (щелчок): {clicks}; скрытые связи: {len(coupled)}")
+        print(f"  из переставляющихся расходятся только тем, что объект берёт от порядка (имя с номером, место, цвет): "
+              f"{sum(1 for x in r['pairs'] if not x['meet'] and x['commute'] and not x['exact'])}")
         for shape in SHAPES:
             mine = [x for x in r["pairs"] if x["shape"] == shape]
             print(f"  цель — {shape}: пар {len(mine)}, скрытых связей {sum(1 for x in mine if not x['meet'] and not x['commute'] and not x['click'])}")

@@ -183,14 +183,14 @@ class Body(SceneObject):
         return self.scene.objects[self.scene._call("controller_add", f"{self.ref}.add_controller()", goal=self.id, preset=preset)["id"]]
 
     def follow(self, points, speed=0.1, loop=False, turns=None, quaternions=None, smooth=False, start=None, start_turn=None,
-               start_quaternion=None, turn_length=None):
+               start_quaternion=None, turn_length=None, face_travel=False):
         """This IK goal walks a path while the scene plays: from where it stands (or where its last path ended) through
         `points` (world metres) at `speed` m/s; each point may have a turn - `turns` in Euler degrees or `quaternions`
         (w, x, y, z) - reached by slerp along the stretch; smooth: a camera's flight, a spline through the points and the
         turns by SQUAD. start, start_turn (Euler degrees): the path from there instead - a way re-planned on the walk,
         from where the goal is now (sim_state's goals), or start_quaternion (w, x, y, z); turn_length: metres a radian of turn
-        counts in the path's length (a hand turned on the spot takes time). The arm follows by inverse kinematics. Returns
-        length and seconds."""
+        counts in the path's length (a hand turned on the spot takes time); face_travel: its front (+x) turned level along
+        the way at every point, a vehicle's heading. The arm follows by inverse kinematics. Returns length and seconds."""
         pts = [[float(v) for v in p] for p in points]
         extra = {}
         if turns is not None: extra["turns"] = [[float(v) for v in t] for t in turns]
@@ -200,8 +200,9 @@ class Body(SceneObject):
         if start_turn is not None: extra["start_turn"] = [float(v) for v in start_turn]
         if start_quaternion is not None: extra["start_quaternion"] = [float(v) for v in start_quaternion]
         if turn_length is not None: extra["turn_length"] = float(turn_length)
+        if face_travel: extra["face_travel"] = True
         shown = f"{self.ref}.follow({[tuple(round(v, 4) for v in p) for p in pts]}, speed={speed}" + (", loop=True" if loop else "") + \
-                (f", turns={extra['turns']}" if "turns" in extra else "") + (f", quaternions={extra['quaternions']}" if "quaternions" in extra else "") + (", smooth=True" if smooth else "") + ")"
+                (f", turns={extra['turns']}" if "turns" in extra else "") + (f", quaternions={extra['quaternions']}" if "quaternions" in extra else "") + (", smooth=True" if smooth else "") + (", face_travel=True" if face_travel else "") + ")"
         return self.scene._call("assembly_path", shown, goal=self.id, points=pts, speed=float(speed), loop=bool(loop), **extra)
 
     def pose(self, position=None, turn=None, quaternion=None):

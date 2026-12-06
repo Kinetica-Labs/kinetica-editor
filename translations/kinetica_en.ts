@@ -4083,6 +4083,76 @@ Situation battery: motor without power</translation>
         <translation>Stiffness</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Путь: точки кликом</source>
+        <translation>Path: points by clicks</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Каждый щелчок в виде — следующая точка пути цели, на высоте цели над местом щелчка. Путь идёт от цели через точки по порядку. Esc или эта кнопка — конец</source>
+        <translation>Each click in the view is the goal path's next point, at the goal's height over the spot clicked. The path runs from the goal through the points in order. Esc or this button ends</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Убрать все точки пути: цель стоит на месте</source>
+        <translation>Remove all the path's points: the goal stays where it is</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>По кругу</source>
+        <translation>Loop</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>После последней точки — назад к началу и снова</source>
+        <translation>After the last point - back to the start and round again</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Плавно</source>
+        <translation>Smooth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Гладкая кривая через точки с постоянной скоростью, без углов</source>
+        <translation>A smooth curve through the points at a constant speed, no corners</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Курс по ходу</source>
+        <translation>Face travel</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Перёд цели (+x) поворачивается вдоль пути в каждой точке, как курс машины или дрона</source>
+        <translation>The goal's front (+x) turns along the path at every point, like a car's or a drone's heading</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="0"/>
+        <source>Путь цели: щелчок — следующая точка на высоте цели</source>
+        <translation>Goal path: a click is the next point at the goal's height</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>Заполнить по именам: %1</source>
+        <translation>Fill by names: %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>Пустое поле-объект берёт объект с тем же именем, что у поля («Тяга 1»), а нет такого — единственный объект этого вида на этом теле. Одна правка, один шаг отмены</source>
+        <translation>An empty object field takes the object named as the field («Thrust 1»), or else the only object of its kind on this body. One edit, one undo step</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilder.cpp" line="0"/>
+        <source>Пуск без выбранного: %1 — компонент так не работает</source>
+        <translation>Play with nothing chosen for: %1 - the component cannot work so</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>«%1» на «%2»: «%3»</source>
+        <translation>«%1» on «%2»: «%3»</translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
         <source>Покой</source>
         <translation>Rest</translation>

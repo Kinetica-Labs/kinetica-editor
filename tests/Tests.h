@@ -184,6 +184,7 @@ void testInverseKinematics();
 void testIkGoal();
 void testCanReachAndDrives();
 void testGoalPathStart();
+void testGoalPathFaceTravel();
 void testGoalPathTurnLength();
 void testSmoothPath();
 void testAssemblyDrive();

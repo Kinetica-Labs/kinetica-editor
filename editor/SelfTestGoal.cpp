@@ -15,6 +15,7 @@
 #include "PlotSeries.h"
 #include "scene/Kinematics.h"
 
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QMenu>
@@ -318,11 +319,62 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     pump(100);
 }
 
+// A goal's path by clicks (its card's «Путь: точки кликом»): the button takes the view; two clicks on the floor make the
+// goal's two points at its height over where they were; «Курс по ходу» turns the goal along its way (the first point's
+// heading the way from the goal's start to the next point); one undo takes the heading back off; Esc ends the clicks and lights the button off.
+void testGoalPathClicks(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+    QString error;
+    if (!b.openFile(MainWindow::scenesDir() + "/ur5e.kscene", error)) return void(c.check(false, "examples/scenes/ur5e.kscene opens"));
+    const uint32_t goal = 52;
+    b.select(goal);
+    pump(100);
+    auto* clicks = w.findChild<QPushButton*>("goalPathClicks");
+    auto* face = w.findChild<QCheckBox*>("goalPathFace");
+    if (!entity(b, goal) || !entity(b, goal)->goalOf || !clicks || !face || !clicks->isVisibleTo(&w))
+        return void(c.check(false, "a goal's card has «Путь: точки кликом» and «Курс по ходу»"));
+    const float height = entity(b, goal)->position.y;
+    v->camera().lookAt(QVector3D(0.0f, 2.2f, 2.4f), QVector3D(0.0f, 0.0f, 0.0f));
+    clicks->click();
+    pump(50);
+    const bool taken = v->pluginTool() == "assembly_path" && clicks->isChecked();
+    const Vector3 p1(0.6f, 0.0f, 0.5f), p2(-0.6f, 0.0f, 0.5f);
+    for (const Vector3& p : {p1, p2}) {
+        const QPointF at = v->pixelOf(p);
+        sendMouse(v, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton);
+        sendMouse(v, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
+        pump(50);
+    }
+    const Entity* g = entity(b, goal);
+    const bool two = g && g->path.size() == 2 && length(g->path[0] - Vector3(p1.x, height, p1.z)) < 0.02f &&
+                     length(g->path[1] - Vector3(p2.x, height, p2.z)) < 0.02f && g->pathTurns.empty();
+    std::printf("  two clicks on the floor: %zu points, the first (%.3f, %.3f, %.3f), the goal's height %.3f\n", g ? g->path.size() : 0,
+                g && !g->path.empty() ? double(g->path[0].x) : 0.0, g && !g->path.empty() ? double(g->path[0].y) : 0.0,
+                g && !g->path.empty() ? double(g->path[0].z) : 0.0, double(height));
+    face->click();
+    pump(50);
+    g = entity(b, goal);
+    const Vector3 way = g && g->path.size() == 2 ? g->path[1] - g->position : Vector3(1.0f, 0.0f, 0.0f); // its neighbours: the start, the next
+    const float expected = std::atan2(-way.z, way.x) * 180.0f / 3.14159265f;
+    const bool faces = g && g->pathTurns.size() == 2 && std::fabs(g->pathTurns[0].y - expected) < 0.1f;
+    std::printf("  «Курс по ходу»: the first point's heading %.1f degrees, the way %.1f\n", g && !g->pathTurns.empty() ? double(g->pathTurns[0].y) : -999.0,
+                double(expected));
+    b.undoStep();
+    pump(50);
+    g = entity(b, goal);
+    const bool undone = g && g->path.size() == 2 && g->pathTurns.empty();
+    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(v, &esc);
+    pump(50);
+    c.check(taken && two && faces && undone && v->pluginTool().isEmpty() && !clicks->isChecked(),
+            "a goal's path by clicks: two points at its height, «Курс по ходу» turns it along the way, one undo takes the heading off, Esc ends");
+}
+
 int runGoalTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     testGoalInPlay(c, w, b, v, shotsDir);
     testGripButton(c, w, b, v);
     testGoalDragInPlay(c, w, b, v);
     testPanelKeys(c, w, b, v);
+    testGoalPathClicks(c, w, b, v);
     return c.failures;
 }

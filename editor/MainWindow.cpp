@@ -500,6 +500,15 @@ void MainWindow::buildToolShelf() {
         ruler->setChecked(op == measure);
         if (op != measure && view_->hasDrawing("editor/ruler")) operators()->run(measure, {}, [](const QJsonObject&) {}, "ui");
     });
+    // A goal's path by clicks (its card's «Путь: точки кликом»): the view's click tool, each click the goal's next point.
+    static const QString pathOp = "assembly_path";
+    connect(builder_, &SceneBuilder::pathClicksToggled, this, [this](bool on) {
+        view_->setPluginTool(on ? pathOp : QString(), uiText("Kinetica", "Путь цели: щелчок — следующая точка на высоте цели"), false);
+    });
+    connect(view_, &Viewport::pluginToolChanged, builder_, [this](const QString& op) { builder_->setPathClicking(op == pathOp); });
+    connect(view_, &Viewport::toolClicked, builder_, [this](const QString& op, ke::Vector3 point, ke::Vector3, uint32_t) {
+        if (op == pathOp) builder_->addPathPoint(point);
+    });
     connect(view_, &Viewport::toolDragged, this, [this](const QString& op, ke::Vector3 from, ke::Vector3, uint32_t, ke::Vector3 to, uint32_t) {
         const auto three = [](const ke::Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
         if (op == measure) operators()->run(measure, {{"point", three(from)}, {"to", three(to)}}, [](const QJsonObject&) {}, "ui");

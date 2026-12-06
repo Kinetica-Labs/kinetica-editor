@@ -24,6 +24,8 @@
 #include <QScopedValueRollback>
 #include <QBoxLayout>
 #include <QCheckBox>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QClipboard>
 #include <QComboBox>
 #include <QFileInfo>
@@ -406,6 +408,38 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     grip_->setVisible(false);
     connect(grip_, &QPushButton::clicked, this, &SceneBuilder::toggleGrip);
     f->addRow(grip_);
+    pathBox_ = new QWidget; // a goal's path: points by clicks, then how it is walked
+    auto* path = new QVBoxLayout(pathBox_);
+    path->setContentsMargins(0, 0, 0, 0);
+    auto* pathRow = new QHBoxLayout;
+    pathClicks_ = new QPushButton(uiText("Kinetica", "Путь: точки кликом"));
+    pathClicks_->setObjectName("goalPathClicks");
+    pathClicks_->setCheckable(true);
+    pathClicks_->setToolTip(uiText("Kinetica", "Каждый щелчок в виде — следующая точка пути цели, на высоте цели над местом щелчка. "
+                                   "Путь идёт от цели через точки по порядку. Esc или эта кнопка — конец"));
+    connect(pathClicks_, &QPushButton::toggled, this, &SceneBuilder::pathClicksToggled);
+    auto* clear = new QPushButton(uiText("Kinetica", "Очистить"));
+    clear->setObjectName("goalPathClear");
+    clear->setToolTip(uiText("Kinetica", "Убрать все точки пути: цель стоит на месте"));
+    connect(clear, &QPushButton::clicked, this, [this] { setGoalPath({}, false); });
+    pathRow->addWidget(pathClicks_, 1), pathRow->addWidget(clear);
+    path->addLayout(pathRow);
+    auto* how = new QHBoxLayout;
+    const auto flag = [&](QCheckBox*& box, const char* name, const QString& text, const QString& tip) {
+        box = new QCheckBox(text);
+        box->setObjectName(name), box->setToolTip(tip);
+        how->addWidget(box);
+    };
+    flag(pathLoop_, "goalPathLoop", uiText("Kinetica", "По кругу"), uiText("Kinetica", "После последней точки — назад к началу и снова"));
+    flag(pathSmooth_, "goalPathSmooth", uiText("Kinetica", "Плавно"), uiText("Kinetica", "Гладкая кривая через точки с постоянной скоростью, без углов"));
+    flag(pathFace_, "goalPathFace", uiText("Kinetica", "Курс по ходу"),
+         uiText("Kinetica", "Перёд цели (+x) поворачивается вдоль пути в каждой точке, как курс машины или дрона"));
+    for (QCheckBox* box : {pathLoop_, pathSmooth_})
+        connect(box, &QCheckBox::toggled, this, [this] { if (const Entity* g = entityById(selectedId_)) setGoalPath(g->path, true); });
+    connect(pathFace_, &QCheckBox::toggled, this, [this] { if (const Entity* g = entityById(selectedId_)) setGoalPath(g->path, false); });
+    path->addLayout(how);
+    pathBox_->setVisible(false);
+    f->addRow(pathBox_);
     // The solver's formula and its rounds are a researcher's: folded under «Подробно» (they were the first thing a newcomer
     // saw on clicking the goal).
     ikMore_ = new QPushButton(uiText("Kinetica", "Подробно: решатель IK ▸"));

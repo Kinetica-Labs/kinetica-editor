@@ -16,6 +16,20 @@ namespace {
 
 bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.begin(), v.end(), id) != v.end(); }
 
+// A copy's name as a person numbers one: "Тяга 1" -> the first "Тяга N" no object has ("Тяга 2"); a name without a
+// number gets one ("Рама" -> "Рама 2").
+std::string copyName(const SceneGraph& g, const std::string& name) {
+    const size_t cut = name.find_last_not_of("0123456789");
+    const bool numbered = cut != std::string::npos && cut + 1 < name.size() && name[cut] == ' ';
+    const std::string stem = numbered ? name.substr(0, cut) : name;
+    std::set<std::string> taken;
+    const auto take = [&](const auto& v) { for (const auto& o : v) taken.insert(o.name); };
+    take(g.entities), take(g.groups), take(g.arrays), take(g.lights), take(g.cameras), take(g.sensors), take(g.forces),
+        take(g.sequences), take(g.wheels), take(g.joints);
+    for (int n = numbered ? 1 : 2;; ++n)
+        if (const std::string free = stem + " " + std::to_string(n); !taken.count(free)) return free;
+}
+
 SceneObject* objectIn(SceneGraph& g, uint32_t id) { return const_cast<SceneObject*>(findObject(g, id)); }
 
 template <class V> // a list of the graph, const or not
@@ -280,14 +294,14 @@ std::vector<uint32_t> duplicateObjects(SceneGraph& g, const std::vector<uint32_t
         const AABB box = objectBounds(g, id);
         const uint32_t c = copySubtree(g, id, false, original->parent, &copied);
         SceneObject* o = objectIn(g, c);
-        o->name += " копия";
+        o->name = copyName(g, o->name);
         Vector3 p;
         Quaternion q;
         worldPose(g, *o, p, q);
         const Vector3 keep = o->rotationDeg;
         if (by) // where it was asked to be
             setWorldPose(g, *o, p + *by, q);
-        else if (!byId(g.sensors, c)) // a sensor's copy stays on its mount; anything else goes on top of the original
+        else if (!byId(g.sensors, c) && !byId(g.forces, c)) // an instrument's copy stays on its mount; a shape goes on top of the original
             setWorldPose(g, *o, p + Vector3(0.0_r, (box.valid() ? box.extent().y : 0.2_r) + 0.02_r, 0.0_r), q);
         o->rotationDeg = keep;
         copies.push_back(c);
@@ -310,7 +324,7 @@ std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& 
         for (SceneObject* o : placedUnder(g, c)) // seen from its mirrored parent: M l, M R M
             o->position = m * o->position, o->rotationDeg = eulerDegrees(mirrored(m, turnOfDegrees(o->rotationDeg)));
         SceneObject* o = objectIn(g, c);
-        o->name += " копия";
+        o->name = copyName(g, o->name);
         setWorldPose(g, *o, plane.point + m * (p - plane.point), mirrored(m, q));
         copies.push_back(c);
     }

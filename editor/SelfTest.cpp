@@ -727,8 +727,8 @@ void testWindowAsCode(Checker& c, QMainWindow& w, SceneBuilder& b) {
                                "scene_turn gizmo_set gizmo_set scene_delete scene_add_light",
             ("a hand's session, one line an action: " + names.join(" ").toStdString()).c_str());
     const QString cubeName = QString::fromStdString(ke::findObject(b.graph(), cube)->name);
-    const QString cubeRef = "scene.objects[\"" + cubeName + "\"]", copyRef = "scene.objects[\"" + cubeName + " копия\"]";
-    c.check(py.size() == 14 && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\", independent=True)" && py[2] == cubeRef + ".duplicate()" &&
+    const QString cubeRef = "scene.objects[\"" + cubeName + "\"]", copyRef = py.size() > 3 ? py[3].section(".position", 0, 0) : QString(); // the copy's own name: the next free number
+    c.check(py.size() == 14 && copyRef.startsWith("scene.objects[\"Куб ") && copyRef != cubeRef && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\", independent=True)" && py[2] == cubeRef + ".duplicate()" &&
                 py[3].startsWith(copyRef + ".position = (") && py[4] == "editor.select(" + cubeRef + ", " + copyRef + ")" &&
                 py[8].startsWith(copyRef + ".move((0.25") && py[9].startsWith(copyRef + ".turn(\"y\", 28.64") &&
                 py[10] == "editor.gizmo.tool = \"rotate\"" && py[12] == copyRef + ".delete()" && py[13] == "scene.add_light(\"point\")",

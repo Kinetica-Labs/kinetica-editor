@@ -183,7 +183,7 @@ On the right is the inspector with three tabs:
 |---|---|---|
 | ![The Scene tab](images/ui/en/map-scene.png) | ![The Object tab](images/ui/en/map-object.png) | ![The World tab](images/ui/en/map-world.png) |
 
-The Scene tree lists plugin components under their owners. Python components show a `.py` label.
+The Scene tree lists plugin components under their owners. Python components show a `.py` label. A component's object field is a list of the scene's objects; «Fill by names» on the card takes the object named as the field, or else the only object of its kind on this body. If a required field is not chosen, Play says so in the status bar.
 Click a component or its editor icon to open the source. Right-click to open the source, copy the file path or show the component settings.
 Choose the editor in Settings → Code Editor….
 The VS Code workspace includes the plugin folder and the Kinetica Python SDK. The Python and Pylance extensions provide completion and navigation.
@@ -443,6 +443,13 @@ boom.fire()                                                    # in the running 
 | Hide Selection / Show Hidden Objects | `H` / `Alt+H` |
 | Delete | `Delete` |
 
+A shape's copy stands on top of the original; a force's or a sensor's copy stays in the same place on its mount. The
+name takes the next free number: «Thrust 1» → «Thrust 2».
+
+A goal's card has «Path: points by clicks»: each click in the view is the next point, at the goal's height over the spot
+clicked; Esc ends. The «Loop», «Smooth» and «Face travel» boxes (the goal's front looks along the path, as a car's or a
+drone's does) act at once; each click and each box is an undo step.
+
 Create Array… turns a shape into the template of a row, a grid or a circle of copies - that is how the wall of the
 first lesson was made. Convert to Separate Objects in the array's card makes the copies shapes of their own.
 
@@ -579,8 +586,10 @@ Undo and opening a file light nothing.
 
 ### Joints and actuators
 
-A joint is an object of the scene with a card of its own: the axis and the anchor, the limit, the actuator. A position
-servo holds an angle by a spring with stiffness and damping.
+A joint is an object of the scene with a card of its own: the axis and the anchor, the limit, the spring, the actuator.
+A position servo is a command: it leads the joint to its target at a real servo's speed. **Spring** is no command but a
+part, as a shock absorber's: stiffness, damping and the rest point where it is unloaded; at Play it holds the weight at
+once. A shock absorber from **Joint ▾** sets its rest by the sag under the weight, so the body stands where it is drawn.
 
 ![The card of the UR5e's shoulder hinge](images/ui/en/joint.png)
 

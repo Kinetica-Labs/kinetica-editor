@@ -185,6 +185,7 @@ int main() {
     run("assembly: an IK goal moved by the operations drives the servos", testIkGoal);
     run("assembly: can the arm reach - asked without moving it; two fingers driven in one command", testCanReachAndDrives);
     run("assembly: a way re-planned on the walk starts where the goal is, not at the last path's end", testGoalPathStart);
+    run("assembly: a goal facing its way turns its front along the path at every point", testGoalPathFaceTravel);
     run("assembly: a turn on the spot walked as length takes its time and is kept in the file", testGoalPathTurnLength);
     run("assembly: a camera's flight - a spline through the points at constant speed, the turns by SQUAD", testSmoothPath);
     run("assembly: assembly_attach by name - a link on a face, its joint at the face's centre", testAssemblyAttachOp);

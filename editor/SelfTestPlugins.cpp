@@ -684,6 +684,7 @@ def whose(scene, joint=field(ref="joint", label="Сустав"), by: float = fie
 @component(label="Следит")
 class Watcher:
     encoder = field(ref="encoder", label="Энкодер")
+    thrust = field(ref="force", label="Тяга 1")
 )py");
     host->start(true);
     const bool came = waitUntil([&] { return action(w, "plugin:picker_whose") != nullptr && !b.componentType("picker.watcher").isEmpty(); }, 10000);
@@ -718,9 +719,34 @@ class Watcher:
             "a field of a scene object: its kind in the tool's schema, a call without it or with another kind refused naming the joints, the command gets the joint itself");
     c.check(offered == jointName + " of 1" && chosen == int(joint), "its form offers the scene's joints by name and sends the chosen one's id");
 
-    // On a component: a list on the card, «—» until one is chosen; the encoder chosen is kept as its id.
+    // On a component: a list on the card, «—» until one is chosen; the encoder chosen is kept as its id. «Заполнить по
+    // именам» offers what the scene answers for sure - the force named as the field «Тяга 1" - not the encoder (on the joint,
+    // not this body, its name not the field's), one undo step.
+    const uint32_t thrust = id("scene_add_force", {{"shape", "directional"}, {"mode", "constant"}, {"body", int(arm)}});
     b.select(arm);
     ops->runNow("component_set", {{"id", int(arm)}, {"type", "picker.watcher"}});
+    b.select(arm);
+    pump(100);
+    const QJsonObject played = ops->runNow("sim_play", {}); // Play with the two fields unchosen: it runs, and says what is missing
+    const QJsonArray unset = played.value("unset").toArray();
+    b.stop();
+    b.select(arm);
+    pump(100);
+    std::printf("  Play with nothing chosen: %s\n", qPrintable(QJsonDocument(unset).toJson(QJsonDocument::Compact)));
+    c.check(unset.size() == 2 && unset.at(0).toString().contains("«Энкодер»") && unset.at(1).toString().contains("«Тяга 1»"),
+            "Play says which object fields a component must have chosen and has not (sim_play's unset)");
+    auto* fill = w.findChild<QPushButton*>("componentFillByNames");
+    const QString fillText = fill ? fill->text() : QString("no button");
+    const size_t before = b.undoTaken();
+    if (fill) fill->click();
+    pump(150);
+    const QJsonObject filled = ops->runNow("component_list", {{"type", "picker.watcher"}}).value("components").toArray().at(0).toObject().value("values").toObject();
+    std::printf("  «%s» (the force «%s» %u): thrust %d, encoder %d, %zu undo step(s)\n", qPrintable(fillText),
+                findObject(b.graph(), thrust) ? findObject(b.graph(), thrust)->name.c_str() : "-", thrust, filled.value("thrust").toInt(),
+                filled.value("encoder").toInt(), b.undoTaken() - before);
+    c.check(fill && fillText.endsWith(": 1") && filled.value("thrust").toInt() == int(thrust) && filled.value("encoder").toInt() == 0 &&
+                b.undoTaken() == before + 1,
+            "«Заполнить по именам» fills the object field the scene answers for sure (the force named as it), not a guess, one undo step");
     b.select(arm);
     pump(100);
     auto* card = w.findChild<QWidget*>("pluginComponent:picker.watcher");

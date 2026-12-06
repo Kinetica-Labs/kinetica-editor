@@ -17,6 +17,7 @@
 #include "scene/SceneActions.h"
 #include "scene/SceneOps.h"
 
+#include <QCheckBox>
 #include <QJsonArray>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -409,6 +410,12 @@ void SceneBuilder::refreshIkView() {
     grip_->setVisible(goal && fingers);
     grip_->setText(closed ? uiText("Kinetica", "Схват: разжать") : uiText("Kinetica", "Схват: сжать"));
     ikMore_->setVisible(goal != nullptr);
+    pathBox_->setVisible(goal != nullptr);
+    if (!goal && pathClicks_->isChecked()) pathClicks_->setChecked(false); // another thing selected: the clicks end
+    if (goal) {
+        const QSignalBlocker a(pathLoop_), b(pathSmooth_);
+        pathLoop_->setChecked(goal->pathLoop), pathSmooth_->setChecked(goal->pathSmooth);
+    }
     ikView_->setVisible(goal && ikMore_->isChecked()); // folded under «Подробно» unless opened
     if (!goal) return;
     if (lastIkGoal_ != goal->id) { // not dragged yet: a solve from where its servos are sent, on a copy
@@ -434,6 +441,53 @@ void SceneBuilder::toggleGrip() {
     codeAction("assembly_grip", QString("ed.assembly_grip(goal=%1, close=%2)").arg(id).arg(close ? "True" : "False"),
                QJsonObject{{"goal", int(id)}, {"close", close}}, false);
     refreshIkView();
+}
+
+// The selected goal's path as its card says (assembly_path, one undo step): from where the goal stands through `points`,
+// round again, a spline, facing its way. keepTurns: the points' own turns stay (the last one's for a point added);
+// else they go - the goal keeps its own turn, or faces its way.
+void SceneBuilder::setGoalPath(std::vector<Vector3> points, bool keepTurns) {
+    const Entity* goal = entityById(selectedId_);
+    if (!goal || goal->goalOf == 0) return;
+    const uint32_t id = goal->id;
+    const bool face = pathFace_->isChecked() && !points.empty();
+    std::vector<Vector3> turns = keepTurns && !face ? goal->pathTurns : std::vector<Vector3>();
+    if (!turns.empty()) turns.resize(points.size(), turns.back());
+    const auto value = [](const Vector3& v) { Value p = Value::list(); p.push(double(v.x)), p.push(double(v.y)), p.push(double(v.z)); return p; };
+    const auto json = [](const Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
+    const auto py = [](const Vector3& v) { return QString("[%1, %2, %3]").arg(double(v.x), 0, 'g', 5).arg(double(v.y), 0, 'g', 5).arg(double(v.z), 0, 'g', 5); };
+    Value args = Value::map(), answer = Value::map(), pts = Value::list(), tns = Value::list();
+    QJsonObject jargs{{"goal", int(id)}, {"loop", pathLoop_->isChecked()}, {"smooth", pathSmooth_->isChecked()}, {"face_travel", face},
+                      {"start", json(goal->position)}, {"start_turn", json(goal->rotationDeg)}};
+    QJsonArray jpts, jtns;
+    QStringList words;
+    for (const Vector3& p : points) pts.push(value(p)), jpts.append(json(p)), words << py(p);
+    for (const Vector3& t : turns) tns.push(value(t)), jtns.append(json(t));
+    args.set("goal", Real(id)), args.set("points", pts), args.set("loop", pathLoop_->isChecked()), args.set("smooth", pathSmooth_->isChecked());
+    args.set("face_travel", face), args.set("start", value(goal->position)), args.set("start_turn", value(goal->rotationDeg));
+    jargs.insert("points", jpts);
+    if (!turns.empty()) args.set("turns", tns), jargs.insert("turns", jtns);
+    flushCode();
+    std::string error;
+    if (!transact([&](SceneGraph& g, std::string& why) { return findSceneOp("assembly_path")->edit(g, args, answer, why); }, error))
+        return emit statusMessage(QString::fromStdString(error));
+    codeAction("assembly_path", QString("ed.assembly_path(goal=%1, points=[%2], loop=%3, smooth=%4, face_travel=%5)").arg(id).arg(words.join(", "))
+                   .arg(pathLoop_->isChecked() ? "True" : "False").arg(pathSmooth_->isChecked() ? "True" : "False").arg(face ? "True" : "False"),
+               jargs, false);
+    refreshPaths();
+}
+
+void SceneBuilder::addPathPoint(Vector3 at) {
+    const Entity* goal = entityById(selectedId_);
+    if (!goal || goal->goalOf == 0) return;
+    std::vector<Vector3> points = goal->path;
+    points.push_back(Vector3(at.x, goal->position.y, at.z));
+    setGoalPath(std::move(points), true);
+}
+
+void SceneBuilder::setPathClicking(bool on) {
+    const QSignalBlocker quiet(pathClicks_);
+    pathClicks_->setChecked(on);
 }
 
 // The mouse drags an IK goal while the scene plays (Viewport::goalDragged, GoalTool): every step is the core's

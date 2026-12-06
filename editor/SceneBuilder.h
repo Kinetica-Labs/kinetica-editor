@@ -194,6 +194,9 @@ public:
     // fields: {name: schema with handle?}, order}) - set again when it registers, emptied when it goes.
     void setPluginComponents(const QString& plugin, const QJsonArray& types);
     QJsonObject componentType(const std::string& type) const; // {} : no running plugin declares it
+    // The components' object fields that must be said (a ref with no default) and are not: «Полёт к точке» на «Рама»:
+    // «Куб назначения» - what Play warns of, sim_play's unset.
+    QStringList unsetComponentFields() const;
     void refreshCodeEditorShortcuts(); // update the editor icons in the scene tree
     void setComponent(uint32_t id, const QString& type, const QJsonObject& values); // one component_set from the window
     void removeComponent(uint32_t id, const QString& type);
@@ -278,6 +281,14 @@ public:
     void noteGoalSolves(const ke::SceneGraph& before);
     IkSolverView* ikView_ = nullptr;
     QPushButton* grip_ = nullptr; // «Схват: сжать / разжать» under an IK goal whose hand has fingers
+    // The selected goal's path in its card (SceneBuilderSelection.cpp): «Точки кликом» makes a click in the view its next
+    // point at the goal's height; round again, a spline, facing its way - each an assembly_path call, one undo step.
+    void addPathPoint(ke::Vector3 at);
+    void setPathClicking(bool on); // the view's tool says whether it still takes the points
+    void setGoalPath(std::vector<ke::Vector3> points, bool keepTurns);
+    QWidget* pathBox_ = nullptr;
+    QPushButton* pathClicks_ = nullptr;
+    QCheckBox *pathLoop_ = nullptr, *pathSmooth_ = nullptr, *pathFace_ = nullptr;
     QPushButton* goalButton_ = nullptr; // «Цель IK» on an arm's link; «Рука — к этому предмету» on a thing, an arm in the scene
     uint32_t goalNear(uint32_t object) const; // the IK goal nearest the object (0: none in the scene)
     ke::IkResult lastIk_;      // the last solve a goal's drag made, of goal lastIkGoal_
@@ -343,6 +354,7 @@ public:
 
 signals:
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
+    void pathClicksToggled(bool on);                       // «Точки кликом»: the view's click tool on or off
     void showStereoRequested();                            // the «Стерео» panel comes forward: a camera was made, or its card's button was pressed
     void modeChanged();                                    // edit / playing / paused
     void editSnapshot(std::shared_ptr<const ke::Frame> s); // edit mode: what to draw
