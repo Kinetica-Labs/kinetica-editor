@@ -1,0 +1,8 @@
+# A Kinetica plugin in Rust (src/main.rs): the editor finds this file in a plugins' folder and runs `cargo run`.
+[package]
+name = "first_touch_rust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"

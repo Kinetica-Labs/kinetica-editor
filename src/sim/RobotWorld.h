@@ -130,6 +130,8 @@ public:
     // an edit of a fired impulse does not fire it again; an unfired one moved to a moment already passed fires at the
     // next substep.
     void setForces(const std::vector<Force>& forces);
+    // The entities' colours edited while the world runs (LiveEdit::colours): the next frame draws them.
+    void setColours(const std::vector<Entity>& entities);
     // An impulse force now, between steps, as the button does; its timed firing is then cancelled. False and why: no
     // such force, or it is constant (it acts on its own).
     bool fireForce(PhysicsWorld& physics, uint32_t id, std::string& error);

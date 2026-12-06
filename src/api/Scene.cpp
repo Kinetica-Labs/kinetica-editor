@@ -270,6 +270,7 @@ LiveEdit::Reload Scene::takeInWorld() {
         if (le.duties) robot->setDuties(g.drivers);
         if (le.lights) robot->setLightsAndCameras(g.lights, g.cameras);
         if (le.forces) robot->setForces(g.forces);
+        if (le.colours) robot->setColours(g.entities);
         if (le.goals) { // the handles: IK goals and cameras' targets
             std::vector<Entity> goals;
             for (const Entity& e : g.entities)

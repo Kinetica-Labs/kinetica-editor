@@ -46,7 +46,13 @@ LiveEdit liveEdit(const SceneGraph& running, const SceneGraph& edited) {
     else if (differ(running, edited, &SceneGraph::groups)) r.reload = LiveEdit::Reload::Groups;
     else if (differ(running, edited, &SceneGraph::arrays)) r.reload = LiveEdit::Reload::Arrays;
     else if (devicesText(running, false) != devicesText(edited, false)) r.reload = LiveEdit::Reload::Devices;
-    else if (entitiesText(running, false) != entitiesText(edited, false)) r.reload = LiveEdit::Reload::Bodies;
+    else if (entitiesText(running, false) != entitiesText(edited, false)) {
+        SceneGraph uncoloured = edited; // a colour is a look: a script paints a body at its first touch, the run goes on
+        for (Entity& e : uncoloured.entities)
+            if (const Entity* was = findEntity(running, e.id)) e.color = was->color;
+        if (entitiesText(running, false) != entitiesText(uncoloured, false)) r.reload = LiveEdit::Reload::Bodies;
+        else r.colours = true;
+    }
     if (r.reload != LiveEdit::Reload::None) return r;
     r.duties = devicesText(running, true) != devicesText(edited, true);
     r.lights = differ(running, edited, &SceneGraph::lights) || differ(running, edited, &SceneGraph::cameras);

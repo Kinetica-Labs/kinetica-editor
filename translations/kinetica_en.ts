@@ -2918,8 +2918,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="334"/>
-        <source>нет Python: </source>
-        <translation>Python not found: </translation>
+        <source>нет программы: </source>
+        <translation>program not found: </translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="335"/>

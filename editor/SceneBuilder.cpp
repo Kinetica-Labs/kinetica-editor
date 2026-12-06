@@ -96,6 +96,12 @@ void SceneBuilder::applyEditDuringPlay(uint32_t entityId) {
             if (s.robot()) s.robot()->setLightsAndCameras(lights, cameras);
         }, "lights");
     }
+    if (le.colours) {
+        const std::vector<Entity> entities = graph_.entities;
+        ctrl_->post([entities](Simulation& s) {
+            if (s.robot()) s.robot()->setColours(entities);
+        }, "colours");
+    }
     if (le.forces) {
         const std::vector<Force> forces = graph_.forces;
         ctrl_->post([forces](Simulation& s) {

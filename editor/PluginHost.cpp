@@ -35,6 +35,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
@@ -155,7 +156,7 @@ PluginHost::PluginHost(EditorOps* ops, SceneBuilder* builder, QWidget* window, Q
         QTimer::singleShot(150, this, [this, path] { // an editor writes in steps: the file as it stands a moment later
             if (QFileInfo::exists(path)) watcher_->addPath(path); // a replaced file is a new one to watch
             QString folder = QFileInfo(path).absolutePath(); // plugin.py or a module of it, or its catalog in i18n/
-            if (QFileInfo(folder).fileName() == "i18n") folder = QFileInfo(folder).absolutePath();
+            if (QStringList{"i18n", "src"}.contains(QFileInfo(folder).fileName())) folder = QFileInfo(folder).absolutePath(); // its words, its Rust
             for (auto& p : plugins_) {
                 if (QFileInfo(p->file).absolutePath() != folder) continue;
                 if (!QFileInfo::exists(p->file)) return forget(p->file); // its folder deleted: it was «запускается» for ever
@@ -229,7 +230,10 @@ void PluginHost::addFolder(const QString& folder) {
 
 void PluginHost::scan(const QString& folder) {
     for (const QFileInfo& d : QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        const QString file = d.absoluteFilePath() + "/plugin.py", name = slug(d.fileName());
+        // plugin.py - Python; Cargo.toml - Rust: any language that speaks the same two wires (docs/contracts/editor-plugin.md)
+        QString file = d.absoluteFilePath() + "/plugin.py";
+        if (!QFileInfo::exists(file)) file = d.absoluteFilePath() + "/Cargo.toml";
+        const QString name = slug(d.fileName());
         if (!QFileInfo::exists(file) || find(name)) continue;
         auto p = std::make_unique<Plugin>();
         p->name = name, p->file = file;
@@ -294,8 +298,10 @@ static QJsonValue inWords(const QJsonValue& v, const QJsonObject& words) {
 }
 
 void PluginHost::launch(Plugin& p) {
-    for (const QFileInfo& f : QFileInfo(p.file).dir().entryInfoList({"*.py"}, QDir::Files)) // saving any of its modules restarts it;
-        if (!watcher_->files().contains(f.absoluteFilePath())) watcher_->addPath(f.absoluteFilePath()); // a new one: from its next start
+    const QDir own = QFileInfo(p.file).dir();
+    QFileInfoList sources = own.entryInfoList({"*.py", "Cargo.toml"}, QDir::Files) + QDir(own.filePath("src")).entryInfoList({"*.rs"}, QDir::Files);
+    for (const QFileInfo& f : sources) // saving any of its modules restarts it; a new one: from its next start
+        if (!watcher_->files().contains(f.absoluteFilePath())) watcher_->addPath(f.absoluteFilePath());
     if (QFileInfo::exists(catalogOf(p.file)) && !watcher_->files().contains(catalogOf(p.file))) watcher_->addPath(catalogOf(p.file)); // its words too
     const quint16 port = apiPort_();
     if (!port) {
@@ -344,7 +350,7 @@ void PluginHost::launch(Plugin& p) {
     connect(p.process, &QProcess::errorOccurred, this, [this, name](QProcess::ProcessError e) {
         Plugin* q = find(name);
         if (!q || e != QProcess::FailedToStart) return;
-        q->state = "не запустился", q->error = uiText("Kinetica", "нет Python: ") + pythonInterpreter();
+        q->state = "не запустился", q->error = uiText("Kinetica", "нет программы: ") + q->process->program();
         notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "» не запустился: ") + q->error);
         emit changed();
     });
@@ -359,7 +365,12 @@ void PluginHost::launch(Plugin& p) {
     p.stderrTail.clear();
     p.unfinished.clear();
     if (!p.since.isValid()) p.since.start();
-    p.process->start(pythonInterpreter(), {"-u", "-m", "kinetica.plugin", p.file}); // the runner serves the file
+    if (p.file.endsWith("Cargo.toml")) { // built when changed, then run: cargo replaces itself with the plugin, so stopping it stops the plugin
+        QString cargo = QStandardPaths::findExecutable("cargo");
+        if (cargo.isEmpty()) cargo = QDir::homePath() + "/.cargo/bin/cargo"; // rustup's place; a window started from the desktop lacks it in PATH
+        p.process->start(cargo, {"run", "--release", "--quiet", "--manifest-path", p.file});
+    } else
+        p.process->start(pythonInterpreter(), {"-u", "-m", "kinetica.plugin", p.file}); // the runner serves the file
 }
 
 void PluginHost::forget(const QString& file) {

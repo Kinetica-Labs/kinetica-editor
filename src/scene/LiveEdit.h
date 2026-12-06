@@ -13,6 +13,7 @@ struct LiveEdit {
     // RobotWorld::setJoints refuses it, so the caller of setJoints reports it.
     enum class Reload { None, World, Groups, Arrays, Devices, Bodies, Joints } reload = Reload::None;
     bool duties = false, lights = false, goals = false, joints = false, forces = false; // what to hand to the running world
+    bool colours = false; // only the colours of entities changed: looks, the physics never sees them (RobotWorld::setColours)
 };
 
 LiveEdit liveEdit(const SceneGraph& running, const SceneGraph& edited);

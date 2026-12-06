@@ -747,6 +747,14 @@ bool RobotWorld::fireForce(PhysicsWorld& physics, uint32_t id, std::string& erro
     return true;
 }
 
+void RobotWorld::setColours(const std::vector<Entity>& entities) {
+    for (SceneGraph* g : {&graph_, &live_})
+        for (const Entity& e : entities)
+            for (Entity& own : g->entities)
+                if (own.id == e.id) own.color = e.color;
+    drawnKnown_ = false;
+}
+
 void RobotWorld::setForces(const std::vector<Force>& forces) {
     const std::vector<Force> old = std::move(graph_.forces);
     std::vector<uint32_t> kept;
