@@ -1387,6 +1387,18 @@ The picture is being prepared…</translation>
         <translation>Terminal</translation>
     </message>
     <message>
+        <source>
+ориентация от старта: крен %1°, тангаж %2°, курс %3°</source>
+        <translation>
+orientation from the start: roll %1°, pitch %2°, heading %3°</translation>
+    </message>
+    <message>
+        <source>
+ориентация: неподвижный старт, %1 с</source>
+        <translation>
+orientation: the still start, %1 s</translation>
+    </message>
+    <message>
         <source>Оболочка этого окна: в ней Python, скрипты и агент сразу работают с этим редактором</source>
         <translation>This window's shell: Python, scripts and an agent run in it work with this editor right away</translation>
     </message>

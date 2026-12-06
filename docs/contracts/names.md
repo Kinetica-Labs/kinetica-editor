@@ -464,6 +464,7 @@
 | `ok` | вышло ли; false - см. error | stable |  |
 | `on` | включено ли | stable |  |
 | `ops` | операции `[{name, kind, args, help, schema}]` | stable |  |
+| `orientation` | ориентация IMU по его же показаниям, `[w, x, y, z]`: его оси в горизонтальной системе его старта, z вверх; нет - пока идёт неподвижный старт | testing |  |
 | `parent` | id объекта, под которым висит строка списка (`scene_list`) | testing |  |
 | `paint_ms` | время рисования кадра на процессоре, мс | stable |  |
 | `parts` | строки блока в описи: их первые слова, или `[{word, lead, keys}]` | stable |  |

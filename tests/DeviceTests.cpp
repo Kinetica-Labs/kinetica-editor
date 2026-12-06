@@ -6,6 +6,7 @@
 // on a robot in a running world are tested with the world (src/sim).
 #include "TestRunner.h"
 
+#include "devices/Attitude.h"
 #include "devices/Encoder.h"
 #include "devices/Imu.h"
 #include "devices/Lidar.h"
@@ -87,6 +88,45 @@ void testImuSpec() {
 // the share a / (2 - a) of its variance (std:: here as the independent reference); the mean is the unit's own offset
 // (the accelerometer's with its sensitivity times g); one seed gives the same bits twice, another seed another unit;
 // the offsets lie within the datasheet's tolerance.
+// An IMU's orientation from its own samples (devices/Attitude.h): still for 2 s - the first 1.25 s its zero -, tilted 20
+// degrees about its x at 40 deg/s, held 3 s. A sensor without errors: the filter itself reads 20 degrees within 0.3. An
+// MPU-6050 with its noise and its drawn offsets and sensitivities: within what its datasheet allows - the sensitivity
+// error (3 %, two axes) and the accelerometer's offset (50 mg), which cancel at the start's attitude only, about 3
+// degrees at 20 -, and its heading has not run off: the gyroscope's offset (up to 20 deg/s) is taken out at the start.
+void testImuAttitude() {
+    const double g = 9.80665, deg = kPiD / 180, tilt = 20 * deg, speed = 40 * deg;
+    const auto run = [&](bool errors, double& read, double& heading, double& qx, bool& early) {
+        Imu imu(ImuSpec(), 7, errors);
+        AttitudeFilter attitude;
+        int64_t last = -1;
+        early = false;
+        for (int64_t t = 1000000; t <= 5500000000LL; t += 1000000) {
+            const double s = double(t) * 1e-9, turning = s > 2 && s <= 2 + tilt / speed ? speed : 0;
+            const double angle = std::min(std::max(s - 2, 0.0) * speed, tilt);
+            imu.run(t, Vector3(0, Real(g * std::sin(angle)), Real(g * std::cos(angle))), Vector3(Real(turning), 0, 0));
+            if (imu.sampleNs() > last) {
+                if (last >= 0) attitude.update(imu.accel(), imu.gyro(), double(imu.sampleNs() - last) * 1e-9);
+                last = imu.sampleNs();
+            }
+            early = early || (s < 1.2 && attitude.ready());
+        }
+        const Quaternion q = attitude.orientation();
+        const Vector3 z = q.rotate(Vector3(0, 0, 1)), x = q.rotate(Vector3(1, 0, 0));
+        read = std::acos(std::min(1.0, double(z.z))) / deg, heading = std::atan2(double(x.y), double(x.x)) / deg, qx = double(q.x);
+        return attitude.ready();
+    };
+    double ideal = 0, idealHeading = 0, idealX = 0, real = 0, realHeading = 0, realX = 0;
+    bool idealEarly = true, realEarly = true;
+    const bool idealReady = run(false, ideal, idealHeading, idealX, idealEarly), realReady = run(true, real, realHeading, realX, realEarly);
+    std::printf("  tilted 20 deg about x, the estimate: without errors %.2f deg (heading %.2f); an MPU-6050 with its noise, offsets and "
+                "sensitivities %.2f deg (heading %.2f); ready before its 1.25 s still: %s\n", ideal, idealHeading, real, realHeading,
+                idealEarly || realEarly ? "yes" : "no");
+    CHECK(idealReady && !idealEarly && std::fabs(ideal - 20) < 0.3 && idealX > 0 && std::fabs(idealHeading) < 0.3,
+          "the filter reads %f deg (heading %f), not the 20 deg tilt about x", ideal, idealHeading);
+    CHECK(realReady && !realEarly && std::fabs(real - 20) < 3 && realX > 0 && std::fabs(realHeading) < 2,
+          "an MPU-6050 reads %f deg (heading %f): outside its datasheet's errors", real, realHeading);
+}
+
 void testImuNoise() {
     const double g = 9.80665, deg = kPiD / 180;
     const ImuSpec spec;

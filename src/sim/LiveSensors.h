@@ -36,6 +36,8 @@ struct SensorReading : SensorValues {
     bool saturated = false;  // at its full scale; a sonar with no echo in range reads -1
     bool referenced = true;  // an encoder: its count is a coordinate only with a known zero (SensorObject::encoderReference)
     std::string problem;     // why it reads nothing ("": it reads)
+    bool oriented = false;   // an IMU: its orientation is estimated (after its still start, devices/Attitude.h)
+    Quaternion orientation;  // an IMU: its axes in the level frame of its start, z up
 };
 
 // The physics side: after each substep h of the world, the truth now - false, and why, when there is nothing to read.

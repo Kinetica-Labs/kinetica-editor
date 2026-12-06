@@ -80,6 +80,7 @@ add_library(kecore STATIC
   src/devices/Encoder.h    src/devices/Encoder.cpp
   src/devices/Signal.h     src/devices/Signal.cpp
   src/devices/Imu.h        src/devices/Imu.cpp
+  src/devices/Attitude.h   src/devices/Attitude.cpp
   src/devices/Sonar.h      src/devices/Sonar.cpp
   src/devices/Lidar.h      src/devices/Lidar.cpp
   src/devices/ForceTorque.h src/devices/ForceTorque.cpp

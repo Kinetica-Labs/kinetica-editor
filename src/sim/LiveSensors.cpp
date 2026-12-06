@@ -2,6 +2,7 @@
 // recipes of the kinds.
 #include "sim/LiveSensors.h"
 
+#include "devices/Attitude.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -232,11 +233,18 @@ public:
     ImuDevice(const ImuSpec& spec, uint32_t seed, bool noise) : imu_(spec, seed, noise) {}
     void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
         imu_.run(untilNs, truth.a, truth.b);
+        if (imu_.sampleNs() > lastNs_) { // a new sample: the estimate takes it, its time since the last
+            if (lastNs_ >= 0) attitude_.update(imu_.accel(), imu_.gyro(), double(imu_.sampleNs() - lastNs_) * 1e-9);
+            lastNs_ = imu_.sampleNs();
+        }
         out.a = imu_.accel(), out.b = imu_.gyro(), out.sampleNs = imu_.sampleNs(), out.saturated = imu_.saturated();
+        out.oriented = attitude_.ready(), out.orientation = attitude_.orientation();
     }
 
 private:
     Imu imu_;
+    AttitudeFilter attitude_;
+    int64_t lastNs_ = -1;
 };
 
 class WrenchDevice : public SensorDevice {

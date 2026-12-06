@@ -63,6 +63,7 @@ void testStereoDepthAndColours();
 void testEncoderQuadrature();
 void testImuSpec();
 void testImuNoise();
+void testImuAttitude();
 void testSensorDatasheet();
 void testSonarNoise();
 void testLidarPattern();

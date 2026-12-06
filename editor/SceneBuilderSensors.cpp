@@ -11,6 +11,11 @@
 // a joint's own coordinate and effort are read live (the privileged loop's truth, SceneBuilderJoints.cpp).
 #include "scene/CameraHousing.h"
 #include "SceneBuilder.h"
+
+#include "devices/Attitude.h"
+
+#include <algorithm>
+#include <cmath>
 #include "UiLanguage.h"
 
 #include "InspectorWidgets.h"
@@ -74,7 +79,16 @@ QString sensorLiveText(const Simulation& s, uint32_t id) {
     const SensorValues& t = x->truth();
     QString text;
     switch (x->spec().kind) {
-    case SensorKind::Imu: text = "a " + vec(r.a) + uiText("Kinetica", " м/с²\nω ") + vec(r.b, 4) + uiText("Kinetica", " рад/с\nистина: a ") + vec(t.a) + ", ω " + vec(t.b, 4); break;
+    case SensorKind::Imu: {
+        text = "a " + vec(r.a) + uiText("Kinetica", " м/с²\nω ") + vec(r.b, 4) + uiText("Kinetica", " рад/с\nистина: a ") + vec(t.a) + ", ω " + vec(t.b, 4);
+        const Quaternion& q = r.orientation; // its axes in its start's level frame, z up: roll about x, pitch about y, heading about z
+        const double deg = 180.0 / double(ke::kPi), roll = std::atan2(2.0 * (q.w * q.x + q.y * q.z), 1.0 - 2.0 * (q.x * q.x + q.y * q.y)) * deg,
+                     pitch = std::asin(std::clamp(2.0 * (q.w * q.y - q.z * q.x), -1.0, 1.0)) * deg,
+                     heading = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)) * deg;
+        text += r.oriented ? QString(uiText("Kinetica", "\nориентация от старта: крен %1°, тангаж %2°, курс %3°")).arg(n(roll, 1), n(pitch, 1), n(heading, 1))
+                           : QString(uiText("Kinetica", "\nориентация: неподвижный старт, %1 с")).arg(n(AttitudeFilter::kStillSeconds, 2));
+        break;
+    }
     case SensorKind::Wrench: text = "F " + vec(r.a, 2) + uiText("Kinetica", " Н\nM ") + vec(r.b) + uiText("Kinetica", " Н·м\nистина: F ") + vec(t.a, 2) + ", M " + vec(t.b); break;
     case SensorKind::Sonar: text = (r.value < 0 ? QString(uiText("Kinetica", "эха нет")) : uiText("Kinetica", "дальность ") + n(r.value, 4) + uiText("Kinetica", " м")) + uiText("Kinetica", " · истина ") + (t.value < 0 ? QString(uiText("Kinetica", "нет эха")) : n(t.value, 4) + uiText("Kinetica", " м")); break;
     case SensorKind::Touch: text = uiText("Kinetica", "сила ") + n(r.value, 2) + uiText("Kinetica", " Н, точек ") + QString::number(r.count); break;

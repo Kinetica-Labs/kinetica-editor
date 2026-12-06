@@ -55,6 +55,7 @@ int main() {
     run("devices: a quadrature encoder counts floor(theta 4N / 2 pi), its edges timed to the nanosecond", testEncoderQuadrature);
     run("devices: an IMU's rate, full scale, counts and filter from its datasheet", testImuSpec);
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
+    run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);
     for (const std::string& matcher : ke::stereoMatchers()) { // the contract, on every matcher built in that needs no model file

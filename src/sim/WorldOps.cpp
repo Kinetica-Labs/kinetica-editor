@@ -160,6 +160,11 @@ Value sensorReading(const LiveSensor& x) {
     if (!x.spec().model.empty()) out.set("model", x.spec().model);
     out.set("sample_ns", double(r.sampleNs));
     if (r.saturated) out.set("saturated", true);
+    if (r.oriented) { // an IMU after its still start: its estimate, [w, x, y, z]
+        Value q = Value::list();
+        for (const Real v : {r.orientation.w, r.orientation.x, r.orientation.y, r.orientation.z}) q.push(double(v));
+        out.set("orientation", q);
+    }
     out.set("problem", r.problem);
     return out;
 }
