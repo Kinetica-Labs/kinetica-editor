@@ -707,6 +707,14 @@ void SceneBuilder::fillDetails() {
     const auto master = [this](uint32_t id) { return masterById(id); };
     fillSelected(rigidFields_, shapeDraft_, master);
     fillSelected(colliderFields_, shapeDraft_, master);
+    // A mass of 0 is the shape's volume times the density: the field says what that is, not «0,000» (a tester read a
+    // body of 1.4 kg as weighing nothing). A model's volume is known only at Play.
+    if (auto* mass = rigidFields_ ? rigidFields_->findChild<QDoubleSpinBox*>("rigidMass") : nullptr; mass && mass->specialValueText() != "—") {
+        const Entity* e = selection_.size() == 1 ? masterById(selection_.front()) : nullptr;
+        mass->setSpecialValueText(!e ? uiText("Kinetica", "из плотности")
+                                     : e->shape == ShapeKind::Mesh ? uiText("Kinetica", "из плотности · при «Пуске»")
+                                                                   : QString(uiText("Kinetica", "из плотности · %1 кг")).arg(mass->locale().toString(double(ke::bodyMass(*e)), 'g', 3)));
+    }
 }
 
 // The geometry's widgets into the entity; its components' numbers are their cards' (shapeFields).

@@ -702,7 +702,7 @@ void testTags(Checker& c, QMainWindow& w, SceneBuilder& b) {
 // «Масса» selects its whole number, so «0.4» typed and Enter make it 0.4 (the caret where the click fell made "0,4000,000");
 // the wheel over «Плотность», which has not the keyboard, leaves its number alone (a scrolled panel turned a width to
 // -299998).
-void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
+void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
     EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     ops->runNow("scene_new", {});
     const int id = ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{0, 0.5, 0}}}).value("id").toInt();
@@ -724,6 +724,11 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
         return ops->runNow("scene_get", {{"id", id}, {"line", "rigid"}, {"key", key}}).value("values").toArray().at(0).toDouble();
     };
     const double densityWas = read("density");
+    // A mass of 0 says what the density makes it, not «0,000»: the shape's volume times the density, in kg.
+    const QString derived = mass->text();
+    const QString kilos = mass->locale().toString(double(ke::bodyMass(*ke::findEntity(b.graph(), uint32_t(id)))), 'g', 3);
+    c.check(derived.contains(uiText("Kinetica", "из плотности")) && derived.contains(kilos + " " + uiText("Kinetica", "кг")),
+            ("a body's mass of 0 shows the mass its density gives: «" + derived + "»").toStdString().c_str());
     hand(mass, {{"action", "click"}}); // the click alone selects the number, at its release - as a hand's or the bench's click comes
     const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
     const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.4\t1.5"}}); // a tester's «0.4 Tab 1.5» in one text: refused, nothing typed

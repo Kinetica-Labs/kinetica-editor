@@ -3064,6 +3064,9 @@ orientation: the still start, %1 s</translation>
     <message><source>Скрипт на объекте: </source><translation>Script on the object: </translation></message>
     <message><source> — сохраните файл, и он перезапустится</source><translation> — save the file and it restarts</translation></message>
     <message><source>«%1» легче соседа в %2 раз — на «Пуске» его швырнёт</source><translation>“%1” is %2 times lighter than its neighbour — on Play it is thrown about</translation></message>
+    <message><source>из плотности</source><translation>from density</translation></message>
+    <message><source>из плотности · при «Пуске»</source><translation>from density · known at Play</translation></message>
+    <message><source>из плотности · %1 кг</source><translation>from density · %1 kg</translation></message>
     <message><source>не число</source><translation>not a number</translation></message>
     <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
     <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>
