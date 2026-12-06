@@ -121,6 +121,7 @@ void testSimUr5eHolds();
 void testSimTugUr5e();
 void testSimGoalPoseSettles();
 void testSimSensors();
+void testOpticalFlow();
 void testSimLidar();
 void testSimSequence();
 void testSimRecording();

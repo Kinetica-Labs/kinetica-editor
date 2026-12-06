@@ -61,9 +61,16 @@ const std::vector<Field> kLidar = {
     num("accuracy_mm", "mm", 0, 1000, 1, 1, 30, KE_UI_LABEL("Kinetica", "Точность (3σ)")),
     num("rate_hz", "Hz", 0.1, 1000, 1, 1, 10, KE_UI_LABEL("Kinetica", "Сканов в секунду")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kOpticalFlow = {
+    num("min_m", "m", 0, 100, 0.01, 3, 0.08, KE_UI_LABEL("Kinetica", "Ближе не видит")),
+    num("max_m", "m", 0.1, 1000, 1, 1, 30, KE_UI_LABEL("Kinetica", "Дальше не видит")),
+    num("max_rad_s", "rad/s", 0.1, 100, 0.5, 2, 7.4, KE_UI_LABEL("Kinetica", "Быстрее не успевает")),
+    num("rate_hz", "Hz", 1, 1e4, 10, 1, 100, KE_UI_LABEL("Kinetica", "Кадров в секунду")),
+    num("noise_rad_s", "rad/s", 0, 10, 0.01, 3, 0.02, KE_UI_LABEL("Kinetica", "Шум потока (1σ)")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kNone;
 
-const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar"}; // SensorKind
+const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow"}; // SensorKind
 
 std::string trimmed(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
@@ -94,7 +101,7 @@ const Field* fieldOf(SensorKind kind, const std::string& key) {
 } // namespace
 
 const std::vector<Field>& specFields(SensorKind kind) {
-    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kNone;
+    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kNone;
 }
 
 const char* sensorKindKey(SensorKind kind) { return kKindKeys[std::clamp(int(kind), 0, int(kLastSensorKind))]; }
@@ -120,6 +127,11 @@ SonarSpec sonarSpec(const SensorObject& s) {
 LidarSpec lidarSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {int(v("rays_h")), int(v("rays_v")), v("fov_h_deg"), v("fov_v_deg"), v("min_m"), v("max_m"), v("accuracy_mm"), v("rate_hz")};
+}
+
+OpticalFlowSpec opticalFlowSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("min_m"), v("max_m"), v("max_rad_s"), v("rate_hz"), v("noise_rad_s")};
 }
 
 ForceTorqueSpec wrenchSpec(const SensorObject& s) {

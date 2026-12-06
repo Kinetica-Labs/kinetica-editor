@@ -10,12 +10,12 @@ import threading
 
 from .client import PROTOCOL_VERSION, Client, OperationError
 from .core import Core
-from .objects import (Battery, Body, Camera, Controller, Driver, Effort, Encoder, Force, Group, Imu, Joint, Lidar, Light, PointWheel, SceneObject, Sensor, Sonar, Touch, Wrench,
+from .objects import (Battery, Body, Camera, Controller, Driver, Effort, Encoder, Force, Group, Imu, Joint, Lidar, Light, OpticalFlow, PointWheel, SceneObject, Sensor, Sonar, Touch, Wrench,
                       _axis,
                       _q, _t)
 
 _KINDS = {"entity": Body, "group": Group, "camera": Camera, "joint": Joint, "battery": Battery, "driver": Driver, "wheel": PointWheel, "controller": Controller, "force": Force, "light": Light}
-_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar}
+_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar, "optical_flow": OpticalFlow}
 
 
 _frame_live = threading.local()  # a running component's tick on this thread: {part: {id: row}} of its frame (plugin.py)

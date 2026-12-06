@@ -482,7 +482,8 @@
 | `presets` | заготовки деталей: `name` и `word` каждой | stable |  |
 | `problem` | неисправность датчика: текст, пусто - нет | stable |  |
 | `protocol_version` | версия протокола в ответе `ops_list`: клиент, собранный под N, работает с программой N и новее; нет поля - 0 | stable |  |
-| `quality` | как рисуется вид сейчас: quick или beautiful - `view_set_quality` | testing |  |
+| `quality` | как рисуется вид сейчас: quick или beautiful - `view_set_quality`; у датчика `optical_flow` - есть ли за чем следить, 0 … 255 (0: потока нет) | testing |  |
+| `flow` | показание `optical_flow`: как быстро поверхность скользит по его виду, рад/с вокруг его y и z | testing |  |
 | `range` | значения кривых секвенсора [низ, верх] | stable |  |
 | `ranges` | дальности лучей лидара по порядку, м (-1: ничего в пределах) | stable  |  |
 | `reading` | показание датчика - в его единице | stable |  |
@@ -670,6 +671,7 @@ by Kinetica X, newer than this program (Y)…».
 | `left_stick` | bind | левый стик геймпада | stable |  |
 | `lens` | часть | объектив камеры | stable |  |
 | `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик | stable  |  |
+| `optical_flow` | датчик | оптический поток (как у дронов): как быстро поверхность бежит по его виду, рад/с; паспорт `min_m`, `max_m`, `max_rad_s`, `rate_hz`, `noise_rad_s` | testing |  |
 | `lift` | action | ведёт цель вверх и вниз | stable |  |
 | `light` | строка | свет | stable |  |
 | `limit` | часть; bridge | ограниченная степень сустава; у драйвера - предел тока, А | stable |  |
@@ -954,6 +956,7 @@ by Kinetica X, newer than this program (Y)…».
 | `show` | значения и слова панели из плагина - `plugin_panel_set` | stable |
 | `Sonar` | ультразвуковой дальномер | stable |
 | `Lidar` | лидар: лучи по паспорту, дальность каждого | stable  |
+| `OpticalFlow` | оптический поток: `flow` - скольжение поверхности по виду, рад/с, `quality` | testing |
 | `Touch` | датчик касания | stable |
 | `tr` | слово плагина на языке окна: его перевод из каталога плагина `i18n/<язык>.json`, иначе само слово | stable  |
 | `ui` | панель плагина как данные | stable |

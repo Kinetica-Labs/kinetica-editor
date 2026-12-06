@@ -3055,6 +3055,8 @@ orientation: the still start, %1 s</translation>
     <message><source>Скопировать путь к файлу</source><translation>Copy File Path</translation></message>
     <message><source>Параметры компонента</source><translation>Component Settings</translation></message>
     <message><source>Правый щелчок — действия с компонентом</source><translation>Right-click for component actions</translation></message>
+    <message><source>«%1» и «%2» вошли друг в друга на %3 мм — на «Пуске» разлетятся</source><translation>“%1” and “%2” are %3 mm inside each other — on Play they fly apart</translation></message>
+    <message><source>Запуск без человека: «%1» не открыт</source><translation>Unattended run: “%1” not opened</translation></message>
     <message><source>Файл исходного кода не найден: %1</source><translation>Source file not found: %1</translation></message>
     <message><source>Не удалось создать рабочую область VS Code.</source><translation>Could not create the VS Code workspace.</translation></message>
     <message><source>Не удалось запустить редактор кода «%1». Проверьте «Настройки → Редактор кода».</source><translation>Could not start the code editor “%1”. Check Settings → Code Editor.</translation></message>
@@ -5136,6 +5138,66 @@ or create one from the toolbar.</translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="41"/>
         <source>Лидар</source>
         <translation>Lidar</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Оптический поток</source>
+        <translation>Optical flow</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Скорость над полом</source>
+        <translation>Speed over the floor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Оптический поток смотрит вниз из нижней грани: как быстро бежит пол, рад/с; умножьте на высоту — скорость</source>
+        <translation>The optical flow sensor looks down out of the bottom face: how fast the floor runs by, rad/s; times the height - the speed</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv</source>
+        <translation>A flow camera on the body's bottom face, as on a drone: how fast the floor runs under it; the model from data/sensors/optical_flow.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS</source>
+        <translation>A flow camera on the bottom face, as on a drone: how fast the floor runs under it - with the height it gives the speed without GPS</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>потока нет: поверхность ближе или дальше, чем видит, или скользит быстрее предела</source>
+        <translation>no flow: the surface is nearer or farther than it sees, or slides faster than its limit</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>поток </source>
+        <translation>flow </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> рад/с · качество </source>
+        <translation> rad/s · quality </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> рад/с</source>
+        <translation> rad/s</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Быстрее не успевает</source>
+        <translation>Fastest it follows</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Шум потока (1σ)</source>
+        <translation>Flow noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Кадров в секунду</source>
+        <translation>Frames a second</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>

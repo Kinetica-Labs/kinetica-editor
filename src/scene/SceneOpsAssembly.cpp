@@ -529,9 +529,10 @@ static bool placeSensor(SceneGraph& g, const Value& a, Value& r, std::string& e)
         return r.set("id", id), id != 0 || (e = "no joint " + std::to_string(a["joint"].integer()), false);
     }
     const Entity* t = entityOf(g, a);
-    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar"))
-        return e = "needs a shape's id and kind imu, sonar, touch, stereo or lidar - or a joint's id and kind wrench or effort", false;
-    const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar : SensorKind::Stereo;
+    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar" && kind != "optical_flow"))
+        return e = "needs a shape's id and kind imu, sonar, touch, stereo, lidar or optical_flow - or a joint's id and kind wrench or effort", false;
+    const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar
+                       : kind == "optical_flow" ? SensorKind::OpticalFlow : SensorKind::Stereo;
     const bool placed = a.has("face") || a.has("point");
     if (!placed && k != SensorKind::Imu) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
     const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU: flat on top
@@ -614,14 +615,15 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number",
+                              "overlap), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
         const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0) {
             Value p = Value::map();
             p.set("kind", kind), p.set("id", id);
             if (with) p.set("with", with);
-            if (dof >= 0) p.set("dof", std::string(1, "tr"[dof / 3]) + "xyz"[dof % 3]), p.set("off", double(off));
+            if (dof >= 0) p.set("dof", std::string(1, "tr"[dof / 3]) + "xyz"[dof % 3]);
+            if (dof >= 0 || off != 0) p.set("off", double(off));
             p.set("text", text);
             problems.push(p);
         };
@@ -661,7 +663,7 @@ SceneOp checkOp() {
                 if (!qa.valid() || joined(p.id, q.id)) continue;
                 const Vector3 depth = vmin(pa.hi, qa.hi) - vmax(pa.lo, qa.lo);
                 const Real least = std::min({depth.x, depth.y, depth.z});
-                if (least > kCrossM) report("overlap", p.id, q.id, p.name + " and " + q.name + ": bounding boxes cross by " + format("%.1f mm", double(least) * 1000));
+                if (least > kCrossM) report("overlap", p.id, q.id, p.name + " and " + q.name + ": bounding boxes cross by " + format("%.1f mm", double(least) * 1000), -1, least);
             }
         }
         return r.set("clean", problems.items().empty()), r.set("problems", problems), true;
@@ -800,14 +802,15 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo "
                                       "camera looks out of it (its two lenses across the face; sensor_capture takes its frame), a lidar "
                                       "sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, "
-                                      "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face); on a joint "
+                                      "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "
+                                      "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed); on a joint "
                                       "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom",
-                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
-                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench or a lidar model?: str (a row of "
+                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar'|'optical_flow', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
+                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar or an optical_flow model?: str (a row of "
                    "its table, sensor_models; none: the table's first), spec?: {key: number} over it", {}, sensorOp});
     ops.push_back({"sensor_models", "The tables of sensor models (data/sensors/<kind>.csv, a row per model as its datasheet states it) "
                                     "and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one",
-                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
+                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
         Value kinds = Value::list();
         for (SensorKind k : kTableKinds) {
             if (a.has("kind") && a["kind"].text("") != sensorKindKey(k)) continue;
@@ -827,7 +830,7 @@ std::vector<SceneOp> assemblySceneOps() {
             kind.set("kind", sensorKindKey(k)), kind.set("fields", fields), kind.set("models", models);
             kinds.push(kind);
         }
-        if (kinds.size() == 0) return e = "kind is imu, sonar or wrench", false;
+        if (kinds.size() == 0) return e = "kind is imu, sonar, wrench, lidar or optical_flow", false;
         Value files = Value::list();
         for (const std::string& f : sensorCatalog().files()) files.push(f);
         return r.set("kinds", kinds), r.set("files", files), true;

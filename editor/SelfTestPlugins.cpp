@@ -267,13 +267,13 @@ class Turbine:
     c.check(declared && added && points.size() == 2 && radius >= 0,
             "a plugin's component is added from «+ Добавить компонент» in one undo step and shows its handles");
     auto* tree = w.findChild<QTreeWidget*>("sceneList");
-    const auto componentRows = tree ? tree->findItems("Ветряк", Qt::MatchExactly | Qt::MatchRecursive)
+    const auto componentRows = tree ? tree->findItems("Ветряк (plugin.py)", Qt::MatchExactly | Qt::MatchRecursive)
                                     : QList<QTreeWidgetItem*>();
     c.check(componentRows.size() == 1 && componentRows.front()->parent() &&
                 componentRows.front()->parent()->data(0, Qt::UserRole).toUInt() == cube &&
-                componentRows.front()->text(2) == ".py" &&
+
                 !componentRows.front()->data(0, Qt::UserRole).isValid(),
-            "the Scene tree shows the plugin component under its owner without a scene object id");
+            "the Scene tree shows the plugin component under its owner, its file at its name, without a scene object id");
     if (tabs && componentRows.size() == 1) {
         QSettings settings;
         const QVariant previous = settings.value("tools/codeEditor");

@@ -146,6 +146,14 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         r.set("ranges", ranges);
         break;
     }
+    case SensorKind::OpticalFlow: // the slide of the surface across its view, rad/s about its y and z; quality 0: nothing to follow
+    {
+        Value flow = Value::list();
+        flow.push(double(v.a.y)), flow.push(double(v.a.z));
+        r.set("flow", flow);
+        if (!truth) r.set("quality", double(v.count));
+        break;
+    }
     case SensorKind::Stereo: break;
     }
     return r;

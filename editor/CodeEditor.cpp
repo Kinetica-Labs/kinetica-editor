@@ -108,6 +108,9 @@ QString openCodeSource(const QString& path, int line) {
     const QFileInfo source(path);
     if (!source.isFile()) return QString(uiText("Kinetica", "Файл исходного кода не найден: %1")).arg(path);
 
+    // A run nobody watches (a self-test, an agent's bench) opens nothing on the person's desktop: its click on a component
+    // once put a test's temporary plugin in the person's VS Code.
+    if (!qApp->property("keInteractive").toBool()) return QString(uiText("Kinetica", "Запуск без человека: «%1» не открыт")).arg(source.fileName());
     const QString executable = codeEditorProgram();
     const QString file = source.absoluteFilePath();
     QStringList args{file};

@@ -1012,6 +1012,18 @@ void editTrace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainT
         std::printf("  the joint's state: «%s»\n", qPrintable(said));
         c.check(said.contains("разошёлся на 500 мм") && !v->drawing("status:joint " + QString::number(joint)),
                 "a joint set apart: «разошёлся на 500 мм» red at its point; undone, it meets and the words go");
+        // Two links of one mechanism inside each other, said before ▶ throws them apart; undone, the words go.
+        const ke::Entity* first = ke::findEntity(b.graph(), uint32_t(wheel));
+        const ke::Vector3 at = first ? first->position : ke::Vector3();
+        const int twin = idOf({{"shape", "cylinder"}, {"position", QJsonArray{at.x, at.y, at.z}}, {"size", QJsonArray{0.3, 0.3, 0.3}}});
+        calls->runNow("assembly_joint", {{"a", twin}, {"b", base}, {"type", "hinge"}});
+        const Viewport::Drawing* inside = v->drawing("status:overlap " + QString::number(wheel) + " " + QString::number(twin));
+        const QString warned = inside ? inside->text : QString();
+        b.undoAction()->trigger();
+        pump(30);
+        std::printf("  two links inside each other: «%s»\n", qPrintable(warned));
+        c.check(warned.contains("вошли друг в друга на 300 мм") && !v->drawing("status:overlap " + QString::number(wheel) + " " + QString::number(twin)),
+                "two links inside each other: «вошли друг в друга на 300 мм» red between them; undone, the words go");
     }
 }
 

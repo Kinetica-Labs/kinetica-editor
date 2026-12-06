@@ -131,6 +131,7 @@ int main() {
     run("world: a mesh's own collider takes its extremes along 120 directions, not its every point", testSimMeshColliderThinned);
     run("world: assembly_goal_pose puts the UR5e's goal at a pose at once - the arm gets there and settles", testSimGoalPoseSettles);
     run("world: the sensors read the physics through their probes and datasheets - 1 g at rest, none falling, a weight, a wall, a turn past pi", testSimSensors);
+    run("sim: an optical flow sensor reads the floor sliding by - v / h, its own turn, nothing under its 8 cm", testOpticalFlow);
     run("world: a lidar reads a wall at 45 degrees a sonar does not hear, a ring all round, a scan at its rate, not a car its body ignores", testSimLidar);
     run("world: a mesh collider keeps its hollows - a ball rests in a channel standing or moving (convex parts), on the top of its hull", testSimMeshCollider);
     run("physics: a solid mesh cut into convex parts - an L's hulls hold its volume, its inner corner free; a box is one part", testConvexParts);

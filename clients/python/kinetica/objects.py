@@ -517,6 +517,15 @@ class Sonar(Sensor):
                      lambda self, v: self._set("sonar", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 
 
+class OpticalFlow(Sensor):
+    flow = property(lambda self: self._reading("flow"),
+                    doc="How fast the surface slides across its view, rad/s about its y and z - add the gyroscope's turn about them and "
+                        "multiply by the height: the speed (v_y = -h (flow_z + w_z), v_z = h (flow_y + w_y))")
+    quality = property(lambda self: self._reading("quality"), doc="0 ... 255; 0: nothing to follow (too near, too far, too fast) - then no flow")
+    noise = property(lambda self: self._get("optical_flow", "noise") == 1,
+                     lambda self, v: self._set("optical_flow", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
 class Lidar(Sensor):
     ranges = property(lambda self: self._reading("ranges"), doc="Its rays' distances, m, in their order (-1: nothing in range)")
     noise = property(lambda self: self._get("lidar", "noise") == 1,

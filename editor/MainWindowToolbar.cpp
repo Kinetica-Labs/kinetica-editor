@@ -565,7 +565,7 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     menu->setStyle(icons);
     const std::vector<QAction*>& kinds = builder_->sensorActions();
     menu->addSection(uiText("Kinetica", "На тело"));
-    for (int k : {1, 2, 6, 3}) // IMU, sonar, lidar, touch (SceneBuilder::sensorActions: the kinds, then the lidar)
+    for (int k : {1, 8, 2, 7, 6, 3}) // IMU, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     menu->addSection(uiText("Kinetica", "На сочленение тела"));
     for (int k : {0, 4, 5}) // encoder, wrench, effort

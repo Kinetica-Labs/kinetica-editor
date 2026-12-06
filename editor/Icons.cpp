@@ -934,6 +934,37 @@ void drawSensorIcon(QPainter& p) {
     p.drawEllipse(QPointF(47.2, 49.2), 2, 2);
 }
 
+// An optical flow sensor: its board with the lens looking down, its view's cone on the floor, and the floor's
+// stripes sliding by under it - what it measures is that slide.
+void drawOpticalFlowIcon(QPainter& p) {
+    const QColor board(38, 128, 96), window(90, 175, 255), floor(150, 156, 168);
+    QPolygonF cone;
+    cone << QPointF(44, 40) << QPointF(56, 40) << QPointF(80, 78) << QPointF(20, 78);
+    QLinearGradient light(QPointF(50, 40), QPointF(50, 78));
+    light.setColorAt(0, QColor(window.red(), window.green(), window.blue(), 150));
+    light.setColorAt(1, QColor(window.red(), window.green(), window.blue(), 30));
+    p.setPen(Qt::NoPen);
+    p.setBrush(light);
+    p.drawPolygon(cone);
+    p.setPen(QPen(floor, 5, Qt::SolidLine, Qt::RoundCap));
+    for (int k = 0; k < 4; ++k) p.drawLine(QPointF(14 + 20 * k, 84), QPointF(24 + 20 * k, 84)); // the floor's stripes
+    p.setPen(QPen(QColor(255, 196, 70), 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)); // which way they slide
+    p.drawLine(QPointF(30, 93), QPointF(70, 93));
+    p.drawPolyline(QPolygonF() << QPointF(62, 87) << QPointF(70, 93) << QPointF(62, 99));
+    QLinearGradient g(QPointF(24, 12), QPointF(76, 40));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(24, 12, 52, 30), 6, 6);
+    QRadialGradient glass(QPointF(48, 36), 8);
+    glass.setColorAt(0, shade(window, 160));
+    glass.setColorAt(1, shade(window, 75));
+    p.setPen(Qt::NoPen);
+    p.setBrush(glass);
+    p.drawEllipse(QPointF(50, 38), 7, 7);
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -944,6 +975,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Effort: drawEffortIcon(p); break;
     case DeviceIcon::Stereo: drawStereoIcon(p); break;
     case DeviceIcon::Lidar: drawPicture(p, "lidar.png"); break;
+    case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;

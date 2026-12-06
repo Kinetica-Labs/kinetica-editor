@@ -843,7 +843,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
         const auto& sensors = b->sensorActions();
         c.check(energy.name == (english ? "Kinetic energy" : "Кинетическая энергия")
                     && energy.unit == (english ? "J" : "Дж") && !sensors.empty()
-                    && sensors.front()->text() == (english ? "Encoder" : "Энкодер"),
+                    && sensors.front()->text().endsWith(english ? "Encoder" : "Энкодер"),
                 "chart labels, units and sensor menus localize when read from label tables");
         c.check(ru && en && ru->isChecked() == !english && en->isChecked() == english,
                 "the current language is checked");

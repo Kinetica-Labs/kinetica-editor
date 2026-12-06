@@ -10,7 +10,7 @@ namespace {
 
 // The suffixes of keys and the units they say, longest first.
 const std::pair<const char*, const char*> kSuffixes[] = {
-    {"_ug_rthz", "u[g]/[rtHz]"}, {"_dps_rthz", "deg/s/[rtHz]"}, {"_n_m", "N.m"}, {"_dps", "deg/s"}, {"_pct", "%"},
+    {"_ug_rthz", "u[g]/[rtHz]"}, {"_dps_rthz", "deg/s/[rtHz]"}, {"_n_m", "N.m"}, {"_rad_s", "rad/s"}, {"_dps", "deg/s"}, {"_pct", "%"},
     {"_deg", "deg"}, {"_hz", "Hz"}, {"_mm", "mm"}, {"_ms", "ms"}, {"_mg", "m[g]"}, {"_ug", "u[g]"}, {"_kg", "kg"},
     {"_bits", "bit"}, {"_m", "m"}, {"_s", "s"}, {"_n", "N"}, {"_g", "[g]"}};
 

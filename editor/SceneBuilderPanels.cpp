@@ -769,16 +769,10 @@ void SceneBuilder::refreshList() {
                 item->setData(0, kPluginComponentRole, type);
                 item->setIcon(0, componentIcon);
                 const QString source = schema.value("source_file").toString();
-                const QString suffix = QFileInfo(source).suffix();
                 const QString label = schema.isEmpty() ? type + uiText("Kinetica", " — нет плагина") : schema.value("label").toString(type);
-                item->setText(0, label);
+                item->setText(0, source.isEmpty() ? label : label + " (" + QFileInfo(source).fileName() + ")"); // its file at its name: «Висение (plugin.py)»
                 const QString hint = uiText("Kinetica", "Правый щелчок — действия с компонентом");
                 item->setToolTip(0, (source.isEmpty() ? type : source) + '\n' + hint);
-                if (!suffix.isEmpty()) {
-                    item->setText(2, "." + suffix);
-                    item->setTextAlignment(2, Qt::AlignCenter);
-                    item->setToolTip(2, source);
-                }
             }
         }
     }

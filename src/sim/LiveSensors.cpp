@@ -121,6 +121,39 @@ private:
     SonarSpec spec_;
 };
 
+// An optical flow sensor's view: the surface along its axis (x) from the carrier, its carrier left out, and how fast it
+// slides across the view - the angular rate of the line of sight, x × (-v) / d - w across, with v the sensor point's
+// velocity against the surface's own (the surface's body moving along: a belt, a deck) and w its turn, both in the
+// sensor's axes. truth.a: the slide (y, z), truth.value: the distance (-1: no surface).
+class FlowProbe : public SensorProbe {
+public:
+    FlowProbe(const Mount& m, const OpticalFlowSpec& spec) : mount_(m), maxM_(spec.maxM) {}
+    bool sense(const PhysicsWorld& physics, const RobotWorld&, Real, int64_t, SensorValues& truth, std::string&) override {
+        Vector3 p;
+        Quaternion q;
+        mount_.pose(physics, p, q);
+        const Vector3 axis = q.rotate(Vector3(1, 0, 0));
+        BodyHit hit;
+        if (!physics.castRay(p, p + axis * Real(maxM_), hit, mount_.body)) return truth.value = -1, truth.a = Vector3(0.0_r), true;
+        Vector3 v(0.0_r), w(0.0_r);
+        if (mount_.body >= 0) {
+            const BodyState s = physics.state(mount_.body);
+            w = s.angularVelocity, v = s.velocity + cross(w, p - s.centre);
+        }
+        if (hit.body >= 0) {
+            const BodyState s = physics.state(hit.body);
+            v = v - (s.velocity + cross(s.angularVelocity, hit.point - s.centre));
+        }
+        const Vector3 slide = cross(axis, v * Real(-1)) * (1.0_r / hit.distance) - (w - axis * dot(axis, w));
+        truth.a = q.conjugate().rotate(slide), truth.value = hit.distance;
+        return true;
+    }
+
+private:
+    Mount mount_;
+    double maxM_;
+};
+
 // A lidar's scan: every ray of its pattern cast at once when a scan is due (every 1 / rate_hz from time 0), the
 // distance along it to the first surface at any angle, its carrier left out (-1: nothing within its range); between
 // scans the truth holds the last one. Its count is the scans taken - the device reads a new one by it.
@@ -278,6 +311,23 @@ private:
     std::vector<PinEdge> edges_;
 };
 
+// A frame every 1 / rate_hz from time 0: the flow with its jitter, its quality in count.
+class FlowDevice : public SensorDevice {
+public:
+    FlowDevice(const OpticalFlowSpec& spec, uint32_t seed, bool noise) : flow_(spec, seed, noise) {}
+    void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
+        for (; next_ <= untilNs; next_ += std::max<int64_t>(flow_.periodNs(), 1)) {
+            int quality = 0;
+            out.a = flow_.read(truth.a, double(truth.value), quality);
+            out.count = quality, out.sampleNs = next_;
+        }
+    }
+
+private:
+    OpticalFlow flow_;
+    int64_t next_ = 0;
+};
+
 // A scan as the robot reads it: each ray's distance with its noise, rounded, out of range -1; taken when the probe's is.
 class LidarDevice : public SensorDevice {
 public:
@@ -354,6 +404,10 @@ std::unique_ptr<LiveSensor> makeSensor(const SensorObject& s, const SceneGraph& 
     case SensorKind::Sonar:
         probe = std::make_unique<EchoProbe>(mountOf(s, g, robot), sonarSpec(s));
         device = std::make_unique<SonarDevice>(sonarSpec(s), seed, s.noise);
+        break;
+    case SensorKind::OpticalFlow:
+        probe = std::make_unique<FlowProbe>(mountOf(s, g, robot), opticalFlowSpec(s));
+        device = std::make_unique<FlowDevice>(opticalFlowSpec(s), seed, s.noise);
         break;
     case SensorKind::Touch:
         probe = std::make_unique<TouchProbe>(mountOf(s, g, robot));

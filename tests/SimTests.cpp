@@ -998,6 +998,41 @@ void testSimLidar() {
     CHECK(seen.size() == 1 && std::fabs(seen[0] - 2.95_r) < 2e-3_r, "a lidar sees a car its body does not touch");
 }
 
+// An optical flow sensor under a box gliding level at 1 m/s, 0.5 m over the floor, no gravity: the floor slides across its
+// view at v / h = 2 rad/s, about the axis across the motion; a box turning 1 rad/s about a level axis slides it at its turn
+// plus its lens swinging 0.1 m under the centre, 1 + 0.1 / 0.5 = 1.2 rad/s; 5 cm over the floor (under its 8 cm) it has nothing to follow.
+void testOpticalFlow() {
+    SceneGraph g;
+    g.world.gravity = Vector3(0.0_r), g.world.physics.sleeping = false;
+    g.entities.push_back(solid(1, "Пол", {40, 0.1_r, 40}, {0, -0.05_r, 0}, true));
+    g.entities.push_back(solid(2, "Ящик", Vector3(0.2_r), {0, 0.6_r, 0}, false));      // its bottom at 0.5 m
+    g.entities.push_back(solid(3, "Волчок", Vector3(0.2_r), {5, 0.6_r, 0}, false));
+    g.entities.push_back(solid(4, "Низко", Vector3(0.2_r), {-5, 0.15_r, 0}, false));   // its bottom at 0.05 m
+    for (Entity& e : g.entities)
+        if (e.id == 2) e.rigid.velocity = Vector3(1, 0, 0);
+        else if (e.id == 3) e.rigid.angularVelocity = Vector3(0, 0, 1);
+    const auto put = [&g](uint32_t on) { return attachSensor(g, on, snapToFace(g, on, BoxFace::MinusY, Vector3(0.0_r)), SensorKind::OpticalFlow); };
+    const uint32_t glide = put(2), spin = put(3), low = put(4);
+    Simulation s;
+    s.load(g);
+    for (int k = 0; k < 6; ++k) s.stepFrame();
+    const RobotWorld& w = *s.robot();
+    const SensorReading a = w.sensor(glide)->reading(), b = w.sensor(spin)->reading(), c = w.sensor(low)->reading();
+    std::printf("  flow over the floor: gliding 1 m/s at 0.5 m (%.4f, %.4f) rad/s quality %lld; turning 1 rad/s (%.4f, %.4f); 5 cm up quality %lld\n",
+                double(a.a.y), double(a.a.z), static_cast<long long>(a.count), double(b.a.y), double(b.a.z), static_cast<long long>(c.count));
+    CHECK(std::fabs(std::hypot(double(a.a.y), double(a.a.z)) - 2.0) < 0.01 && a.count == 255 && a.sampleNs > 0,
+          "a box gliding 1 m/s 0.5 m over the floor reads a flow of %f rad/s, not v / h = 2", std::hypot(double(a.a.y), double(a.a.z)));
+    CHECK(std::fabs(std::hypot(double(b.a.y), double(b.a.z)) - 1.2) < 0.05, "a box turning 1 rad/s in place reads %f rad/s, not its turn and its lens' swing 1.2",
+          std::hypot(double(b.a.y), double(b.a.z)));
+    CHECK(c.count == 0 && length(c.a) == 0, "5 cm over the floor, under its 8 cm, it still reads a flow");
+    const Value readings = sensorReadings(s);
+    Value answer; // what a controller gets: the flow a pair, its quality
+    for (const Value& row : readings.items())
+        if (uint32_t(row["id"].number(0)) == glide) answer = row;
+    CHECK(answer["flow"].size() == 2 && std::fabs(answer["flow"].items()[0].number(0) - double(a.a.y)) < 1e-6 && answer["quality"].number(0) == 255,
+          "the answer's flow is not the pair it reads");
+}
+
 void testSimSensors() {
     SceneGraph g;
     g.world.physics.sleeping = false;
