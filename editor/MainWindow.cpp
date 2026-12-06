@@ -74,6 +74,7 @@ MainWindow::MainWindow() {
     connectSceneBuilder();
     buildOperators();
     buildConsoleDock();
+    buildTerminalDock();
     buildSequencerDock();
     buildPlugins();
     buildLayoutActions();

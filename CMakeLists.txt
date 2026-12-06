@@ -29,6 +29,18 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/box3d/CMakeLists.txt")
 endif()
 add_subdirectory(extern/box3d)
 
+# libvterm (extern/libvterm, MIT; the generated encoding tables ship with it): the screen of a program on the editor's
+# «Терминал» from the bytes it writes - colours, cursor, the redraws of a full-screen program.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/libvterm/src/vterm.c")
+  message(FATAL_ERROR "extern/libvterm is empty: git submodule update --init")
+endif()
+add_library(vterm STATIC
+  extern/libvterm/src/encoding.c extern/libvterm/src/keyboard.c extern/libvterm/src/mouse.c extern/libvterm/src/parser.c
+  extern/libvterm/src/pen.c extern/libvterm/src/screen.c extern/libvterm/src/state.c extern/libvterm/src/unicode.c
+  extern/libvterm/src/vterm.c)
+target_include_directories(vterm PUBLIC extern/libvterm/include PRIVATE extern/libvterm/src)
+set_target_properties(vterm PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
+
 # kinetica-physics builds only its library, and only its facade sees the engine's headers: they are named as ours
 # (<math/Quaternion.h>), so the facade is a library of its own between the two (plugins/physics/kinetica/KpFacade.h).
 find_package(Threads REQUIRED)
@@ -213,6 +225,7 @@ if(Qt6_FOUND)
     editor/EditorJournal.cpp editor/EditorJournalRestore.cpp
     editor/EditorServer.h    editor/EditorServer.cpp
     editor/ApiConsole.h      editor/ApiConsole.cpp
+    editor/TerminalPty.h     editor/TerminalView.h     editor/TerminalView.cpp     editor/MainWindowTerminal.cpp
     editor/SceneBuilder.h    editor/SceneBuilder.cpp editor/SceneBuilderPanels.cpp editor/SceneBuilderObjects.cpp
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
     editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp
@@ -271,7 +284,7 @@ if(Qt6_FOUND)
     editor/SelfTestSequencer.cpp editor/SelfTestPlugins.cpp editor/SelfTestPluginPanels.cpp editor/SelfTestScripts.cpp
     editor/SelfTestShadows.cpp editor/SelfTestTextures.cpp editor/SelfTestBump.cpp editor/SelfTestPlay.cpp
     editor/SelfTestLayout.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
-    editor/SelfTestGoal.cpp editor/SelfTestStereo.cpp editor/SelfTestAnimation.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
+    editor/SelfTestGoal.cpp editor/SelfTestTerminal.cpp editor/SelfTestStereo.cpp editor/SelfTestAnimation.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
     editor/SelfTestShaders.cpp editor/SelfTestCreate.cpp
   )
   qt_add_translations(kinetica
@@ -307,7 +320,13 @@ if(Qt6_FOUND)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
   endif()
-  target_link_libraries(kinetica PRIVATE kecore Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
+  # the pseudo-terminal's platform half: one file each, no #ifdef (TerminalPty.h)
+  if(WIN32)
+    target_sources(kinetica PRIVATE editor/TerminalPty_win.cpp)
+  else()
+    target_sources(kinetica PRIVATE editor/TerminalPty_posix.cpp)
+  endif()
+  target_link_libraries(kinetica PRIVATE kecore vterm Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
   # examples/, data/ and clients/python/ of the source tree when the program runs from the build (resourceDir).
   target_compile_definitions(kinetica PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)

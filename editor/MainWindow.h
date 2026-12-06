@@ -76,6 +76,8 @@ public:
     class EditorOps* operators() const { return ops_; }
     class StereoPanel* stereoPanel() const { return stereo_; }
     bool startApi(quint16 port);
+    QString terminalFolder() const;     // where the terminal opens: where the editor was started from, else the scene's folder, else home
+    QStringList terminalEnvironment(); // what the terminal adds to its shell's environment: this window's port, the Python package
     quint16 apiPort(); // the API's port, the server started on a free one when it is not serving (the console's Python)
     // A frame that came back all one colour: nothing was drawn (MainWindowPlay.cpp).
     static bool looksBlank(const QImage& frame);
@@ -274,6 +276,7 @@ private:
     SceneBuilder* builder_ = nullptr;
     void buildOperators(); // the API's operations and the magnet, before the top bar
     void buildConsoleDock(); // the API console: every call as a Python line, and a line to type calls
+    void buildTerminalDock(); // the shell beside it, knowing this window (MainWindowTerminal.cpp)
     void buildSequencerDock(); // the Sequencer: a tab of the bottom panel (MainWindowPlots.cpp)
     void buildStereoDock(class QDockWidget* inspector); // «Стерео»: a tab beside the inspector
     class StereoPanel* stereo_ = nullptr;

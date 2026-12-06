@@ -1383,6 +1383,22 @@ The picture is being prepared…</translation>
         <translation>API Console</translation>
     </message>
     <message>
+        <source>Терминал</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <source>Оболочка этого окна: в ней Python, скрипты и агент сразу работают с этим редактором</source>
+        <translation>This window's shell: Python, scripts and an agent run in it work with this editor right away</translation>
+    </message>
+    <message>
+        <source>[процесс завершён, код %1 - Enter: новый]</source>
+        <translation>[process ended, code %1 - Enter: a new one]</translation>
+    </message>
+    <message>
+        <source>Терминал на Windows ещё не готов: псевдоконсоль ConPTY - следующий шаг</source>
+        <translation>The terminal is not ready on Windows yet: the ConPTY pseudo-console is the next step</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindowApi.cpp" line="71"/>
         <source>Каждое действие агента, скрипта, окна и ваше — строкой Python; строка ввода для своих вызовов</source>
         <translation>Every action of the agent, script, windows and yours is a Python string; an input bar for its calls</translation>

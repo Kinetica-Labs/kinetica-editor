@@ -827,6 +827,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
     run("textures", [&] { c.failures += runTextureTests(w, *b, v, shotsDir); });
     run("shadows", [&] { c.failures += runShadowTests(w, *b, v, shotsDir); });
     run("goal", [&] { c.failures += runGoalTests(w, *b, v, shotsDir); });
+    run("terminal", [&] { c.failures += runTerminalTests(w); });
     run("journal", [&] { c.failures += runJournalTests(w, *b, v, shotsDir); });
     run("world", [&] { c.failures += runWorldTests(w, *b, v, shotsDir); });
     run("stereo", [&] { c.failures += runStereoTests(w, *b, v, shotsDir); });

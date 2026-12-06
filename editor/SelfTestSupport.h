@@ -217,5 +217,6 @@ int runWireParityTests();
 
 // The IK goal dragged by its gizmo while the scene plays (SelfTestGoal.cpp).
 int runGoalTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
+int runTerminalTests(QMainWindow&);
 // The journal as a way back: a session restored to the bit, to a line, a crash found (SelfTestJournal.cpp).
 int runJournalTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);

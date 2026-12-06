@@ -798,6 +798,14 @@ into a script, and your own can be typed into the field below.
 
 *The console: every action of the window stands as a line of Python; a line of your own below does the same.*
 
+### Terminal
+
+The «Terminal» tab beside the console is a shell on Linux and macOS (not on Windows yet). It knows its window: `python3` with
+`import kinetica`, the `tools/ke_editor.py` client and an agent started in it work with this editor with nothing to set up -
+the window's port is already in `KE_EDITOR_PORT`. It opens where the editor was started from, as an IDE's terminal opens in
+its project; with the editor started from a menu - in the open scene's folder. While the terminal has the keyboard the window's keys (Space - Play) stay
+out; the wheel scrolls back to lines gone off the top, Ctrl+Shift+V pastes. When the shell ends, Enter starts a new one.
+
 ### Scripts
 
 File → Run Script… runs a Python file that builds or changes the scene; everything it did is one undo step. Here
