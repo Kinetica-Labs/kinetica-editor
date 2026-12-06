@@ -10,7 +10,6 @@
 #include <QLineEdit>
 #include <QLabel>
 #include <QPushButton>
-#include <QSpinBox>
 #include <QTabWidget>
 using namespace ke;
 using namespace selftest;
@@ -22,7 +21,7 @@ int runWorldTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& d
             "Simulation → World physics opens the world tab without a selected object");
     if (!panel) return c.failures;
     auto* g = panel->findChild<QDoubleSpinBox*>("gravityStrength");
-    auto* steps = panel->findChild<QSpinBox*>("substeps");
+    auto* steps = panel->findChild<QDoubleSpinBox*>("substeps");
     auto* hertz = panel->findChild<QDoubleSpinBox*>("contactHertz");
     auto* continuous = panel->findChild<QCheckBox*>("continuous");
     auto* sleeping = panel->findChild<QCheckBox*>("sleeping");

@@ -1,5 +1,6 @@
 // The inspector's building blocks (see InspectorWidgets.h).
 #include "InspectorWidgets.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 
 #include <QBoxLayout>
@@ -18,12 +19,10 @@
 #include <cmath>
 
 QDoubleSpinBox* makeSpin(double min, double max, double step, int decimals, const QString& suffix) {
-    auto* s = new QDoubleSpinBox;
+    auto* s = new NumberField;
     s->setRange(min, max);
     s->setSingleStep(step);
     s->setDecimals(decimals);
-    s->setKeyboardTracking(false); // typing "1.5" is one edit, not three
-    s->setButtonSymbols(QAbstractSpinBox::NoButtons);
     s->setMinimumWidth(52);
     if (!suffix.isEmpty()) s->setSuffix(" " + suffix);
     return s;

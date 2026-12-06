@@ -2,6 +2,7 @@
 // match it on a worker thread, show it.
 #include "StereoPanel.h"
 #include "Icons.h"
+#include "NumberField.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "Resources.h"
@@ -316,8 +317,8 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     live_->setObjectName("stereoLive");
     live_->setChecked(true);
     live_->setToolTip(uiText("Kinetica", "Пара рисуется и сопоставляется несколько раз в секунду, пока панель открыта"));
-    near_ = new QDoubleSpinBox(this);
-    far_ = new QDoubleSpinBox(this);
+    near_ = new NumberField(this);
+    far_ = new NumberField(this);
     for (QDoubleSpinBox* s : {near_, far_}) s->setRange(0.1, 100), s->setDecimals(1), s->setSingleStep(0.5), s->setSuffix(" m");
     near_->setValue(0.5), far_->setValue(6.0);
     near_->setObjectName("stereoNear"), far_->setObjectName("stereoFar");

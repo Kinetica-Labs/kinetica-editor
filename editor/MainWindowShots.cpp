@@ -5,6 +5,7 @@
 #include "AnimationRender.h"
 #include "EditorOps.h"
 #include "Icons.h"
+#include "NumberField.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "scene/Animation.h"
@@ -27,7 +28,6 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QSettings>
-#include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
 
@@ -165,7 +165,8 @@ void MainWindow::animationRender() {
     const auto tracedOnly = [&] { traced.width->setEnabled(method->currentData().toBool()), traced.rays->setEnabled(method->currentData().toBool()); };
     connect(method, &QComboBox::currentIndexChanged, &dialog, tracedOnly);
     tracedOnly();
-    auto* fps = new QSpinBox(&dialog);
+    auto* fps = new NumberField(&dialog);
+    fps->setDecimals(0);
     fps->setObjectName("animationFps");
     fps->setRange(1, 120);
     fps->setValue(settings.value("render/fps", 30).toInt());
@@ -176,7 +177,7 @@ void MainWindow::animationRender() {
     auto* count = new QLabel(&dialog);
     count->setWordWrap(true);
     const auto recount = [&] { count->setText(QString(uiText("Kinetica", "Секвенция «%1»: %2 с, %3 кадров. Лучами это секунды и минуты на кадр.")).arg(name).arg(length, 0, 'f', 1).arg(int(length * fps->value() + 1e-9) + 1)); };
-    connect(fps, qOverload<int>(&QSpinBox::valueChanged), &dialog, recount);
+    connect(fps, &QDoubleSpinBox::valueChanged, &dialog, recount);
     recount();
     form->addRow(count);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
@@ -185,11 +186,11 @@ void MainWindow::animationRender() {
     form->addRow(buttons);
     if (dialog.exec() != QDialog::Accepted) return;
     traced.remember();
-    settings.setValue("render/folder", folder->text()), settings.setValue("render/traced", method->currentData()), settings.setValue("render/fps", fps->value());
+    settings.setValue("render/folder", folder->text()), settings.setValue("render/traced", method->currentData()), settings.setValue("render/fps", int(std::lround(fps->value())));
     QString failed;
     int total = 0;
     ops_->run("sequence_render", {{"folder", folder->text()}, {"traced", method->currentData().toBool()}, {"width", traced.width->currentData().toInt()},
-                                  {"samples", traced.rays->currentData().toInt()}, {"fps", fps->value()}, {"resume", resume->isChecked()}},
+                                  {"samples", traced.rays->currentData().toInt()}, {"fps", int(std::lround(fps->value()))}, {"resume", resume->isChecked()}},
               [&](const QJsonObject& r) { r.value("ok").toBool() ? void(total = r.value("total").toInt()) : void(failed = r.value("error").toString()); }, "ui");
     if (!failed.isEmpty()) return void(QMessageBox::warning(this, uiText("Kinetica", "Анимация"), failed));
     auto* progress = new QProgressDialog(uiText("Kinetica", "Считаю кадры…"), uiText("Kinetica", "Отмена"), 0, total, this);

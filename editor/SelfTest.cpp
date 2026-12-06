@@ -7,6 +7,7 @@
 #include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
 
+#include <QToolTip>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QDoubleSpinBox>
@@ -738,6 +739,21 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
     c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
     c.check(!tabbed.value("ok").toBool() && tabbed.value("error").toString().contains("ui_key {key: 'Tab'"),
             "a tab inside ui_type's text is refused, naming ui_key Tab - it once vanished and glued two numbers into one field");
+    // A unit typed after the number is read in the field's own: «500 g» in «Масса, кг» is 0.5 kg; a foreign one («3 ft») keeps
+    // the mass and says at the field which units it takes - «7 cm» once became 7 m, the «cm» dropped.
+    const auto typeIn = [&](const char* text) {
+        mass->clearFocus(); // as after a click elsewhere: a click into a field being typed in only puts the caret
+        hand(mass, {{"action", "click"}});
+        ops->runNow("ui_type", {{"text", text}});
+        ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
+        pump(60);
+        return read("mass");
+    };
+    const double grams = typeIn("500 g"), feet = typeIn("3 ft");
+    const QString said = QToolTip::isVisible() ? QToolTip::text() : QString();
+    std::printf("  «500 g» in «Масса, кг»: %.4g kg; «3 ft»: %.4g kg, said «%s»\n", grams, feet, qPrintable(said));
+    c.check(std::fabs(grams - 0.5) < 1e-6 && std::fabs(feet - 0.5) < 1e-6 && said.contains("ft") && said.contains("g"),
+            "a number field reads a typed unit in its own (500 g is 0.5 kg) and says the units it takes when one is foreign");
     // No field of the window has arrows - «Непрозрачность» once kept its own: every number is dragged or typed, one look.
     QStringList arrowed;
     for (QAbstractSpinBox* box : w.findChildren<QAbstractSpinBox*>())

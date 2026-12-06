@@ -2,6 +2,7 @@
 // the software OpenGL switch (it has to be chosen before the application exists), the command line
 // (automation, tests, pictures, the API), and the counting operator new behind the probe's
 // The window itself is MainWindow.h.
+#include "NumberField.h"
 #include "Icons.h"
 #include "MainWindow.h"
 #include "EditorOps.h"
@@ -12,16 +13,12 @@
 
 #include "core/Probe.h"
 
-#include <QPointer>
-#include <QMouseEvent>
-#include <QSpinBox>
 #include <QLineEdit>
 #include <QTimer>
 #include <QJsonObject>
 #include <QFile>
 #include <QFileInfo>
 #include <QApplication>
-#include <QDoubleSpinBox>
 #include <QDialog>
 #include <QComboBox>
 #include <QAbstractButton>
@@ -81,6 +78,11 @@ static QString windowStyle() {
            "QToolButton:hover { background: #3a404b; }"
            "QToolButton:checked { background: #2d5c99; }"
            "QTableWidget { gridline-color: #333842; }"
+           // A number looks like a field: a frame lit under the pointer, blue while typed in (NumberField)
+           "NumberField { background: #1b1e24; border: 1px solid #3a404b; border-radius: 4px; padding: 2px 4px; }"
+           "NumberField:hover { border-color: #5a6372; background: #20242b; }"
+           "NumberField:focus { border-color: #4a8fe0; }"
+           "NumberField:disabled { color: #6b7280; border-color: #2c3038; }"
            "QHeaderView::section { background: #2c3038; padding: 4px; border: none; }"
            // The big toolbar: airy, 8 px rhythm, readable contrast.
            "QToolBar#createBar { spacing: 4px; padding: 6px 8px; background: #2a2e36; border-bottom: 1px solid #3a3f48; }"
@@ -256,117 +258,6 @@ struct Options {
     }
 };
 
-// The number fields as a hand expects them (a newcomer's trials):
-//   - a number typed with either decimal mark. Qt's fields take only the locale's - ',' on a Russian desktop - and a '.'
-//     vanished without a word: "0.1" became 1. The other mark becomes the field's own on its way in;
-//   - a number typed is applied when the hand goes elsewhere. Qt applies it on Enter or when the field loses the keyboard,
-//     and a press on what takes no keyboard (Пуск, the toolbar, the 3D view in play) or a shortcut (Ctrl+S) left it
-//     shown in the field and not applied - the field lied;
-//   - a click into a field that had not the keyboard selects its whole number, as Tab does: the number typed replaces it.
-//     Qt put the caret where the click fell, and "0.4" typed into "0,000" read "0,4000,000" (a tester's third of his calls
-//     went to click, Ctrl+A, type);
-//   - the wheel over a field that has not the keyboard scrolls the panel, it does not turn the number: a panel scrolled
-//     under the pointer turned a width to -299998 without a word (a tester's report).
-//   - a number dragged with the button held, as a colour grader's and a 3D package's fields are: up or right more, down
-//     or left less, a step per 4 pixels, Shift a tenth of it, Ctrl ten; a click without moving stays a click. The edits of
-//     one drag come within the merge window of the inspector's typing: one undo step.
-class NumberFields : public QObject {
-public:
-    using QObject::QObject;
-    bool eventFilter(QObject* to, QEvent* e) override {
-        if (scrub(to, e)) return true;
-        // At the release, not at the focus: the press that follows the focus puts its caret and took a selection made
-        // earlier - the bench's posted click came in that order, and a typed «0.5» went after «0,000» and was refused.
-        if (e->type() == QEvent::MouseButtonRelease && selectOnRelease_ && (to == selectOnRelease_ || to->parent() == selectOnRelease_)) {
-            auto* edit = selectOnRelease_->findChild<QLineEdit*>();
-            if (edit && !edit->hasSelectedText()) QTimer::singleShot(0, selectOnRelease_.data(), [box = selectOnRelease_] { if (box) box->selectAll(); });
-            selectOnRelease_ = nullptr;
-        }
-        if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::Shortcut) applyTyped(qobject_cast<QWidget*>(to));
-        if (e->type() == QEvent::FocusIn || e->type() == QEvent::Wheel) {
-            auto* box = qobject_cast<QAbstractSpinBox*>(to);
-            if (!box && to->parent()) box = qobject_cast<QAbstractSpinBox*>(to->parent()); // its line edit
-            if (box && e->type() == QEvent::FocusIn && static_cast<QFocusEvent*>(e)->reason() == Qt::MouseFocusReason)
-                selectOnRelease_ = box; // the click that gave the keyboard selects the number when it ends, as an address bar does
-            if (box && e->type() == QEvent::Wheel && !box->hasFocus() && box->parentWidget()) {
-                QCoreApplication::sendEvent(box->parentWidget(), e); // the panel under it scrolls
-                return true;
-            }
-        }
-        if (e->type() != QEvent::KeyPress) return false;
-        auto* box = qobject_cast<QDoubleSpinBox*>(to);
-        if (!box && to->parent()) box = qobject_cast<QDoubleSpinBox*>(to->parent()); // its line edit
-        if (!box) return false;
-        const auto* key = static_cast<QKeyEvent*>(e);
-        const QString mark = box->locale().decimalPoint(), other = mark == "," ? "." : ",";
-        if (key->text() != other) return false;
-        QKeyEvent own(QEvent::KeyPress, mark == "," ? Qt::Key_Comma : Qt::Key_Period, key->modifiers(), mark);
-        QCoreApplication::sendEvent(to, &own);
-        return true;
-    }
-
-private:
-    QPointer<QAbstractSpinBox> scrubbed_; // pressed, not yet released
-    QPointer<QAbstractSpinBox> selectOnRelease_; // given the keyboard by a press: selected when that click ends
-    QPoint last_;
-    double travelled_ = 0;                // pixels along up-or-right since the last whole step
-    bool dragging_ = false;
-
-    static QAbstractSpinBox* numberUnder(QObject* to) {
-        auto* box = qobject_cast<QAbstractSpinBox*>(to);
-        if (!box && to->parent()) box = qobject_cast<QAbstractSpinBox*>(to->parent()); // its line edit
-        return box && (qobject_cast<QDoubleSpinBox*>(box) || qobject_cast<QSpinBox*>(box)) && box->isEnabled() && !box->isReadOnly() ? box : nullptr;
-    }
-
-    bool scrub(QObject* to, QEvent* e) {
-        const auto type = e->type();
-        if (type == QEvent::Polish) // one look for every number of the window, wherever it was made: no arrows - it is dragged or typed
-            if (auto* box = qobject_cast<QAbstractSpinBox*>(to)) box->setButtonSymbols(QAbstractSpinBox::NoButtons);
-        if (type == QEvent::Enter || type == QEvent::FocusIn || type == QEvent::FocusOut) // the arrows say «drag me»; typing shows the caret
-            if (auto* box = numberUnder(to); box && box->findChild<QLineEdit*>())
-                box->findChild<QLineEdit*>()->setCursor(box->hasFocus() && type != QEvent::FocusOut ? Qt::IBeamCursor : Qt::SizeVerCursor);
-        if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease) return false;
-        const auto* m = static_cast<QMouseEvent*>(e);
-        if (type == QEvent::MouseButtonPress) {
-            auto* box = m->button() == Qt::LeftButton ? numberUnder(to) : nullptr;
-            scrubbed_ = box && !box->hasFocus() ? box : nullptr; // a field being typed in: its press places the caret
-            last_ = m->globalPosition().toPoint(), travelled_ = 0, dragging_ = false;
-            return false;
-        }
-        if (!scrubbed_ || !(type == QEvent::MouseButtonRelease || (m->buttons() & Qt::LeftButton))) return false;
-        if (type == QEvent::MouseButtonRelease) {
-            const bool was = std::exchange(dragging_, false);
-            if (was) QApplication::restoreOverrideCursor(), scrubbed_->clearFocus();
-            scrubbed_ = nullptr;
-            return was;
-        }
-        const QPoint now = m->globalPosition().toPoint(), d = now - last_;
-        if (!dragging_ && std::abs(d.x()) + std::abs(d.y()) < 4) return false;
-        if (!dragging_) dragging_ = true, QApplication::setOverrideCursor(Qt::SizeVerCursor), scrubbed_->findChild<QLineEdit*>()->deselect();
-        last_ = now;
-        travelled_ += d.x() - d.y();
-        const int steps = int(travelled_ / 4);
-        travelled_ -= steps * 4;
-        const double scale = m->modifiers() & Qt::ShiftModifier ? 0.1 : m->modifiers() & Qt::ControlModifier ? 10 : 1;
-        if (auto* real = qobject_cast<QDoubleSpinBox*>(scrubbed_.data()); real && steps) {
-            const double floor = real->property("realMinimum").isValid() ? real->property("realMinimum").toDouble() : real->minimum();
-            const double from = real->text() == real->specialValueText() && !real->specialValueText().isEmpty() ? std::max(floor, 0.0) : real->value();
-            real->setValue(std::clamp(from + steps * scale * real->singleStep(), floor, real->maximum()));
-        } else if (auto* whole = qobject_cast<QSpinBox*>(scrubbed_.data()); whole && steps) {
-            whole->setValue(whole->value() + steps * std::max(1, int(scale)) * whole->singleStep());
-        }
-        return true;
-    }
-
-    // The field with the keyboard - the application's, and the pressed window's own (an inactive window keeps its own) -
-    // takes what was typed in it, unless the press is on that field.
-    static void applyTyped(QWidget* pressed) {
-        for (QWidget* focus : {QApplication::focusWidget(), pressed ? pressed->window()->focusWidget() : nullptr})
-            if (auto* box = qobject_cast<QAbstractSpinBox*>(focus); box && pressed != box && !box->isAncestorOf(pressed))
-                box->interpretText();
-    }
-};
-
 // The keys stay where they were when a button, a check box or a list of the window is clicked: Qt gives
 // such a widget the keyboard on a click, and then Space pressed the button just clicked instead of «Пуск», letters
 // leafed through the list «Привод» - the editor's keys seemed dead (a person's report). Tab still reaches them; a dialog's
@@ -517,7 +408,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", qPrintable(slotError));
         return 3;
     }
-    app.installEventFilter(new NumberFields(&app));
+    NumberField::applyOnPressElsewhere(app);
     app.installEventFilter(new KeysStay(&app));
     MainWindow w;
     const QStringList wh = cli.value(o.size).split('x');

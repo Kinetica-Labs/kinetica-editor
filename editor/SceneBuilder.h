@@ -82,7 +82,6 @@ class QTableWidget;
 class QMenu;
 class QPushButton;
 class QSlider;
-class QSpinBox;
 class QTimer;
 class QToolButton;
 class QTreeWidget;

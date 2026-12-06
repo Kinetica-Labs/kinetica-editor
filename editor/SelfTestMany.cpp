@@ -15,7 +15,6 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QSpinBox>
 #include <QTabWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -61,7 +60,7 @@ ClonePopover* popover(QMainWindow& w) {
 bool answer(QMainWindow& w, int copies, int kind) {
     ClonePopover* p = popover(w);
     if (!p) return false;
-    p->findChild<QSpinBox*>("cloneCount")->setValue(copies);
+    p->findChild<QDoubleSpinBox*>("cloneCount")->setValue(copies);
     const char* kinds[] = {"cloneCopy", "cloneInstance", "cloneArray"};
     p->findChild<QRadioButton*>(kinds[kind])->click();
     p->findChild<QPushButton*>("cloneOk")->click();

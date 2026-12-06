@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include "CodeEditor.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 
 #include "RunHooks.h"
@@ -37,7 +38,6 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
-#include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
 #include <QFileDialog>
@@ -656,18 +656,19 @@ void PluginHost::invoke(const QString& plugin, const Command& c) {
             read.push_back([&args, name, box] { args.insert(name, box->isChecked()); });
             w = box;
         } else if (type == "integer") {
-            auto* box = new QSpinBox;
+            auto* box = new NumberField;
+            box->setDecimals(0);
             box->setRange(f.contains("minimum") ? f.value("minimum").toInt() : -1000000, f.contains("maximum") ? f.value("maximum").toInt() : 1000000);
             box->setValue(start.toInt());
             if (!unit.isEmpty()) box->setSuffix(" " + unit);
-            read.push_back([&args, name, box] { args.insert(name, box->value()); });
+            read.push_back([&args, name, box] { args.insert(name, int(std::lround(box->value()))); });
             w = box;
         } else if (type == "string") {
             auto* line = new QLineEdit(start.toString());
             read.push_back([&args, name, line] { args.insert(name, line->text()); });
             w = line;
         } else {
-            auto* box = new QDoubleSpinBox;
+            auto* box = new NumberField;
             box->setDecimals(3);
             box->setRange(f.contains("minimum") ? f.value("minimum").toDouble() : -1e6, f.contains("maximum") ? f.value("maximum").toDouble() : 1e6);
             box->setSingleStep(std::max(0.001, (box->maximum() - box->minimum()) / 100));

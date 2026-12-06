@@ -26,7 +26,6 @@
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QSlider>
-#include <QSpinBox>
 #include <QDir>
 #include <QImage>
 #include <QTemporaryDir>
@@ -766,8 +765,7 @@ void testSensorCard(Checker& c, SceneBuilder& b) {
     const auto field = [panel](const char* name) { return panel->findChild<QWidget*>(name); };
     const auto shows = [&](const char* name) { return field(name) && field(name)->isVisibleTo(panel); };
     const auto number = [&](const char* name, double v) {
-        if (auto* s = qobject_cast<QSpinBox*>(field(name))) s->setValue(int(v)), emit s->editingFinished();
-        else if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v), emit d->editingFinished();
+        if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v), emit d->editingFinished();
         pump(30);
     };
     const auto tick = [&](const char* name, bool on) { if (auto* box = qobject_cast<QCheckBox*>(field(name))) box->setChecked(on); pump(30); };
@@ -861,8 +859,7 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
     QWidget* panel = b.inspectorPanel();
     const auto field = [panel](const char* name) { return panel->findChild<QWidget*>(name); };
     const auto number = [&](const char* name, double v) {
-        if (auto* s = qobject_cast<QSpinBox*>(field(name))) s->setValue(int(v));
-        else if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v);
+        if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v);
         else if (auto* s = qobject_cast<QSlider*>(field(name))) s->setValue(int(v));
         pump(30);
     };

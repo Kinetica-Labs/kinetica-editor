@@ -255,6 +255,7 @@ if(Qt6_FOUND)
     editor/SceneBuilderControllers.cpp
     editor/ObjectInspector.h editor/ObjectInspector.cpp
     editor/InspectorWidgets.h editor/InspectorWidgets.cpp
+    editor/NumberField.h editor/NumberField.cpp
     editor/PhysicsRoleUi.h   editor/PhysicsRoleUi.cpp
     editor/Icons.h           editor/Icons.cpp
     editor/ManyPanels.h      editor/ManyPanels.cpp

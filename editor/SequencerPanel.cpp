@@ -2,6 +2,7 @@
 // what the views do through it - the playhead dragged, a key's menu. The sequences and their keys are the core's
 // (scene/Animation.h); the preview is SceneBuilder's (SceneBuilderSequence.cpp).
 #include "SequencerPanel.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 
 #include "EditorOps.h"
@@ -101,7 +102,7 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     // The take's window on the world's clock: «От» where a take starts, «До» where a run and a take end.
     const auto seconds = [&](const QString& label, const char* name, const QString& none, const QString& tip, void (SequencerPanel::*set)(double)) {
         rest->addWidget(new QLabel(label, this));
-        auto* box = new QDoubleSpinBox(this);
+        auto* box = new NumberField(this);
         box->setObjectName(name);
         box->setRange(0, 86400);
         box->setDecimals(2);

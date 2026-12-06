@@ -1,5 +1,6 @@
 // The "Клонировать" popover (see ClonePopover.h).
 #include "ClonePopover.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 
 #include <QBoxLayout>
@@ -9,7 +10,6 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScreen>
-#include <QSpinBox>
 
 #include <algorithm>
 
@@ -24,7 +24,8 @@ ClonePopover::ClonePopover(QWidget* parent) : QFrame(parent, Qt::Popup) {
     col->addWidget(title);
     auto* countRow = new QHBoxLayout;
     countRow->addWidget(new QLabel(uiText("Kinetica", "Сколько копий")));
-    count_ = new QSpinBox;
+    count_ = new NumberField;
+    count_->setDecimals(0);
     count_->setObjectName("cloneCount");
     count_->setRange(1, 1000);
     count_->setValue(1);
@@ -79,7 +80,7 @@ void ClonePopover::popup(const QPoint& globalPos) {
     count_->selectAll(); // a number typed right away replaces the 1
 }
 
-int ClonePopover::copies() const { return count_->value(); }
+int ClonePopover::copies() const { return int(std::lround(count_->value())); }
 
 int ClonePopover::kind() const {
     for (int k = 0; k < 3; ++k)

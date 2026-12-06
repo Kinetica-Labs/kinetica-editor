@@ -3064,6 +3064,10 @@ orientation: the still start, %1 s</translation>
     <message><source>Скрипт на объекте: </source><translation>Script on the object: </translation></message>
     <message><source> — сохраните файл, и он перезапустится</source><translation> — save the file and it restarts</translation></message>
     <message><source>«%1» легче соседа в %2 раз — на «Пуске» его швырнёт</source><translation>“%1” is %2 times lighter than its neighbour — on Play it is thrown about</translation></message>
+    <message><source>не число</source><translation>not a number</translation></message>
+    <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
+    <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>
+    <message><source>%1 — вне поля: от %2 до %3</source><translation>%1 is outside the field: from %2 to %3</translation></message>
     <message><source>«%1» без коллайдера — на «Пуске» упадёт сквозь всё</source><translation>“%1” has no collider — on Play it falls through everything</translation></message>
     <message><source>Скрипт</source><translation>Script</translation></message>
     <message><source>Свой код на выделенном объекте: файл &lt;имя&gt;.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода</source><translation>Your own code on the selected object: a file &lt;name&gt;.py with start, tick and stop — put on the object and opened in the code editor</translation></message>

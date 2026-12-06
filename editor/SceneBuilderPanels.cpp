@@ -4,6 +4,7 @@
 // tree: a group holds its members, an array its hidden template; ⧉ marks instances and their master.
 #include "SceneBuilder.h"
 #include "CodeEditor.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 #include "scene/Collider.h"
 #include "scene/SceneActions.h"
@@ -391,7 +392,7 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     connect(shape_, &QComboBox::currentIndexChanged, this, &SceneBuilder::onDetailsEdited);
     f->addRow(uiText("Kinetica", "Форма"), shape_);
     size_ = vectorField(f, uiText("Kinetica", "Размер, м"), 0.005, 20, 0.05, 3); // millimetres, as the place
-    opacity_ = new QDoubleSpinBox;
+    opacity_ = new NumberField;
     opacity_->setObjectName("shapeOpacity");
     opacity_->setRange(0.05, 1), opacity_->setSingleStep(0.05), opacity_->setDecimals(2), opacity_->setKeyboardTracking(false);
     opacity_->setToolTip(uiText("Kinetica", "1 — сплошное; меньше — просвечивает: стекло, экран, ограждение. Только вид: физика этого не знает."));
