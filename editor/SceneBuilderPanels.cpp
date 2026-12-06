@@ -6,6 +6,7 @@
 #include "CodeEditor.h"
 #include "NumberField.h"
 #include "UiLanguage.h"
+#include "scene/SceneOps.h"
 #include "scene/Collider.h"
 #include "scene/SceneActions.h"
 
@@ -498,6 +499,9 @@ Vec3Row* SceneBuilder::vectorField(QFormLayout* f, const QString& label, double 
 
 void SceneBuilder::buildMaterialCards(QVBoxLayout* col) {
     ComponentCard* rigid = componentCard(col, RoleIcon::Rigid);
+    looseBody_ = new InlineBanner;
+    looseBody_->setObjectName("looseBody");
+    rigid->body()->addWidget(looseBody_);
     RigidRole* r = &shapeDraft_.rigid;
     // A multi-edit writes to every master. Offer a property only if it applies to the whole selection.
     const auto allBodies = [this](auto accepts) {
@@ -707,6 +711,21 @@ void SceneBuilder::fillDetails() {
     const auto master = [this](uint32_t id) { return masterById(id); };
     fillSelected(rigidFields_, shapeDraft_, master);
     fillSelected(colliderFields_, shapeDraft_, master);
+    // A free body with no collider falls through everything (assembly_check's no_collider): said in its card with the
+    // one click that fixes it - a newcomer added the body and the collider in two passes through the menu, 12 calls.
+    if (looseBody_) {
+        ke::Value found = ke::Value::map();
+        std::string error;
+        bool loose = false;
+        if (selection_.size() == 1 && ke::findSceneOp("assembly_check")->query(graph_, ke::Value::map(), found, error))
+            for (const ke::Value& p : found["problems"].items())
+                loose = loose || (p["kind"].text("") == "no_collider" && uint32_t(p["id"].number(0)) == masterOf(selection_.front()));
+        if (loose)
+            looseBody_->showMessage(uiText("Kinetica", "Без коллайдера тело упадёт сквозь пол и всё остальное"), uiText("Kinetica", "Добавить коллайдер"),
+                                    [this] { setRoleOfSelected(RoleIcon::Collider, true); });
+        else
+            looseBody_->clearMessage();
+    }
     // A mass of 0 is the shape's volume times the density: the field says what that is, not «0,000» (a tester read a
     // body of 1.4 kg as weighing nothing). A model's volume is known only at Play.
     if (auto* mass = rigidFields_ ? rigidFields_->findChild<QDoubleSpinBox*>("rigidMass") : nullptr; mass && mass->specialValueText() != "—") {

@@ -3067,6 +3067,7 @@ orientation: the still start, %1 s</translation>
     <message><source>из плотности</source><translation>from density</translation></message>
     <message><source>из плотности · при «Пуске»</source><translation>from density · known at Play</translation></message>
     <message><source>из плотности · %1 кг</source><translation>from density · %1 kg</translation></message>
+    <message><source>Без коллайдера тело упадёт сквозь пол и всё остальное</source><translation>With no collider the body falls through the floor and everything else</translation></message>
     <message><source>не число</source><translation>not a number</translation></message>
     <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
     <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>

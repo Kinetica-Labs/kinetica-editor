@@ -747,6 +747,7 @@ private:
     ComponentCard* cards_[int(RoleIcon::Count)] = {};
     QWidget* shapePart_ = nullptr;   // "Геометрия", the components and "+ Добавить компонент"
     InlineBanner* instanceLink_ = nullptr; // "Экземпляр: связан с «Куб 1»" [Отвязать]
+    InlineBanner* looseBody_ = nullptr;    // the body card's "Без коллайдера…" [Добавить коллайдер]: a free body with nothing to touch
     ComponentCard *groupCard_ = nullptr, *arrayCard_ = nullptr;
     GroupPanel* groupPanel_ = nullptr;
     class FieldForm* arrayFields_ = nullptr;

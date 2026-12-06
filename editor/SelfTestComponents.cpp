@@ -89,6 +89,20 @@ void testMotionFields(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.createActions()[int(ShapeKind::Box)]->trigger();
     const uint32_t first = last(b).id;
     trigger(w, "toolRigidBody_dynamic");
+    // A body alone, held by no joint: its card says it falls through everything, and one click there adds the collider.
+    {
+        pump(30);
+        auto* loose = b.inspectorPanel()->findChild<InlineBanner*>("looseBody");
+        const bool said = loose && loose->isVisibleTo(b.inspectorPanel()) && !loose->message().isEmpty();
+        auto* fix = loose ? loose->findChild<QPushButton*>() : nullptr;
+        const int steps = b.undoTaken();
+        if (fix) fix->click();
+        pump(30);
+        c.check(said && last(b).collider.enabled && b.undoTaken() == steps + 1 && loose->message().isEmpty(),
+                "a body with no collider says so in its card; «Добавить коллайдер» there adds it in one edit and the words go");
+        b.undoAction()->trigger();
+        pump(30);
+    }
     b.editEntity(first, [](Entity& e) { e.rigid.mass = 7.5f; e.rigid.velocity.x = 1.25f; });
     auto* panel = b.inspectorPanel();
     auto* mass = panel->findChild<QDoubleSpinBox*>("rigidMass");
