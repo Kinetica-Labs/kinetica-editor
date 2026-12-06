@@ -58,6 +58,35 @@ class SceneObject:
         self.scene._call("scene_tag", f"{self.ref}.tag({_q(word)}{'' if on else ', False'})", ids=[self.id], tag=word, on=bool(on))
 
     @property
+    def parent_object(self):
+        """The object it hangs under in the scene's tree - a wheel's axle -; None at the root (a sensor's parent: its id)."""
+        over = int(self._get("object", "parent") or 0)
+        return self.scene.objects[over] if over else None
+
+    @property
+    def children(self):
+        """What hangs right under it in the scene's tree - an axle under its chassis - as objects (scene_list's parent)."""
+        return [self.scene.objects._wrap(row) for row in self.scene._call("scene_list", parent=self.id)["objects"]]
+
+    def descendants(self, kind=None):
+        """Everything anywhere under it - a chassis's axles and their wheels -, or only that kind of it: ``car.descendants("wheel")``
+        (scene_list's parent and deep)."""
+        args = {"parent": self.id, "deep": True}
+        if kind: args["kind"] = kind
+        return [self.scene.objects._wrap(row) for row in self.scene._call("scene_list", **args)["objects"]]
+
+    def find(self, path):
+        """The object under it by its name, or by the names down the tree joined with "/": ``car.find("Мост/Колесо 1")``;
+        None: no such."""
+        here = self
+        for name in path.split("/"):
+            rows = self.scene._call("scene_list", parent=here.id)["objects"]
+            row = next((r for r in rows if r["name"] == name), None)
+            if row is None: return None
+            here = self.scene.objects._wrap(row)
+        return here
+
+    @property
     def inside(self):
         """What stands inside this zone now (a shape whose collider is a trigger, or a row of such - an array): the
         objects, a row of copies as its array; None when it is no zone or the scene is not running."""

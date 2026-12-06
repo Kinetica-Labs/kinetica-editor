@@ -67,6 +67,32 @@ void testActionsGroupKeepsPoses() {
 
 // An object hung under another (a drag in the Scene list) stays where it stands in the world, turned as it was; a sensor
 // moves onto a body or a joint; nothing goes under its own child, and only a sensor onto a joint or a sensor.
+// A robot walked from its root (scene_list's parent and deep): a chassis, an axle under it, a wheel under the axle -
+// right under the chassis the axle only, anywhere under it both; each row says its parent; deep without a parent and a
+// parent that is not there are refused.
+void testListUnderParent() {
+    SceneGraph g;
+    const uint32_t chassis = addShape(g, ShapeKind::Box), axle = addShape(g, ShapeKind::Cylinder), wheel = addShape(g, ShapeKind::Cylinder);
+    addShape(g, ShapeKind::Sphere); // beside them, under nothing
+    setParent(g, {axle}, chassis), setParent(g, {wheel}, axle);
+    const auto list = [&](std::initializer_list<std::pair<const char*, Value>> fields, std::string& error) {
+        Value args = Value::map(), answer = Value::map();
+        for (const auto& f : fields) args.set(f.first, f.second);
+        if (!findSceneOp("scene_list")->query(g, args, answer, error)) return std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+        std::vector<std::pair<uint32_t, uint32_t>> rows; // id, parent
+        for (const Value& r : answer["objects"].items()) rows.push_back({uint32_t(r["id"].integer()), uint32_t(r["parent"].integer(0))});
+        return rows;
+    };
+    std::string error, noDeep, noParent;
+    const auto right = list({{"parent", Value(double(chassis))}}, error), under = list({{"parent", Value(double(chassis))}, {"deep", Value(true)}}, error);
+    const bool refusedDeep = list({{"deep", Value(true)}}, noDeep) == std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+    const bool refusedParent = list({{"parent", Value(999.0)}}, noParent) == std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+    std::printf("  under the chassis: %zu right under, %zu anywhere; deep alone: %s; parent 999: %s\n", right.size(), under.size(), noDeep.c_str(), noParent.c_str());
+    CHECK(right == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}}) &&
+              under == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}, {wheel, axle}}) && refusedDeep && refusedParent,
+          "scene_list under a parent: right under it, or deep anywhere under it, each row with its parent: %s", error.c_str());
+}
+
 void testActionsSetParentKeepsPoses() {
     SceneGraph g;
     const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Sphere);

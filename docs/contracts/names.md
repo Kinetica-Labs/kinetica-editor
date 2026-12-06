@@ -159,6 +159,7 @@
 | `cursor`               | `bool`   | двигать и настоящий курсор человека                                                                                             | stable   |            |
 | `curves`               | `bool`   | кривые одной дорожки в секвенсоре, а не дорожки                                                                                 | stable   |            |
 | `damping`              | `number` | демпфирование привода, Н·м·с/рад или Н·с/м                                                                                      | stable   |            |
+| `deep`                 | `bool`   | на любой глубине под объектом, а не только прямо под ним (`scene_list`)                                                          | testing  |            |
 | `degrees`              | `number` | угол, градусы                                                                                                                   | stable   |            |
 | `density`              | `number` | плотность твёрдого тела, кг/м³                                                                                                  | stable   |            |
 | `delete`               | `str`    | убрать сохранённое под этим именем (`plots_set`: раскладку графиков)                                                            | stable   |            |
@@ -463,6 +464,7 @@
 | `ok` | вышло ли; false - см. error | stable |  |
 | `on` | включено ли | stable |  |
 | `ops` | операции `[{name, kind, args, help, schema}]` | stable |  |
+| `parent` | id объекта, под которым висит строка списка (`scene_list`) | testing |  |
 | `paint_ms` | время рисования кадра на процессоре, мс | stable |  |
 | `parts` | строки блока в описи: их первые слова, или `[{word, lead, keys}]` | stable |  |
 | `paths` | пути тел по id: место от времени 0 каждые 1/20 с, м | testing |  |
@@ -927,11 +929,15 @@ by Kinetica X, newer than this program (Y)…».
 | `Scene.ungroup` | распустить группы - `scene_ungroup` | stable |
 | `SceneObject` | объект сцены по id | stable |
 | `SceneObject.block` | его кусок файла сцены - `scene_get` | stable |
+| `SceneObject.children` | что висит прямо под ним, объектами - `scene_list {parent}` | testing |
 | `SceneObject.delete` | убрать - `scene_delete` | stable |
+| `SceneObject.descendants` | всё, что под ним на любой глубине, или только этот вид - `scene_list {parent, deep}` | testing |
 | `SceneObject.duplicate` | копия - `scene_duplicate` | stable |
+| `SceneObject.find` | объект под ним по имени или по пути имён через «/» - `scene_list {parent}` | testing |
 | `SceneObject.inside` | что сейчас внутри этой зоны | stable |
 | `SceneObject.move` | сдвинуть, м - `scene_move` | stable |
 | `SceneObject.name` | имя | stable |
+| `SceneObject.parent_object` | объект, под которым висит; `None` у корня - `scene_get` | testing |
 | `SceneObject.ref` | выражение, которым он назван: `scene.objects["Шасси"]` | stable |
 | `SceneObject.scale` | масштабировать - `scene_scale` | stable |
 | `SceneObject.tag` | поставить или снять метку - `scene_tag` | stable |
@@ -1009,6 +1015,7 @@ Python. Короткие имена параметров, которые дос�
 | `opens` | расширения файлов, которые команда открывает | stable |  |
 | `saves` | расширения файлов, которые команда пишет: «Файл → Экспорт…» | stable  |  |
 | `outlines` | контуры заливки: строки `M x y L x y C x1 y1 x2 y2 x y Z` | stable |  |
+| `path` | имена вниз по дереву сцены через «/»: `"Мост/Колесо 1"` (`SceneObject.find`) | testing |  |
 | `port` | порт API окна | stable |  |
 | `pose` | поза: `targets` - уставки приводов, `pose` - сразу | stable |  |
 | `py` | строка Python, которой операцию покажет консоль | stable |  |

@@ -7,6 +7,7 @@
 #include "scene/Assembly.h"
 #include "scene/ArgsSchema.h"
 #include "scene/Describe.h"
+#include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
 #include "scene/SensorSpec.h"
 
@@ -48,7 +49,8 @@ Value tagsValue(const SceneGraph& g, uint32_t id) {
     return list;
 }
 
-bool objectList(const SceneGraph& g, const std::string& word, const std::string& tag, Value& out, std::string& error) {
+// parent: only those right under it (deep: anywhere under it), as a script walks a robot - a car's wheels under its chassis.
+bool objectList(const SceneGraph& g, const std::string& word, const std::string& tag, uint32_t parent, bool deep, Value& out, std::string& error) {
     out = Value::list();
     bool known = word.empty() || std::any_of(std::begin(kListKinds), std::end(kListKinds), [&](const char* k) { return word == k; });
     for (int k = 0; k <= int(kLastSensorKind) && !known; ++k) known = word == sensorKindKey(SensorKind(k));
@@ -62,8 +64,12 @@ bool objectList(const SceneGraph& g, const std::string& word, const std::string&
         for (const auto& o : objects) {
             if (!word.empty() && !isOfKind(g, o.id, word)) continue;
             if (!tag.empty() && std::find(o.tags.begin(), o.tags.end(), tag) == o.tags.end()) continue;
+            const SceneObject* placed = findObject(g, o.id);
+            const uint32_t over = placed ? placed->parent : 0;
+            if (parent && (o.id == parent || !(deep ? isInside(g, o.id, parent) : over == parent))) continue;
             Value row = Value::map();
             row.set("id", o.id), row.set("kind", kindOf(g, o.id)), row.set("name", o.name);
+            if (over) row.set("parent", over);
             if (!o.tags.empty()) row.set("tags", tagsValue(g, o.id));
             out.push(row);
         }
@@ -164,10 +170,14 @@ std::vector<SceneOp> readOps() {
         query("scene_list", "The objects of the scene: id, kind, name. With kind - only those: a row's kind (entity, group, array, light, "
               "camera, joint, battery, driver, sensor, force, wheel, controller, sequence), a sensor's own (encoder, imu, sonar, touch, wrench, effort, "
               "stereo), or body - an entity with the rigid role. With tag - only those marked with it (scene_tag); a row says its "
-              "tags when it has any. What a plugin's field of a scene object chooses from",
-              "{kind?: str, tag?: str}", [](const SceneGraph& g, const Value& a, Value& r, std::string& e) {
+              "tags when it has any, and its parent when it hangs under one. With parent - only those right under that object (deep: "
+              "anywhere under it - a chassis's wheels, their tyres): a robot walked from its root. What a plugin's field of a scene object chooses from",
+              "{kind?: str, tag?: str, parent?: int, deep?: bool}", [](const SceneGraph& g, const Value& a, Value& r, std::string& e) {
             Value objects;
-            if (!objectList(g, a["kind"].text(""), a["tag"].text(""), objects, e)) return false;
+            const uint32_t parent = uint32_t(a["parent"].integer(0));
+            if (a.has("parent") && !findObject(g, parent)) return e = "no object " + std::to_string(parent) + " to list under", false;
+            if (a.has("deep") && !a.has("parent")) return e = "deep lists what is under a parent: give parent", false;
+            if (!objectList(g, a["kind"].text(""), a["tag"].text(""), parent, a["deep"].truth(false), objects, e)) return false;
             return r.set("objects", objects), true;
         }),
         query("scene_get", "One object's block of the scene file: text, and the same read - kind, name, tags, lines (each line as its words, a "

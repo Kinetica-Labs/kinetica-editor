@@ -147,6 +147,7 @@ void testSceneRefusesOtherPhysics();
 void testHierarchyInstancesRoundTrip();
 void testExpandArrayPatterns();
 // SceneActionTests.cpp
+void testListUnderParent();
 void testActionsGroupKeepsPoses();
 void testActionsSetParentKeepsPoses();
 void testActionsMissingModelHasNoBounds();
