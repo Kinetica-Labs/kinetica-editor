@@ -23,6 +23,10 @@ endif()
 option(KE_TESTS  "Build ke_tests" ON)
 option(KE_DOUBLE "ke::Real is double in the whole core (default float)" OFF)
 
+# Position-independent everywhere: the core also goes into a shared library (kinetica_c, the C facade), and every static
+# library under it must be fit for one. Executables are PIE by default on today's toolchains, so it costs them nothing new.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 # Box3D as a subproject builds only its library: its samples, tests and validation are top-level only.
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/box3d/CMakeLists.txt")
   message(FATAL_ERROR "extern/box3d is empty: git submodule update --init")
@@ -119,6 +123,7 @@ add_library(kecore STATIC
   src/sim/Preview.h        src/sim/Preview.cpp
   src/api/Scene.h          src/api/Scene.cpp
   src/api/Wire.h           src/api/Wire.cpp
+  src/api/kinetica.h       src/api/CApi.cpp
 )
 # ke/Config.h: the options that change the core's types, one header for the library and its programs.
 configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
@@ -195,6 +200,15 @@ target_link_libraries(kinetica-core PRIVATE kecore)
 target_compile_definitions(kinetica-core PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" KE_VERSION="${PROJECT_VERSION}")
 add_executable(ke-hello examples/cpp/hello.cpp)
 target_link_libraries(ke-hello PRIVATE kecore)
+# kinetica_c: the core as a shared library behind four C functions (src/api/kinetica.h) - what Rust, C#, Julia, Go or
+# ctypes load; ke-hello-c is the same first rung in plain C, built every time so that the header stays C.
+add_library(kinetica_c SHARED src/api/CApi.cpp)
+target_link_libraries(kinetica_c PRIVATE kecore)
+target_include_directories(kinetica_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/api)
+set_target_properties(kinetica_c PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+add_executable(ke-hello-c examples/c/hello.c)
+target_link_libraries(ke-hello-c PRIVATE kinetica_c)
+set_target_properties(ke-hello-c PROPERTIES C_STANDARD 99)
 if(MSVC)
   target_compile_options(kinetica-core PRIVATE /W4 /wd4100 /utf-8)
   target_compile_options(ke-hello PRIVATE /W4 /wd4100 /utf-8)

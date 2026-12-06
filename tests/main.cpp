@@ -34,6 +34,7 @@ int main() {
     run("document: Play remembers the scene, Stop brings it back and cuts the steps, a kept edit stays", testDocumentPlayBookkeeping);
     run("live edit: what a built world takes and what it needs a new world for", testLiveEditClassifier);
     run("scene api: the window's recorded answers, line by line, through a Scene with no window", testSceneApiTranscript);
+    run("scene api: the C facade (kinetica.h) answers as the host does, byte for byte; a mistake is an answer", testSceneApiCFacade);
     run("scene api: ops_list is the window's entries for its own operations and no others", testSceneApiOperationsList);
     run("scene api: hyper-operations - a batch building a robot by references, an assembly in one call", testSceneApiHyperOperations);
     run("scene api: a built world takes a light on the way and is stopped by a body; Stop gives the scene back", testSceneApiBuiltWorld);

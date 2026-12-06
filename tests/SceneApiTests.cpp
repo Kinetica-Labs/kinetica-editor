@@ -6,6 +6,7 @@
 #include "TestRunner.h"
 
 #include "api/Scene.h"
+#include "api/kinetica.h"
 #include "core/Format.h"
 #include "core/Json.h"
 #include "scene/SceneOps.h"
@@ -511,4 +512,39 @@ void testSceneApiPreview() {
     CHECK(!call(scene, "sim_preview", R"({"time": 0})")["ok"].truth() && !call(scene, "sim_preview", R"({"ops": [{"op": "scene_get", "args": {}}]})")["ok"].truth() &&
               !call(scene, "sim_preview", R"({"ids": [999]})")["ok"].truth(),
           "no time, a call that only reads, an object not there: refused");
+}
+
+// The C facade (api/kinetica.h) is the host itself behind four functions: the same calls give the same JSON, byte for byte,
+// and every mistake - text that is not JSON, an unknown operation, no scene - is an answer, never a throw or an exit.
+void testSceneApiCFacade() {
+    Scene direct("");
+    ke_scene* c = ke_open("");
+    CHECK(c != nullptr, "ke_open(\"\") gives a scene");
+    const auto both = [&](const char* op, const char* args) {
+        char* raw = ke_call(c, op, args);
+        const std::string viaC = raw;
+        ke_free(raw);
+        return std::make_pair(viaC, toJson(call(direct, op, args)));
+    };
+    for (const auto& [op, args] : std::vector<std::pair<const char*, const char*>>{
+             {"scene_add", R"({"shape":"box","role":"rigid","position":[0,1,0]})"},
+             {"scene_add", R"({"shape":"sphere","role":"rigid","position":[0.5,2,0]})"},
+             {"sim_step", R"({"frames":60,"state":false})"},
+             {"sim_measure", R"({"objects":[1,2]})"},
+             {"scene_list", "{}"},
+             {"no_such_op", "{}"},
+             {"scene_add", R"({"shape":"bx"})"}}) {
+        const auto [viaC, viaCpp] = both(op, args);
+        const bool timed = std::string(op) == "sim_step"; // its step_ms is the machine's clock, not a result
+        CHECK(timed ? viaC.find("\"ok\":true") != std::string::npos : viaC == viaCpp, "%s: C %s, C++ %s", op, viaC.c_str(), viaCpp.c_str());
+    }
+    CHECK(std::string(ke_error(c)).find("bx") != std::string::npos, "ke_error: %s", ke_error(c)); // the last call's refusal, in its words
+    char* broken = ke_call(c, "scene_add", "{shape:");
+    CHECK(std::string(broken).find("\"ok\":false") != std::string::npos && std::string(ke_error(c)).find("JSON") != std::string::npos, "not JSON: %s", broken);
+    ke_free(broken);
+    char* none = ke_call(nullptr, "scene_list", nullptr);
+    CHECK(std::string(none).find("\"ok\":false") != std::string::npos, "no scene: %s", none);
+    ke_free(none);
+    ke_close(c);
+    CHECK(ke_open("/no/such/folder") == nullptr && *ke_error(nullptr) != 0, "a missing folder: null and «%s»", ke_error(nullptr));
 }

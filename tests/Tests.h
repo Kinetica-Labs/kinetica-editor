@@ -34,6 +34,7 @@ void testLiveEditClassifier();
 // SceneApiTests.cpp
 void testSceneApiHyperOperations();
 void testSceneApiTranscript();
+void testSceneApiCFacade();
 void testSceneApiOperationsList();
 void testSceneApiBuiltWorld();
 void testSceneApiRefusals();
