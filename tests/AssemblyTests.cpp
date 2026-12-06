@@ -362,7 +362,7 @@ void testAssemblyAttachOp() {
     const Entity* arm = findEntity(g, uint32_t(hung["id"].integer()));
     CHECK(attached && arm && arm->rigid.dynamic() && findEntity(g, uint32_t(carrier["id"].integer()))->rigid.kinematic,
           "a link attached to a kinematic body is not a dynamic one - its joint cannot move it: %s", error.c_str());
-    // The target's own kilograms and its being a zone are the target's: a link of another size is a plain body.
+    // The target's own kilograms and its being a zone are the target's: a link of any size is a plain body (linkFrom).
     Entity* weighed = const_cast<Entity*>(findEntity(g, uint32_t(target)));
     weighed->rigid.mass = 10, weighed->rigid.centerGiven = true, weighed->rigid.centerOfMass = {0.2_r, 0, 0}, weighed->collider.trigger = true;
     Value small = Value::map(), same = Value::map(), little = Value::map(), twin = Value::map();
@@ -371,8 +371,8 @@ void testAssemblyAttachOp() {
     const bool both = attach->edit(g, small, little, error) && attach->edit(g, same, twin, error);
     const Entity* tiny = findEntity(g, uint32_t(little["id"].integer()));
     const Entity* copy = findEntity(g, uint32_t(twin["id"].integer()));
-    CHECK(both && tiny && copy && tiny->rigid.mass == 0 && !tiny->rigid.centerGiven && !tiny->collider.trigger && copy->rigid.mass == 10 &&
-          !copy->collider.trigger, "a link of another size keeps its target's given mass, or a link is a zone as its target: %s", error.c_str());
+    CHECK(both && tiny && copy && tiny->rigid.mass == 0 && !tiny->rigid.centerGiven && !tiny->collider.trigger && copy->rigid.mass == 0 &&
+          !copy->rigid.centerGiven && !copy->collider.trigger, "a link takes none of its target's mass or zone, whatever its size: %s", error.c_str());
     weighed->rigid.mass = 0, weighed->rigid.centerGiven = false, weighed->collider.trigger = false;
     const size_t entities = g.entities.size(), joints = g.joints.size();
     Value wrong = Value::map(), none = Value::map();

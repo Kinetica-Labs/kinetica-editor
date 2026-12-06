@@ -153,6 +153,7 @@ int main() {
     run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
     run("actions: a model whose file is missing has no bounds; grouped, nothing turns NaN", testActionsMissingModelHasNoBounds);
     run("actions: instruments are not geometry - a sensor or a force leaves a joint where it was; no joint of a shape with itself; a bare collider call keeps fitting", testActionsInstrumentsAreNotGeometry);
+    run("actions: the joints hold - a body moved, turned or grown carries its links, the joint stays on its face; a link moved alone takes its joint", testActionsJointsHold);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);
     run("actions: a copy of a robot has its joints, the encoders on them, its hold on the world", testActionsDuplicateJoints);
     run("actions: the gizmo's move, turn and scale; an array of a shape", testActionsTransforms);

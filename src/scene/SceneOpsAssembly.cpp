@@ -82,14 +82,11 @@ PresetOptions presetOptions(const Value& a) {
     return o;
 }
 
-// The new link: the target's shape, size and components (its own size if asked), moving even when the
-// target is fixed, at rest, named "Звено N", in the next colour of a small palette.
+// The new link: shaped as the target (linkFrom; its own size if asked), named "Звено N", in the next colour of a small palette.
 Entity linkLike(const SceneGraph& g, const Entity& target, const Value& a) {
     static const Vector3 palette[] = {{0.85_r, 0.55_r, 0.25_r}, {0.3_r, 0.6_r, 0.9_r}, {0.45_r, 0.8_r, 0.45_r}, {0.85_r, 0.4_r, 0.55_r}, {0.75_r, 0.75_r, 0.3_r}};
-    Entity e = resolveInstance(g, target);
-    if (vectorArg(a, "size", e.size)) e.rigid.mass = 0, e.rigid.centerGiven = e.rigid.inertiaGiven = false; // another size, another body: the target's kilograms are not its
-    e.rigid.fixed = e.rigid.kinematic = false; // whatever kind of body the target is, a link is moved by its joint
-    e.rigid.velocity = e.rigid.angularVelocity = Vector3(0.0_r);
+    Entity e = linkFrom(g, target);
+    vectorArg(a, "size", e.size);
     const auto links = std::count_if(g.entities.begin(), g.entities.end(), [](const Entity& o) { return o.name.rfind("Звено", 0) == 0; });
     e.name = a.has("name") ? a["name"].text("") : "Звено " + std::to_string(links + 1);
     e.color = palette[links % 5];
@@ -681,7 +678,8 @@ std::vector<SceneOp> assemblySceneOps() {
         for (size_t k = 0; k < v.keys().size(); ++k) r.set(v.keys()[k], v.at(k));
         return true;
     }, {}});
-    ops.push_back({"assembly_attach", "A new link against a face of the target, joined to it at the face's centre (the magnet's click). "
+    ops.push_back({"assembly_attach", "A new link against a face of the target, joined to it at the face's centre (the magnet's click): shaped as the target, "
+                   "a body of its own - default density, friction and collider, nothing of what the target is made of. "
                    "axis: 0 and 1 across the face, 2 along its normal (a wheel); the answer gives the joint's axis in the world. Answers id (the new "
                    "link, as entity) and joint",
                    "{target: int, face: '+x'..'-z', joint?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar', axis?: 0|1|2, size?: [x,y,z], name?: str}",

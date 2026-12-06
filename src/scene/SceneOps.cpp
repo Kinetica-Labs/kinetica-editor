@@ -301,11 +301,16 @@ std::vector<SceneOp> coreSceneOps() {
         for (const Value& v : a["values"].items()) values.push_back(fileWord(v));
         return setWorldField(g, a["line"].text(""), a["key"].text(""), values, e);
     }));
-    ops.push_back(edit("scene_set", "One 'line key values' of an object's block, as in the scene file (a missing role line is added)",
+    ops.push_back(edit("scene_set", "One 'line key values' of an object's block, as in the scene file (a missing role line is added); "
+                       "the joints hold: what hangs on a body moved, turned or resized comes along (carried names it)",
                        "{id: int, line: str, key?: str, values?: [number|str]}", [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         std::vector<std::string> values;
         for (const Value& v : a["values"].items()) values.push_back(fileWord(v));
+        const SceneGraph before = g;
         const uint32_t id = setField(g, uint32_t(a["id"].integer()), a["line"].text(""), a["key"].text(""), values, e);
+        Value carried = Value::list();
+        for (uint32_t moved : id ? holdJoints(g, before) : std::vector<uint32_t>{}) carried.push(int64_t(moved));
+        if (!carried.items().empty()) r.set("carried", carried);
         return r.set("id", id), id != 0;
     }));
     ops.push_back(edit("scene_remove", "One object out, with its joints; its children keep their place in the world (scene_delete: with everything under it)", "{id: int}",

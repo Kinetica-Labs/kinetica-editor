@@ -217,6 +217,59 @@ void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor,
     j.frameB = eulerDegrees((qb.conjugate() * Q).normalized());
 }
 
+std::vector<uint32_t> holdJoints(SceneGraph& g, const SceneGraph& before) {
+    const auto same = [](const Quaternion& p, const Quaternion& q) { return p.w == q.w && p.x == q.x && p.y == q.y && p.z == q.z; };
+    const auto equal = [](const Vector3& u, const Vector3& v) { return u.x == v.x && u.y == v.y && u.z == v.z; };
+    std::vector<uint32_t> turned, grown; // moved or turned; resized
+    for (const Entity& e : g.entities)
+        if (const Entity* was = findEntity(before, e.id)) {
+            Vector3 p0, p1;
+            Quaternion q0, q1;
+            poseOf(before, e.id, p0, q0), poseOf(g, e.id, p1, q1);
+            if (!equal(p0, p1) || !same(q0, q1)) turned.push_back(e.id);
+            if (!equal(was->size, e.size)) grown.push_back(e.id);
+        }
+    const auto in = [](const std::vector<uint32_t>& ids, uint32_t id) { return id != 0 && std::find(ids.begin(), ids.end(), id) != ids.end(); };
+    for (JointObject& j : g.joints) // a point on a face stays on it: its share of the size is kept
+        for (const auto& [body, anchor] : {std::pair<uint32_t, Vector3*>{j.a, &j.anchorA}, {j.b, &j.anchorB}})
+            if (in(grown, body) && findJoint(before, j.id))
+                for (int k = 0; k < 3; ++k)
+                    if (findEntity(before, body)->size[k] > 0) (*anchor)[k] *= findEntity(g, body)->size[k] / findEntity(before, body)->size[k];
+    std::vector<uint32_t> moved = turned, carried;
+    moved.insert(moved.end(), grown.begin(), grown.end());
+    const auto setPose = [&](uint32_t id, const Vector3& p, const Quaternion& q) {
+        if (Entity* e = const_cast<Entity*>(findEntity(g, id))) setWorldPose(g, *e, p, q);
+    };
+    for (JointObject& j : g.joints) { // a link edited by itself, what holds it not: the joint meets it again
+        if (!findJoint(before, j.id) || !in(moved, j.a) || in(moved, j.b)) continue;
+        Vector3 oa, ob, pb, pa;
+        Quaternion fa, fb, qb, qa;
+        jointWorldFrames(g, j, oa, fa, ob, fb);
+        if (!in(turned, j.a)) { // it only grew: it moves so that its point meets the one it hangs on
+            poseOf(g, j.a, pa, qa);
+            setPose(j.a, pa + (ob - oa), qa), turned.push_back(j.a);
+            continue;
+        }
+        poseOf(g, j.b, pb, qb); // moved or turned: its joint goes along, the point on what holds it follows
+        j.anchorB = qb.conjugate().rotate(oa - pb);
+        j.frameB = eulerDegrees((qb.conjugate() * fa).normalized());
+    }
+    for (size_t next = 0; next < moved.size(); ++next) // what hangs on a body that moved goes with it, link by link
+        for (const JointObject& j : g.joints) {
+            const JointObject* was = findJoint(before, j.id);
+            if (!was || j.b != moved[next] || j.a == 0 || in(moved, j.a)) continue;
+            Vector3 oa, ob0, ob1, p;
+            Quaternion fa, fb0, fb1, q;
+            jointWorldFrames(before, *was, oa, fa, ob0, fb0);
+            jointWorldFrames(g, j, oa, fa, ob1, fb1);
+            const Quaternion turn = (fb1 * fb0.conjugate()).normalized();
+            poseOf(before, j.a, p, q);
+            setPose(j.a, ob1 + turn.rotate(p - ob0), (turn * q).normalized());
+            moved.push_back(j.a), carried.push_back(j.a);
+        }
+    return carried;
+}
+
 const JointObject* findJoint(const SceneGraph& g, uint32_t id) {
     for (const JointObject& j : g.joints)
         if (j.id == id && id != 0) return &j;
@@ -490,6 +543,14 @@ std::vector<JointVis> jointVisuals(const SceneGraph& g) {
 
 // The link's turn: the snap's (the target's, or turned onto a curved surface's normal), then its own.
 // Its depth along the normal is the half extent of its turned box: sum_k |n . (Q e_k)| h_k.
+Entity linkFrom(const SceneGraph& g, const Entity& target) {
+    const Entity shaped = resolveInstance(g, target);
+    Entity e;
+    e.shape = shaped.shape, e.size = shaped.size, e.meshFile = shaped.meshFile;
+    makeBody(e);
+    return e;
+}
+
 Attached attachLink(SceneGraph& g, uint32_t target, const FaceSnap& at, const LinkSpec& link) {
     if (!at.found || !findEntity(g, target)) return Attached();
     Entity e = link.prototype; // first: the prototype may be an entity of g itself

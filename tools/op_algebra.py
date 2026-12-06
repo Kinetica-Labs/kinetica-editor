@@ -74,13 +74,17 @@ ID_FIELDS = {"id", "ids", "target", "body", "camera"}
 INTERNAL = re.compile(r"внутренняя ошибка|internal error|terminate|exception", re.I)
 
 
+SHAPES = ("box", "sphere", "cylinder", "cone", "plane")
+FIRST = "box"  # the free shape every probe acts on (--axes runs once with each of SHAPES first)
+
+
 def fixture(ed):
-    """A scene of every kind: the sports car, the UR5e arm, free shapes, a light, a camera, a force, a sequence with a key,
-    a component, and a motor on one of the arm's joints that no driver feeds yet."""
+    """A scene of every kind: the sports car, the UR5e arm, a free shape of each kind (FIRST first), a light, a camera, a
+    force, a sequence with a key, a component, and a motor on one of the arm's joints that no driver feeds yet."""
     ed.assembly_add(name="Спорткар", position=[0, 0, 0])
     arm = ed.assembly_add(name="Рука UR5e", position=[2, 0, 0])
     made = [ed.scene_add(shape=shape, position=[x, 0.5, 1], size=[0.2, 0.2, 0.2], role="rigid")["id"]
-            for shape, x in (("box", -1), ("sphere", -1.5), ("cylinder", -2))]
+            for shape, x in zip(sorted(SHAPES, key=lambda k: k != FIRST), (-1, -1.5, -2, -2.5, -3))]
     ed.scene_add_light(kind="point", at=[0, 2, 0])
     ed.scene_add_camera(eye=[3, 2, 3], target=[0, 0, 0])
     ed.scene_add_force(shape="directional", mode="constant", at=[0, 1, 2])
@@ -152,6 +156,7 @@ class Bench:
         self.ed = self.scene.ed
         self.extra = fixture(self.ed)
         self.pools = pools(self.ed, self.extra)
+        self.pools["words"] = {"preset": [x["word"] for x in self.ed.assembly_presets()["presets"]]}
         self.base, self.depth = self.text(), self.steps()
         self.ops = [o for o in self.ed.ops_list()["ops"] if o.get("kind") == "edit" and o["name"] not in LEFT_OUT]
 
@@ -577,6 +582,7 @@ def variants(op, p, product):
     base, props = args_for(op, p), op["schema"].get("properties", {})
     axes = {k: v["enum"] for k, v in props.items() if "enum" in v}
     axes.update({k: [True, False] for k, v in props.items() if v.get("type") == "boolean"})
+    axes.update({k: p["words"][k] for k in props if k in p.get("words", {})})
     if product:
         out = [dict(base)]
         for k, values in axes.items():
@@ -668,7 +674,24 @@ def _pairs_worker(chunk):
     return out
 
 
-def axes(workers=10):
+def _first(shape):
+    global FIRST
+    FIRST = shape
+
+
+def axes(workers=10, shapes=SHAPES):
+    """axes_once with each free shape first: the same probes on a box, a sphere, a cylinder, a cone and a plane."""
+    out = {"singles": [], "variants": 0, "pairs": [], "laws": []}
+    for shape in shapes:
+        _first(shape)
+        one = axes_once(workers)
+        for k in ("singles", "pairs", "laws"):
+            out[k] += [dict(x, shape=shape) for x in one[k]]
+        out["variants"] += one["variants"]
+    return out
+
+
+def axes_once(workers=10):
     """One step: every product of each op's properties, under the laws (words, inverse). Two steps: every pair of one-
     property variants, both orders; a pair whose footprints do not meet must commute - one that does not is a hidden
     coupling of two axes."""
@@ -694,17 +717,20 @@ def axes(workers=10):
     two = [s for s in singles if s["two"] and s["ok"] and s["footprint"]]
     jobs = [((x["op"], x["args"]), (y["op"], y["args"])) for i, x in enumerate(two) for y in two[i + 1:]]
     chunks = [jobs[k::workers * 4] for k in range(workers * 4)]
-    with multiprocessing.Pool(workers) as pool:
+    with multiprocessing.Pool(workers, initializer=_first, initargs=(FIRST,)) as pool:
         done = pool.map(_pairs_worker, chunks)
     key = lambda op, a: op + json.dumps(a, sort_keys=True)  # noqa: E731
     found = {(key(*j[0]), key(*j[1])): r for c, d in zip(chunks, done) for j, r in zip(c, d)}
     prints = {key(s["op"], s["args"]): {tuple(f) for f in s["footprint"]} for s in two}
+    switches = {o["name"] for o in bench.ops if "on" in o["schema"].get("properties", {})}
+    click = lambda op, a: op in switches and "on" not in a  # noqa: E731 - a switch with no `on`: as a click, by the state
     pairs = []
     for (x, y) in jobs:
         commute, words = found[(key(*x), key(*y))]
         if words:
             laws.append({"law": "pair", "ops": [x[0], y[0]], "args": [x[1], y[1]], "detail": words})
-        pairs.append({"a": list(x), "b": list(y), "commute": commute, "meet": overlap(prints[key(*x)], prints[key(*y)])})
+        pairs.append({"a": list(x), "b": list(y), "commute": commute, "meet": overlap(prints[key(*x)], prints[key(*y)]),
+                      "click": click(*x) or click(*y)})
     return {"singles": singles, "variants": len(two), "pairs": pairs, "laws": laws}
 
 
@@ -739,11 +765,15 @@ def main(argv=None):
         return int(bool(r["holes"] or r["blocks"] != r["same"]))
     if args.axes:
         r = axes()
-        coupled = [x for x in r["pairs"] if not x["meet"] and not x["commute"]]
+        coupled = [x for x in r["pairs"] if not x["meet"] and not x["commute"] and not x["click"]]
+        clicks = sum(1 for x in r["pairs"] if not x["meet"] and not x["commute"] and x["click"])
         print(f"Один шаг: вариантов {len(r['singles'])}, выполнились {sum(s['ok'] for s in r['singles'])}; "
               f"два шага: вариантов {r['variants']}, пар {len(r['pairs'])}; {time.monotonic() - began:.0f} с")
         print(f"Разные свойства и переставляются: {sum(1 for x in r['pairs'] if not x['meet'] and x['commute'])}; "
-              f"одно свойство: {sum(1 for x in r['pairs'] if x['meet'])}; скрытые связи: {len(coupled)}")
+              f"одно свойство: {sum(1 for x in r['pairs'] if x['meet'])}; переключатель без on (щелчок): {clicks}; скрытые связи: {len(coupled)}")
+        for shape in SHAPES:
+            mine = [x for x in r["pairs"] if x["shape"] == shape]
+            print(f"  цель — {shape}: пар {len(mine)}, скрытых связей {sum(1 for x in mine if not x['meet'] and not x['commute'] and not x['click'])}")
         hist = {}
         for x in coupled:
             k = " · ".join(sorted((x["a"][0], x["b"][0])))

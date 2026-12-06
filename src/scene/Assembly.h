@@ -54,6 +54,12 @@ uint32_t addTether(SceneGraph& g, bool spring, uint32_t a, const Vector3& pa, ui
                    Real damping = 0);
 // A joint put anew at a world point along a world axis, its links where they stand (the card's «Ось» and «Точка оси»).
 void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Vector3& worldAxis);
+// After an edit of poses or sizes (`before`: the scene as it was), the joints hold, as an assembly's mates do: a body that
+// grew keeps its joints on its faces (their points scale with it); a link that only grew moves so its joint meets again; a
+// link moved or turned by itself takes its joint along (the point on what holds it follows); and what hangs on a body that
+// moved, turned or grew - each joint's a on its b, a wheel on its hub on the chassis - goes with it rigidly. Returns the
+// links it carried.
+std::vector<uint32_t> holdJoints(SceneGraph& g, const SceneGraph& before);
 const JointObject* findJoint(const SceneGraph& g, uint32_t id);
 // The joints that hold the entity (as a or b) go, as when the entity is deleted. Returns how many.
 int removeJointsOf(SceneGraph& g, uint32_t entity);
@@ -138,6 +144,10 @@ struct LinkSpec {
 // its place, and the joint at that place. A joint needs a body on both sides: an entity made of nothing
 // (geometry only) is made rigid, with its collider. Nothing is added when the snap found nothing.
 struct Attached { uint32_t entity = 0, joint = 0; };
+// A new link shaped as `target` is - its shape, size and model file, its geometry alone (an instance's master's) - and
+// fresh in all else: a body of the default density, friction and collider, no tags or components. What the target is
+// made of stays its own (a material is given, never inherited by the order of clicks: op_algebra --axes).
+Entity linkFrom(const SceneGraph& g, const Entity& target);
 Attached attachLink(SceneGraph& g, uint32_t target, const FaceSnap& at, const LinkSpec& link);
 // The simplest link: a copy of `prototype` centred on the face, joined about snapAxis(axis).
 Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity& prototype, JointType type, int axis);

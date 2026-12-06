@@ -219,7 +219,7 @@ bool aimCameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 
 // Delete, duplicate, group, ungroup, make an array: on the topmost of `ids` (a member goes with its group).
 SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
-    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    return {name, std::string(help) + "; the joints hold: what hangs on them comes along (carried names it)", args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
         if (!(e = unknown(g, named)).empty()) return false;
         Vector3 step, by;
@@ -332,6 +332,11 @@ bool roleOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     for (uint32_t id : entities)
         for (const Entity& x : g.entities)
             if (on && x.id == id && isHandle(x)) return e = "«" + x.name + "» - цель: намерение, а не тело, ролей у неё нет", false;
+    // A joint holds bodies: one it holds keeps its body until the joint goes, as an editor keeps a component another needs.
+    for (uint32_t id : entities)
+        for (const JointObject& j : g.joints)
+            if (!on && role == Role::Rigid && id != 0 && (j.a == id || j.b == id))
+                return e = "«" + findObject(g, id)->name + "» держит сустав «" + j.name + "»: тело не снять, пока он есть - сначала удалите сустав", false;
     const std::string note = setRoles(g, entities, role, on, a["independent"].truth());
     merge(r, answerOf(named));
     if (!note.empty()) r.set("note", note);
@@ -534,7 +539,19 @@ void followGoals(SceneGraph& g, const std::vector<uint32_t>& ids) {
 }
 
 // Move, turn, scale: from the poses before, on the topmost of `ids`.
-bool transformOp(const std::string& op, SceneGraph& g, const Value& a, std::string& e) {
+bool transformOnce(const std::string& op, SceneGraph& g, const Value& a, std::string& e);
+
+// Move, turn, scale - and the joints hold (holdJoints): what hangs on the objects comes along; the answer's carried names it.
+bool transformOp(const std::string& op, SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const SceneGraph before = g;
+    if (!transformOnce(op, g, a, e)) return false;
+    Value carried = Value::list();
+    for (uint32_t id : holdJoints(g, before)) carried.push(int64_t(id));
+    if (!carried.items().empty()) r.set("carried", carried);
+    return true;
+}
+
+bool transformOnce(const std::string& op, SceneGraph& g, const Value& a, std::string& e) {
     const std::vector<uint32_t> ids = topmost(g, idsArg(a));
     if (!(e = unknown(g, idsArg(a))).empty()) return false;
     if (ids.empty()) return e = "nothing to act on (locked?)", false;
@@ -557,7 +574,7 @@ bool transformOp(const std::string& op, SceneGraph& g, const Value& a, std::stri
 }
 
 SceneOp transform(const char* name, const char* help, const char* args) {
-    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value&, std::string& e) { return transformOp(op, g, a, e); }, true};
+    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) { return transformOp(op, g, a, r, e); }, true};
 }
 
 } // namespace
@@ -620,7 +637,8 @@ std::vector<SceneOp> actionSceneOps() {
                "{ids, count?: int, step?: [x,y,z]}"),
         {"scene_show_all", "Every hidden object shown again (Alt+H), not the templates of arrays", "{}", {},
          [](SceneGraph& g, const Value&, Value&, std::string&) { return showAll(g), true; }},
-        {"scene_role", "A role given to the shapes or taken from them, as the role bar does; no `on`: switched as a click",
+        {"scene_role", "A role given to the shapes or taken from them, as the role bar does; no `on`: switched as a click. "
+                       "A body a joint holds keeps its body: taking it is refused while the joint is there",
          "{ids, role: rigid|collider, on?: bool, independent?: bool}", {}, roleOp, true},
         {"scene_tag", "A tag - one word, 'target', 'keep' - put on objects of any kind or taken off them; no `on`: switched. scene_list "
                       "{tag} finds by it, scene_get says an object's tags. For a plugin or a script to find what it is to act on",

@@ -145,6 +145,35 @@ void testActionsInstrumentsAreNotGeometry() {
           "a collider asked for nothing is on and still fitted to its shape: %s", error.c_str());
 }
 
+// The joints hold, as an assembly's mates do (op_algebra --axes found every edit of a body leaving its links behind): what
+// hangs on a body moved, turned or grown comes along; a grown body keeps the joint on its face; a link grown alone moves to
+// meet it; a link moved alone takes its joint along. After each, the two frames of the joint meet.
+void testActionsJointsHold() {
+    SceneGraph g;
+    const uint32_t base = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) e.position = Vector3(0, 0.1_r, 0), e.size = Vector3(0.2_r);
+    const Attached link = attachToFace(g, base, BoxFace::PlusX, entity(g, base), JointType::Hinge, 0);
+    const auto run = [&](const char* op, const std::string& args) {
+        Value r = Value::map();
+        std::string error;
+        CHECK(findSceneOp(op)->edit(g, parseJson(args), r, error), "%s %s: %s", op, args.c_str(), error.c_str());
+        Vector3 oa, ob;
+        Quaternion fa, fb;
+        jointWorldFrames(g, *findJoint(g, link.joint), oa, fa, ob, fb);
+        CHECK(length(oa - ob) < 1e-5_r && std::fabs(std::fabs(fa.w * fb.w + fa.x * fb.x + fa.y * fb.y + fa.z * fb.z) - 1) < 1e-5_r, "after %s the joint's frames meet: %g m apart", op, double(length(oa - ob)));
+        return r;
+    };
+    const std::string b = std::to_string(base), l = std::to_string(link.entity);
+    CHECK(run("scene_move", "{\"ids\": [" + b + "], \"by\": [0.5, 0, 0]}")["carried"].items().size() == 1, "a move of the base carries its link");
+    run("scene_turn", "{\"ids\": [" + b + "], \"axis\": \"y\", \"degrees\": 90}");
+    run("scene_set", "{\"id\": " + b + ", \"line\": \"shape\", \"key\": \"size\", \"values\": [0.4, 0.4, 0.4]}");
+    CHECK(std::fabs(length(findJoint(g, link.joint)->anchorB) - 0.2_r) < 1e-5_r, "the base grown twice: the joint still on its face, 0.2 m out");
+    run("scene_set", "{\"id\": " + l + ", \"line\": \"shape\", \"key\": \"size\", \"values\": [0.4, 0.4, 0.4]}");
+    run("scene_move", "{\"ids\": [" + l + "], \"by\": [0, 0.3, 0]}");
+    CHECK(std::fabs(findJoint(g, link.joint)->anchorB.y - 0.3_r) < 1e-5_r, "the link moved up by itself: the point on the base went with it");
+    run("scene_scale", "{\"ids\": [" + b + "], \"by\": 0.5}");
+}
+
 // Deleting a group takes its member, the member's sensor and the joint it held; the other link stays.
 // A duplicate carries the body's sensor and its own thrust; a sensor's own copy stays on its mount.
 void testActionsDeleteAndDuplicate() {

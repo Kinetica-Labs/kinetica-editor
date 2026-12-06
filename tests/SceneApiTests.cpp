@@ -430,11 +430,15 @@ void testSceneApiHyperOperations() {
         const Value field = call(checked, "scene_add_force", args.c_str());
         CHECK(field["ok"].truth() && call(checked, "assembly_check")["clean"].truth(), "a force glyph on a wheel contributes no collision bounds");
         const std::string move = "{\"id\": " + std::to_string(wheelId) + R"(, "line": "shape", "key": "position", "values": [-0.35, 0.5, 0.32]})";
-        call(checked, "scene_set", move.c_str());
+        CHECK(call(checked, "scene_set", move.c_str())["ok"].truth() && call(checked, "assembly_check")["clean"].truth(),
+              "a wheel moved by itself takes its joint along: still clean");
+        const auto joint = std::find_if(checked.graph().joints.begin(), checked.graph().joints.end(), [&](const JointObject& j) { return j.a == wheelId; });
+        const std::string apart = "{\"id\": " + std::to_string(joint->id) + R"(, "line": "link", "key": "anchor_b", "values": [0, 0.5, 0]})";
+        call(checked, "scene_set", apart.c_str());
         const Value off = call(checked, "assembly_check");
         const Value& first = off["problems"].items().empty() ? off : off["problems"].items()[0];
         CHECK(!off["clean"].truth() && first["kind"].text() == "joint_apart" && first["text"].text().find("mm off") != std::string::npos,
-              "a wheel moved after its joint is joint_apart, mm off: %s", toJson(off).c_str());
+              "a joint's point set off its wheel is joint_apart, mm off: %s", toJson(off).c_str());
     }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");

@@ -37,10 +37,10 @@ std::string numbered(const SceneGraph& g, const std::string& word) {
     return word + " " + std::to_string(n + 1);
 }
 
-// A copy of the target: its geometry and components, a link of its own.
+// A link shaped as the target (linkFrom), of its own.
 LinkSpec copyLink(const SceneGraph& g, const Entity& target, JointType joint, int axis) {
     LinkSpec s;
-    s.prototype = resolveInstance(g, target);
+    s.prototype = linkFrom(g, target);
     s.prototype.name = numbered(g, "Звено");
     s.joint = joint;
     s.axis = axis;

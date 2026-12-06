@@ -151,6 +151,7 @@ void testActionsGroupKeepsPoses();
 void testActionsSetParentKeepsPoses();
 void testActionsMissingModelHasNoBounds();
 void testActionsInstrumentsAreNotGeometry();
+void testActionsJointsHold();
 void testActionsDeleteAndDuplicate();
 void testActionsDuplicateJoints();
 void testActionsTransforms();
