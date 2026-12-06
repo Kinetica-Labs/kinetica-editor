@@ -728,6 +728,7 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
     QCoreApplication::sendEvent(mass, &byMouse);                 // nobody watches never activates its window, so it sends none
     pump(60);
     const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
+    const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.4\t1.5"}}); // a tester's «0.4 Tab 1.5» in one text: refused, nothing typed
     ops->runNow("ui_type", {{"text", "0.4"}});
     ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
     pump(100);
@@ -738,6 +739,8 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
     c.check(selected == shown && std::fabs(read("mass") - 0.4) < 1e-6,
             ("a click into a number field selects its number («" + selected + "» of «" + shown + "»): «0.4» typed and Enter make the mass 0.4 kg").toStdString().c_str());
     c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
+    c.check(!tabbed.value("ok").toBool() && tabbed.value("error").toString().contains("ui_key {key: 'Tab'"),
+            "a tab inside ui_type's text is refused, naming ui_key Tab - it once vanished and glued two numbers into one field");
 }
 
 // The window's buttons as code: each action of a hand's session is its one line of the object model

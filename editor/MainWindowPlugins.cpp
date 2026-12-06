@@ -26,6 +26,7 @@
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QDir>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QRadioButton>
 #include <QPushButton>
@@ -178,6 +179,22 @@ void MainWindow::buildPlugins() {
                 const QString error = openCodeSource(file);
                 if (!error.isEmpty()) statusBar()->showMessage(error, 10000);
             }
+        }, "ui");
+    });
+    // «Новый скрипт…» on an object: a name, then plugin_new {kind component} and component_set - the file opened.
+    connect(builder_, &SceneBuilder::newScriptRequested, this, [this](uint32_t id) {
+        bool given = false;
+        const QString name = QInputDialog::getText(this, uiText("Kinetica", "Новый скрипт"), uiText("Kinetica", "Имя компонента, например «Качание»"),
+                                                   QLineEdit::Normal, uiText("Kinetica", "Качание"), &given).trimmed();
+        if (!given || name.isEmpty()) return;
+        ops_->run("plugin_new", {{"name", name}, {"kind", "component"}}, [this, id](const QJsonObject& r) {
+            if (!r.value("ok").toBool()) return statusBar()->showMessage(r.value("error").toString(), 10000);
+            const QString file = r.value("file").toString(), module = QFileInfo(file).completeBaseName();
+            ops_->run("component_set", {{"id", int(id)}, {"type", module + "." + module}}, [this, file](const QJsonObject& set) {
+                if (!set.value("ok").toBool()) return statusBar()->showMessage(set.value("error").toString(), 10000);
+                statusBar()->showMessage(uiText("Kinetica", "Скрипт на объекте: ") + file + uiText("Kinetica", " — сохраните файл, и он перезапустится"), 15000);
+                if (const QString error = openCodeSource(file); !error.isEmpty()) statusBar()->showMessage(error, 10000);
+            }, "ui");
         }, "ui");
     });
     QAction* add = menu->addAction(uiText("Kinetica", "Добавить папку плагинов…"));

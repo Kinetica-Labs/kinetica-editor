@@ -587,7 +587,7 @@ static SceneOp encoderSceneOp() {
 // together with a blow), a joint with a link gone, and two bodies of a mechanism whose boxes cross. Joined links are
 // left out of the second: a joint's links do not collide. The boxes are the shapes' world bounds, so a turned shape
 // may report a crossing that its true shape does not have.
-constexpr Real kApartM = 0.002_r, kApartRad = 0.02_r, kCrossM = 0.005_r;
+constexpr Real kApartM = 0.002_r, kApartRad = 0.02_r, kCrossM = 0.005_r, kRatio = 20000;
 
 // Bounds for one body's collision geometry. Child objects, including actuator glyphs, have their own identity.
 AABB collisionBounds(const SceneGraph& g, const Entity& e) {
@@ -615,8 +615,8 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap, joint_weak), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
-                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives)",
+                              "overlap, joint_weak, mass_ratio), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio)",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
         const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
@@ -689,6 +689,22 @@ SceneOp checkOp() {
                            format("%.2f N m", double(need)) + ", the drive gives at most " + format("%.2f N m", double(most)) + " - it will not lift it",
                            k, need, most);
             }
+        // Two links of a joint whose masses differ by more than kRatio: measured on a double pendulum (peak 3 m/s as it
+        // should be), 12 500:1 swings right, 41 667:1 reaches 8 m/s, 1 250 000:1 - 73 m/s: the light one is thrown about.
+        for (const JointObject& j : g.joints) {
+            const Entity *a = findEntity(g, j.a), *b = findEntity(g, j.b);
+            if (!a || !b || !a->rigid.dynamic() || !b->rigid.dynamic()) continue;
+            if ((a->shape == ShapeKind::Mesh && !(a->rigid.mass > 0)) || (b->shape == ShapeKind::Mesh && !(b->rigid.mass > 0))) continue;
+            const Real ma = bodyMass(*a), mb = bodyMass(*b);
+            if (!(ma > 0) || !(mb > 0)) continue;
+            const Real ratio = std::max(ma, mb) / std::min(ma, mb);
+            const Entity& light = ma < mb ? *a : *b;
+            const Entity& heavy = ma < mb ? *b : *a;
+            if (ratio > kRatio)
+                report("mass_ratio", j.id, light.id, light.name + " (" + format("%.3g kg", double(bodyMass(light))) + ") is " + format("%.0f", double(ratio)) +
+                       " times lighter than " + heavy.name + " on joint " + std::to_string(j.id) + ": from about 40 000 the light one is thrown about - make it heavier",
+                       -1, ratio);
+        }
         std::sort(held.begin(), held.end());
         const std::vector<Entity> entities = worldEntities(g);
         std::vector<AABB> bounds(entities.size());

@@ -1,6 +1,8 @@
 // Plugins as processes (see PluginHost.h): the folders scanned, a process a plugin, its commands as the editor's
 // operations and buttons, its calls held for it and answered, a saved file restarting it, a fall said on a banner.
 #include "PluginHost.h"
+
+#include <QApplication>
 #include "CodeEditor.h"
 #include "UiLanguage.h"
 
@@ -179,7 +181,10 @@ PluginHost::~PluginHost() {
         if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) p->process->kill(), p->process->waitForFinished(500);
 }
 
-QString PluginHost::userFolder() const { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/plugins"; }
+QString PluginHost::userFolder() const {
+    const QString run = qApp->property("keRunFolder").toString(); // a run nobody watches makes its plugins in its own folder
+    return (run.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : run) + "/plugins";
+}
 
 QStringList PluginHost::names() const {
     QStringList out;
@@ -237,14 +242,23 @@ QString PluginHost::create(const QString& name, QString& error, const QString& k
     const QString folder = userFolder() + "/" + slug(name);
     if (slug(name).isEmpty()) return error = uiText("Kinetica", "имя плагина: буквы и цифры, например «my_tools»"), QString();
     if (QFileInfo::exists(folder)) return error = uiText("Kinetica", "плагин «") + slug(name) + uiText("Kinetica", "» уже есть: ") + folder, QString();
-    if (kind != "command" && kind != "controller" && kind != "world") return error = "kind: command, controller or world", QString();
+    if (kind != "command" && kind != "controller" && kind != "world" && kind != "component") return error = "kind: command, controller, world or component", QString();
     QFile templ(pythonPackage() + "/kinetica/plugin_template" + (kind == "command" ? QString() : "_" + kind) + ".py");
     if (!templ.open(QIODevice::ReadOnly)) return error = uiText("Kinetica", "нет заготовки плагина: ") + templ.fileName(), QString();
     QDir().mkpath(folder);
-    QFile out(folder + "/plugin.py");
+    // A component is its own file named after it, as a script is (`swing.py`, class Swing); plugin.py only imports it.
+    QString className;
+    for (const QString& part : slug(name).split('_', Qt::SkipEmptyParts)) className += part.left(1).toUpper() + part.mid(1);
+    QFile out(folder + "/" + (kind == "component" ? slug(name) + ".py" : QString("plugin.py")));
     if (!out.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + out.fileName(), QString();
-    out.write(QString::fromUtf8(templ.readAll()).replace("PLUGIN_NAME", slug(name)).toUtf8());
+    out.write(QString::fromUtf8(templ.readAll()).replace("PLUGIN_NAME", slug(name)).replace("CLASS_NAME", className).replace("LABEL", name.trimmed()).toUtf8());
     out.close();
+    if (kind == "component") {
+        QFile entry(folder + "/plugin.py");
+        if (!entry.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + entry.fileName(), QString();
+        entry.write(QString("\"\"\"%1 - the plugin of one component; its code is %2.py.\"\"\"\nfrom %2 import %3  # noqa: F401\n")
+                        .arg(name.trimmed(), slug(name), className).toUtf8());
+    }
     scan(userFolder());
     return out.fileName();
 }
@@ -935,8 +949,10 @@ void PluginHost::addOps() {
     });
     ops_->addOp("plugin_new", "A new plugin from a template in the user's plugins' folder, started: kind command (a command with a field, "
                               "a button in «Плагины»), controller (a robot's on_tick: its sensors in, joint commands out) or world (an "
-                              "extension of the physics: the bodies in, forces out - wind, a magnet, a thruster)",
-                "{name: str, kind?: 'command'|'controller'|'world'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
+                              "extension of the physics: the bodies in, forces out - wind, a magnet, a thruster) or component (a script on objects: "
+                              "<name>.py with a class whose start, tick and stop run on each object that has it; its type <name>.<name>; plugin.py "
+                              "only imports it; answers file, that <name>.py)",
+                "{name: str, kind?: 'command'|'controller'|'world'|'component'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         QString error;
         const QString file = create(a.value("name").toString(), error, a.value("kind").toString("command"));
         reply(file.isEmpty() ? EditorOps::error(error) : EditorOps::ok({{"file", file}}));

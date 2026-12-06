@@ -406,6 +406,11 @@ void EditorOps::addInputOps() {
         // other programs), and Qt names no application focus for an inactive window.
         QWidget* focus = keyFocus(window_);
         if (!focus) return error("nothing has the keyboard focus: click a field first");
+        // A tab or a newline inside the text is a key, not a character: typed, it vanished and «0.4\t1.5» became 0.415.
+        for (const QChar ch : a.value("text").toString())
+            if (ch.unicode() < 0x20 || ch.unicode() == 0x7F)
+                return error(QString("a control character (code %1) in text is a key: ui_key {key: '%2', window: true} between two ui_type")
+                                 .arg(ch.unicode()).arg(ch == '\t' ? "Tab" : ch == '\n' || ch == '\r' ? "Return" : ch == QChar(0x1B) ? "Escape" : "…"));
         for (const QChar ch : a.value("text").toString()) {
             const int key = ch.isDigit() || (ch.unicode() < 128 && ch.isLetter()) ? ch.toUpper().unicode() : int(Qt::Key_unknown);
             const Qt::KeyboardModifiers m = ch.isUpper() ? Qt::ShiftModifier : Qt::NoModifier;

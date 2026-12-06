@@ -92,7 +92,7 @@ void EditTrace::edited(const QString& op, const QJsonObject& args, const QJsonOb
 
 // The state that stays while it is so, as a CAD's mates show theirs: a joint whose two frames part (assembly_check's
 // joint_apart) red at its point with how far, until it meets again; a drive too weak for its load (joint_weak) red at its
-// point with the torque it needs and gives. Bodies inside each other are not shown: measured, one
+// point with the torque it needs and gives; a link over 20 000 times lighter than its neighbour (mass_ratio) red over it. Bodies inside each other are not shown: measured, one
 // robot's links never touch each other and Box3D parts free bodies at under 5 m/s - nothing flies apart.
 void EditTrace::status() {
     view_->clearDrawings("status:");
@@ -122,6 +122,22 @@ void EditTrace::status() {
         label.text = QString(uiText("Kinetica", "«%1» не поднимет: нужно %2 Н·м, привод даёт %3")).arg(QString::fromStdString(j->name))
                          .arg(p["off"].number(0), 0, 'f', 1).arg(p["most"].number(0), 0, 'f', 1);
         label.space = Viewport::Drawing::Space::Label, label.at = at + ke::Vector3(0.0f, 0.1f, 0.0f), label.size = 10, label.colour = kRefused;
+        label.background = QColor(20, 22, 28, 200), label.leader = true, label.leaderPoint = at;
+        view_->setDrawing(key + " dot", std::move(dot)), view_->setDrawing(key, std::move(label));
+    }
+    // A link far lighter than the one it holds: thrown about at ▶ - said over it.
+    for (const ke::Value& p : found["problems"].items()) {
+        if (p["kind"].text("") != "mass_ratio") continue;
+        const ke::Entity* light = ke::findEntity(g, uint32_t(p["with"].number(0)));
+        if (!light) continue;
+        ke::Vector3 at;
+        ke::Quaternion turn;
+        ke::worldPose(g, *light, at, turn);
+        const QString key = "status:ratio " + QString::number(light->id);
+        Viewport::Drawing dot, label;
+        dot.points = {at}, dot.colour = kRefused, dot.size = 12;
+        label.text = QString(uiText("Kinetica", "«%1» легче соседа в %2 раз — на «Пуске» его швырнёт")).arg(QString::fromStdString(light->name)).arg(p["off"].number(0), 0, 'f', 0);
+        label.space = Viewport::Drawing::Space::Label, label.at = at + ke::Vector3(0.0f, 0.12f, 0.0f), label.size = 10, label.colour = kRefused;
         label.background = QColor(20, 22, 28, 200), label.leader = true, label.leaderPoint = at;
         view_->setDrawing(key + " dot", std::move(dot)), view_->setDrawing(key, std::move(label));
     }

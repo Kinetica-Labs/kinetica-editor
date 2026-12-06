@@ -3056,6 +3056,18 @@ orientation: the still start, %1 s</translation>
     <message><source>Параметры компонента</source><translation>Component Settings</translation></message>
     <message><source>Правый щелчок — действия с компонентом</source><translation>Right-click for component actions</translation></message>
     <message><source>«%1» не поднимет: нужно %2 Н·м, привод даёт %3</source><translation>“%1” will not lift it: needs %2 N·m, the drive gives %3</translation></message>
+    <message><source>Новый скрипт…</source><translation>New script…</translation></message>
+    <message><source>Свой код на этом объекте: файл &lt;имя&gt;.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода</source><translation>Your own code on this object: a file &lt;name&gt;.py with start, tick and stop — put on the object and opened in the code editor</translation></message>
+    <message><source>Новый скрипт</source><translation>New script</translation></message>
+    <message><source>Имя компонента, например «Качание»</source><translation>The component's name, for example “Swing”</translation></message>
+    <message><source>Качание</source><translation>Swing</translation></message>
+    <message><source>Скрипт на объекте: </source><translation>Script on the object: </translation></message>
+    <message><source> — сохраните файл, и он перезапустится</source><translation> — save the file and it restarts</translation></message>
+    <message><source>«%1» легче соседа в %2 раз — на «Пуске» его швырнёт</source><translation>“%1” is %2 times lighter than its neighbour — on Play it is thrown about</translation></message>
+    <message><source>Скрипт</source><translation>Script</translation></message>
+    <message><source>Свой код на выделенном объекте: файл &lt;имя&gt;.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода</source><translation>Your own code on the selected object: a file &lt;name&gt;.py with start, tick and stop — put on the object and opened in the code editor</translation></message>
+    <message><source>Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»</source><translation>Script: select an object first — click it in the view or in the Scene tree</translation></message>
+    <message><source>Пуск: двигаться нечему — ни одно тело не твёрдое. Выделите фигуру и нажмите Tab (или «Твёрдое тело»)</source><translation>Play: nothing can move — no body is rigid. Select a shape and press Tab (or Rigid body)</translation></message>
     <message><source>Запуск без человека: «%1» не открыт</source><translation>Unattended run: “%1” not opened</translation></message>
     <message><source>Файл исходного кода не найден: %1</source><translation>Source file not found: %1</translation></message>
     <message><source>Не удалось создать рабочую область VS Code.</source><translation>Could not create the VS Code workspace.</translation></message>

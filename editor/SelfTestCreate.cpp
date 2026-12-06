@@ -1027,6 +1027,16 @@ void editTrace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainT
         std::printf("  a weak servo: «%s»\n", qPrintable(weakSaid));
         c.check(weakSaid.contains("не поднимет: нужно 11.3 Н·м, привод даёт 5.0") && !v->drawing("status:weak " + QString::number(servo)),
                 "a 5 N m servo under its arm: «не поднимет: нужно 11.3 Н·м, привод даёт 5.0» red at its point; at 20 N m the words go");
+        // ▶ with nothing rigid: a tester waited at a still cube - the window says why at once and what makes a body.
+        b.newScene();
+        pump(30);
+        idOf({{"shape", "box"}, {"position", QJsonArray{0, 1, 0}}});
+        b.play();
+        pump(60);
+        const QString still = w.statusBar()->currentMessage();
+        b.stop();
+        pump(30);
+        c.check(still.contains("двигаться нечему") && still.contains("Tab"), ("▶ with no rigid body says so and names Tab: «" + still + "»").toStdString().c_str());
     }
 }
 

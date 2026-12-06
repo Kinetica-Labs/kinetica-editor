@@ -354,6 +354,8 @@ void SceneBuilder::play() {
     ctrl_->setRunning(true);     // first), so the simulation's thread steps no frame before the controllers have it
     if (const QStringList unset = unsetComponentFields(); !unset.isEmpty()) // it runs; what it lacks is said, not guessed at
         emit statusMessage(QString(uiText("Kinetica", "Пуск без выбранного: %1 — компонент так не работает")).arg(unset.join("; ")));
+    else if (!graph_.entities.empty() && std::none_of(graph_.entities.begin(), graph_.entities.end(), [](const Entity& e) { return e.visible && e.rigid.dynamic(); }))
+        emit statusMessage(uiText("Kinetica", "Пуск: двигаться нечему — ни одно тело не твёрдое. Выделите фигуру и нажмите Tab (или «Твёрдое тело»)")); // a tester waited at a still cube
 }
 
 // A take's run reached its end (SimController::rangeEnded; the simulation has stopped itself on that frame): the scene

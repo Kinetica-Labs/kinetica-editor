@@ -152,11 +152,12 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* magnet = w.findChild<QAction*>("surfaceMagnet");
     const auto* mirror = w.findChild<QToolButton*>("mirrorButton");
-    c.check(at >= 0 && at + 6 < actions.size() && forces && sensors && magnet && mirror &&
+    const auto* script = w.findChild<QToolButton*>("scriptButton");
+    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror &&
             bar->widgetForAction(actions[at + 1]) == forces && actions[at + 2]->isSeparator() &&
-            bar->widgetForAction(actions[at + 3]) == sensors && actions[at + 4]->isSeparator() &&
-            actions[at + 5] == magnet && bar->widgetForAction(actions[at + 6]) == mirror,
-            "toolbar separators divide physics, sensing and placement");
+            bar->widgetForAction(actions[at + 3]) == sensors && bar->widgetForAction(actions[at + 4]) == script && actions[at + 5]->isSeparator() &&
+            actions[at + 6] == magnet && bar->widgetForAction(actions[at + 7]) == mirror,
+            "toolbar separators divide physics, sensing with one's own script, and placement");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     ops->runNow("ui_trigger", {{"text", "toolCollider"}});
     c.check(collider->menu()->isVisible() && b.graph().save() == before && b.undoTaken() == steps, "opening the contact menu leaves the wheel alone");

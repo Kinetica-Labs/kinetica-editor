@@ -123,6 +123,14 @@ void SceneBuilder::addPluginComponentsTo(QMenu* menu, const Entity& e) {
             setComponent(selectedId_, type, defaults);
         });
     }
+    // Your own code on it, as a game engine's «New script»: a file named after it, made, put on the object, opened.
+    if (!section) menu->addSection(uiText("Kinetica", "Плагины"));
+    QAction* script = menu->addAction(uiText("Kinetica", "Новый скрипт…"));
+    script->setObjectName("componentNewScript");
+    script->setToolTip(uiText("Kinetica", "Свой код на этом объекте: файл <имя>.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода"));
+    connect(script, &QAction::triggered, this, [this] { // its dialog after the menu has closed, not inside the menu's click
+        QTimer::singleShot(0, this, [this, id = selectedId_] { emit newScriptRequested(id); });
+    });
 }
 
 // A card for each component of the shape: the plugin's fields as the inspector draws any; a component whose plugin is not

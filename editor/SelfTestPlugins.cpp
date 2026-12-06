@@ -36,7 +36,10 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QFileInfo>
+#include <QInputDialog>
 #include <QTimer>
+#include <QToolButton>
 #include <QTabWidget>
 #include <QTreeWidget>
 
@@ -797,6 +800,49 @@ class Watcher:
     std::printf("  the controller's template, 3 s: the joint at %.3f rad, its wave at %.3f\n", angle, wave);
     c.check(ticks && std::fabs(angle - wave) < 0.05, "«Контроллер робота» as it is made: a servo with an encoder follows its wave by what the encoder reads");
     QDir(folder + "/wave").removeRecursively();
+    host->start(true);
+
+    // «Скрипт» on the top bar for the arm, as a person makes it: a name; the file kachanie.py with its class,
+    // plugin.py importing it, the component on the arm, its row «Качание (kachanie.py)»; at ▶ its template swings the joint
+    // under the arm 0.5 sin(2π t / 2) - start, tick and stop as a game engine's script.
+    QTimer::singleShot(300, [] {
+        if (auto* d = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) d->setTextValue("Качание"), d->accept();
+    });
+    b.select(arm);
+    pump(60);
+    auto* addScript = w.findChild<QToolButton*>("scriptButton");
+    if (addScript) addScript->click(); // «Скрипт» on the top bar, in sight whatever tab the inspector shows
+    const QString script = host->userFolder() + "/kachanie/kachanie.py";
+    const bool put = waitUntil([&] {
+        const Entity* e = entity(b, arm);
+        return e && !b.componentType("kachanie.kachanie").isEmpty() &&
+               std::any_of(e->components.begin(), e->components.end(), [](const PluginComponent& k) { return k.type == "kachanie.kachanie"; });
+    }, 15000);
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const bool row = tree && !tree->findItems("Качание (kachanie.py)", Qt::MatchExactly | Qt::MatchRecursive).isEmpty();
+    std::vector<std::pair<double, double>> track; // (time, the joint's angle) every 5 frames over 5 s
+    for (int k = 0; k < 60; ++k) {
+        QJsonObject swung;
+        ops->run("sim_step", {{"frames", 5}}, [&swung](const QJsonObject& r) { swung = r; }, "ui");
+        waitUntil([&] { return !swung.isEmpty(); }, 20000);
+        for (const QJsonValue& j : swung.value("joints").toArray())
+            if (uint32_t(j.toObject().value("id").toInt()) == joint) track.emplace_back(swung.value("time").toDouble(), j.toObject().value("angle").toDouble());
+    }
+    b.stop();
+    std::vector<double> ups; // the times it crosses zero going up: one period apart
+    double most = 0;
+    for (size_t k = 1; k < track.size(); ++k) {
+        most = std::max(most, std::fabs(track[k].second));
+        if (track[k - 1].second < 0 && track[k].second >= 0)
+            ups.push_back(track[k - 1].first + (track[k].first - track[k - 1].first) * -track[k - 1].second / (track[k].second - track[k - 1].second));
+    }
+    const double period = ups.size() >= 2 ? (ups.back() - ups.front()) / double(ups.size() - 1) : 0;
+    const double at = period, swing = most;
+    std::printf("  «Новый скрипт…»: %s %s, on the arm %s, its row %s; 5 s: the joint swings with a period of %.3f s (the field: 2), up to %.3f rad (0.5)\n",
+                qPrintable(script), QFileInfo::exists(script) ? "made" : "missing", put ? "yes" : "no", row ? "yes" : "no", at, swing);
+    c.check(addScript && addScript->isVisibleTo(&w) && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
+            "«Скрипт» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
+    QDir(host->userFolder() + "/kachanie").removeRecursively();
 }
 
 // A plugin's folder made while the editor runs is not seen by itself: plugin_scan starts it. With a folder - a plugins'

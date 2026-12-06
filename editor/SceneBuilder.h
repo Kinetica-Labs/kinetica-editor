@@ -379,6 +379,7 @@ signals:
     void sceneMarkers(std::vector<SceneMarker> markers);   // the lights, cameras and forces to draw
     void fireForceRequested(uint32_t id);                  // «Сработать» on a force's card
     void pickJointRequested(uint32_t id);                  // «Указать в виде» on a joint's card: its place and axis by a click
+    void newScriptRequested(uint32_t id);                  // «+ Добавить компонент → Новый скрипт…»: a component file of one's own on it
     // The view through a camera (on) or the editor's own view (off).
     void cameraView(bool on, ke::Vector3 eye, ke::Vector3 forward, ke::Vector3 up, float fovDeg, float nearClip, float farClip);
 

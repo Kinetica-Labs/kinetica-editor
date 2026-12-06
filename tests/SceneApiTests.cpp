@@ -457,6 +457,22 @@ void testSceneApiHyperOperations() {
         CHECK(most < 10 ? p["kind"].text("") == "joint_weak" && std::fabs(p["off"].number(0) - 11.34) < 0.1 && p["dof"].text("") == "rx" : told["clean"].truth(),
               "a %g N m servo under 11.3 N m of load: %s", most, toJson(told).c_str());
     }
+    // A double pendulum with a light first link: measured, 12 500:1 swings right (peak 3 m/s), 125 000:1 throws it at 33 m/s;
+    // the check says mass_ratio past 20 000 with the light link and the ratio.
+    for (const double density : {1.0, 0.1}) {
+        Scene chain(KE_DATA);
+        const auto add = [&](const std::string& json) { return std::to_string(call(chain, "scene_add", json.c_str())["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 1.5, 0], "size": [0.1, 0.1, 0.1], "fixed": true})");
+        const std::string light = add(R"({"shape": "box", "position": [0.25, 1.5, 0], "size": [0.3, 0.04, 0.04], "role": "rigid", "density": )" + format("%g", density) + "}");
+        const std::string heavy = add(R"({"shape": "box", "position": [0.55, 1.5, 0], "size": [0.3, 0.1, 0.1], "role": "rigid", "density": 2000})");
+        call(chain, "assembly_joint", ("{\"a\": " + light + ", \"b\": " + base + ", \"type\": \"hinge\"}").c_str());
+        call(chain, "assembly_joint", ("{\"a\": " + heavy + ", \"b\": " + light + ", \"type\": \"hinge\"}").c_str());
+        const Value told = call(chain, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(density > 0.5 ? told["clean"].truth()
+                            : p["kind"].text("") == "mass_ratio" && std::to_string(p["with"].integer()) == light && std::fabs(p["off"].number(0) - 125000) < 100,
+              "a first link of density %g under a 2000 one: %s", density, toJson(told).c_str());
+    }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
     CHECK(arm["ok"].truth() && unsaved.graph().joints.size() == 9 && unsaved.graph().controllers.size() == 1 &&

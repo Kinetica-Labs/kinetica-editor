@@ -439,6 +439,7 @@ int main(int argc, char** argv) {
         runFiles.settings = QDir::tempPath() + "/kinetica-settings-" + pid;
         for (const QSettings::Format format : {QSettings::NativeFormat, QSettings::IniFormat})
             QSettings::setPath(format, QSettings::UserScope, runFiles.settings);
+        app.setProperty("keRunFolder", runFiles.settings); // its new plugins too: a self-test's «Новый скрипт…» is not the person's
     }
 
     app.setProperty("keAgentEval", cli.isSet(o.agentEval));
