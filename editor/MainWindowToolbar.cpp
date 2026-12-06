@@ -186,10 +186,12 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addPhysicsButtons(tb);
     addTool(joint_->action());
-    { // Create a script on the selected object from any inspector tab.
+    addForceButton(tb);
+    addSensorButton(tb);
+    { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
         auto* script = new QToolButton;
         script->setObjectName("scriptButton");
-        script->setText(uiText("Kinetica", "Создать скрипт"));
+        script->setText(uiText("Kinetica", "Скрипт"));
         script->setIcon(svgIcon("tools/script", 48));
         script->setIconSize(tb->iconSize());
         script->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
@@ -202,9 +204,6 @@ void MainWindow::buildMainToolbar() {
         tb->addWidget(script);
         createButtons_.push_back(script);
     }
-    addForceButton(tb);
-    tb->addSeparator();
-    addSensorButton(tb);
     tb->addSeparator();
     addTool(surface_->action());
     addMirrorButton(tb);

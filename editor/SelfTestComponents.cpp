@@ -153,11 +153,11 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* magnet = w.findChild<QAction*>("surfaceMagnet");
     const auto* mirror = w.findChild<QToolButton*>("mirrorButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror &&
-            bar->widgetForAction(actions[at + 1]) == script && bar->widgetForAction(actions[at + 2]) == forces &&
-            actions[at + 3]->isSeparator() && bar->widgetForAction(actions[at + 4]) == sensors && actions[at + 5]->isSeparator() &&
-            actions[at + 6] == magnet && bar->widgetForAction(actions[at + 7]) == mirror,
-            "Create script is next to Joint, followed by Force, the sensor group, and placement");
+    c.check(at >= 0 && at + 6 < actions.size() && forces && sensors && script && magnet && mirror && !script->text().contains(" ") &&
+            bar->widgetForAction(actions[at + 1]) == forces && bar->widgetForAction(actions[at + 2]) == sensors &&
+            bar->widgetForAction(actions[at + 3]) == script && actions[at + 4]->isSeparator() &&
+            actions[at + 5] == magnet && bar->widgetForAction(actions[at + 6]) == mirror,
+            "the object's parts in the order of the work: Joint, Force, Sensor, Script last; then placement");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     ops->runNow("ui_trigger", {{"text", "toolCollider"}});
     c.check(collider->menu()->isVisible() && b.graph().save() == before && b.undoTaken() == steps, "opening the contact menu leaves the wheel alone");
