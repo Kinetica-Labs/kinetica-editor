@@ -150,6 +150,7 @@ void testExpandArrayPatterns();
 void testActionsGroupKeepsPoses();
 void testActionsSetParentKeepsPoses();
 void testActionsMissingModelHasNoBounds();
+void testActionsInstrumentsAreNotGeometry();
 void testActionsDeleteAndDuplicate();
 void testActionsDuplicateJoints();
 void testActionsTransforms();

@@ -275,7 +275,7 @@ bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     for (const JointObject& j : g.joints) {
         if (given) break;
         const uint32_t other = among(j.a) && j.b && !among(j.b) ? j.b : among(j.b) && !among(j.a) ? j.a : 0;
-        if (const AABB box = other ? objectBounds(g, mechanismBase(g, other)) : AABB(); box.valid()) point = box.center(), given = true;
+        if (const AABB box = other ? shapeBounds(g, mechanismBase(g, other)) : AABB(); box.valid()) point = box.center(), given = true;
     }
     const std::vector<uint32_t> made = mirrorObjects(g, roots, {point, normalize(normal)});
     r.set("note", format("в плоскости через (%.3f, %.3f, %.3f)", double(point.x), double(point.y), double(point.z)));
@@ -383,8 +383,7 @@ bool colliderOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         o.hulls = hulls, o.concavity = concavity;
         return r.set("hulls_made", int(convexParts(entityLocalMesh(*body, g.baseDirectory), o).size())), true;
     }
-    const bool touch = a.has("trigger") || a.has("ignores");
-    if (touch && !a.has("kind") && !a.has("size") && !a.has("diameter") && !a.has("height") && !a.has("offset") && !a.has("rotation")) {
+    if (!a.has("kind") && !a.has("size") && !a.has("diameter") && !a.has("height") && !a.has("offset") && !a.has("rotation")) {
         ColliderRole& now = body->collider; // what it touches alone: its form stays as it is, a fitted one fitted
         now.enabled = true;
         if (a.has("trigger")) now.trigger = a["trigger"].truth();
@@ -637,7 +636,7 @@ std::vector<SceneOp> actionSceneOps() {
                            "capsule's or a cylinder's diameter and height; its centre (offset) and turn (rotation) on the shape, in the shape's "
                            "frame. What is not given stays as the collider is now (a fitted one's numbers from the geometry); fitting is off after. "
                            "What it touches: trigger - a zone that touches nothing and tells what is inside it (sim_state triggers); ignores - the "
-                           "tags (scene_tag) of what it has no contact with. These two alone leave the collider's form as it is. kind "
+                           "tags (scene_tag) of what it has no contact with. No form given (id alone, trigger, ignores) leaves the collider's form as it is, a fitted one fitted. kind "
                            "convex_parts - the geometry cut into convex parts, a body that moves or stands (a convex decomposition); "
                            "mesh - the geometry's own triangles on a body that stands, hollows and all, convex parts on one that moves: "
                            "hulls - at most so many parts (1..64, 32), concavity - how far a part may stand out into the air, a share of "

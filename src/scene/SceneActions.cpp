@@ -124,10 +124,15 @@ uint32_t ownerOf(const SceneGraph& g, uint32_t drawnId) {
     return 0;
 }
 
-AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
+AABB shapeBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
     AABB box;
     for (const Entity& w : worldEntities(g))
         if (w.visible && isInside(g, ownerOf(g, w.id), id)) box.expand(entityBox ? entityBox(w) : entityBounds(g, w));
+    return box;
+}
+
+AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
+    AABB box = shapeBounds(g, id, entityBox);
     auto mark = [&](const SceneObject& o, Real half = 0.3_r) { // a light, a camera or a force: about the size of its wireframe; a sensor: of its glyph
         Vector3 p;
         Quaternion q;

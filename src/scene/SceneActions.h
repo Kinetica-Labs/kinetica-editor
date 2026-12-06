@@ -44,6 +44,9 @@ uint32_t ownerOf(const SceneGraph& g, uint32_t drawnId);
 // around it). Invalid when it shows nothing. entityBox: a shape's box as a viewer knows it (a model's
 // mesh it has loaded); empty, the core's own estimate.
 AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox = {});
+// Its shapes' world box alone: what mechanics measures by (where two parts meet, a mirror's plane), so that an instrument
+// on a body - a sensor, a light, a camera, a force - never moves a joint.
+AABB shapeBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox = {});
 AABB sceneBounds(const SceneGraph& g); // the visible shapes one can edit (not a locked floor)
 
 // New objects: their id.

@@ -304,7 +304,7 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
     Vector3 e(0.0_r);
     e[dof % 3] = 1;
     const Vector3 axis = frameB.rotate(e);
-    const AABB box = objectBounds(g, j.a);
+    const AABB box = shapeBounds(g, j.a);
     Vector3 centre = box.valid() ? box.center() : anchor, at;
     Quaternion turn;
     if (link) worldPose(g, *link, at, turn);
@@ -332,7 +332,7 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
 // is met on its axis: a wheel's bearing at the wheel's centre, never where the hub's smaller face happens to be.
 Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
     const auto boxOf = [&](uint32_t id) { // one with no box (a model whose file is not there): the point it stands at
-        AABB box = objectBounds(g, id);
+        AABB box = shapeBounds(g, id);
         Vector3 p;
         Quaternion q;
         if (!box.valid() && findObject(g, id)) worldPose(g, *findObject(g, id), p, q), box.expand(p);
@@ -379,10 +379,10 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (a.has("axis") && !vectorArg(a, "axis", axis)) return e = "axis is a direction [x, y, z]", false;
     if (!(length(axis) > 0)) return e = "axis is a direction [x, y, z], not zero", false;
     axis = normalize(axis);
-    const AABB boxA = objectBounds(g, ea);
+    const AABB boxA = shapeBounds(g, ea);
     if (a.has("anchor")) {
         if (!vectorArg(a, "anchor", anchor)) return e = "anchor is a world point [x, y, z]", false;
-    } else if (eb != 0 && boxA.valid() && objectBounds(g, eb).valid()) {
+    } else if (eb != 0 && boxA.valid() && shapeBounds(g, eb).valid()) {
         Vector3 normal;
         anchor = meeting(g, ea, eb, normal);
     } else {
@@ -720,10 +720,10 @@ std::vector<SceneOp> assemblySceneOps() {
                 const Entity* e = findEntity(g, id);
                 return (e && e->rigid.enabled && e->rigid.fixed) || std::any_of(g.joints.begin(), g.joints.end(), [id](const JointObject& j) { return j.a == id || j.b == id; });
             };
-            const auto volume = [&](uint32_t id) { const AABB b = objectBounds(g, id); return b.valid() ? b.extent().x * b.extent().y * b.extent().z : 0; };
+            const auto volume = [&](uint32_t id) { const AABB b = shapeBounds(g, id); return b.valid() ? b.extent().x * b.extent().y * b.extent().z : 0; };
             for (size_t i = 0; i < ids.size(); ++i)
                 for (size_t k = i + 1; k < ids.size(); ++k) {
-                    const AABB one = objectBounds(g, ids[i]), two = objectBounds(g, ids[k]);
+                    const AABB one = shapeBounds(g, ids[i]), two = shapeBounds(g, ids[k]);
                     if (!one.valid() || !two.valid() || maxComp(vmax(two.lo - one.hi, one.lo - two.hi)) > 0.005_r) continue; // 5 mm apart at most
                     const bool kHolds = base(ids[i]) != base(ids[k]) ? base(ids[k]) : volume(ids[k]) >= volume(ids[i]);
                     pairs.push_back(kHolds ? std::make_pair(ids[i], ids[k]) : std::make_pair(ids[k], ids[i]));
@@ -769,6 +769,7 @@ std::vector<SceneOp> assemblySceneOps() {
         const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
         if (!kindOk(a["type"]) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)) || (a.has("anchor") ? !vectorArg(a, "anchor", anchor) : eb == 0))
             return e = "needs two shapes (b 0: the world, and then an anchor) and a known kind", false;
+        if (ea == eb) return e = "a joint holds two different shapes: a and b are the same one", false;
         if (eb != 0) { // the faces that meet give the normal - and the anchor, unless one is given
             const Vector3 met = meeting(g, ea, eb, normal);
             if (!a.has("anchor")) anchor = met;

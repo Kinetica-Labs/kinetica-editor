@@ -116,6 +116,35 @@ void testActionsMissingModelHasNoBounds() {
     CHECK(block.find("nan") == std::string::npos, "it is put where they stand, not at NaN: %s", block.c_str());
 }
 
+// Instruments are not geometry: a sensor or a force on a body leaves where a joint meets it (they once moved it 4-10 cm,
+// op_algebra --axes); a joint holds two different shapes; a collider asked for nothing keeps following its shape.
+void testActionsInstrumentsAreNotGeometry() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) e.position = Vector3(e.id == a ? 0.0_r : 1.0_r, 0.5_r, 0);
+    const auto anchorOf = [](SceneGraph h, uint32_t x, uint32_t y) {
+        Value args = Value::map(), r = Value::map();
+        std::string error;
+        args.set("a", int64_t(x)), args.set("b", int64_t(y));
+        return findSceneOp("assembly_joint")->edit(h, args, r, error) ? r["anchor"] : Value();
+    };
+    const Value bare = anchorOf(g, a, b);
+    attachSensor(g, a, snapToFace(g, a, BoxFace::MinusX, Vector3(0.02_r)), SensorKind::Imu);
+    Force push;
+    push.id = nextId(g), push.parent = a, push.name = "Толчок 1";
+    g.forces.push_back(push);
+    CHECK(toJson(anchorOf(g, a, b)) == toJson(bare), "a sensor and a force on a body leave the joint where it was: %s, %s",
+          toJson(anchorOf(g, a, b)).c_str(), toJson(bare).c_str());
+    Value self = Value::map(), r = Value::map();
+    std::string error;
+    self.set("a", int64_t(a)), self.set("b", int64_t(a));
+    CHECK(!findSceneOp("assembly_joint")->edit(g, self, r, error) && error.find("same") != std::string::npos, "a joint of a shape with itself is refused: %s", error.c_str());
+    Value collider = Value::map();
+    collider.set("id", int64_t(b));
+    CHECK(findSceneOp("scene_collider")->edit(g, collider, r, error) && entity(g, b).collider.enabled && entity(g, b).collider.fitToGeometry,
+          "a collider asked for nothing is on and still fitted to its shape: %s", error.c_str());
+}
+
 // Deleting a group takes its member, the member's sensor and the joint it held; the other link stays.
 // A duplicate carries the body's sensor and its own thrust; a sensor's own copy stays on its mount.
 void testActionsDeleteAndDuplicate() {

@@ -15,6 +15,7 @@ ids an entity); RECIPES gives the few a schema cannot (which line of the scene f
     python3 tools/op_algebra.py --sample 300 --json out.json
     python3 tools/op_algebra.py --walk 3 --json walk.json   # the automaton: 3 covers of walks, about a minute
     python3 tools/op_algebra.py --reach    # every scene of the repository built again by operations alone, 2 s
+    python3 tools/op_algebra.py --axes     # every product of each edit's properties; every pair of variants: couplings
 
 The automaton: a scene's state is infinite, its class finite (the world's mode, the kinds of object held); walks are a
 sequence covering array - every ordered triple of the 53 actions in that order in one of them - and each is undone
@@ -55,6 +56,7 @@ RECIPES = {
     "assembly_goal": lambda p: {"effector": p["link"][-1]},
     "assembly_reach": lambda p: {"effector": p["effector"][0], "position": [2.2, 0.6, 0.2]},
     "assembly_drive": lambda p: {"joint": p["hinge"][0], "target": 0.2},
+    "assembly_joint": lambda p: {"a": E(p, 1), "b": E(p)},  # two shapes: a joint of one with itself is refused
     "assembly_connect": lambda p: {"ids": [E(p), E(p, 1)], "pattern": "chain"},  # the free shapes stand apart: touching finds none
     "scene_turn": lambda p: {"ids": [E(p)], "axis": "y", "degrees": 30},
     "scene_ungroup": lambda p: {"ids": [p["group"][0]]},
@@ -565,6 +567,147 @@ def reach(patterns=None):
     return out
 
 
+# ---- the axes: does every pair of edits on different properties commute? ----
+NUMBER = re.compile(r"^-?\d+(\.\d+)?(e-?\d+)?$")
+
+
+def variants(op, p, product):
+    """The op's arguments with each value of each enum or flag of its schema: all their products (product), else one
+    property changed at a time from args_for's - every value of every property is met."""
+    base, props = args_for(op, p), op["schema"].get("properties", {})
+    axes = {k: v["enum"] for k, v in props.items() if "enum" in v}
+    axes.update({k: [True, False] for k, v in props.items() if v.get("type") == "boolean"})
+    if product:
+        out = [dict(base)]
+        for k, values in axes.items():
+            out = [dict(a, **{k: v}) for a in out for v in values]
+    else:
+        out = [base] + [dict(base, **{k: v}) for k, values in axes.items() for v in values if base.get(k) != v]
+    return [a for i, a in enumerate(out) if a not in out[:i]]
+
+
+def line_sets(ed, p):
+    """scene_set of each number of each line of a free box: the command word's every property."""
+    out = []
+    for row in ed.scene_get(id=E(p))["lines"][1:]:
+        for i in range(1, len(row) - 1):
+            if row[0] != "object" and isinstance(row[i], str) and isinstance(row[i + 1], (int, float)):
+                n = 0
+                while i + 1 + n < len(row) and isinstance(row[i + 1 + n], (int, float)):
+                    n += 1
+                flag = row[i] in ("fixed", "visible", "locked", "fit", "kinematic", "trigger")
+                out.append({"id": E(p), "line": row[0], "key": row[i],
+                            "values": [1 - v if flag else round(v * 1.5 + 0.1, 4) for v in row[i + 1:i + 1 + n]]})
+    return out
+
+
+def footprint(base, text):
+    """What an edit changed: (id, line, key) of a changed value, (id, line, '*') of a line come, gone or reshaped,
+    (id, '*', '*') of a block gone, ('new', kind, '') of a block made."""
+    def blocks(t):
+        return {int(m.group(1)): b.splitlines() for b in re.split(r"(?<=\nend\n)", t) for m in [re.search(r"object id (\d+)", b)] if m}
+
+    def rows(lines):
+        out = {}
+        for r in lines[1:]:
+            w = r.split()
+            out[w[0] + (" " + w[1] if w[0] in ("free", "limit", "drive", "dcmotor", "component") and len(w) > 1 else "")] = w
+        return out
+    a, b, out = blocks(base), blocks(text), set()
+    for i in set(a) | set(b):
+        if i not in b:
+            out.add((i, "*", "*"))
+        elif i not in a:
+            out.add(("new", b[i][0].split()[0], ""))
+        elif a[i] != b[i]:
+            ra, rb = rows(a[i]), rows(b[i])
+            for h in set(ra) | set(rb):
+                if ra.get(h) == rb.get(h):
+                    continue
+                if h not in ra or h not in rb or len(ra[h]) != len(rb[h]):
+                    out.add((i, h, "*"))
+                    continue
+                for k, (x, y) in enumerate(zip(ra[h], rb[h])):
+                    if x != y:
+                        out.add((i, h, next((w for w in reversed(ra[h][:k]) if not NUMBER.match(w)), "*")))
+    return out
+
+
+def overlap(f, g):
+    """Whether two footprints touch the same property (a whole line or block meets all of its own)."""
+    return any(x[0] == y[0] != "new" and ("*" in (x[1], y[1]) or (x[1] == y[1] and ("*" in (x[2], y[2]) or x[2] == y[2])))
+               for x in f for y in g)
+
+
+def unordered(text, made):
+    """canonical, and what a made object gets by the order it came in masked too: its name's number, its free place and
+    its colour from the palette - two creations in either order are the same two objects."""
+    def mask(b):
+        if not re.search(r"object id (%s)\b" % "|".join(map(str, made)), b):
+            return b
+        b = re.sub(r'^(\w+) "[^"]*"', r'\1 "#"', b)
+        return re.sub(r"\b(position|color) -?[\d.e-]+ -?[\d.e-]+ -?[\d.e-]+", r"\1 #", b)
+    return canonical("".join(mask(b) for b in re.split(r"(?<=\nend\n)", text)), made) if made else canonical(text, made)
+
+
+def _pairs_worker(chunk):
+    bench, out = Bench(), []
+    for (a, aa), (b, ba) in chunk:
+        seen, words = [], ""
+        for first in ((a, aa), (b, ba)), ((b, ba), (a, aa)):
+            for o, x in first:
+                ok, err = bench.call(o, x)
+                if INTERNAL.search(err) or err.startswith("TRANSPORT"):
+                    words = err[:200]
+            seen.append(bench.text())
+            if not bench.back():
+                words, bench = words or "undo of the pair did not give the scene back", Bench()
+        made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
+        out.append((unordered(seen[0], made) == unordered(seen[1], made), words))
+    bench.scene.close()
+    return out
+
+
+def axes(workers=10):
+    """One step: every product of each op's properties, under the laws (words, inverse). Two steps: every pair of one-
+    property variants, both orders; a pair whose footprints do not meet must commute - one that does not is a hidden
+    coupling of two axes."""
+    import multiprocessing
+    bench = Bench()
+    p, laws, singles = bench.pools, [], []
+    sets = line_sets(bench.ed, p)
+    for op in bench.ops:
+        extra = sets if op["name"] == "scene_set" else []
+        for product in (True, False):
+            for a in (variants(op, p, product) if op["name"] != "scene_set" else []) + (extra if not product else []):
+                if any(s["op"] == op["name"] and s["args"] == a for s in singles):
+                    continue
+                ok, err = bench.call(op["name"], a)
+                if INTERNAL.search(err) or err.startswith("TRANSPORT"):
+                    laws.append({"law": "words", "ops": [op["name"]], "args": a, "detail": err[:200]})
+                singles.append({"op": op["name"], "args": a, "ok": ok, "error": err[:160], "two": not product,
+                                "footprint": sorted(map(list, footprint(bench.base, bench.text())), key=str) if ok else []})
+                if not bench.back():
+                    laws.append({"law": "inverse", "ops": [op["name"]], "args": a, "detail": "undo did not give the scene back"})
+                    bench = Bench()
+    bench.scene.close()
+    two = [s for s in singles if s["two"] and s["ok"] and s["footprint"]]
+    jobs = [((x["op"], x["args"]), (y["op"], y["args"])) for i, x in enumerate(two) for y in two[i + 1:]]
+    chunks = [jobs[k::workers * 4] for k in range(workers * 4)]
+    with multiprocessing.Pool(workers) as pool:
+        done = pool.map(_pairs_worker, chunks)
+    key = lambda op, a: op + json.dumps(a, sort_keys=True)  # noqa: E731
+    found = {(key(*j[0]), key(*j[1])): r for c, d in zip(chunks, done) for j, r in zip(c, d)}
+    prints = {key(s["op"], s["args"]): {tuple(f) for f in s["footprint"]} for s in two}
+    pairs = []
+    for (x, y) in jobs:
+        commute, words = found[(key(*x), key(*y))]
+        if words:
+            laws.append({"law": "pair", "ops": [x[0], y[0]], "args": [x[1], y[1]], "detail": words})
+        pairs.append({"a": list(x), "b": list(y), "commute": commute, "meet": overlap(prints[key(*x)], prints[key(*y)])})
+    return {"singles": singles, "variants": len(two), "pairs": pairs, "laws": laws}
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     a.add_argument("--sample", type=int, help="this many pairs at random instead of all")
@@ -572,6 +715,7 @@ def main(argv=None):
     a.add_argument("--walk", type=int, nargs="?", const=1, metavar="ROUNDS",
                    help="the automaton instead: ROUNDS covers of walks, each covering every ordered triple of actions")
     a.add_argument("--reach", action="store_true", help="every scene of the repository built again by operations alone")
+    a.add_argument("--axes", action="store_true", help="every product of each edit's properties, every pair of variants: hidden couplings")
     a.add_argument("scenes", nargs="*", help="scene paths or glob patterns for --reach (default: repository examples and fixtures)")
     args = a.parse_args(argv)
     if args.scenes and not args.reach:
@@ -593,6 +737,26 @@ def main(argv=None):
             with open(args.json, "w", encoding="utf-8") as f:
                 json.dump(r, f, ensure_ascii=False, indent=1)
         return int(bool(r["holes"] or r["blocks"] != r["same"]))
+    if args.axes:
+        r = axes()
+        coupled = [x for x in r["pairs"] if not x["meet"] and not x["commute"]]
+        print(f"Один шаг: вариантов {len(r['singles'])}, выполнились {sum(s['ok'] for s in r['singles'])}; "
+              f"два шага: вариантов {r['variants']}, пар {len(r['pairs'])}; {time.monotonic() - began:.0f} с")
+        print(f"Разные свойства и переставляются: {sum(1 for x in r['pairs'] if not x['meet'] and x['commute'])}; "
+              f"одно свойство: {sum(1 for x in r['pairs'] if x['meet'])}; скрытые связи: {len(coupled)}")
+        hist = {}
+        for x in coupled:
+            k = " · ".join(sorted((x["a"][0], x["b"][0])))
+            hist[k] = hist.get(k, 0) + 1
+        for k, n in sorted(hist.items(), key=lambda t: -t[1])[:40]:
+            print(f"  {n:4} {k}")
+        print(f"Законы нарушены: {len(r['laws'])}")
+        for l in r["laws"][:20]:
+            print(f"  {l['law']}: {' · '.join(l['ops'])} — {l['detail']}")
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
+        return len(r["laws"])
     if args.walk:
         r = walk(args.walk)
         print(f"Действий: {len(r['actions'])}; проходов: {r['walks']} (каждая упорядоченная тройка действий — в одном из них); "
