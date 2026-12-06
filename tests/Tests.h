@@ -201,6 +201,7 @@ void testWorldOpsNeedAWorld();
 void testWorldOpsFramesArg();
 void testWorldOpsRobotCommand();
 void testWorldOpsTwoMasters();
+void testWorldOpsEveryJointOnThePlots();
 void testWorldOpsImpulse();
 void testWorldOpsForceFire();
 void testWorldOpsSensorsAndControllers();

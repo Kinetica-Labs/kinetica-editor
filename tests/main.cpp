@@ -201,6 +201,7 @@ int main() {
     run("world ops: sim_step's frames as the window's Qt conversions read them", testWorldOpsFramesArg);
     run("world ops: robot_command - a servo, a force, bad entries in the order of their keys, keys read as toUInt reads them", testWorldOpsRobotCommand);
     run("world ops: a joint the panel and a command drive in one frame is named once in the note; the command goes", testWorldOpsTwoMasters);
+    run("world ops: the plots open - every moving joint's angle is measured, none asked for", testWorldOpsEveryJointOnThePlots);
     run("world ops: sim_impulse - the order of its checks, v = J / m, a static body refused", testWorldOpsImpulse);
     run("world ops: force_fire - the order of its checks, a constant force refused, a field's velocity given", testWorldOpsForceFire);
     run("world ops: sensor_read and controller_input", testWorldOpsSensorsAndControllers);

@@ -207,6 +207,23 @@ void testWorldOpsTwoMasters() {
     CHECK(first.find("joint 3 «Плечо» has two masters") == 0 && later.empty(), "said once, by name: «%s», then «%s»", first.c_str(), later.c_str());
 }
 
+// The plots open (channels.scene): every moving joint's angle is on offer with no one asking for it - a tester looked for
+// a pendulum's angle among the quantities and found only the scene's energy.
+void testWorldOpsEveryJointOnThePlots() {
+    Simulation s;
+    build(s, 30);
+    const auto offered = [&s] {
+        for (const Measurement& m : s.measurements())
+            if (m.info.id == "Плечо/rx coordinate") return true;
+        return false;
+    };
+    s.stepFrame();
+    const bool closed = offered();
+    s.channels.scene = true;
+    s.stepFrame();
+    CHECK(!closed && offered(), "the hinge's angle measured only while the plots are open: closed %d, open %d", int(closed), int(offered()));
+}
+
 void testWorldOpsImpulse() {
     Simulation s;
     build(s);

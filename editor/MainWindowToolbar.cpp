@@ -663,7 +663,7 @@ void MainWindow::addRenderButton(QToolBar* tb) {
         uiText("Kinetica", "Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты свыше"),
         Viewport::RenderQuality::Beautiful, false);
     menu->addSection(uiText("Kinetica", "На выход"));
-    QAction* traced = menu->addAction(renderIcon(RenderIcon::Output, 28), uiText("Kinetica", "Снимок «точно»…"));
+    QAction* traced = menu->addAction(svgIcon("render/still-frame", 28), uiText("Kinetica", "Снимок «точно»…"));
     traced->setObjectName("tracedPicture");
     traced->setToolTip(uiText("Kinetica", "Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт"));
     connect(traced, &QAction::triggered, this, &MainWindow::tracedPicture);

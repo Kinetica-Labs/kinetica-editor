@@ -158,6 +158,16 @@ static QImage wholeWindow(QWidget* window) {
         painter.drawImage(QRectF(view->mapTo(window, QPoint(0, 0)), QSizeF(view->size())), view->grabFramebuffer());
         for (QWidget* child : view->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly))
             if (child->isVisible()) painter.drawPixmap(child->mapTo(window, QPoint(0, 0)), child->grab());
+        // What the window raised over the view (a list grown up out of a panel, «Ещё величины…») is over it in the picture
+        // too: the view's pixels went in last and hid its top - a tester read a cut list as the window's own.
+        const QRect seen(view->mapTo(window, QPoint(0, 0)), view->size());
+        bool above = false;
+        for (QObject* o : window->children()) { // stacking order: later is higher
+            auto* w = qobject_cast<QWidget*>(o);
+            if (!w || w->isWindow()) continue;
+            if (w == view || w->isAncestorOf(view)) above = true;
+            else if (above && w->isVisible() && w->geometry().intersects(seen)) painter.drawPixmap(w->pos(), w->grab());
+        }
     }
     return image;
 }
