@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QFormLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -105,6 +106,19 @@ void NumberField::fixup(QString& input) const {
     QString refusal;
     if (input != specialValueText() && !read(input, &refusal) && !refusal.isEmpty())
         QToolTip::showText(mapToGlobal(QPoint(0, height())), refusal, const_cast<NumberField*>(this), {}, 6000);
+}
+
+bool NumberField::event(QEvent* e) {
+    if (e->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) return e->accept(), true;
+    return QDoubleSpinBox::event(e);
+}
+
+// A tester pressed Escape to undo what he typed: the window's Escape took the selection, the inspector went empty.
+void NumberField::keyPressEvent(QKeyEvent* e) {
+    if (e->key() != Qt::Key_Escape) return QDoubleSpinBox::keyPressEvent(e);
+    setValue(value()); // the text it shows again, what was typed gone
+    clearFocus();
+    e->accept();
 }
 
 void NumberField::focusInEvent(QFocusEvent* e) {

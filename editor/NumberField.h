@@ -13,7 +13,8 @@ class QApplication;
 //   - click: the whole number is selected (at the release, as an address bar does) - what is typed replaces it;
 //   - type a number with a unit - «7 cm», «90 мм», «90 deg», «500 g» - read in the field's own; '.' or ',' alike;
 //   - a unit not its own or a number past its range is said at the field, the old number kept - never dropped silently;
-//   - the wheel over it without the keyboard scrolls the panel under it, it does not turn the number.
+//   - the wheel over it without the keyboard scrolls the panel under it, it does not turn the number;
+//   - Escape while typing puts the number back and leaves the field - the selection of the scene stays.
 class NumberField : public QDoubleSpinBox {
     Q_OBJECT
 public:
@@ -33,6 +34,8 @@ public:
     static void applyOnPressElsewhere(QApplication& app);
 
 protected:
+    bool event(QEvent* e) override;                     // Escape is the field's while it has the keyboard, not the window's
+    void keyPressEvent(QKeyEvent* e) override;          // Escape: the number it held back, the keyboard to the window
     bool eventFilter(QObject* to, QEvent* e) override; // its own line edit: the drag, the select on click
     void focusInEvent(QFocusEvent* e) override;
     void focusOutEvent(QFocusEvent* e) override;

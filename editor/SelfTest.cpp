@@ -754,6 +754,17 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
         pump(60);
         return read("mass");
     };
+    // Escape while typing puts the number back and leaves the field; the body stays selected (it once emptied the inspector).
+    {
+        mass->clearFocus();
+        hand(mass, {{"action", "click"}});
+        const double held = read("mass");
+        ops->runNow("ui_type", {{"text", "9"}});
+        ops->runNow("ui_key", {{"key", "Escape"}, {"window", true}});
+        pump(60);
+        c.check(read("mass") == held && !mass->hasFocus() && b.selectedId() == uint32_t(id) && !mass->text().startsWith("9"),
+                "Escape in a number field being typed puts its number back and leaves it; the scene's selection stays");
+    }
     const double grams = typeIn("500 g"), feet = typeIn("3 ft");
     const QString said = QToolTip::isVisible() ? QToolTip::text() : QString();
     std::printf("  «500 g» in «Масса, кг»: %.4g kg; «3 ft»: %.4g kg, said «%s»\n", grams, feet, qPrintable(said));
