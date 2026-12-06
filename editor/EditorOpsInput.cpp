@@ -15,6 +15,7 @@
 #include <QContextMenuEvent>
 #include <QHelpEvent>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QKeySequence>
 #include <QLocale>
 #include <QMenu>
@@ -420,7 +421,12 @@ void EditorOps::addInputOps() {
             QCoreApplication::sendEvent(focus, &press);
             QCoreApplication::sendEvent(focus, &release);
         }
-        return ok({{"focus", focus->metaObject()->className()}});
+        // What the field shows now, as the eye reads it: a tester typed into a field that never took the text and learnt it
+        // only from a picture.
+        const auto* edit = qobject_cast<QLineEdit*>(focus) ? qobject_cast<QLineEdit*>(focus) : focus->findChild<QLineEdit*>();
+        QJsonObject said{{"focus", focus->metaObject()->className()}};
+        if (edit) said["shows"] = edit->text();
+        return ok(said);
     });
     addSync("ui_key", "A key pressed and released in the 3D view: 'A', '1', 'Escape', 'Delete'... - in an open popup menu first, "
             "where Escape closes it; a key the view does not take goes on to the window's shortcuts (F frames the selection), as a real one does; "

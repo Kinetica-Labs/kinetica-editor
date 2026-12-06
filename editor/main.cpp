@@ -275,12 +275,19 @@ public:
     using QObject::QObject;
     bool eventFilter(QObject* to, QEvent* e) override {
         if (scrub(to, e)) return true;
+        // At the release, not at the focus: the press that follows the focus puts its caret and took a selection made
+        // earlier - the bench's posted click came in that order, and a typed «0.5» went after «0,000» and was refused.
+        if (e->type() == QEvent::MouseButtonRelease && selectOnRelease_ && (to == selectOnRelease_ || to->parent() == selectOnRelease_)) {
+            auto* edit = selectOnRelease_->findChild<QLineEdit*>();
+            if (edit && !edit->hasSelectedText()) QTimer::singleShot(0, selectOnRelease_.data(), [box = selectOnRelease_] { if (box) box->selectAll(); });
+            selectOnRelease_ = nullptr;
+        }
         if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::Shortcut) applyTyped(qobject_cast<QWidget*>(to));
         if (e->type() == QEvent::FocusIn || e->type() == QEvent::Wheel) {
             auto* box = qobject_cast<QAbstractSpinBox*>(to);
             if (!box && to->parent()) box = qobject_cast<QAbstractSpinBox*>(to->parent()); // its line edit
             if (box && e->type() == QEvent::FocusIn && static_cast<QFocusEvent*>(e)->reason() == Qt::MouseFocusReason)
-                QTimer::singleShot(0, box, [box] { box->selectAll(); }); // after the press has put its caret
+                selectOnRelease_ = box; // the click that gave the keyboard selects the number when it ends, as an address bar does
             if (box && e->type() == QEvent::Wheel && !box->hasFocus() && box->parentWidget()) {
                 QCoreApplication::sendEvent(box->parentWidget(), e); // the panel under it scrolls
                 return true;
@@ -300,6 +307,7 @@ public:
 
 private:
     QPointer<QAbstractSpinBox> scrubbed_; // pressed, not yet released
+    QPointer<QAbstractSpinBox> selectOnRelease_; // given the keyboard by a press: selected when that click ends
     QPoint last_;
     double travelled_ = 0;                // pixels along up-or-right since the last whole step
     bool dragging_ = false;

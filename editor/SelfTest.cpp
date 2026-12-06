@@ -723,10 +723,7 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
         return ops->runNow("scene_get", {{"id", id}, {"line", "rigid"}, {"key", key}}).value("values").toArray().at(0).toDouble();
     };
     const double densityWas = read("density");
-    hand(mass, {{"action", "click"}});
-    QFocusEvent byMouse(QEvent::FocusIn, Qt::MouseFocusReason); // what Qt sends a field a click gives the keyboard to: a run
-    QCoreApplication::sendEvent(mass, &byMouse);                 // nobody watches never activates its window, so it sends none
-    pump(60);
+    hand(mass, {{"action", "click"}}); // the click alone selects the number, at its release - as a hand's or the bench's click comes
     const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
     const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.4\t1.5"}}); // a tester's «0.4 Tab 1.5» in one text: refused, nothing typed
     ops->runNow("ui_type", {{"text", "0.4"}});
