@@ -235,7 +235,7 @@ if(Qt6_FOUND)
     editor/StereoPanel.h     editor/StereoPanel.cpp
     editor/PostChain.h        editor/PostChain.cpp
     editor/TexturePanel.h    editor/TexturePanel.cpp editor/TextureBumpPanel.cpp
-    editor/MagnetController.h editor/MagnetController.cpp editor/SurfaceMagnet.h editor/SurfaceMagnet.cpp editor/NextHint.h editor/NextHint.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
+    editor/MagnetController.h editor/MagnetController.cpp editor/SurfaceMagnet.h editor/SurfaceMagnet.cpp editor/NextHint.h editor/NextHint.cpp editor/EditTrace.h editor/EditTrace.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
     editor/PieMenu.h         editor/PieMenu.cpp
     editor/IkSolverView.h    editor/IkSolverView.cpp
     editor/CommandSearch.h   editor/CommandSearch.cpp

@@ -968,6 +968,25 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         c.check(!servo.target.empty() && servo.fill.size() + servo.limitFill.size() > 0 && unheld > 0 && loose.shape.empty() && !loose.limit.empty(),
                 "the joints in play: a servo's target a wedge, the range between limits filled; a joint the engine does not build red whole");
     }
+    { // The trace of an edit (EditTrace): what an edit did beyond what was asked glows a moment with a word; a refusal's words stay
+        b.newScene();
+        pump(30);
+        EditorOps* calls = dynamic_cast<MainWindow&>(w).operators();
+        const auto idOf = [&](const QJsonObject& a) { return calls->runNow("scene_add", a).value("id").toInt(); };
+        const int base = idOf({{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0}}, {"size", QJsonArray{0.4, 0.4, 0.4}}});
+        const int wheel = idOf({{"shape", "cylinder"}, {"position", QJsonArray{0.45, 0.3, 0}}, {"size", QJsonArray{0.3, 0.3, 0.3}}});
+        calls->runNow("assembly_joint", {{"a", wheel}, {"b", base}, {"type", "hinge"}});
+        const auto words = [&](int id) { const Viewport::Drawing* d = v->drawing("trace:word " + QString::number(id)); return d ? d->text : QString(); };
+        const bool bodies = words(base) == "стало телом, закреплено" && words(wheel) == "стало телом" && v->drawing("trace:glow " + QString::number(wheel));
+        calls->runNow("scene_move", {{"ids", QJsonArray{base}}, {"by", QJsonArray{0, 0, 0.5}}});
+        const bool along = words(wheel) == "следом" && words(base).isEmpty();
+        calls->runNow("scene_role", {{"ids", QJsonArray{wheel}}, {"role", "rigid"}, {"on", false}});
+        const bool refused = words(wheel).contains("держит сустав");
+        pump(2000); // held 1.2 s, faded by 1.8 s - the refusal's words too stay only until the next edit, which this is not
+        std::printf("  the trace: «%s» over the base, «%s» over the wheel after the refusal and 2 s\n", qPrintable(words(base)), qPrintable(words(wheel)));
+        c.check(bodies && along && refused && words(wheel).contains("держит сустав"),
+                "the trace: a joint's bodies «стало телом», a link carried «следом», a refusal's words at the wheel, staying");
+    }
     b.newScene();
     pump(60);
     return c.failures;

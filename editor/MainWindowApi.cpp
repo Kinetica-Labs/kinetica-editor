@@ -9,6 +9,7 @@
 #include "EditorServer.h"
 #include "JointTool.h"
 #include "MagnetController.h"
+#include "EditTrace.h"
 #include "NextHint.h"
 #include "SurfaceMagnet.h"
 #include "SceneBuilder.h"
@@ -41,6 +42,7 @@ void MainWindow::buildOperators() {
     joint_ = new JointTool(ops_, builder_, view_, this);
     surface_ = new SurfaceMagnet(ops_, builder_, view_, this);
     new NextHint(ops_, builder_, view_, this); // the guess of the next step over a new shape: Tab does it
+    new EditTrace(ops_, builder_, view_, this); // what an edit changed beyond what it named glows a moment, a refusal's words stay
     connect(builder_, &SceneBuilder::pickJointRequested, joint_, &JointTool::pickJoint);
     connect(magnet_, &MagnetController::started, joint_, [this] { joint_->setActive(false); }); // one of the view's three tools at a time
     connect(joint_, &JointTool::started, magnet_, [this] { magnet_->setActive(false); });

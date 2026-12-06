@@ -8117,6 +8117,26 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <translation>Tab — add Rigid Body</translation>
     </message>
     <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>следом</source>
+        <translation>carried along</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>стало телом</source>
+        <translation>made a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>стало телом, закреплено</source>
+        <translation>made a body, fixed</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>закреплено</source>
+        <translation>fixed</translation>
+    </message>
+    <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
         <source> · так делают в %1 % случаев</source>
         <translation> · done so %1 % of the time</translation>

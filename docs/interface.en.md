@@ -569,6 +569,14 @@ other edit or Play takes the hint away. The guess is the operation `scene_sugges
 ids}`: an agent gets the same ready calls and the same forecast, and `tools/suggest_eval.py` measures the shares again on
 the journal.
 
+### The trace of an edit
+
+After every edit the editor briefly lights up what it changed beyond what you asked for, with one word: a link that went
+along with a moved base is «carried along»; shapes a joint made bodies are «made a body» or «made a body, fixed». The
+glow fades in a second and a half. A refusal stands in red words at the object it is about until the next edit. Who
+edited does not matter - a button, the console or an agent: the window compares the scene before and after the call.
+Undo and opening a file light nothing.
+
 ### Joints and actuators
 
 A joint is an object of the scene with a card of its own: the axis and the anchor, the limit, the actuator. A position
