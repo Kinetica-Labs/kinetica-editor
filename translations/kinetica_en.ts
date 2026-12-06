@@ -3055,7 +3055,7 @@ orientation: the still start, %1 s</translation>
     <message><source>Скопировать путь к файлу</source><translation>Copy File Path</translation></message>
     <message><source>Параметры компонента</source><translation>Component Settings</translation></message>
     <message><source>Правый щелчок — действия с компонентом</source><translation>Right-click for component actions</translation></message>
-    <message><source>«%1» и «%2» вошли друг в друга на %3 мм — на «Пуске» разлетятся</source><translation>“%1” and “%2” are %3 mm inside each other — on Play they fly apart</translation></message>
+    <message><source>«%1» не поднимет: нужно %2 Н·м, привод даёт %3</source><translation>“%1” will not lift it: needs %2 N·m, the drive gives %3</translation></message>
     <message><source>Запуск без человека: «%1» не открыт</source><translation>Unattended run: “%1” not opened</translation></message>
     <message><source>Файл исходного кода не найден: %1</source><translation>Source file not found: %1</translation></message>
     <message><source>Не удалось создать рабочую область VS Code.</source><translation>Could not create the VS Code workspace.</translation></message>

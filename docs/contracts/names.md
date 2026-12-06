@@ -454,6 +454,7 @@
 | `max_streams` | сколько потоков камер можно сразу | stable |  |
 | `mode` | режим окна: edit, playing, paused | stable |  |
 | `model` | модель датчика - строка его таблицы | stable |  |
+| `most` | у проблемы joint_weak в assembly_check: наибольший момент привода (предел серво или пусковой K·U/R мотора), Н·м | testing |  |
 | `motion` | как движется каждая из шести степеней свободы: 0 - закрыта, 1 - в пределах, 2 - свободна | stable |  |
 | `motors` | моторы сустава `[{current, dof, power}]` | stable |  |
 | `name` | имя для человека | stable |  |

@@ -6,6 +6,7 @@
 #include "TestRunner.h"
 
 #include "api/Scene.h"
+#include "core/Format.h"
 #include "core/Json.h"
 #include "scene/SceneOps.h"
 
@@ -439,6 +440,22 @@ void testSceneApiHyperOperations() {
         const Value& first = off["problems"].items().empty() ? off : off["problems"].items()[0];
         CHECK(!off["clean"].truth() && first["kind"].text() == "joint_apart" && first["text"].text().find("mm off") != std::string::npos,
               "a joint's point set off its wheel is joint_apart, mm off: %s", toJson(off).c_str());
+    }
+    // A servo too weak for what hangs on it: an arm 0.5 m and 2 kg at its end need M g r = 2.62 kg 9.81 0.44 m = 11.3 N m at
+    // the worst angle; 5 N m is joint_weak with that number (measured: the load falls from 1 m to 0.54 m), 20 N m is clean.
+    for (const double most : {5.0, 20.0}) {
+        Scene weak(KE_DATA);
+        const auto add = [&](const char* json) { return std::to_string(call(weak, "scene_add", json)["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 1, 0], "size": [0.1, 0.1, 0.1], "fixed": true})");
+        const std::string arm = add(R"({"shape": "box", "position": [0.3, 1, 0], "size": [0.5, 0.05, 0.05], "role": "rigid"})");
+        const std::string load = add(R"({"shape": "box", "position": [0.55, 1, 0], "size": [0.1, 0.1, 0.1], "role": "rigid", "density": 2000})");
+        call(weak, "assembly_joint", ("{\"a\": " + load + ", \"b\": " + arm + ", \"type\": \"weld\"}").c_str());
+        const Value servo = call(weak, "assembly_actuator", ("{\"a\": " + arm + ", \"b\": " + base + ", \"axis\": [0, 0, 1], \"anchor\": [0.05, 1, 0]}").c_str());
+        call(weak, "scene_set", ("{\"id\": " + std::to_string(servo["joint"].integer()) + R"(, "line": "drive", "key": "force", "values": [)" + format("%g", most) + "]}").c_str());
+        const Value told = call(weak, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(most < 10 ? p["kind"].text("") == "joint_weak" && std::fabs(p["off"].number(0) - 11.34) < 0.1 && p["dof"].text("") == "rx" : told["clean"].truth(),
+              "a %g N m servo under 11.3 N m of load: %s", most, toJson(told).c_str());
     }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");

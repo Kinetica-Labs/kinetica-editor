@@ -1012,18 +1012,21 @@ void editTrace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainT
         std::printf("  the joint's state: «%s»\n", qPrintable(said));
         c.check(said.contains("разошёлся на 500 мм") && !v->drawing("status:joint " + QString::number(joint)),
                 "a joint set apart: «разошёлся на 500 мм» red at its point; undone, it meets and the words go");
-        // Two links of one mechanism inside each other, said before ▶ throws them apart; undone, the words go.
-        const ke::Entity* first = ke::findEntity(b.graph(), uint32_t(wheel));
-        const ke::Vector3 at = first ? first->position : ke::Vector3();
-        const int twin = idOf({{"shape", "cylinder"}, {"position", QJsonArray{at.x, at.y, at.z}}, {"size", QJsonArray{0.3, 0.3, 0.3}}});
-        calls->runNow("assembly_joint", {{"a", twin}, {"b", base}, {"type", "hinge"}});
-        const Viewport::Drawing* inside = v->drawing("status:overlap " + QString::number(wheel) + " " + QString::number(twin));
-        const QString warned = inside ? inside->text : QString();
-        b.undoAction()->trigger();
+        // A servo too weak for its arm and load: red at its point before ▶ with the torque it needs (11.3 N m) and gives (5).
+        b.newScene();
         pump(30);
-        std::printf("  two links inside each other: «%s»\n", qPrintable(warned));
-        c.check(warned.contains("вошли друг в друга на 300 мм") && !v->drawing("status:overlap " + QString::number(wheel) + " " + QString::number(twin)),
-                "two links inside each other: «вошли друг в друга на 300 мм» red between them; undone, the words go");
+        const int stand = idOf({{"shape", "box"}, {"position", QJsonArray{0, 1, 0}}, {"size", QJsonArray{0.1, 0.1, 0.1}}, {"fixed", true}});
+        const int arm = idOf({{"shape", "box"}, {"position", QJsonArray{0.3, 1, 0}}, {"size", QJsonArray{0.5, 0.05, 0.05}}, {"role", "rigid"}});
+        const int load = idOf({{"shape", "box"}, {"position", QJsonArray{0.55, 1, 0}}, {"size", QJsonArray{0.1, 0.1, 0.1}}, {"role", "rigid"}, {"density", 2000}});
+        calls->runNow("assembly_joint", {{"a", load}, {"b", arm}, {"type", "weld"}});
+        const int servo = calls->runNow("assembly_actuator", {{"a", arm}, {"b", stand}, {"axis", QJsonArray{0, 0, 1}}, {"anchor", QJsonArray{0.05, 1, 0}}}).value("joint").toInt();
+        calls->runNow("scene_set", {{"id", servo}, {"line", "drive"}, {"key", "force"}, {"values", QJsonArray{5}}});
+        const Viewport::Drawing* weak = v->drawing("status:weak " + QString::number(servo));
+        const QString weakSaid = weak ? weak->text : QString();
+        calls->runNow("scene_set", {{"id", servo}, {"line", "drive"}, {"key", "force"}, {"values", QJsonArray{20}}});
+        std::printf("  a weak servo: «%s»\n", qPrintable(weakSaid));
+        c.check(weakSaid.contains("не поднимет: нужно 11.3 Н·м, привод даёт 5.0") && !v->drawing("status:weak " + QString::number(servo)),
+                "a 5 N m servo under its arm: «не поднимет: нужно 11.3 Н·м, привод даёт 5.0» red at its point; at 20 N m the words go");
     }
 }
 

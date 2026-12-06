@@ -615,15 +615,17 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep",
+                              "overlap, joint_weak), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives)",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
-        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0) {
+        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
             Value p = Value::map();
             p.set("kind", kind), p.set("id", id);
             if (with) p.set("with", with);
             if (dof >= 0) p.set("dof", std::string(1, "tr"[dof / 3]) + "xyz"[dof % 3]);
             if (dof >= 0 || off != 0) p.set("off", double(off));
+            if (most > 0) p.set("most", double(most));
             p.set("text", text);
             problems.push(p);
         };
@@ -646,6 +648,47 @@ SceneOp checkOp() {
                        k, x[k]);
             }
         }
+        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K U / R)
+        // below the weight of everything past it at its worst lever, M |g⊥| |c⊥| about the axis - the motor that «does
+        // nothing» with no word why.
+        for (const JointObject& j : g.joints)
+            for (int k = 3; k < 6; ++k) {
+                const JointDrive& d = j.dof[k].drive;
+                const Real most = d.constant > 0 ? d.constant * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
+                if (j.dof[k].motion == JointMotion::Locked || !(most > 0) || !std::isfinite(most)) continue;
+                Vector3 oA, oB;
+                Quaternion qA, qB;
+                jointWorldFrames(g, j, oA, qA, oB, qB);
+                const Vector3 axis = qB.rotate(Vector3(k == 3, k == 4, k == 5));
+                Real mass = 0;
+                bool known = true; // a model's mass is its collider's, counted by the engine at ▶: then this says nothing
+                Vector3 moment(0.0_r);
+                std::vector<uint32_t> load{j.a}, seen;
+                while (!load.empty()) { // the link and all past it: the links its joints hold, the shapes under them
+                    const uint32_t id = load.back();
+                    load.pop_back();
+                    if (std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
+                    seen.push_back(id);
+                    if (const Entity* e = findEntity(g, id); e && e->rigid.dynamic()) {
+                        known = known && (e->rigid.mass > 0 || e->shape != ShapeKind::Mesh);
+                        Vector3 at;
+                        Quaternion turn;
+                        worldPose(g, *e, at, turn);
+                        mass += bodyMass(*e), moment = moment + at * bodyMass(*e);
+                    }
+                    for (const JointObject& next : g.joints)
+                        if (next.b == id && next.id != j.id) load.push_back(next.a);
+                    for (const Entity& child : g.entities)
+                        if (child.parent == id) load.push_back(child.id);
+                }
+                if (!known || !(mass > 0)) continue;
+                const Vector3 lever = moment * (1 / mass) - oB, g0 = g.world.gravity;
+                const Real need = mass * length(g0 - axis * dot(g0, axis)) * length(lever - axis * dot(lever, axis));
+                if (need > most)
+                    report("joint_weak", j.id, 0, "joint " + std::to_string(j.id) + " holds " + format("%.2f kg", double(mass)) + ": its weight at the worst angle needs " +
+                           format("%.2f N m", double(need)) + ", the drive gives at most " + format("%.2f N m", double(most)) + " - it will not lift it",
+                           k, need, most);
+            }
         std::sort(held.begin(), held.end());
         const std::vector<Entity> entities = worldEntities(g);
         std::vector<AABB> bounds(entities.size());

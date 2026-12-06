@@ -91,8 +91,9 @@ void EditTrace::edited(const QString& op, const QJsonObject& args, const QJsonOb
 }
 
 // The state that stays while it is so, as a CAD's mates show theirs: a joint whose two frames part (assembly_check's
-// joint_apart) red at its point with how far, until it meets again; two bodies of a mechanism inside each other (its overlap)
-// red between them, before ▶ throws them apart.
+// joint_apart) red at its point with how far, until it meets again; a drive too weak for its load (joint_weak) red at its
+// point with the torque it needs and gives. Bodies inside each other are not shown: measured, one
+// robot's links never touch each other and Box3D parts free bodies at under 5 m/s - nothing flies apart.
 void EditTrace::status() {
     view_->clearDrawings("status:");
     if (!builder_->editing()) return;
@@ -108,22 +109,19 @@ void EditTrace::status() {
         auto& [wasTravel, most] = worst.emplace(uint32_t(p["id"].integer()), std::make_pair(travel, off)).first->second;
         if ((travel && !wasTravel) || (travel == wasTravel && off > most)) wasTravel = travel, most = off;
     }
-    // Two bodies of a mechanism inside each other: at ▶ they fly apart - said now, at the middle between them.
+    // A driven turn too weak for what hangs on it: before ▶, the torque it needs and the most it gives, at its point.
     for (const ke::Value& p : found["problems"].items()) {
-        if (p["kind"].text("") != "overlap") continue;
-        const uint32_t a = uint32_t(p["id"].number(0)), b = uint32_t(p["with"].number(0));
-        const ke::Entity *ea = ke::findEntity(g, a), *eb = ke::findEntity(g, b);
-        if (!ea || !eb) continue;
-        ke::Vector3 pa, pb;
-        ke::Quaternion qa, qb;
-        ke::worldPose(g, *ea, pa, qa), ke::worldPose(g, *eb, pb, qb);
-        const ke::Vector3 at = (pa + pb) * 0.5f;
-        const QString key = "status:overlap " + QString::number(a) + " " + QString::number(b);
+        if (p["kind"].text("") != "joint_weak") continue;
+        const ke::JointObject* j = ke::findJoint(g, uint32_t(p["id"].number(0)));
+        if (!j) continue;
+        ke::Vector3 at, axis;
+        ke::jointWorldFrame(g, *j, at, axis);
+        const QString key = "status:weak " + QString::number(j->id);
         Viewport::Drawing dot, label;
         dot.points = {at}, dot.colour = kRefused, dot.size = 12;
-        label.text = QString(uiText("Kinetica", "«%1» и «%2» вошли друг в друга на %3 мм — на «Пуске» разлетятся"))
-                         .arg(QString::fromStdString(ea->name), QString::fromStdString(eb->name)).arg(p["off"].number(0) * 1000.0, 0, 'f', 0);
-        label.space = Viewport::Drawing::Space::Label, label.at = at + ke::Vector3(0.0f, 0.12f, 0.0f), label.size = 10, label.colour = kRefused;
+        label.text = QString(uiText("Kinetica", "«%1» не поднимет: нужно %2 Н·м, привод даёт %3")).arg(QString::fromStdString(j->name))
+                         .arg(p["off"].number(0), 0, 'f', 1).arg(p["most"].number(0), 0, 'f', 1);
+        label.space = Viewport::Drawing::Space::Label, label.at = at + ke::Vector3(0.0f, 0.1f, 0.0f), label.size = 10, label.colour = kRefused;
         label.background = QColor(20, 22, 28, 200), label.leader = true, label.leaderPoint = at;
         view_->setDrawing(key + " dot", std::move(dot)), view_->setDrawing(key, std::move(label));
     }
