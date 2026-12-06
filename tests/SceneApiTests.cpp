@@ -474,6 +474,18 @@ void testSceneApiHyperOperations() {
                             : p["kind"].text("") == "mass_ratio" && std::to_string(p["with"].integer()) == light && std::fabs(p["off"].number(0) - 125000) < 100,
               "a first link of density %g under a 2000 one: %s", density, toJson(told).c_str());
     }
+    // A free body with no collider falls through everything at Play (a newcomer's ball, -100 m): the check says no_collider;
+    // a collider, or a joint holding it, makes it clean.
+    {
+        Scene loose(KE_DATA);
+        const std::string ball = std::to_string(call(loose, "scene_add", R"({"shape": "sphere", "position": [0, 1, 0], "size": [0.2, 0.2, 0.2]})")["id"].integer());
+        call(loose, "scene_role", ("{\"ids\": [" + ball + "], \"role\": \"rigid\", \"independent\": true}").c_str()); // «Добавить компонент → Твёрдое тело»
+        const Value told = call(loose, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(p["kind"].text("") == "no_collider" && std::to_string(p["id"].integer()) == ball, "a free body with no collider: %s", toJson(told).c_str());
+        call(loose, "scene_role", ("{\"ids\": [" + ball + "], \"role\": \"collider\"}").c_str());
+        CHECK(call(loose, "assembly_check")["clean"].truth(), "the same ball with a collider is clean");
+    }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
     CHECK(arm["ok"].truth() && unsaved.graph().joints.size() == 9 && unsaved.graph().controllers.size() == 1 &&
