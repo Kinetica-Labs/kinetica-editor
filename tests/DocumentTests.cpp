@@ -283,8 +283,8 @@ void testSuggestNext() {
     auto at = [](const Suggestion& s) { Vector3 p; return vectorArg(s.args, "position", p) ? p : Vector3(1e9_r); };
     auto near = [&](const std::vector<Suggestion>& s, size_t k, const Vector3& p) { return k < s.size() && length(at(s[k]) - p) < 1e-4_r; };
     std::vector<Suggestion> s = suggestNext(d.graph, 0, 4);
-    CHECK(s.size() == 4 && s[0].op == "scene_role" && s[0].why == "body" && s[0].args["role"].text("") == "rigid" && s[0].args["on"].truth() && s[0].args["independent"].truth(),
-          "a shape that does not move yet: first made a body (%zu)", s.size());
+    CHECK(s.size() == 4 && s[0].op == "scene_role" && s[0].why == "body" && s[0].args["role"].text("") == "rigid" && s[0].args["on"].truth() && !s[0].args.has("independent"),
+          "a shape that does not move yet: first made a body that collides (%zu)", s.size());
     CHECK(near(s, 1, Vector3(-0.4_r, 0.3_r, 0.4_r)) && near(s, 2, Vector3(0.4_r, 0.3_r, -0.4_r)) && near(s, 3, Vector3(-0.4_r, 0.3_r, -0.4_r)) &&
               s[1].why == "mirror x" && s[3].why == "mirror xz" && s[1].args["shape"].text("") == "box",
           "one leg under a table's corner gives the other three: mirror x, z, xz");

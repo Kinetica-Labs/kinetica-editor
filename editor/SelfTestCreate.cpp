@@ -539,12 +539,11 @@ void magnetOnFace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPla
             if (auto* bar = w.findChild<QToolButton*>("scriptButton")) bar->setFocus(); // the keyboard on a bar's button, as a tester had it
             ops->runNow("ui_key", {{"key", "Tab"}, {"window", true}});
             pump(30);
-            const bool body = entity(b, madeId) && entity(b, madeId)->rigid.enabled && !entity(b, madeId)->collider.enabled &&
-                              !entity(b, madeId)->rigid.autoCollider && !v->drawing("next:hint") && !v->drawing("next:path") && next && !next->isEnabled();
+            const bool body = entity(b, madeId) && entity(b, madeId)->rigid.enabled && entity(b, madeId)->collider.enabled && !v->drawing("next:hint") && !v->drawing("next:path") && next && !next->isEnabled();
             b.undoAction()->trigger();
             pump(30);
             c.check(shown && body && entity(b, madeId) && !entity(b, madeId)->rigid.enabled,
-                    "a shape made: «Tab — добавить твёрдое тело» over it; Tab makes it a body even with the keyboard on a bar's button, the hint goes; one undo takes the body back");
+                    "a shape made: «Tab — добавить твёрдое тело» over it; Tab makes it a body that collides even with the keyboard on a bar's button, the hint goes; one undo takes the body back");
             box->trigger();
             c.check(surface->isChecked() && v->magnetMode() && !v->createMode(), "«Фигура ▾ → Куб» with «На грань» on: the magnet stays, the cube is what it puts");
             sendMouse(v, QEvent::MouseMove, onScreen(v, face + Vector3(0.1f, -0.045f, 0.0f)), Qt::NoButton, Qt::NoButton); // along the slope

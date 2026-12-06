@@ -36,8 +36,9 @@ std::vector<Suggestion> suggestNext(const SceneGraph& g, uint32_t after, int cou
     if (!last || count < 1) return out;
     if (!last->rigid.enabled) {
         Value args = Value::map();
+        // A body that collides (the «Авто» collider with it): a body alone falls through the floor and everything - the hint
+        // once forecast a cube on the floor falling 491 cm, and a newcomer's ball went to -100 m.
         args.set("ids", idsValue({last->id})), args.set("role", std::string("rigid")), args.set("on", true);
-        args.set("independent", true);
         out.push_back({"scene_role", args, "body", 0.29_r});
     }
     if (last->shape == ShapeKind::Mesh) return out; // a model's copy would need its file: no next shape
