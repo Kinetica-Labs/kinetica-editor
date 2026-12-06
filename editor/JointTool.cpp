@@ -505,7 +505,8 @@ void JointTool::showJoint(const ToolPlace& p) {
         const ke::Entity* m = align.on ? ke::findEntity(builder_->graph(), align.mover) : nullptr;
         const Vector3 centre = m ? align.to + align.turn.rotate(m->position - align.from) : Vector3(0.0f);
         forecastLabel = m ? QString(uiText("Kinetica", "2/2 · щёлкните — «%1» подъедет сюда, грань к грани, и встанет на сустав"))
-                                    .arg(QString::fromStdString(m->name)) + "\n" + playForecast(joinFrom_, p.target, &centre)
+                                    .arg(QString::fromStdString(m->name)) + "\n" + playForecast(joinFrom_, p.target, &centre) + "\n" +
+                                uiText("Kinetica", "Ctrl — соединить там, где стоят, ничего не двигая") // a tester's pendulum: its bob came over unasked
                           : QString(uiText("Kinetica", "2/2 · щёлкните — соединить, где стоят")) + "\n" + playForecast(joinFrom_, p.target) + "\n" +
                                 uiText("Kinetica", "M — двигать другую · крестик детали, стоящей поодаль, — подвести её");
     }

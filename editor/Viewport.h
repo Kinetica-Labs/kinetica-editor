@@ -141,6 +141,7 @@ public:
     QString createLabel() const { return createMode_ ? createTool_.label(createWhat_) : QString(); } // the words by the cursor while making a thing
     // The tool's words by the cursor; `at` (pixels): by that point instead - the mouse not in the view yet.
     void setMagnetLabel(const QString& text, QPointF at = QPointF(-1, -1)) { magnetLabel_ = text, magnetLabelAt_ = at; update(); }
+    const QString& magnetLabel() const { return magnetLabel_; }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
     bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;

@@ -366,6 +366,19 @@ void jointByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPla
     pump(100);
     const Vector3 apart = entity(b, loose)->position;
     jointAnew(w);
+    sendMouse(v, QEvent::MouseMove, onScreen(v, {0.19f, 0.4f, 0.0f}), Qt::NoButton, Qt::NoButton);
+    pump(30);
+    clickAt(v, onScreen(v, {0.19f, 0.4f, 0.0f}));
+    sendMouse(v, QEvent::MouseMove, onScreen(v, {0.9f, 0.1f, 0.6f}), Qt::NoButton, Qt::NoButton);
+    pump(30);
+    const QString before = v->magnetLabel(); // over the part apart, before the click: that it comes, and how it would not
+    c.check(before.contains("подъедет сюда") && before.contains("Ctrl — соединить там, где стоят"),
+            ("«Сустав» over a part apart says before the click that it comes over, and that Ctrl joins them where they stand: «" + before + "»").toStdString().c_str());
+    v->setFocus();
+    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(v, &esc);
+    pump(30);
+    jointAnew(w);
     join({0.19f, 0.4f, 0.0f}, {0.9f, 0.1f, 0.6f}); // the block's top edge, then the bar's top face's centre
     const Vector3 came = entity(b, loose)->position;
     const size_t aligned = b.graph().joints.size();
