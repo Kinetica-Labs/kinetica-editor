@@ -782,7 +782,7 @@ void PluginHost::addOps() {
             const QFileInfo declared(c.value("source_file").toString());
             const QString path = declared.canonicalFilePath();
             const QString relative = pluginDir.relativeFilePath(path);
-            if (!declared.isAbsolute() || !declared.isFile() || declared.suffix() != "py" ||
+            if (!declared.isAbsolute() || !declared.isFile() || (declared.suffix() != "py" && declared.suffix() != "rs") ||
                 relative.startsWith("../") || QDir::isAbsolutePath(relative)) {
                 c["source_file"] = p->file;
                 c.remove("source_line");
