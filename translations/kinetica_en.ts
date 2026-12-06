@@ -8137,6 +8137,16 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <translation>fixed</translation>
     </message>
     <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>«%1» разошёлся на %2 %3</source>
+        <translation>«%1» is %2 %3 apart</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>мм</source>
+        <translation>mm</translation>
+    </message>
+    <message>
         <location filename="../editor/NextHint.cpp" line="1"/>
         <source> · так делают в %1 % случаев</source>
         <translation> · done so %1 % of the time</translation>

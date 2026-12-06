@@ -6,8 +6,13 @@
 #include "UiLanguage.h"
 #include "Viewport.h"
 
+#include "scene/Assembly.h"
+#include "scene/SceneOps.h"
+
 #include <QJsonArray>
 #include <QTimer>
+
+#include <map>
 
 #include <set>
 
@@ -82,6 +87,40 @@ void EditTrace::edited(const QString& op, const QJsonObject& args, const QJsonOb
                 if (const QString words = wordFor(op, asked.count(e.id) > 0, last_, *was, now, e); !words.isEmpty()) mark(e.id, words, kTouched, 0.8f);
     last_ = now;
     if (!keys_.empty() && answer.value("ok").toBool()) tick_ = 0, timer_->start();
+    status();
+}
+
+// The state that stays while it is so, as a CAD's mates show theirs: a joint whose two frames part (assembly_check's
+// joint_apart) red at its point with how far, until it meets again.
+void EditTrace::status() {
+    view_->clearDrawings("status:");
+    if (!builder_->editing()) return;
+    const ke::SceneGraph& g = builder_->graph();
+    ke::Value found = ke::Value::map();
+    std::string error;
+    if (!ke::findSceneOp("assembly_check")->query(g, ke::Value::map(), found, error)) return;
+    std::map<uint32_t, std::pair<bool, double>> worst; // a joint: its largest part off - a travel (mm) before a turn (degrees)
+    for (const ke::Value& p : found["problems"].items()) {
+        if (p["kind"].text("") != "joint_apart") continue;
+        const bool travel = p["dof"].text("").rfind("t", 0) == 0;
+        const double off = std::fabs(p["off"].number(0)) * (travel ? 1000.0 : 180.0 / 3.14159265358979);
+        auto& [wasTravel, most] = worst.emplace(uint32_t(p["id"].integer()), std::make_pair(travel, off)).first->second;
+        if ((travel && !wasTravel) || (travel == wasTravel && off > most)) wasTravel = travel, most = off;
+    }
+    for (const auto& [id, part] : worst) {
+        const ke::JointObject* j = ke::findJoint(g, id);
+        if (!j) continue;
+        ke::Vector3 at, axis;
+        ke::jointWorldFrame(g, *j, at, axis);
+        const QString key = "status:joint " + QString::number(id);
+        Viewport::Drawing dot, label;
+        dot.points = {at}, dot.colour = kRefused, dot.size = 12;
+        label.text = QString(uiText("Kinetica", "«%1» разошёлся на %2 %3")).arg(QString::fromStdString(j->name)).arg(part.second, 0, 'f', 0)
+                         .arg(part.first ? uiText("Kinetica", "мм") : "°");
+        label.space = Viewport::Drawing::Space::Label, label.at = at + ke::Vector3(0.0f, 0.1f, 0.0f), label.size = 10, label.colour = kRefused;
+        label.background = QColor(20, 22, 28, 200), label.leader = true, label.leaderPoint = at;
+        view_->setDrawing(key + " dot", std::move(dot)), view_->setDrawing(key, std::move(label));
+    }
 }
 
 void EditTrace::fade() {

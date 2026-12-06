@@ -613,13 +613,14 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap), id, with (the other body), text",
+                              "overlap), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
-        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text) {
+        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0) {
             Value p = Value::map();
             p.set("kind", kind), p.set("id", id);
             if (with) p.set("with", with);
+            if (dof >= 0) p.set("dof", std::string(1, "tr"[dof / 3]) + "xyz"[dof % 3]), p.set("off", double(off));
             p.set("text", text);
             problems.push(p);
         };
@@ -638,7 +639,8 @@ SceneOp checkOp() {
             for (int k = 0; k < 6; ++k) {
                 if (j.dof[k].motion != JointMotion::Locked || std::fabs(x[k]) <= (k < 3 ? kApartM : kApartRad)) continue;
                 report("joint_apart", j.id, 0, "joint " + std::to_string(j.id) + " is " + (k < 3 ? format("%.1f mm", double(x[k]) * 1000) : format("%.1f°", double(x[k]) * 180 / double(kPi))) +
-                       " off on a locked " + (k < 3 ? "travel" : "turn") + " (" + (k < 3 ? "xyz"[k] : "xyz"[k - 3]) + "): its link was moved after it was made - put the joint again");
+                       " off on a locked " + (k < 3 ? "travel" : "turn") + " (" + (k < 3 ? "xyz"[k] : "xyz"[k - 3]) + "): its two frames do not meet - put the joint again",
+                       k, x[k]);
             }
         }
         std::sort(held.begin(), held.end());

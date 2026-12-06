@@ -975,7 +975,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         const auto idOf = [&](const QJsonObject& a) { return calls->runNow("scene_add", a).value("id").toInt(); };
         const int base = idOf({{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0}}, {"size", QJsonArray{0.4, 0.4, 0.4}}});
         const int wheel = idOf({{"shape", "cylinder"}, {"position", QJsonArray{0.45, 0.3, 0}}, {"size", QJsonArray{0.3, 0.3, 0.3}}});
-        calls->runNow("assembly_joint", {{"a", wheel}, {"b", base}, {"type", "hinge"}});
+        const int joint = calls->runNow("assembly_joint", {{"a", wheel}, {"b", base}, {"type", "hinge"}}).value("joint").toInt();
         const auto words = [&](int id) { const Viewport::Drawing* d = v->drawing("trace:word " + QString::number(id)); return d ? d->text : QString(); };
         const bool bodies = words(base) == "стало телом, закреплено" && words(wheel) == "стало телом" && v->drawing("trace:glow " + QString::number(wheel));
         calls->runNow("scene_move", {{"ids", QJsonArray{base}}, {"by", QJsonArray{0, 0, 0.5}}});
@@ -986,6 +986,15 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         std::printf("  the trace: «%s» over the base, «%s» over the wheel after the refusal and 2 s\n", qPrintable(words(base)), qPrintable(words(wheel)));
         c.check(bodies && along && refused && words(wheel).contains("держит сустав"),
                 "the trace: a joint's bodies «стало телом», a link carried «следом», a refusal's words at the wheel, staying");
+        // A joint whose frames part stands red with how far until it meets again: set its point on the base 0.5 m up, then undo.
+        calls->runNow("scene_set", {{"id", joint}, {"line", "link"}, {"key", "anchor_b"}, {"values", QJsonArray{0.2, 0.5, 0}}});
+        const Viewport::Drawing* apart = v->drawing("status:joint " + QString::number(joint));
+        const QString said = apart ? apart->text : QString();
+        b.undoAction()->trigger();
+        pump(30);
+        std::printf("  the joint's state: «%s»\n", qPrintable(said));
+        c.check(said.contains("разошёлся на 500 мм") && !v->drawing("status:joint " + QString::number(joint)),
+                "a joint set apart: «разошёлся на 500 мм» red at its point; undone, it meets and the words go");
     }
     b.newScene();
     pump(60);
