@@ -412,7 +412,9 @@ void EditorOps::addInputOps() {
                 return error(QString("a control character (code %1) in text is a key: ui_key {key: '%2', window: true} between two ui_type")
                                  .arg(ch.unicode()).arg(ch == '\t' ? "Tab" : ch == '\n' || ch == '\r' ? "Return" : ch == QChar(0x1B) ? "Escape" : "…"));
         for (const QChar ch : a.value("text").toString()) {
-            const int key = ch.isDigit() || (ch.unicode() < 128 && ch.isLetter()) ? ch.toUpper().unicode() : int(Qt::Key_unknown);
+            // A printable ASCII character carries the key a keyboard gives it - Qt's codes are those characters ('.' is
+            // Key_Period); a tester's «0.3» Enter drew a 3 m cube when the dot came as an unknown key.
+            const int key = ch.unicode() >= 0x20 && ch.unicode() < 0x7f ? ch.toUpper().unicode() : int(Qt::Key_unknown);
             const Qt::KeyboardModifiers m = ch.isUpper() ? Qt::ShiftModifier : Qt::NoModifier;
             QKeyEvent press(QEvent::KeyPress, key, m, QString(ch)), release(QEvent::KeyRelease, key, m, QString(ch));
             QCoreApplication::sendEvent(focus, &press);

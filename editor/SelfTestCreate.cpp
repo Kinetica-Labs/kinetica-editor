@@ -185,6 +185,22 @@ void shapesByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPl
         c.check(shown && height && near(typed.size, Vector3(0.45f, 0.25f, 0.3f)) && near(typed.position, spot + Vector3(0.225f, 0.125f, 0.15f)) && b.editing(),
                 "sizes typed: a click, «0,45 0.3» Enter, «0.25» Enter - a box of exactly 0.45 x 0.3 x 0.25 m from the spot the way the mouse went");
     }
+    // The same through ui_type, as a tester types: «0.3 0.3» Enter, «0.3» Enter - the dots stay dots (they came as unknown keys
+    // and «0.3» made a 3 m cube).
+    {
+        EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+        const Vector3 spot(0.8f, 0.0f, -0.6f);
+        clickAt(v, onScreen(v, spot), Qt::LeftButton, Qt::ShiftModifier);
+        sendMouse(v, QEvent::MouseMove, onScreen(v, spot + Vector3(0.1f, 0.0f, 0.1f)), Qt::NoButton, Qt::NoButton, Qt::ShiftModifier);
+        v->setFocus();
+        ops->runNow("ui_type", {{"text", "0.3 0.3"}});
+        key(v, Qt::Key_Return);
+        ops->runNow("ui_type", {{"text", "0.3"}});
+        key(v, Qt::Key_Return);
+        const Entity& typed = last(b);
+        c.check(near(typed.size, Vector3(0.3f, 0.3f, 0.3f)), ("ui_type «0.3 0.3» Enter, «0.3» Enter draws a 0.3 m cube: " + QString::number(typed.size.x) + " × " +
+                QString::number(typed.size.y) + " × " + QString::number(typed.size.z)).toStdString().c_str());
+    }
 
     // On the top of the first box: a box dragged out there stands on its top face.
     const Vector3 onTop(-0.35f, 0.2f, 0.05f), onTopCorner = onTop + Vector3(0.1f, 0.0f, 0.1f);
