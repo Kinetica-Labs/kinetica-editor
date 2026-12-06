@@ -1,0 +1,21 @@
+# Kinetica scene (Kinetica 0.3.1)
+# Вертикальная подвеска. После пуска груз массой 1 кг опускается до равновесия.
+world gravity 0 -9.81 0 size 2 2 2 duration 5
+entity "Стойка"
+  object id 1
+  shape box size 0.09 0.8 0.22 position -0.14 0.4 0 color 0.35 0.49 0.65
+  rigid fixed 1
+  collider kind auto fit 1
+end
+entity "Груз"
+  object id 2
+  shape box size 0.25 0.14 0.22 position 0.045 0.52 0 color 0.92 0.57 0.22
+  rigid mass 1
+  collider kind auto fit 1
+end
+joint "Ползун"
+  object id 3
+  link a 2 b 1 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.185 0.12 0 frame_b 0 0 90
+  limit tx lower -0.12 upper 0.12
+  drive tx stiffness 200 damping 6 target 0 velocity 0
+end
