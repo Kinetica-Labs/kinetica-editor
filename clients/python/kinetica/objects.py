@@ -505,6 +505,8 @@ class Imu(Sensor):
     gyro = property(lambda self: self._reading("gyro"), doc="Angular rate in the chip's axes, rad/s, as its counts say")
     orientation = property(lambda self: self._reading("orientation"),
                            doc="Its axes in the level frame of its start, z up, [w, x, y, z] - estimated from its own samples; None during its still start")
+    rate = property(lambda self: self._reading("rate"),
+                    doc="Its angular rate less the gyroscope's estimated offset, rad/s in its axes - what a rate loop holds; None during its still start")
     noise = property(lambda self: self._get("imu", "noise") == 1,
                      lambda self, v: self._set("imu", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 

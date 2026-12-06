@@ -15,6 +15,7 @@ void AttitudeFilter::update(const Vector3& accel, const Vector3& gyro, double dt
         return;
     }
     Vector3 rate = gyro - offset_;
+    rate_ = rate + integral_;
     const Real g = length(accel);
     if (g > 0.8_r * 9.81_r && g < 1.2_r * 9.81_r) { // a hard push is not the weight: then only the gyroscope
         const Vector3 up = q_.conjugate().rotate(Vector3(0, 0, 1)); // where up should be, in the sensor's axes

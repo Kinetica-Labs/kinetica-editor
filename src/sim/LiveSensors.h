@@ -38,6 +38,7 @@ struct SensorReading : SensorValues {
     std::string problem;     // why it reads nothing ("": it reads)
     bool oriented = false;   // an IMU: its orientation is estimated (after its still start, devices/Attitude.h)
     Quaternion orientation;  // an IMU: its axes in the level frame of its start, z up
+    Vector3 rate{0.0_r};     // an IMU: its gyroscope less the estimated offset, rad/s
 };
 
 // The physics side: after each substep h of the world, the truth now - false, and why, when there is nothing to read.

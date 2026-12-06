@@ -95,6 +95,7 @@ void testImuSpec() {
 // degrees at 20 -, and its heading has not run off: the gyroscope's offset (up to 20 deg/s) is taken out at the start.
 void testImuAttitude() {
     const double g = 9.80665, deg = kPiD / 180, tilt = 20 * deg, speed = 40 * deg;
+    double rawLeft = 0, rateLeft = 0, idealRawLeft = 0, idealRateLeft = 0; // at rest at the end: the gyroscope, and less its offset
     const auto run = [&](bool errors, double& read, double& heading, double& qx, bool& early) {
         Imu imu(ImuSpec(), 7, errors);
         AttitudeFilter attitude;
@@ -113,6 +114,7 @@ void testImuAttitude() {
         const Quaternion q = attitude.orientation();
         const Vector3 z = q.rotate(Vector3(0, 0, 1)), x = q.rotate(Vector3(1, 0, 0));
         read = std::acos(std::min(1.0, double(z.z))) / deg, heading = std::atan2(double(x.y), double(x.x)) / deg, qx = double(q.x);
+        (errors ? rawLeft : idealRawLeft) = double(length(imu.gyro())), (errors ? rateLeft : idealRateLeft) = double(length(attitude.rate()));
         return attitude.ready();
     };
     double ideal = 0, idealHeading = 0, idealX = 0, real = 0, realHeading = 0, realX = 0;
@@ -125,6 +127,9 @@ void testImuAttitude() {
           "the filter reads %f deg (heading %f), not the 20 deg tilt about x", ideal, idealHeading);
     CHECK(realReady && !realEarly && std::fabs(real - 20) < 3 && realX > 0 && std::fabs(realHeading) < 2,
           "an MPU-6050 reads %f deg (heading %f): outside its datasheet's errors", real, realHeading);
+    std::printf("  at rest after the turn, an MPU-6050's gyroscope %.4f rad/s, less its estimated offset %.4f rad/s\n", rawLeft, rateLeft);
+    CHECK(rawLeft > 0.05 && rateLeft < 0.2 * rawLeft && idealRateLeft < 0.01,
+          "its rate less the offset %f rad/s (ideal %f) at rest, the gyroscope %f", rateLeft, idealRateLeft, rawLeft);
 }
 
 void testImuNoise() {

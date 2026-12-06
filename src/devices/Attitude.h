@@ -5,7 +5,7 @@
 // tilt the estimate as much as they tilt the measured weight) -, then the gyroscope is integrated and the measured weight pulls the
 // estimated up back (Mahony's complementary filter: a proportional pull and an integral that follows the gyroscope's
 // offset). Without a magnetometer the heading only integrates: it drifts with what is left of the offset. Read by
-// sim/LiveSensors (an IMU's «orientation»); the IMU itself is devices/Imu.h.
+// sim/LiveSensors (an IMU's «orientation» and «rate»); the IMU itself is devices/Imu.h.
 #include "math/Quaternion.h"
 
 namespace ke {
@@ -21,6 +21,9 @@ public:
     bool ready() const { return stillFor_ >= kStillSeconds; }
     // The sensor's axes in the level frame of its start: z up (against the weight), x its start heading on the ground.
     const Quaternion& orientation() const { return q_; }
+    // The last sample's angular rate with the gyroscope's estimated offset taken off (the still start's mean, then the
+    // integral), rad/s in the sensor's axes: what a rate loop holds - the raw gyroscope holds its offset as a turn.
+    const Vector3& rate() const { return rate_; }
 
 private:
     double stillFor_ = 0;
@@ -28,6 +31,7 @@ private:
     int samples_ = 0;
     Vector3 offset_{0.0_r}, integral_{0.0_r};
     Quaternion q_;
+    Vector3 rate_{0.0_r};
 };
 
 } // namespace ke

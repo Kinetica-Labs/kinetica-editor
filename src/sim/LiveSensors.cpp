@@ -238,7 +238,7 @@ public:
             lastNs_ = imu_.sampleNs();
         }
         out.a = imu_.accel(), out.b = imu_.gyro(), out.sampleNs = imu_.sampleNs(), out.saturated = imu_.saturated();
-        out.oriented = attitude_.ready(), out.orientation = attitude_.orientation();
+        out.oriented = attitude_.ready(), out.orientation = attitude_.orientation(), out.rate = attitude_.rate();
     }
 
 private:

@@ -164,6 +164,9 @@ Value sensorReading(const LiveSensor& x) {
         Value q = Value::list();
         for (const Real v : {r.orientation.w, r.orientation.x, r.orientation.y, r.orientation.z}) q.push(double(v));
         out.set("orientation", q);
+        Value rate = Value::list();
+        for (const Real v : {r.rate.x, r.rate.y, r.rate.z}) rate.push(double(v));
+        out.set("rate", rate); // the gyroscope less its estimated offset: what a rate loop holds
     }
     out.set("problem", r.problem);
     return out;
