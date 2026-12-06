@@ -301,7 +301,7 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
         d.motor = velocityMotor;
         d.motorSpeed = v.targetVelocity;
         d.maxMotorForce = std::min(v.maxForce, Real(1e9));
-        live.ownDrive = v.enabled && !velocityMotor;
+        live.ownDrive = f.spring.on() || (v.enabled && !velocityMotor);
     }
     std::string error;
     live.joint = physics.addJoint(d, error);
@@ -317,7 +317,7 @@ void RobotWorld::setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObj
     if (live.dof < 0) return;
     const JointDrive& v = j.dof[live.dof].drive;
     const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0;
-    live.ownDrive = v.enabled && !velocityMotor;
+    live.ownDrive = j.dof[live.dof].spring.on() || (v.enabled && !velocityMotor);
     if (physics.jointAlive(live.joint)) physics.setMotor(live.joint, velocityMotor, v.targetVelocity, std::min(v.maxForce, Real(1e9)));
 }
 
@@ -413,7 +413,7 @@ Real RobotWorld::jointEffort(const PhysicsWorld& physics, uint32_t joint) const 
             if (physics.jointAlive(j.joint)) physics.reaction(j.joint, force, torque);
             return length(force);
         }
-        if (j.spec.id != joint || j.dof < 0 || !j.spec.dof[j.dof].drive.enabled) continue;
+        if (j.spec.id != joint || j.dof < 0 || !(j.spec.dof[j.dof].drive.enabled || j.spec.dof[j.dof].spring.on())) continue;
         return j.ownDrive ? j.effort : physics.motorForce(j.joint);
     }
     return 0;
@@ -487,21 +487,25 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
         return turn ? dot(axis, s.inertia.inverse() * axis) : 1 / s.mass;
     };
     const Real m = mobility(A) + mobility(B);
-    const Real damping = m > 0 ? d.damping / (1 + d.damping * h * m) : d.damping;
-    Real f;
-    if (d.constant > 0 && j.driver >= 0) f = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
-    else if (d.constant > 0) f = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
-    else {
-        Real& at = j.setpoint;
-        if (!std::isfinite(at)) at = c[k];
-        const Real gap = d.target - at, speed = std::min(turn ? kServoTurnSpeed : kServoTravelSpeed, std::fabs(gap) / kServoSettle);
-        const Real walk = std::copysign(std::min(speed * h, std::fabs(gap)), gap);
-        at += walk;
-        const Real reach = d.stiffness > 0 ? d.maxForce / d.stiffness : std::numeric_limits<Real>::infinity();
-        at = std::clamp(at, c[k] - reach, c[k] + reach);
-        f = d.stiffness * (at - c[k]) + damping * (d.targetVelocity + walk / h - v);
+    const auto implicit = [&](Real damper) { return m > 0 ? damper / (1 + damper * h * m) : damper; }; // cannot overshoot a step
+    const JointSpring& s = j.spec.dof[k].spring; // passive: toward rest, which is no command - nothing walks to it
+    Real f = s.stiffness * (s.rest - c[k]) - implicit(s.damping) * v;
+    if (d.enabled && (d.stiffness != 0 || d.damping != 0 || d.constant != 0)) { // a drive of ours (a velocity motor is the engine's)
+        Real pull;
+        if (d.constant > 0 && j.driver >= 0) pull = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
+        else if (d.constant > 0) pull = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
+        else {
+            Real& at = j.setpoint;
+            if (!std::isfinite(at)) at = c[k];
+            const Real gap = d.target - at, speed = std::min(turn ? kServoTurnSpeed : kServoTravelSpeed, std::fabs(gap) / kServoSettle);
+            const Real walk = std::copysign(std::min(speed * h, std::fabs(gap)), gap);
+            at += walk;
+            const Real reach = d.stiffness > 0 ? d.maxForce / d.stiffness : std::numeric_limits<Real>::infinity();
+            at = std::clamp(at, c[k] - reach, c[k] + reach);
+            pull = d.stiffness * (at - c[k]) + implicit(d.damping) * (d.targetVelocity + walk / h - v);
+        }
+        f += std::clamp(pull, -d.maxForce, d.maxForce);
     }
-    f = std::clamp(f, -d.maxForce, d.maxForce);
     j.effort = f;
     if (turn) {
         physics.applyTorque(j.a, axis * f);

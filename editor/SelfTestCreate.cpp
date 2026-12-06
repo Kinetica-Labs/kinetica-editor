@@ -3,7 +3,8 @@
 // the size; one scene.add(...) line in the console, one undo; a box dragged on the top of the first; a click
 // on the same spot waits, Backspace goes a step back, Esc drops what was begun and then leaves; a sphere by
 // a drag; a cylinder snapped by Ctrl; a lamp placed and raised; a spot and a camera placed, raised and
-// aimed; a right click and a tool of the shelf leave the mode. Each check prints one line.
+// aimed; a right click and a tool of the shelf leave the mode. Then joints, the magnet, held phrases and the trace - one
+// function a topic, run in order by runCreateTests. Each check prints one line.
 #include "SelfTestSupport.h"
 #include "scene/Assembly.h"
 
@@ -103,17 +104,14 @@ QStringList addLines(QPlainTextEdit* log) {
     return out;
 }
 
-} // namespace
+// A box with a body, by the operation a button calls; its id.
+uint32_t put(EditorOps* ops, Vector3 at, Vector3 size) {
+    return uint32_t(ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{at.x, at.y, at.z}},
+                                              {"size", QJsonArray{size.x, size.y, size.z}}}).value("id").toInt());
+}
 
-int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& dir) {
-    Checker c;
-    auto* dock = w.findChild<QDockWidget*>("consoleDock");
-    auto* log = dock ? dock->findChild<QPlainTextEdit*>() : nullptr;
-    if (!log) return c.check(false, "the window has its console"), c.failures;
-    b.newScene();
-    v->camera().lookAt(QVector3D(1.2f, 1.4f, 1.8f), QVector3D(0.0f, 0.1f, 0.0f));
-    pump(150);
-    log->clear();
+// The shapes by the mouse: a box by three clicks, typed sizes, on a top face, step back and Esc, a sphere, a cylinder, a lamp, a spot, a camera; leaving the mode.
+void shapesByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit* log, const QString& dir) {
     choose(w, 0); // Куб
     c.check(v->createMode() && v->createWhat().shape == ShapeKind::Box && v->cursor().shape() == Qt::CrossCursor &&
                 v->mouseHint().contains("шаг 1/3") && v->mouseHint().contains("двойной щелчок — сразу 0.2 м") && v->mouseHint().contains("Esc") &&
@@ -307,17 +305,16 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     clickAt(v, onScreen(v, Vector3(-0.6f, 0.0f, -0.4f)));
     c.check(escaped && cone && rightOut && !v->createMode() && b.graph().entities.size() == now,
             "Esc with nothing begun, a right click and the shelf's Move leave the mode: a click then makes nothing");
+}
 
+// «Сустав» by the mouse: an edge's hinge, a corner's ball, a bar brought to an edge, the menu's kinds, put again from the card.
+void jointByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit*, const QString&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     // «Сустав»: a block and a bar lying against it; the mouse on the block's top edge where the bar touches - the guess is a
     // hinge along that edge (a lid's) - a click there, a click on the bar: the bar (the smaller) hangs on the block about the
     // edge, free; the tool is over. Then a corner: a ball.
     b.newScene();
-    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
-    const auto put = [ops](Vector3 at, Vector3 size) {
-        return uint32_t(ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{at.x, at.y, at.z}},
-                                                  {"size", QJsonArray{size.x, size.y, size.z}}}).value("id").toInt());
-    };
-    const uint32_t block = put({0, 0.1f, 0}, {0.4f, 0.2f, 0.4f}), bar = put({0.4f, 0.15f, 0}, {0.4f, 0.1f, 0.1f});
+    const uint32_t block = put(ops, {0, 0.1f, 0}, {0.4f, 0.2f, 0.4f}), bar = put(ops, {0.4f, 0.15f, 0}, {0.4f, 0.1f, 0.1f});
     v->camera().lookAt(QVector3D(0.9f, 0.7f, 0.9f), QVector3D(0.3f, 0.1f, 0.0f));
     pump(100);
     jointAnew(w);
@@ -363,7 +360,7 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     // Fusion's Joint: a bar lying apart, a click on the block's edge, a click on a snap point of the bar - the bar comes to the
     // edge, face to face, and hangs there; one Ctrl+Z takes back the joint and the move together.
     b.newScene();
-    const uint32_t post = put({0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), loose = put({0.9f, 0.05f, 0.6f}, {0.4f, 0.1f, 0.1f});
+    const uint32_t post = put(ops, {0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), loose = put(ops, {0.9f, 0.05f, 0.6f}, {0.4f, 0.1f, 0.1f});
     ops->runNow("scene_set", {{"id", int(post)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
     v->camera().lookAt(QVector3D(1.6f, 1.4f, 2.0f), QVector3D(0.4f, 0.2f, 0.2f));
     pump(100);
@@ -425,7 +422,11 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             c.check(false, "the editor has the legacy ready-link action and «Сустав»");
         }
     }
+}
 
+// The magnet «На грань»: a shape on the face under the mouse by its normal, forces and ropes from a face.
+void magnetOnFace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit* log, const QString&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     // The magnet «На грань»: the shape of «Фигура ▾» on the face under the mouse, standing by the face's normal, with no joint - the choice
     // first, the magnet after. A block turned 25 degrees, a cylinder chosen, the magnet on (the drawing of the cylinder ends), the mouse on
     // the block's top face: the picture shows the polygon the ray crossed on that face, its plane, the normal, the tilt; a click begins the
@@ -688,10 +689,14 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
             c.check(!surface->isChecked() && !v->magnetMode(), "Esc leaves the magnet «На грань»");
         }
     }
+}
 
+// «Сустав ▾» with the parts selected first: the joint and its picture before a click; the tool's guards.
+void jointFromSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit*, const QString&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     // The joint menu offers the seven kinematic kinds. An unused number leaves the chosen slider active.
     b.newScene();
-    const uint32_t frame = put({0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), hub = put({0.3f, 0.2f, 0}, {0.2f, 0.1f, 0.1f});
+    const uint32_t frame = put(ops, {0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), hub = put(ops, {0.3f, 0.2f, 0}, {0.2f, 0.1f, 0.1f});
     ops->runNow("scene_set", {{"id", int(frame)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
     v->camera().lookAt(QVector3D(1.2f, 1.0f, 1.4f), QVector3D(0.15f, 0.2f, 0.0f));
     pump(100);
@@ -727,8 +732,8 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     // already, it says so and makes nothing; a click on a third part makes nothing; two fixed parts - it says why.
     {
         b.newScene();
-        const uint32_t post = put({0, 0.3f, 0}, {0.2f, 0.6f, 0.2f}), arm = put({0.25f, 0.55f, 0}, {0.3f, 0.06f, 0.06f}),
-                       third = put({-0.5f, 0.1f, 0}, {0.2f, 0.2f, 0.2f});
+        const uint32_t post = put(ops, {0, 0.3f, 0}, {0.2f, 0.6f, 0.2f}), arm = put(ops, {0.25f, 0.55f, 0}, {0.3f, 0.06f, 0.06f}),
+                       third = put(ops, {-0.5f, 0.1f, 0}, {0.2f, 0.2f, 0.2f});
         ops->runNow("scene_set", {{"id", int(post)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
         v->camera().lookAt(QVector3D(0.9f, 0.9f, 1.0f), QVector3D(0.0f, 0.4f, 0.0f));
         pump(60);
@@ -775,13 +780,17 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         c.check(joined.contains("уже соединены") && fixedBoth.contains("закреплены") && afterJoined == 1 && b.graph().joints.size() == 1,
                 "«Сустав» guards two selected parts: joined already, or both fixed - it says why and makes nothing; a third part is not taken");
     }
+}
 
+// Held buttons as one phrase: the magnet, a hinge and a mirror together; hubs and wheels joined and mirrored.
+void heldPhrases(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit*, const QString&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     // A phrase of held buttons, narrow to wide: «На грань» on, then «Сустав ▾ → Шарнир» and «Отразить ▾ → Слева направо» held with
     // it - the magnet stays on, both buttons pressed; two clicks on the chassis' side put a cylinder hinged to it about the face's
     // normal and its mirror image on the other side with its own hinge, one undo step; the magnet off, both words let go.
     {
         b.newScene();
-        put({0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
+        put(ops, {0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
         const Vector3 side(0.2f, 0.3f, 0.2f); // the chassis' +z face
         v->camera().lookAt(QVector3D(0.7f, 0.7f, 1.7f), QVector3D(0.15f, 0.3f, 0.15f));
         pump(60);
@@ -846,9 +855,9 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     // The same phrase on one of two existing hubs puts each wheel on its own hub.
     {
         b.newScene();
-        const uint32_t chassis = put({0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
-        const uint32_t rightHub = put({0.2f, 0.3f, 0.23f}, {0.06f, 0.06f, 0.06f});
-        const uint32_t leftHub = put({0.2f, 0.3f, -0.23f}, {0.06f, 0.06f, 0.06f});
+        const uint32_t chassis = put(ops, {0, 0.3f, 0}, {0.8f, 0.1f, 0.4f});
+        const uint32_t rightHub = put(ops, {0.2f, 0.3f, 0.23f}, {0.06f, 0.06f, 0.06f});
+        const uint32_t leftHub = put(ops, {0.2f, 0.3f, -0.23f}, {0.06f, 0.06f, 0.06f});
         for (const uint32_t hub : {rightHub, leftHub})
             ops->runNow("assembly_joint", {{"a", int(hub)}, {"b", int(chassis)}, {"type", "slider"}, {"axis", QJsonArray{0, 1, 0}}});
         v->camera().lookAt(QVector3D(0.7f, 0.7f, 1.7f), QVector3D(0.15f, 0.3f, 0.15f));
@@ -879,8 +888,8 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
     // makes the other side's hub and wheel with both their joints - one step, undone in one.
     {
         b.newScene();
-        const uint32_t body = put({0, 0.3f, 0}, {1.0f, 0.1f, 0.5f}), hub = put({0.35f, 0.2f, 0.22f}, {0.06f, 0.1f, 0.06f}),
-                       wheel = put({0.35f, 0.15f, 0.28f}, {0.3f, 0.3f, 0.06f});
+        const uint32_t body = put(ops, {0, 0.3f, 0}, {1.0f, 0.1f, 0.5f}), hub = put(ops, {0.35f, 0.2f, 0.22f}, {0.06f, 0.1f, 0.06f}),
+                       wheel = put(ops, {0.35f, 0.15f, 0.28f}, {0.3f, 0.3f, 0.06f});
         b.selectMany({hub, body});
         trigger(w, "joint_slider");
         trigger(w, "joint_connect");
@@ -904,7 +913,11 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
                     !w.findChild<QAction*>("jointTool")->isChecked(),
                 "«Связать касающиеся» joins the selection (the wheel on its hub); «Отразить» makes the other side with its joints, one undo step");
     }
+}
 
+// The pictures of joints: each kind its own, the selected one's axes, a limit red, a servo in play.
+void jointPictures(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit*, const QString&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     // One picture of a joint (JointGlyphs.h): each of the eight kinds drawn in the joints' colour, each its own; the selected one
     // says more (its axes); a freedom at its limit is red.
     {
@@ -968,6 +981,10 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         c.check(!servo.target.empty() && servo.fill.size() + servo.limitFill.size() > 0 && unheld > 0 && loose.shape.empty() && !loose.limit.empty(),
                 "the joints in play: a servo's target a wedge, the range between limits filled; a joint the engine does not build red whole");
     }
+}
+
+// The trace of an edit and a joint's state.
+void editTrace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainTextEdit*, const QString&) {
     { // The trace of an edit (EditTrace): what an edit did beyond what was asked glows a moment with a word; a refusal's words stay
         b.newScene();
         pump(30);
@@ -996,6 +1013,21 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         c.check(said.contains("разошёлся на 500 мм") && !v->drawing("status:joint " + QString::number(joint)),
                 "a joint set apart: «разошёлся на 500 мм» red at its point; undone, it meets and the words go");
     }
+}
+
+} // namespace
+
+int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& dir) {
+    Checker c;
+    auto* dock = w.findChild<QDockWidget*>("consoleDock");
+    auto* log = dock ? dock->findChild<QPlainTextEdit*>() : nullptr;
+    if (!log) return c.check(false, "the window has its console"), c.failures;
+    b.newScene();
+    v->camera().lookAt(QVector3D(1.2f, 1.4f, 1.8f), QVector3D(0.0f, 0.1f, 0.0f));
+    pump(150);
+    log->clear();
+    for (auto part : {shapesByMouse, jointByMouse, magnetOnFace, jointFromSelection, heldPhrases, jointPictures, editTrace})
+        part(c, w, b, v, log, dir);
     b.newScene();
     pump(60);
     return c.failures;

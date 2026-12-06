@@ -402,7 +402,7 @@ uint32_t mechanismBase(const SceneGraph& g, uint32_t part) {
 
 bool isShock(const JointObject& j) {
     const int d = mainFreedom(j);
-    return d >= 0 && d < DofRx && j.dof[d].drive.enabled && j.name.rfind("Амортизатор", 0) == 0;
+    return d >= 0 && d < DofRx && j.dof[d].spring.on();
 }
 
 uint32_t shockCarries(const SceneGraph& g, const JointObject& j) {
@@ -421,16 +421,16 @@ void shareShocks(SceneGraph& g, uint32_t body) {
         if (isShock(j) && shockCarries(g, j) == body) shocks.push_back(&j);
     for (JointObject* j : shocks) {
         JointFreedom& f = j->dof[mainFreedom(*j)];
-        const Real parts = f.drive.stiffness > 0 ? whole / f.drive.stiffness : 0;
-        if (f.drive.stiffness > 0 && std::fabs(parts - std::round(parts)) > 0.01_r * parts) continue; // a hand's spring
+        const Real parts = f.spring.stiffness > 0 ? whole / f.spring.stiffness : 0;
+        if (f.spring.stiffness > 0 && std::fabs(parts - std::round(parts)) > 0.01_r * parts) continue; // a hand's spring
         const Real share = m / Real(shocks.size());
-        f.drive.stiffness = share * kShockOmega * kShockOmega, f.drive.damping = 2 * 0.5_r * std::sqrt(f.drive.stiffness * share);
+        f.spring.stiffness = share * kShockOmega * kShockOmega, f.spring.damping = 2 * 0.5_r * std::sqrt(f.spring.stiffness * share);
         Vector3 originA, anchor, along(0.0_r);
         Quaternion frameA, frameB;
         jointWorldFrames(g, *j, originA, frameA, anchor, frameB);
         along[mainFreedom(*j)] = 1;
         const Real down = dot(normalize(g.world.gravity), frameB.rotate(along)); // the weight's way along the travel
-        f.drive.target = -(body == j->a ? down : -down) * length(g.world.gravity) / (kShockOmega * kShockOmega);
+        f.spring.rest = -(body == j->a ? down : -down) * length(g.world.gravity) / (kShockOmega * kShockOmega);
     }
 }
 
@@ -578,7 +578,7 @@ Attached attachLink(SceneGraph& g, uint32_t target, const FaceSnap& at, const Li
     JointObject& j = g.joints.back();
     const int k = mainFreedom(j);
     if (k >= 0) {
-        j.dof[k].drive = link.drive;
+        j.dof[k].spring = link.spring, j.dof[k].drive = link.drive;
         if (link.limited) j.dof[k].motion = JointMotion::Limited, j.dof[k].lower = link.lower, j.dof[k].upper = link.upper;
     }
     return out;

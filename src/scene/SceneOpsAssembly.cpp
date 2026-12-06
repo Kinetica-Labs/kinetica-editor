@@ -63,7 +63,8 @@ void makeShock(SceneGraph& g, uint32_t joint, uint32_t a) {
     const Real travel = std::max(3 * 9.81_r / (kShockOmega * kShockOmega), 0.25_r * maxComp(ea->size));
     JointFreedom& f = j->dof[d];
     f.motion = JointMotion::Limited, f.lower = -travel, f.upper = travel;
-    f.drive.enabled = true, f.drive.stiffness = 0; // no hand's spring: shareShocks gives it the share
+    const Entity* carried = findEntity(g, shockCarries(g, *j));
+    f.spring.stiffness = (carried ? bodyMass(resolveInstance(g, *carried)) : 1) * kShockOmega * kShockOmega; // alone; shareShocks shares it
     j->name = freeJointName(g, "Амортизатор");
     shareShocks(g, shockCarries(g, *j));
 }
@@ -751,7 +752,7 @@ std::vector<SceneOp> assemblySceneOps() {
     }, true});
     ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction - none given, "
                                      "where the two meet, about the likeliest of three axes (jointAxes: the faces' normal and the two along them; a slider or a shock along the weight, a round part on its own axis, never coaxial with a hinge next in the chain) - the answer's axes lists them, the likeliest first; the answer says both (a shock: a slider "
-                                     "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5, set short by its sag so the weight stands where it was made - a's "
+                                     "whose own spring (its line spring: stiffness, damping, rest - no servo) carries a weight at 4 Hz, damping ratio 0.5, its rest set short by its sag so the weight stands where it was made from Play on - a's "
                                      "when b is fixed or the world, else the heavier one's shared by its shocks, the earlier ones set to the new share unless "
                                      "changed by hand). A shape that is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid, "
                                      "and fixed when the joint starts a mechanism (neither joined yet), free when it adds to one - since a joint holds "

@@ -73,7 +73,7 @@ void jointCoordinates(const SceneGraph& g, const JointObject& j, Real out[6]);
 // its coordinate: a hinge's angle [rad], a slider's travel [m]. A rope's or a spring's: none (-1).
 int mainFreedom(const JointObject& j);
 Real jointPosition(const SceneGraph& g, const JointObject& j);
-// A shock absorber: a slider named «Амортизатор…» whose spring carries a weight as a car's does - 4 Hz, damping ratio 0.5 -
+// A shock absorber: a slider whose own spring (JointSpring) carries a weight as a car's does - 4 Hz, damping ratio 0.5 -
 // set short by its sag g / omega^2 (1.55 cm, the same for any share: k = m omega^2), so under its weight the body stands
 // where it was drawn. The weight it carries (shockCarries): the link that moves when the other holds still (fixed, or the
 // world) - a part hanging on it -, else the heavier of the two - a chassis on its wheels' hubs -, shared by all that body's
@@ -128,14 +128,15 @@ Quaternion wheelMeshTurn();
 // A link put against a face (FaceSnap): its prototype (shape, size, components), its turn in its own
 // frame on top of the snap's (a wheel: its axis y turned onto the face's normal), its place on the face
 // - u, v along across[0], across[1] from the anchor [m] - and the joint that holds it: its kind, the
-// axis (snapAxis), the drive and the limits of its main freedom.
+// axis (snapAxis), the spring, the drive and the limits of its main freedom.
 struct LinkSpec {
     Entity prototype;
     Quaternion turn;
     Real u = 0, v = 0;
     JointType joint = JointType::Hinge;
     int axis = 2;
-    JointDrive drive;                   // on the joint's main freedom: a spring, a velocity motor, a DC motor
+    JointSpring spring;                 // on the joint's main freedom: a shock absorber's
+    JointDrive drive;                   // on it too: a servo, a velocity motor, a DC motor
     bool limited = false;
     Real lower = 0, upper = 0;
     bool flip = false;                  // the joint's axis reversed: a motor turns, a limit counts, the other way

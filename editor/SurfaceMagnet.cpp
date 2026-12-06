@@ -53,12 +53,6 @@ void segment(std::vector<float>& lines, const ke::Vector3& a, const ke::Vector3&
 
 float tiltOf(const ke::FaceFrame& frame) { return float(ke::acos(std::clamp(double(frame.up.y), -1.0, 1.0))); } // from the world's vertical, rad
 
-float plateThickness() {
-    ke::SceneGraph g;
-    ke::addShape(g, ke::ShapeKind::Plane);
-    return g.entities.back().size.y;
-}
-
 ke::Vector3 millimetres(const ke::Vector3& v) { // the call's numbers: (0.4, 0.1, -0.25), not 0.40012345
     const auto mm = [](float x) { return std::round(x * 1000.0f) / 1000.0f; };
     return ke::Vector3(mm(v.x), mm(v.y), mm(v.z));

@@ -151,6 +151,18 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
     for (Real JointFreedom::*end : {&JointFreedom::lower, &JointFreedom::upper})
         jointFields_->number(end == &JointFreedom::lower ? uiText("Kinetica", "От") : uiText("Kinetica", "До"), -1e4, 1e4, 5, 2, [=] { return f().*end; }, [=](double v) { f().*end = Real(v); })
             .unit(per(" °", uiText("Kinetica", " м"))).shown([=] { return free() && f().motion == JointMotion::Limited; });
+    // The freedom's own spring, passive - a shock absorber's: no command, it pulls toward where it is unloaded.
+    const auto sprung = [=] { return free() && f().spring.on(); };
+    jointFields_->toggle(uiText("Kinetica", "Пружина"), [=] { return f().spring.on(); }, [=](double on) {
+        f().spring = on ? JointSpring{2000, 50, 0} : JointSpring{};
+    }).shown(free).name("jointSpring").tip(uiText("Kinetica", "Своя пружина с демпфером по степени свободы, как у амортизатора: тянет к точке покоя без команды"));
+    const auto springField = [&](const char* label, double max, double step, Real JointSpring::*v) -> FieldForm& {
+        return jointFields_->number(label, v == &JointSpring::rest ? -max : 0, max, step, 3, [=] { return f().spring.*v; }, [=](double x) { f().spring.*v = Real(x); });
+    };
+    springField(uiText("Kinetica", "Жёсткость"), 1e7, 100, &JointSpring::stiffness).unit(per(uiText("Kinetica", " Н·м/рад"), uiText("Kinetica", " Н/м"), false)).shown(sprung).name("jointSpringStiffness");
+    springField(uiText("Kinetica", "Демпфирование"), 1e6, 10, &JointSpring::damping).unit(per(uiText("Kinetica", " Н·м·с/рад"), uiText("Kinetica", " Н·с/м"), false)).shown(sprung).name("jointSpringDamping");
+    springField(uiText("Kinetica", "Покой"), 1e4, 0.01, &JointSpring::rest).unit(per(" °", uiText("Kinetica", " м"))).shown(sprung).name("jointSpringRest")
+        .tip(uiText("Kinetica", "Где пружина не нагружена; амортизатор ставит её на провис под весом, чтобы тело стояло, где нарисовано"));
     jointFields_->choice(uiText("Kinetica", "Привод"), {uiText("Kinetica", "нет"), uiText("Kinetica", "серво: к цели"), uiText("Kinetica", "мотор скорости"), uiText("Kinetica", "мотор постоянного тока")}, kind, [=](double k) {
         JointDrive& drive = d(); // a kind picked starts from its usual numbers
         drive.enabled = k != 0;

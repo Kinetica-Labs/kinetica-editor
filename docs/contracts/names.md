@@ -708,7 +708,7 @@ by Kinetica X, newer than this program (Y)…».
 | `reference` | encoder | координата сустава при нулевом счёте, рад или м | stable |  |
 | `repeats` | texture | повторов на метр | stable |  |
 | `resistance` | dcmotor | сопротивление обмотки, Ом | stable |  |
-| `rest` | spring | длина пружины без нагрузки, м | stable |  |
+| `rest` | spring | длина пружины без нагрузки, м; у пружины сустава - координата без нагрузки, м или рад | stable |  |
 | `restitution` | rigid | упругость удара 0-1 | stable |  |
 | `right_trigger` | bind | правый курок | stable |  |
 | `right_x` | bind | правый стик по x | stable |  |
@@ -740,7 +740,7 @@ by Kinetica X, newer than this program (Y)…».
 | `sphere` | shape, collider | шар | stable |  |
 | `spin` | rigid | угловая скорость [x, y, z], рад/с - первое имя: читается, пишется `angular_velocity` | obsolete | `angular_velocity` |
 | `spot` | kind | прожектор - конусом | stable |  |
-| `spring` | часть | пружина подвески | stable |  |
+| `spring` | часть | пружина подвески; у сустава - своя пружина степени свободы, пассивная (амортизатор) | stable |  |
 | `start` | effect | когда толчок, с | stable |  |
 | `step` | pattern; interp | шаг между копиями, м; ступенчатая интерполяция ключа | stable |  |
 | `stereo` | датчик | стереокамера | stable |  |

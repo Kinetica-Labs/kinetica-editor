@@ -94,9 +94,8 @@ LinkSpec shock(const SceneGraph& g, const FaceSnap& at, const Vector3& size, Rea
     s.joint = JointType::Slider;
     s.axis = upward(g, at);
     const Real omega = 2 * kPi * 4; // 4 Hz
-    s.drive.enabled = true;
-    s.drive.stiffness = carried * omega * omega;
-    s.drive.damping = 2 * 0.5_r * std::sqrt(s.drive.stiffness * carried);
+    s.spring.stiffness = carried * omega * omega;
+    s.spring.damping = 2 * 0.5_r * std::sqrt(s.spring.stiffness * carried);
     s.limited = true;
     s.lower = -travel, s.upper = travel;
     return s;
@@ -110,7 +109,7 @@ void keepClearance(const SceneGraph& g, const FaceSnap& f, int along, Real carri
     const int up = upward(g, f);
     if (up == 2 || up == along) return;
     const Vector3 rise = length(g.world.gravity) > 0 ? normalize(g.world.gravity) * -1.0_r : Vector3(0, 1, 0);
-    const Real sag = carried * 9.81_r / std::max(strut.drive.stiffness, 1e-6_r);
+    const Real sag = carried * 9.81_r / std::max(strut.spring.stiffness, 1e-6_r);
     const Real lower = std::min(std::max(0.0_r, 2 * sag - (r - f.halfAcross[up])), f.halfAcross[up]);
     (up == 0 ? strut.u : strut.v) = dot(snapAxis(f, up), rise) > 0 ? -lower : lower;
 }
@@ -307,7 +306,7 @@ void pointWheel(SceneGraph& g, uint32_t body, const Corner& c, Real rolling, Whe
     x.radius = c.r, x.width = ws.y, x.friction = w.prototype.rigid.friction, x.rolling = rolling;
     x.mass = w.prototype.rigid.density * kPi / 4 * ws.x * ws.y * ws.z;            // as the wheel's cylinder weighs
     x.unsprung = strut.prototype.rigid.density * ss.x * ss.y * ss.z;            // the strut moves with it
-    x.rest = 0.6_r * c.r, x.stiffness = strut.drive.stiffness, x.damping = strut.drive.damping;
+    x.rest = 0.6_r * c.r, x.stiffness = strut.spring.stiffness, x.damping = strut.spring.damping;
     x.voltage = w.drive.voltage, x.resistance = w.drive.resistance, x.constant = w.drive.constant;
     x.position = c.q.conjugate().rotate(hub - c.p) + Vector3(0.0_r, x.rest, 0.0_r);
     g.wheels.push_back(x);

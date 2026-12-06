@@ -410,6 +410,9 @@ static void saveFreedom(std::ostringstream& o, const char* name, const JointFree
     if (f.motion == JointMotion::Free && usual != JointMotion::Free) o << "  free " << name << "\n";
     if (f.motion == JointMotion::Limited)
         o << "  limit " << name << " lower " << num(f.lower) << " upper " << num(f.upper) << "\n";
+    if (f.spring.on())
+        o << "  spring " << name << " stiffness " << num(f.spring.stiffness) << " damping " << num(f.spring.damping) << " rest "
+          << num(f.spring.rest) << "\n";
     const JointDrive& d = f.drive;
     if (!d.enabled) return;
     if (d.constant > 0) {
@@ -841,6 +844,11 @@ static const Key<JointDrive> kDriveKeys[] = {
     {"velocity", "number", "rad/s or m/s", number<JointDrive, &JointDrive::targetVelocity>},
     {"force", "number: the most it gives", "N·m or N", number<JointDrive, &JointDrive::maxForce>},
 };
+static const Key<JointSpring> kJointSpringKeys[] = {
+    {"stiffness", "number", "N/m or N·m/rad", number<JointSpring, &JointSpring::stiffness>},
+    {"damping", "number", "N·s/m or N·m·s/rad", number<JointSpring, &JointSpring::damping>},
+    {"rest", "number: where it is unloaded", "m or rad", number<JointSpring, &JointSpring::rest>},
+};
 static const Key<JointDrive> kMotorKeys[] = {
     {"voltage", "number", "V", number<JointDrive, &JointDrive::voltage>},
     {"resistance", "number", "Ω", number<JointDrive, &JointDrive::resistance>},
@@ -1049,7 +1057,7 @@ static const Part<Camera> kCameraParts[] = {
      }},
     {"lens", "", [] { return described(kLensKeys); }, [](const std::vector<std::string>& w, Camera& c, std::string& bad) { return keysFrom(w, 1, c, kLensKeys, bad); }},
 };
-// "free|limit|drive|dcmotor <dof> key value...": the freedom named by the second word - a travel, a turn or the distance.
+// "free|limit|spring|drive|dcmotor <dof> key value...": the freedom named by the second word - a travel, a turn or the distance.
 static JointFreedom* freedom(const std::vector<std::string>& w, JointObject& j, std::string& bad) {
     if (w.size() > 1 && w[1] == "distance") return &j.distance;
     int k = -1;
@@ -1072,6 +1080,10 @@ static const Part<JointObject> kJointParts[] = {
     {"drive", "one of: tx ty tz rx ry rz distance - the freedom's drive (distance: a spring)", [] { return described(kDriveKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->drive.enabled = true, keysFrom(w, 2, f->drive, kDriveKeys, bad));
+     }},
+    {"spring", "one of: tx ty tz rx ry rz - the freedom's own spring, passive (a shock absorber)", [] { return described(kJointSpringKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+         JointFreedom* f = w.size() > 1 && w[1] == "distance" ? (fail(bad, w[1]), nullptr) : freedom(w, j, bad);
+         return f && keysFrom(w, 2, f->spring, kJointSpringKeys, bad);
      }},
     {"dcmotor", "one of: tx ty tz rx ry rz - the freedom's DC motor", [] { return described(kMotorKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);

@@ -1328,7 +1328,8 @@ void testSimShockCarriesItsWeight() {
 }
 
 // Four shocks made one by one under a chassis (assembly_joint type shock, a: the hub, fixed; b: the chassis): each carries a
-// quarter of the chassis, the earlier ones re-shared as the next come - in the world the chassis stands where it was made.
+// quarter of the chassis, the earlier ones re-shared as the next come - in the world the chassis stands where it was made,
+// from Play on.
 void testSimShocksShareTheChassis() {
     SceneGraph g;
     std::string error;
@@ -1351,7 +1352,7 @@ void testSimShocksShareTheChassis() {
         }
     Real low = 1e9_r, high = 0;
     for (const JointObject& j : g.joints) {
-        const Real k = j.dof[mainFreedom(j)].drive.stiffness;
+        const Real k = j.dof[mainFreedom(j)].spring.stiffness;
         low = std::min(low, k), high = std::max(high, k);
     }
     const Real quarter = bodyMass(*findEntity(g, uint32_t(c))) / 4 * 64 * kPi * kPi;
@@ -1359,10 +1360,11 @@ void testSimShocksShareTheChassis() {
           "four shocks under a chassis carry a quarter each: k %f .. %f, a quarter %f", double(low), double(high), double(quarter));
     Simulation s;
     s.load(g);
-    for (int k = 0; k < 150; ++k) s.stepFrame();
+    Real dip = 0; // a spring's rest is no servo's command: at Play nothing walks to it, the chassis does not squat (it did 10 mm)
+    for (int k = 0; k < 150; ++k) s.stepFrame(), dip = std::max(dip, 0.4_r - s.physics()->state(s.robot()->bodyOf(uint32_t(c))).position.y);
     const Real sag = 0.4_r - s.physics()->state(s.robot()->bodyOf(uint32_t(c))).position.y;
-    std::printf("  a chassis on four shocks made one by one: %.4f m below where it was made\n", double(sag));
-    CHECK(std::fabs(sag) < 0.002_r, "the chassis on its shocks stands where it was made: %f m off", double(sag));
+    std::printf("  a chassis on four shocks made one by one: %.4f m below where it was made, %.4f m at most\n", double(sag), double(dip));
+    CHECK(std::fabs(sag) < 0.002_r && dip < 0.002_r, "the chassis on its shocks stands where it was made: %f m off, %f m at most", double(sag), double(dip));
 }
 
 // A car made in four steps, as a person makes it: one hub joined to the chassis by assembly_connect (a shock), one wheel to
@@ -1406,7 +1408,7 @@ void testSimMirroredCarStandsAndRunsStraight() {
     for (const JointObject& j : g.joints)
         if (isShock(j)) {
             ++shocks;
-            CHECK(std::fabs(j.dof[mainFreedom(j)].drive.stiffness - quarter) < 0.01_r * quarter, "%s carries a quarter", j.name.c_str());
+            CHECK(std::fabs(j.dof[mainFreedom(j)].spring.stiffness - quarter) < 0.01_r * quarter, "%s carries a quarter", j.name.c_str());
         }
     CHECK(shocks == 4, "four shocks, %d", shocks);
     Simulation s;

@@ -4084,6 +4084,21 @@ Situation battery: motor without power</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Покой</source>
+        <translation>Rest</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Своя пружина с демпфером по степени свободы, как у амортизатора: тянет к точке покоя без команды</source>
+        <translation>The freedom's own spring with a damper, as a shock absorber's: it pulls toward its rest with no command</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Где пружина не нагружена; амортизатор ставит её на провис под весом, чтобы тело стояло, где нарисовано</source>
+        <translation>Where the spring is unloaded; a shock absorber sets it by the sag under the weight, so the body stands where it is drawn</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
         <source> Н·м/рад</source>
         <translation> N·m/rad</translation>
     </message>

@@ -223,11 +223,20 @@ struct Entity : SceneObject {
     ColliderRole collider;
 };
 
-// One freedom of a joint (JointModel.h): locked, limited or free, and what drives it - a spring-
-// damper, a velocity motor or an electric DC motor.
+// A joint's own spring along a freedom, passive: it pulls toward rest with stiffness and damps the speed - a shock
+// absorber. Unlike a drive's target, rest is no command: it is where the spring is unloaded, so nothing walks to it.
+struct JointSpring {
+    Real stiffness = 0, damping = 0; // N/m, N s/m (a turn: N m/rad, N m s/rad)
+    Real rest = 0;                   // m or rad
+    bool on() const { return stiffness != 0 || damping != 0 || rest != 0; }
+};
+
+// One freedom of a joint (JointModel.h): locked, limited or free, its own spring, and what drives it - a servo, a
+// velocity motor or an electric DC motor.
 struct JointFreedom {
     JointMotion motion = JointMotion::Locked;
     Real lower = 0, upper = 0;          // m or rad, when limited
+    JointSpring spring;
     JointDrive drive;
 };
 
@@ -251,7 +260,7 @@ struct JointObject {
     // A seventh: the distance between the two frames' origins, m - free (nothing holds it) unless limited, a rope: at most
     // `upper` apart, slack below; or driven, a spring: `target` its rest length, `stiffness` N/m, `damping` N s/m. With the
     // six free it is the whole joint, a rope or a spring tying a point of one body to a point of the other (JointType::Distance).
-    JointFreedom distance{JointMotion::Free, 0, 0, {}};
+    JointFreedom distance{JointMotion::Free, 0, 0, {}, {}};
     bool collide = false;
     std::vector<std::string> tags; // the words it is marked with ("target", "keep"): scene_tag puts them, scene_list {tag} finds by them
     std::vector<PluginComponent> components; // the plugins' data on it («component <type> key value…» lines), whatever it is
