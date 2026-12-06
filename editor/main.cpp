@@ -257,12 +257,27 @@ struct Options {
 //     vanished without a word: "0.1" became 1. The other mark becomes the field's own on its way in;
 //   - a number typed is applied when the hand goes elsewhere. Qt applies it on Enter or when the field loses the keyboard,
 //     and a press on what takes no keyboard (Пуск, the toolbar, the 3D view in play) or a shortcut (Ctrl+S) left it
-//     shown in the field and not applied - the field lied.
+//     shown in the field and not applied - the field lied;
+//   - a click into a field that had not the keyboard selects its whole number, as Tab does: the number typed replaces it.
+//     Qt put the caret where the click fell, and "0.4" typed into "0,000" read "0,4000,000" (a tester's third of his calls
+//     went to click, Ctrl+A, type);
+//   - the wheel over a field that has not the keyboard scrolls the panel, it does not turn the number: a panel scrolled
+//     under the pointer turned a width to -299998 without a word (a tester's report).
 class NumberFields : public QObject {
 public:
     using QObject::QObject;
     bool eventFilter(QObject* to, QEvent* e) override {
         if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::Shortcut) applyTyped(qobject_cast<QWidget*>(to));
+        if (e->type() == QEvent::FocusIn || e->type() == QEvent::Wheel) {
+            auto* box = qobject_cast<QAbstractSpinBox*>(to);
+            if (!box && to->parent()) box = qobject_cast<QAbstractSpinBox*>(to->parent()); // its line edit
+            if (box && e->type() == QEvent::FocusIn && static_cast<QFocusEvent*>(e)->reason() == Qt::MouseFocusReason)
+                QTimer::singleShot(0, box, [box] { box->selectAll(); }); // after the press has put its caret
+            if (box && e->type() == QEvent::Wheel && !box->hasFocus() && box->parentWidget()) {
+                QCoreApplication::sendEvent(box->parentWidget(), e); // the panel under it scrolls
+                return true;
+            }
+        }
         if (e->type() != QEvent::KeyPress) return false;
         auto* box = qobject_cast<QDoubleSpinBox*>(to);
         if (!box && to->parent()) box = qobject_cast<QDoubleSpinBox*>(to->parent()); // its line edit

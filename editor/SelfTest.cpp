@@ -8,9 +8,11 @@
 #include "scene/SceneEdits.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QDoubleSpinBox>
+#include <QScrollArea>
 #include <QToolBar>
 #include <QStatusBar>
-#include <QJsonDocument>
 
 #include "Gizmo.h"
 #include "MainWindow.h"
@@ -695,6 +697,49 @@ void testTags(Checker& c, QMainWindow& w, SceneBuilder& b) {
     ops->runNow("selection_set", {{"ids", QJsonArray{}}});
 }
 
+// Number fields as a hand expects them (NumberFields, main.cpp), through the same calls a tester's hand makes: a click into
+// «Масса» selects its whole number, so «0.4» typed and Enter make it 0.4 (the caret where the click fell made "0,4000,000");
+// the wheel over «Плотность», which has not the keyboard, leaves its number alone (a scrolled panel turned a width to
+// -299998).
+void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    ops->runNow("scene_new", {});
+    const int id = ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{0, 0.5, 0}}}).value("id").toInt();
+    ops->runNow("selection_set", {{"ids", QJsonArray{id}}});
+    pump(200);
+    auto* mass = w.findChild<QDoubleSpinBox*>("rigidMass");
+    auto* density = w.findChild<QDoubleSpinBox*>("rigidDensity");
+    if (!mass || !density || !mass->isVisible()) return c.check(false, "a body's card shows «Масса» and «Плотность»");
+    for (QWidget* p = mass->parentWidget(); p; p = p->parentWidget())
+        if (auto* scroll = qobject_cast<QScrollArea*>(p)) scroll->ensureWidgetVisible(mass, 0, 80);
+    pump(60);
+    const auto hand = [&](QWidget* f, QJsonObject call) {
+        const QPoint at = f->mapTo(&w, f->rect().center());
+        call["x"] = at.x(), call["y"] = at.y(), call["space"] = "window";
+        ops->runNow("ui_pointer", call);
+        pump(60);
+    };
+    const auto read = [&](const char* key) {
+        return ops->runNow("scene_get", {{"id", id}, {"line", "rigid"}, {"key", key}}).value("values").toArray().at(0).toDouble();
+    };
+    const double densityWas = read("density");
+    hand(mass, {{"action", "click"}});
+    QFocusEvent byMouse(QEvent::FocusIn, Qt::MouseFocusReason); // what Qt sends a field a click gives the keyboard to: a run
+    QCoreApplication::sendEvent(mass, &byMouse);                 // nobody watches never activates its window, so it sends none
+    pump(60);
+    const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
+    ops->runNow("ui_type", {{"text", "0.4"}});
+    ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
+    pump(100);
+    hand(density, {{"action", "wheel"}, {"notches", 3}});
+    pump(100);
+    std::printf("  a click into «Масса», «0.4» Enter: %.4g kg; the wheel over «Плотность» without the keyboard: %.4g -> %.4g kg/m3\n", read("mass"),
+                densityWas, read("density"));
+    c.check(selected == shown && std::fabs(read("mass") - 0.4) < 1e-6,
+            ("a click into a number field selects its number («" + selected + "» of «" + shown + "»): «0.4» typed and Enter make the mass 0.4 kg").toStdString().c_str());
+    c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
+}
+
 // The window's buttons as code: each action of a hand's session is its one line of the object model
 // (scene.add("box"), editor.select(...), a gizmo drag as .move(...) / .turn("y", ...), the tool shelf as
 // editor.gizmo.tool = ...); each edit one undo step; and the lines run as the operations they name make
@@ -811,6 +856,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
     run("menu", [&] { testContextMenu(c, w, *b, v); });
     run("console", [&] { testApiConsole(c), testWindowAsCode(c, w, *b), testPythonConsole(c, w, *b); });
     run("tags", [&] { testTags(c, w, *b); });
+    run("number fields", [&] { testNumberFieldsByHand(c, w, *b); });
     run("live", [&] { testLiveEdit(c, w, *b, v); });
     run("components", [&] { c.failures += runComponentTests(w, *b, v, shotsDir); });
     run("controls", [&] { c.failures += runControlTests(w, *b, v, shotsDir); });
