@@ -1,0 +1,15 @@
+<!-- «На грань»: a ghost cube stands on a yellow point of a sand slab, the cursor on that point - what the click puts and where. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">
+    <g stroke-linejoin="round">
+        <path d="M1 13 10.7 7.8 22 13.3 12.2 18.7Z" fill="#C9A46A"/>
+        <path d="m1 13 11.2 5.7v1.85L1 14.85Z" fill="#AC8756"/>
+        <path d="m12.2 18.7 9.8-5.4v1.85l-9.8 5.4Z" fill="#926E43"/>
+        <path d="m10.2 2 5.35 2.85v7.35l-5.35 2.85-5.35-2.85V4.85Z"
+              fill="#FFFFFF" fill-opacity="0.4" stroke="#FFFFFF" stroke-width="1.15"/>
+        <path d="m4.85 4.85 5.35 2.85 5.35-2.85 M10.2 7.7v7.35"
+              fill="none" stroke="#FFFFFF" stroke-width="1.05"/>
+        <circle cx="10.2" cy="15.05" r="1.85" fill="#FFD84A" stroke="#5A4630" stroke-width="0.85"/>
+        <path d="m11.35 15.8 2.4 6.85 1.4-2.45 2.6 2.7 1.45-1.4-2.6-2.7 2.65-.8Z"
+              fill="#F2F5F7" stroke="#252931" stroke-width="0.95"/>
+    </g>
+</svg>

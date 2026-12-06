@@ -24,8 +24,6 @@
 #include <QLineF>
 #include <QLocale>
 #include <QMenu>
-#include <QPainter>
-#include <QPainterPath>
 
 #include <algorithm>
 #include <cmath>
@@ -74,37 +72,11 @@ std::vector<float> forceMark(const ke::SceneGraph& graph, const QJsonObject& arg
     return solid;
 }
 
-// A horseshoe magnet over a slab, its poles down on it.
-QIcon surfaceMagnetIcon() {
-    QPixmap pm(48, 48);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(120, 128, 142));
-    p.drawRoundedRect(QRectF(4, 37, 40, 7), 2, 2);
-    p.setBrush(QColor(160, 168, 182));
-    p.drawRoundedRect(QRectF(4, 37, 40, 3), 1.5, 1.5);
-    QPainterPath u;
-    u.moveTo(14, 27);
-    u.lineTo(14, 20);
-    u.arcTo(14, 6, 20, 28, 180, -180);
-    u.lineTo(34, 27);
-    p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QColor(200, 205, 215), 8, Qt::SolidLine, Qt::FlatCap));
-    p.drawPath(u);
-    p.setPen(QPen(QColor(225, 70, 60), 8, Qt::SolidLine, Qt::FlatCap));
-    p.drawLine(14, 27, 14, 36);
-    p.setPen(QPen(QColor(70, 120, 230), 8, Qt::SolidLine, Qt::FlatCap));
-    p.drawLine(34, 27, 34, 36);
-    return QIcon(pm);
-}
-
 } // namespace
 
 SurfaceMagnet::SurfaceMagnet(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObject* parent)
     : QObject(parent), ops_(ops), builder_(builder), view_(view) {
-    action_ = new QAction(surfaceMagnetIcon(), uiText("Kinetica", kSourceNames[Point]), this);
+    action_ = new QAction(svgIcon("tools/place-on-face", 48), uiText("Kinetica", kSourceNames[Point]), this);
     action_->setObjectName("surfaceMagnet");
     action_->setCheckable(true);
     action_->setToolTip(uiText("Kinetica", "<b>Магнит без сустава</b>: фигура из «Фигура ▾» на теле под курсором — на точке грани, в её центре, "
