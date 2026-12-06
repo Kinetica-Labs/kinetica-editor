@@ -251,7 +251,7 @@ JointTool::JoinSnap JointTool::joinSnap(const ToolPlace& p) const {
     for (const SnapCandidate& c : candidates) s.marks.push_back(c.point);
     Vector3 point(0.0f);
     const SnapCandidate* best = nearestSnap(candidates, view_->gizmoView(), p.point, 24.0f, point);
-    if (best && !(QGuiApplication::keyboardModifiers() & Qt::ControlModifier)) {
+    if (best && !(view_->mouseKeys() & Qt::ControlModifier)) {
         s.at.point = point, s.type = best->kind == SnapCandidate::Corner ? ke::JointType::Ball : ke::JointType::Hinge, s.kind = int(best->kind);
         s.axes.front() = best->axis;
     }

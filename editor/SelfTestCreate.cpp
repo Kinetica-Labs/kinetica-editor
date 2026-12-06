@@ -390,6 +390,17 @@ void jointByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPla
     const QString before = v->magnetLabel(); // over the part apart, before the click: that it comes, and how it would not
     c.check(before.contains("подъедет сюда") && before.contains("Ctrl — соединить там, где стоят"),
             ("«Сустав» over a part apart says before the click that it comes over, and that Ctrl joins them where they stand: «" + before + "»").toStdString().c_str());
+    // Ctrl held by the click's own event (as a script's mouse holds it): joined where they stand, nothing moved.
+    sendMouse(v, QEvent::MouseMove, onScreen(v, {0.9f, 0.1f, 0.6f}), Qt::NoButton, Qt::NoButton, Qt::ControlModifier);
+    pump(30);
+    clickAt(v, onScreen(v, {0.9f, 0.1f, 0.6f}), Qt::LeftButton, Qt::ControlModifier);
+    pump(30);
+    const bool stayed = near(entity(b, loose)->position, apart) && b.graph().joints.size() == 1;
+    std::printf("  Ctrl on the second click: the bar at (%.3f %.3f %.3f), %zu joint\n", double(entity(b, loose)->position.x), double(entity(b, loose)->position.y),
+                double(entity(b, loose)->position.z), b.graph().joints.size());
+    c.check(stayed, "«Сустав» with Ctrl held on the second click joins the parts where they stand: the bar does not move");
+    ops->runNow("edit_undo", {});
+    pump(30);
     v->setFocus();
     QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QCoreApplication::sendEvent(v, &esc);

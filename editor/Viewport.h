@@ -25,6 +25,7 @@
 #include "ViewportTools.h"
 #include "sim/Frame.h"
 
+#include <QGuiApplication>
 #include <QColor>
 #include <QElapsedTimer>
 
@@ -142,6 +143,10 @@ public:
     // The tool's words by the cursor; `at` (pixels): by that point instead - the mouse not in the view yet.
     void setMagnetLabel(const QString& text, QPointF at = QPointF(-1, -1)) { magnetLabel_ = text, magnetLabelAt_ = at; update(); }
     const QString& magnetLabel() const { return magnetLabel_; }
+    // The keys held at the last mouse event of the magnet tools - the event's own, as a hand's or a script's mouse carries them
+    // (the keyboard's state alone missed a Ctrl a script's click held).
+    void setMouseKeys(Qt::KeyboardModifiers keys) { mouseKeys_ = keys; }
+    Qt::KeyboardModifiers mouseKeys() const { return mouseKeys_ | QGuiApplication::keyboardModifiers(); }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
     bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;
@@ -662,6 +667,7 @@ private:
     QElapsedTimer flyClock_;
     QString lastHint_;
     QString magnetLabel_; // «Сустав»'s step, by the cursor (drawEditLabel)
+    Qt::KeyboardModifiers mouseKeys_;
     QPointF magnetLabelAt_{-1, -1};
     bool editMode_ = false, gizmoVisible_ = false;
     Gizmo gizmo_;

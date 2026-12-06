@@ -329,6 +329,7 @@ void EditTool::release(Viewport& v, QMouseEvent* e) {
 void MagnetTool::press(Viewport& v, QMouseEvent* e) {
     clickPending_ = e->button() == Qt::LeftButton && !(e->modifiers() & Qt::AltModifier);
     pressPos_ = e->position();
+    v.setMouseKeys(e->modifiers());
     if (clickPending_) emit v.magnetPressed(e->position(), e->modifiers());
     else camera_.press(v, e);
 }
@@ -338,10 +339,12 @@ void MagnetTool::press(Viewport& v, QMouseEvent* e) {
 void MagnetTool::move(Viewport& v, QMouseEvent* e) {
     if (clickPending_ && (e->buttons() & Qt::LeftButton)) return emit v.magnetDragged(e->position());
     if (e->buttons() != Qt::NoButton) return camera_.move(v, e);
+    v.setMouseKeys(e->modifiers());
     emit v.magnetMoved(e->position());
 }
 
 void MagnetTool::release(Viewport& v, QMouseEvent* e) {
+    v.setMouseKeys(e->modifiers());
     if (clickPending_ && e->button() == Qt::LeftButton) emit v.magnetReleased(e->position());
     else camera_.release(v, e);
     clickPending_ = false;
