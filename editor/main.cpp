@@ -312,6 +312,8 @@ private:
 
     bool scrub(QObject* to, QEvent* e) {
         const auto type = e->type();
+        if (type == QEvent::Polish) // one look for every number of the window, wherever it was made: no arrows - it is dragged or typed
+            if (auto* box = qobject_cast<QAbstractSpinBox*>(to)) box->setButtonSymbols(QAbstractSpinBox::NoButtons);
         if (type == QEvent::Enter || type == QEvent::FocusIn || type == QEvent::FocusOut) // the arrows say «drag me»; typing shows the caret
             if (auto* box = numberUnder(to); box && box->findChild<QLineEdit*>())
                 box->findChild<QLineEdit*>()->setCursor(box->hasFocus() && type != QEvent::FocusOut ? Qt::IBeamCursor : Qt::SizeVerCursor);

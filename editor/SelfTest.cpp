@@ -741,6 +741,11 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder&) {
     c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
     c.check(!tabbed.value("ok").toBool() && tabbed.value("error").toString().contains("ui_key {key: 'Tab'"),
             "a tab inside ui_type's text is refused, naming ui_key Tab - it once vanished and glued two numbers into one field");
+    // No field of the window has arrows - «Непрозрачность» once kept its own: every number is dragged or typed, one look.
+    QStringList arrowed;
+    for (QAbstractSpinBox* box : w.findChildren<QAbstractSpinBox*>())
+        if (box->buttonSymbols() != QAbstractSpinBox::NoButtons) arrowed << box->objectName();
+    c.check(arrowed.isEmpty(), ("no number field shows up-down arrows: " + arrowed.join(", ")).toStdString().c_str());
     // A number dragged with the button held, as a colour grader's fields are: 40 pixels up are 10 steps, one undo step.
     QLineEdit* line = density->findChild<QLineEdit*>();
     const double before = read("density"), step = density->singleStep();
