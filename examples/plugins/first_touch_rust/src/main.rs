@@ -18,10 +18,10 @@ fn line(wire: &mut TcpStream, what: &Value) {
 fn main() {
     let (name, token) = (env("KE_PLUGIN_NAME"), env("KE_PLUGIN_TOKEN"));
 
-    // The run's wire: say who we are and which events we want - every frame, with its contacts.
+    // The run's wire: say who we are and which events we want - each «Пуск» (a new history) and every frame, with its contacts.
     let mut run = TcpStream::connect(("127.0.0.1", env("KE_RUN_PORT").parse::<u16>().unwrap())).unwrap();
     run.set_nodelay(true).unwrap(); // the simulation waits for each answer
-    line(&mut run, &json!({"name": name, "token": token, "hooks": ["tick", "tick:contacts"]}));
+    line(&mut run, &json!({"name": name, "token": token, "hooks": ["play", "tick", "tick:contacts"]}));
     let mut frames = BufReader::new(run.try_clone().unwrap()).lines();
     let taken: Value = serde_json::from_str(&frames.next().unwrap().unwrap()).unwrap();
     assert!(taken["ok"] == true, "the run's wire refused the plugin: {taken}");
