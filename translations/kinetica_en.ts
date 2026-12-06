@@ -4153,6 +4153,26 @@ Situation battery: motor without power</translation>
         <translation>«%1» on «%2»: «%3»</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель: выберите последнее звено руки или подвижное тело</source>
+        <translation>Goal: select an arm's last link or a moving body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель тела: его регулятор (компонент плагина) ведёт тело к кубу; путь — «Путь: точки кликом»</source>
+        <translation>The body's goal: its controller (a plugin's component) leads the body to the cube; a path - «Path: points by clicks»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель — куб, к которому тело ведёт его регулятор</source>
+        <translation>Goal - a cube its controller leads the body to</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Прозрачный куб-цель в позе тела: регулятор тела (компонент плагина) ведёт его к кубу. У куба в карточке — «Путь: точки кликом»</source>
+        <translation>A see-through goal cube at the body's pose: the body's controller (a plugin's component) leads it to the cube. The cube's card has «Path: points by clicks»</translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
         <source>Покой</source>
         <translation>Rest</translation>
@@ -5053,11 +5073,6 @@ or create one from the toolbar.</translation>
         <location filename="../editor/SceneBuilderSelection.cpp" line="511"/>
         <source>»: цель на 10 см над ним. Опустить — F, сомкнуть схват — пробел, поднять — R</source>
         <translation>”&quot;: target 10 cm above it. Lower - F, close the grip - space, raise - R</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSelection.cpp" line="513"/>
-        <source>Цель IK: выберите последнее звено руки — то, что висит на сочленении</source>
-        <translation>Purpose IK: Select the last link of your hand, which hangs on the joint</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSelection.cpp" line="521"/>

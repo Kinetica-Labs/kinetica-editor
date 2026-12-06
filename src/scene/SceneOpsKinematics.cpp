@@ -102,7 +102,7 @@ bool canReachOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
 // drives the effector there (scene_move and scene_turn call reachGoal; a window at each step of its gizmo's drag).
 bool goalOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const uint32_t goal = addGoal(g, uint32_t(a["effector"].number()));
-    if (goal == 0) return e = "effector is a shape that hangs on a joint (an arm's last link)", false;
+    if (goal == 0) return e = "effector is a shape that hangs on a joint (an arm's last link) or a moving body (its own controller leads it)", false;
     return r = selected({goal}, goal), true;
 }
 
@@ -211,7 +211,8 @@ std::vector<SceneOp> kinematicSceneOps() {
                                    "limited joint's room to its nearest limit, the least of them tightest_room (m or rad)",
              "{effector: int, position: [x,y,z], quaternion?: [w,x,y,z], basis?: [[3],[3],[3]]}", canReachOp, {}},
             {"assembly_goal", "A goal for an effector: a see-through cube around it, at its pose; moving or turning the cube drives the "
-                              "effector there by inverse kinematics, the chain's servos following (a window's gizmo moves it while the scene plays)",
+                              "effector there by inverse kinematics, the chain's servos following (a window's gizmo moves it while the scene plays); "
+                              "on a moving body with no joints (a drone, a cart) the cube is what its own controller - a plugin's component - leads it to",
              "{effector: int}", {}, goalOp},
             {"assembly_goal_pose", "A goal put at a pose at once: a position (world metres) and a turn - Euler degrees, or a quaternion; "
                                    "what is left out stays. While the scene plays the arm leads its effector there in a straight line "

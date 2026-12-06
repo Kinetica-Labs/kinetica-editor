@@ -396,10 +396,15 @@ void SceneBuilder::refreshIkView() {
     const bool link = selected && !ke::ikChain(graph_, selectedId_).empty();
     const bool movable = selected && selected->rigid.dynamic(); // a thing to take, not the floor, a table or what is led
     const bool reach = selected && !link && !selected->goalOf && movable && goalNear(selectedId_) != 0;
-    goalButton_->setVisible(link || reach);
-    goalButton_->setText(reach ? uiText("Kinetica", "Рука — к этому предмету") : uiText("Kinetica", "Вести звено мышью (цель)")); // it said «рука тянется сюда» and did not
+    const bool led = selected && std::any_of(graph_.entities.begin(), graph_.entities.end(), [this](const Entity& e) { return e.goalOf == selectedId_; });
+    const bool free = selected && !link && !reach && !selected->goalOf && movable && !led && !selected->components.empty(); // a drone, a cart: its controller leads it
+    goalButton_->setVisible(link || reach || free);
+    goalButton_->setText(reach ? uiText("Kinetica", "Рука — к этому предмету") : free ? uiText("Kinetica", "Цель — куб, к которому тело ведёт его регулятор")
+                               : uiText("Kinetica", "Вести звено мышью (цель)")); // it said «рука тянется сюда» and did not
     goalButton_->setToolTip(reach ? uiText("Kinetica", "Цель руки встаёт на 10 см над предметом, рука идёт к ней. Дальше: опустить — F, сомкнуть схват — пробел "
                                     "(в «Пуске»; в правке — кнопка «Схват: сжать» у цели)")
+                                  : free ? uiText("Kinetica", "Прозрачный куб-цель в позе тела: регулятор тела (компонент плагина) ведёт его к кубу. "
+                                                  "У куба в карточке — «Путь: точки кликом»")
                                   : uiText("Kinetica", "Для последнего звена руки: прозрачный куб-цель в его позе. Тяните и вращайте куб гизмо — "
                                     "инверсная кинематика ведёт сочленения (в «Пуске» — сервоприводами)"));
     const Entity* goal = nullptr;
@@ -564,14 +569,16 @@ void SceneBuilder::addGoalToSelected() {
         return emit statusMessage(uiText("Kinetica", "Рука идёт к «") + QString::fromStdString(entityById(effector)->name) +
                                   uiText("Kinetica", "»: цель на 10 см над ним. Опустить — F, сомкнуть схват — пробел, поднять — R"));
     }
-    if (!entityById(effector) || ke::ikChain(graph_, effector).empty()) return emit statusMessage(uiText("Kinetica", "Цель IK: выберите последнее звено руки — то, что висит на сочленении"));
+    const bool free = entityById(effector) && ke::ikChain(graph_, effector).empty(); // a drone, a cart: its controller leads it
     flushCode();
     remember();
     const uint32_t goal = coreEdit([effector](SceneGraph& g) { return ke::addGoal(g, effector); });
+    if (!goal) return emit statusMessage(uiText("Kinetica", "Цель: выберите последнее звено руки или подвижное тело"));
     refreshList();
     setSelection({goal}, goal);
     applyEdit(goal);
     codeAction("assembly_goal", codeRefs({effector}) + ".add_goal()", {{"effector", double(effector)}}, false);
-    emit statusMessage(uiText("Kinetica", "Тяните и вращайте цель гизмо — рука идёт за ней (во время игры — моторами)"));
+    emit statusMessage(free ? uiText("Kinetica", "Цель тела: его регулятор (компонент плагина) ведёт тело к кубу; путь — «Путь: точки кликом»")
+                            : uiText("Kinetica", "Тяните и вращайте цель гизмо — рука идёт за ней (во время игры — моторами)"));
 }
 

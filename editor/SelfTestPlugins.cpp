@@ -760,6 +760,23 @@ class Watcher:
                 kept.value("encoder").toInt(), encoder, b.undoTaken() - steps);
     c.check(list && list->count() == 2 && list->itemText(0) == "—" && kept.value("encoder").toInt() == int(encoder) && b.undoTaken() == steps + 1,
             "a component's field of a scene object is a list of them on its card; the one chosen is kept as its id, one undo step");
+    // A moving body with no joints and a controller (a drone): its card offers a goal; the cube made is its goal, at its
+    // place, and the cube's card has the path by clicks.
+    const uint32_t drone = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{1.0, 0.6, 0.0}}, {"size", QJsonArray{0.2, 0.03, 0.2}}, {"role", "rigid"}});
+    ops->runNow("component_set", {{"id", int(drone)}, {"type", "picker.watcher"}});
+    b.select(drone);
+    pump(100);
+    auto* offer = w.findChild<QPushButton*>("addGoal");
+    const bool goalOffered = offer && offer->isVisibleTo(&w) && offer->text().startsWith("Цель — куб");
+    if (offer) offer->click();
+    pump(100);
+    const Entity* cube = entity(b, b.selectedId());
+    auto* pathClicks = w.findChild<QPushButton*>("goalPathClicks");
+    std::printf("  a drone-like body: the goal offered %s; the cube %u leads %u, %.3f m from it; the path by clicks shown %s\n", goalOffered ? "yes" : "no",
+                cube ? cube->id : 0u, cube ? cube->goalOf : 0u, cube && entity(b, drone) ? double(length(cube->position - entity(b, drone)->position)) : -1.0,
+                pathClicks && pathClicks->isVisibleTo(&w) ? "yes" : "no");
+    c.check(goalOffered && cube && cube->goalOf == drone && length(cube->position - entity(b, drone)->position) < 1e-4f && pathClicks && pathClicks->isVisibleTo(&w),
+            "a moving body with a controller and no joints is goalOffered a goal: the cube at its place leads it, its card has the path by clicks");
     QDir(folder + "/picker").removeRecursively();
 
     // The controller's template, as plugin_new writes it: the joint follows 0.3 sin(t) by its encoder.

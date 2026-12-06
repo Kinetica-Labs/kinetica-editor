@@ -448,7 +448,7 @@ name takes the next free number: «Thrust 1» → «Thrust 2».
 
 A goal's card has «Path: points by clicks»: each click in the view is the next point, at the goal's height over the spot
 clicked; Esc ends. The «Loop», «Smooth» and «Face travel» boxes (the goal's front looks along the path, as a car's or a
-drone's does) act at once; each click and each box is an undo step.
+drone's does) act at once; each click and each box is an undo step. Not only an arm has a goal: a moving body with no joints and a controller component (a drone, a cart) has «Goal - a cube its controller leads the body to» on its card.
 
 Create Array… turns a shape into the template of a row, a grid or a circle of copies - that is how the wall of the
 first lesson was made. Convert to Separate Objects in the array's card makes the copies shapes of their own.

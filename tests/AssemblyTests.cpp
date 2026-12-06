@@ -494,6 +494,19 @@ void testIkGoal() {
     std::string error;
     CHECK(call("assembly_goal", {{"effector", 3}}, answer, error), "assembly_goal on the 2R's tip: %s", error.c_str());
     const uint32_t goal = uint32_t(answer["id"].number());
+    { // a moving body with no joints (a drone) takes a goal its controller leads it to; a fixed one, none
+        SceneGraph free = g;
+        Entity drone;
+        drone.id = nextId(free), drone.name = "Рама", drone.rigid.enabled = true, drone.position = {1, 1, 0};
+        free.entities.push_back(drone);
+        Entity post = drone;
+        post.id = nextId(free), post.rigid.fixed = true;
+        free.entities.push_back(post);
+        const uint32_t made = addGoal(free, drone.id), refused = addGoal(free, post.id);
+        const Entity* cube = findEntity(free, made);
+        CHECK(made && cube && cube->goalOf == drone.id && length(cube->position - drone.position) < 1e-6_r && refused == 0,
+              "a moving body with no joints takes a goal at its place, a fixed one none: made %u, refused %u", made, refused);
+    }
     SceneGraph back, again; // the links' implicit Auto colliders are written out on the first load: the second round is the bit test
     const bool loaded = back.load(g.save(), error) && again.load(back.save(), error);
     const uint32_t kept = loaded && back.entities.size() == g.entities.size() ? back.entities.back().goalOf : 0;
