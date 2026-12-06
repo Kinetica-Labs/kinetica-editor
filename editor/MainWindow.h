@@ -113,6 +113,7 @@ private:
     // The primitives of «Фигура ▾»: each draws its shape with the mouse in the view (CreateTool,
     // ViewportTools.h) until Esc; a drawn shape is one call of scene_add.
     std::vector<QAction*> shapeCreateActions();
+    std::vector<QAction*> shapeAddActions(); // the menu's primitives: each one made at once, as a menu does
     QAction* createAction(const CreateWhat& what, const QIcon& icon, const QString& text, const QString& tip, const QString& name);
     void startCreating(const CreateWhat& what);
     void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis);

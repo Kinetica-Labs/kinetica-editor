@@ -1037,6 +1037,17 @@ void editTrace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPlainT
         b.stop();
         pump(30);
         c.check(still.contains("двигаться нечему") && still.contains("Tab"), ("▶ with no rigid body says so and names Tab: «" + still + "»").toStdString().c_str());
+        // «Сцена → Добавить → Фигура → Куб» makes the cube at once and selects it, as a 3D program's menu does: both testers
+        // picked it there and waited; the bar's «Фигура ▾» still draws it.
+        {
+            const size_t before = b.graph().entities.size();
+            auto* menuCube = w.findChild<QAction*>("add_box");
+            if (menuCube) menuCube->trigger();
+            pump(10);
+            const ke::Entity* made = b.graph().entities.size() == before + 1 ? &b.graph().entities.back() : nullptr;
+            c.check(menuCube && made && made->shape == ke::ShapeKind::Box && b.selectedId() == made->id && !v->createMode(),
+                    "the menu's «Куб»: one cube at once, selected, no drawing begun");
+        }
     }
 }
 

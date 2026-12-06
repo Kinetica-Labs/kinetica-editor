@@ -435,6 +435,26 @@ std::vector<QAction*> MainWindow::shapeCreateActions() {
     return out;
 }
 
+// «Сцена → Добавить → Фигура»: a menu's item makes its thing at once, of its ready size on a free spot, and selects it - as a
+// menu of a 3D program does; drawing it with the mouse is the bar's «Фигура ▾». Both testers picked «Куб» there and waited.
+std::vector<QAction*> MainWindow::shapeAddActions() {
+    std::vector<QAction*> out;
+    for (int k = 0; k < 5; ++k) {
+        const auto shape = ke::ShapeKind(k);
+        auto* a = new QAction(shapeIcon(shape, 48), shapeName(shape), this);
+        a->setObjectName(QString("add_") + shapeWord(shape));
+        a->setToolTip(uiText("Kinetica", "Сразу, готового размера, на свободном месте; нарисовать мышью своего размера — «Фигура ▾» на панели"));
+        connect(a, &QAction::triggered, this, [this, shape] {
+            if (!builder_->editing()) return statusBar()->showMessage(uiText("Kinetica", "Создавать можно в режиме правки — остановите сцену"), 6000);
+            const QJsonObject done = ops_->runNow("scene_add", {{"shape", shapeWord(shape)}, {"_py", QString("scene.add(\"%1\")").arg(shapeWord(shape))}});
+            if (!done.value("ok").toBool()) return statusBar()->showMessage(uiText("Kinetica", "Создание: ") + done.value("error").toString(), 6000);
+            builder_->selectMany({uint32_t(done.value("id").toInt())});
+        });
+        out.push_back(a);
+    }
+    return out;
+}
+
 QAction* MainWindow::createAction(const CreateWhat& what, const QIcon& icon, const QString& text, const QString& tip, const QString& name) {
     auto* a = new QAction(icon, text, this);
     a->setObjectName("create_" + name);

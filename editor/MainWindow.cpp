@@ -764,14 +764,18 @@ void MainWindow::buildSceneMenu() {
     const std::pair<const char*, const char*> lists[] = {{"shapesButton", uiText("Kinetica", "Фигура")}, {"lightsButton", uiText("Kinetica", "Свет")},
                                                          {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Датчик на выбранное")},
                                                          {"forcesButton", uiText("Kinetica", "Сила")}};
+    const std::vector<QAction*> instant = shapeAddActions();
     for (const auto& [button, title] : lists)
         if (auto* b = findChild<QToolButton*>(button); b && b->menu()) {
             QMenu* sub = menu->addMenu(b->icon(), title);
             sub->setToolTipsVisible(true);
-            connect(sub, &QMenu::aboutToShow, this, [sub, b] { // the same actions, as the list under the button has them now
+            connect(sub, &QMenu::aboutToShow, this, [sub, b, instant] { // the same actions, as the list under the button has them now
                 emit b->menu()->aboutToShow();
                 sub->clear();
                 sub->addActions(b->menu()->actions());
+                if (b->objectName() != "shapesButton") return;
+                for (size_t k = 0; k < instant.size(); ++k) // a shape from the menu: at once, not drawn (the model from a file stays)
+                    sub->insertAction(sub->actions().at(int(k)), instant[k]), sub->removeAction(sub->actions().at(int(k) + 1));
             });
         }
     QMenu* component = menu->addMenu(uiText("Kinetica", "Компонент выбранного: сочленение, датчик…"));
