@@ -36,6 +36,7 @@ import threading
 import traceback
 
 from .client import Client
+from . import scene as _scene_module
 from .scene import Scene
 
 _commands = {}
@@ -289,7 +290,7 @@ def path_setpoint(goal):
 _components = {}  # name -> the class
 
 
-def component(label=None, help=None):
+def component(label=None, help=None, physics=False):
     """A class made a component: its `field` attributes its values. On a shape the editor draws its card in the inspector,
     offers it in «+ Добавить компонент» and shows its handles as points on the shape; on any other object - a joint, a
     light, a sensor - it is put by ``scene.ed.component_set(id=..., type=..., values={...})`` and kept in the scene file
@@ -300,12 +301,30 @@ def component(label=None, help=None):
             radius = field(1.0, unit="м", range=(0.1, 5.0), label="Радиус", handle="radius")
             power = field(100.0, unit="Вт", label="Мощность")
 
-    ``Turbine.instances(scene)`` - every object that has it, with its values: ``[(id, {"radius": 1.0, ...}), ...]``."""
+    ``Turbine.instances(scene)`` - every object that has it, with its values: ``[(id, {"radius": 1.0, ...}), ...]``.
+
+    With ``start``, ``tick`` or ``stop`` it runs on each object that has it, as a script on a game object does: at ▶ one
+    of it is made for every such object - ``self.object`` that object, ``self.scene`` the scene, each field its value (a
+    field of a scene object: the object) - and ``start()`` is called once all are made; ``tick(dt)`` every frame, its
+    commands returned as an @on_tick's are (``{object or id: {"target": ...}}``); ``stop()`` at Стоп. It reaches any
+    object through the tree - ``self.object.children``, ``.parent_object``, ``.find("Мост/Колесо 1")``,
+    ``self.scene.objects[...]`` - and in a tick every sensor's reading comes with the frame, no call. A controller reads
+    sensors, as the robot would; ``physics=True`` makes it part of the physics (a rotor's air, a wind): then
+    ``self.body`` is its own body as the engine has it this frame ({"position", "rotation", "velocity", "spin", "mass"}),
+    ``self.bodies`` every body so, by id::
+
+        @component(label="Ориентация по IMU")
+        class AttitudeHold:
+            def start(self):
+                self.imu = self.object.descendants("imu")[0]
+            def tick(self, dt):
+                q = self.imu.orientation               # this frame's reading, from the frame itself
+                return {...}"""
 
     def make(cls):
         name = "".join("_" + ch.lower() if ch.isupper() else ch for ch in cls.__name__).lstrip("_")
         cls._kinetica = {"name": name, "label": label or cls.__name__, "help": help or (inspect.getdoc(cls) or "").strip(),
-                         "fields": {k: v for k, v in vars(cls).items() if isinstance(v, field)}}
+                         "fields": {k: v for k, v in vars(cls).items() if isinstance(v, field)}, "physics": bool(physics)}
         try:
             cls._kinetica["source_file"] = inspect.getsourcefile(cls)
             _, cls._kinetica["source_line"] = inspect.getsourcelines(cls)
@@ -670,7 +689,9 @@ def _run_wire(scene, port, name, token):
     """The run's hooks - on_play, on_tick, on_stop - on a wire and a thread of their own (editor/RunHooks.h): the
     simulation waits for a tick's answer, and this wire takes it there without the editor's window in between. One JSON
     line each way an event, in order: play, every tick, stop. No hooks: no wire. Returns the thread, or None."""
-    hooks = [event for event, fns in _hooks.items() if fns] + (["tick:world"] if any(w for _, w in _hooks["tick"]) else [])
+    running = _running_components()
+    hooks = [event for event, fns in _hooks.items() if fns or running] + \
+        (["tick:world"] if any(w for _, w in _hooks["tick"]) or any(c._kinetica["physics"] for c in running) else [])
     if any(_contact_hooks.values()):
         if "tick" not in hooks:
             hooks.append("tick")
@@ -732,7 +753,8 @@ def _run_hooks(scene, event, args):
 
 
 def _run_frame_hooks(scene, event, args):
-    """The hooks of one event; a tick's commands, merged and keyed as JSON wants them."""
+    """The hooks of one event, then the running components' (_run_components); a tick's commands, merged and keyed as JSON
+    wants them."""
     commands = {}
     for fn, world in _hooks.get(event, []):
         if event != "tick":
@@ -742,8 +764,59 @@ def _run_frame_hooks(scene, event, args):
             seen = {int(k): v for k, v in args.get("bodies", {}).items()}
         else:
             seen = {s["id"]: s for s in args.get("sensors", [])}
-        for target, what in (fn(scene, args.get("dt", 0.0), seen) or {}).items():
-            commands.setdefault(str(target), {}).update(what)
+        _merge(commands, fn(scene, args.get("dt", 0.0), seen))
+    _merge(commands, _run_components(scene, event, args))
+    return commands
+
+
+def _merge(commands, given):
+    for target, what in (given or {}).items():
+        commands.setdefault(str(getattr(target, "id", target)), {}).update(what)  # an object or its id
+
+
+_ticking = []  # the run's components that start, tick or stop: one of each on every object that has it, made at ▶
+
+
+def _running_components():
+    return [c for c in _components.values() if any(hasattr(c, m) for m in ("start", "tick", "stop"))]
+
+
+def _run_components(scene, event, args):
+    """▶: one of each running component on every object that has it, its fields its values, then their start(); a tick:
+    their tick(dt), every sensor's reading of the frame read with no call (scene._live), a physics one's own body as the
+    engine has it in self.body; Стоп: their stop(), and they are gone."""
+    if event == "play":
+        _ticking.clear()
+        for cls in _running_components():
+            for id, values in cls.instances(scene):
+                me = cls.__new__(cls)
+                me.scene, me.object, me.body, me.bodies = scene, scene.objects[id], None, None
+                for key, f in cls._kinetica["fields"].items():
+                    value = values.get(key)
+                    setattr(me, key, (scene.objects[value] if value else None) if f.ref else value)
+                _ticking.append(me)
+        for me in _ticking:
+            if hasattr(me, "start"):
+                me.start()
+        return {}
+    if event == "stop":
+        for me in _ticking:
+            if hasattr(me, "stop"):
+                me.stop()
+        _ticking.clear()
+        return {}
+    commands = {}
+    bodies = args.get("bodies", {})
+    _scene_module._frame_live.parts = {"sensors": {s["id"]: s for s in args.get("sensors", [])}}
+    try:
+        for me in _ticking:
+            if hasattr(me, "tick"):
+                physics = type(me)._kinetica["physics"]
+                me.body = bodies.get(str(me.object.id)) if physics else None
+                me.bodies = {int(k): v for k, v in bodies.items()} if physics else None
+                _merge(commands, me.tick(args.get("dt", 0.0)))
+    finally:
+        _scene_module._frame_live.parts = None
     return commands
 
 

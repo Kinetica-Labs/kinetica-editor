@@ -18,6 +18,9 @@ _KINDS = {"entity": Body, "group": Group, "camera": Camera, "joint": Joint, "bat
 _SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar}
 
 
+_frame_live = threading.local()  # a running component's tick on this thread: {part: {id: row}} of its frame (plugin.py)
+
+
 def connect(port=None, host="127.0.0.1"):
     """The scene of the Kinetica editor serving its API on `port` (KE_EDITOR_PORT, else 47801)."""
     return Scene(Client(host, port))
@@ -231,6 +234,9 @@ class Scene:
                 "use the package that came with it, or a newer program")
 
     def _live(self, part, id):
+        frame = getattr(_frame_live, "parts", None)  # in a component's tick: the frame's readings, no call
+        if frame is not None and part in frame:
+            return frame[part].get(id)
         state = self._call("sim_state")
         return next((x for x in state.get(part, []) if x.get("id") == id), None)
 

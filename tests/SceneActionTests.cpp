@@ -75,6 +75,7 @@ void testListUnderParent() {
     const uint32_t chassis = addShape(g, ShapeKind::Box), axle = addShape(g, ShapeKind::Cylinder), wheel = addShape(g, ShapeKind::Cylinder);
     addShape(g, ShapeKind::Sphere); // beside them, under nothing
     setParent(g, {axle}, chassis), setParent(g, {wheel}, axle);
+    const uint32_t bearing = addJoint(g, JointType::Hinge, wheel, axle, worldAt(g, wheel), Vector3(0, 0, 1)); // under the wheel it turns, as drawn
     const auto list = [&](std::initializer_list<std::pair<const char*, Value>> fields, std::string& error) {
         Value args = Value::map(), answer = Value::map();
         for (const auto& f : fields) args.set(f.first, f.second);
@@ -89,8 +90,8 @@ void testListUnderParent() {
     const bool refusedParent = list({{"parent", Value(999.0)}}, noParent) == std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
     std::printf("  under the chassis: %zu right under, %zu anywhere; deep alone: %s; parent 999: %s\n", right.size(), under.size(), noDeep.c_str(), noParent.c_str());
     CHECK(right == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}}) &&
-              under == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}, {wheel, axle}}) && refusedDeep && refusedParent,
-          "scene_list under a parent: right under it, or deep anywhere under it, each row with its parent: %s", error.c_str());
+              under == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}, {wheel, axle}, {bearing, wheel}}) && refusedDeep && refusedParent,
+          "scene_list under a parent: right under it, or deep anywhere under it - a joint under the link it moves, as the inspector draws it - each row with its parent: %s", error.c_str());
 }
 
 void testActionsSetParentKeepsPoses() {

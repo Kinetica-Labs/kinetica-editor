@@ -5,6 +5,7 @@
 // servo's target and its motor's torque - read from the running world (ke::RobotWorld: the engine's poses, the
 // privileged loop's truth, not an encoder's count).
 #include "SceneBuilder.h"
+#include "scene/SceneActions.h"
 #include "UiLanguage.h"
 
 #include "Icons.h"
@@ -78,7 +79,7 @@ void SceneBuilder::addJointRows(std::map<uint32_t, QTreeWidgetItem*>& rows, std:
         item->setToolTip(0, uiText("Kinetica", "Сочленение: двигает это тело на «") + (on ? QString::fromStdString(on->name) : QString(uiText("Kinetica", "мире"))) +
                                 uiText("Kinetica", "»; выберите — его привод и пределы"));
         rows[j.id] = item;
-        under[j.id] = j.a;
+        under[j.id] = ke::treeParent(graph_, j.id);
     }
     for (const SensorObject& s : graph_.sensors)
         if (findJoint(graph_, s.parent)) under[s.id] = s.parent;

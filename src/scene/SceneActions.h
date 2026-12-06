@@ -35,6 +35,10 @@ const char* forceTitle(ForceShape shape, ForceMode mode); // «Толчок», �
 // and not locked (what a gizmo, Delete and Ctrl+D act on); the master an instance takes its shape from.
 std::vector<uint32_t> ancestry(const SceneGraph& g, uint32_t id);
 bool isInside(const SceneGraph& g, uint32_t id, uint32_t ancestor);
+// The row a row of the scene's tree hangs under, as the inspector draws it and scene_list answers: a joint under the link it
+// moves (a), anything else under its parent; 0 - the top. isUnderInTree: anywhere below that one, through joints too.
+uint32_t treeParent(const SceneGraph& g, uint32_t id);
+bool isUnderInTree(const SceneGraph& g, uint32_t id, uint32_t ancestor);
 std::vector<uint32_t> childrenOf(const SceneGraph& g, uint32_t id);
 std::vector<uint32_t> topmost(const SceneGraph& g, const std::vector<uint32_t>& ids);
 uint32_t masterOf(const SceneGraph& g, uint32_t entity);

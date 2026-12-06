@@ -84,6 +84,22 @@ std::vector<uint32_t> ancestry(const SceneGraph& g, uint32_t id) {
 
 bool isInside(const SceneGraph& g, uint32_t id, uint32_t ancestor) { return ancestor != 0 && contains(ancestry(g, id), ancestor); }
 
+uint32_t treeParent(const SceneGraph& g, uint32_t id) {
+    for (const JointObject& j : g.joints)
+        if (j.id == id) return j.a;
+    const SceneObject* o = findObject(g, id);
+    return o ? o->parent : 0;
+}
+
+bool isUnderInTree(const SceneGraph& g, uint32_t id, uint32_t ancestor) {
+    std::vector<uint32_t> seen{id};
+    for (uint32_t up = treeParent(g, id); up && !contains(seen, up); up = treeParent(g, up)) {
+        if (up == ancestor) return true;
+        seen.push_back(up);
+    }
+    return false;
+}
+
 std::vector<uint32_t> childrenOf(const SceneGraph& g, uint32_t id) {
     std::vector<uint32_t> kids;
     auto add = [&](const auto& objects) {

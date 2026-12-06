@@ -4,7 +4,8 @@ default is a field too; an error points at the author's file and line, not at th
 their own wire (editor/RunHooks.h) - who the plugin is first, then play, every tick and stop in order, a tick's commands
 merged, the bodies' truth only to a hook of the physics, a hook's mistake with its line; a chart of the panel is data, and
 what a hook shows on the panel goes with its frame's answer; a process pool of a plugin ends with the plugin; a plugin
-told to end runs its @on_quit first."""
+told to end runs its @on_quit first; a component with start / tick / stop runs on each object that has it - it finds its
+sensor through the tree, reads the frame's readings with no call, and one of the physics sees its own body."""
 import json
 import os
 import socket
@@ -16,7 +17,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "clients", "python"))
 from kinetica import plugin  # noqa: E402
-from kinetica.plugin import command, field, on_play, on_stop, on_tick, show, ui  # noqa: E402
+from kinetica.plugin import command, component, field, on_play, on_stop, on_tick, show, ui  # noqa: E402
+from kinetica.scene import Scene  # noqa: E402
 
 ran = []  # the run's hooks, as they were called
 
@@ -228,6 +230,57 @@ class PluginSdk(unittest.TestCase):
             where = plugin._where(error)
         self.assertTrue(where.startswith("test_plugin_sdk.py:"), where)
         self.assertIn("TypeError", where)
+
+    def test_a_component_runs_on_its_objects(self):
+        log, calls = [], []
+
+        class Editor:  # what the editor answers: a frame (2) with a shaft (9) and an IMU under it (5)
+            rows = [{"id": 2, "kind": "entity", "name": "Рама"}, {"id": 9, "kind": "joint", "name": "Вал"},
+                    {"id": 5, "kind": "sensor", "name": "IMU 1", "parent": 2}]
+
+            def call(self, op, py=None, **args):
+                calls.append(op)
+                if op == "component_list":
+                    return {"components": [{"id": 2, "values": {"motor": 9}}] if args["type"].endswith("hold") else [{"id": 2, "values": {}}]}
+                if op == "scene_list":
+                    return {"objects": [r for r in self.rows if "parent" not in args or r.get("parent") == args["parent"]]}
+                if op == "scene_get":
+                    return {"lines": [["imu", "noise", 1]], "name": next(r["name"] for r in self.rows if r["id"] == args["id"])}
+                raise AssertionError(f"no {op} in a frame")
+
+        @component(label="Держит")
+        class Hold:
+            gain = field(2.0)
+            motor = field(ref="joint")
+
+            def start(self):
+                self.imu = self.object.find("IMU 1")
+                log.append(("start", self.object.id, self.motor.id, self.imu.id))
+
+            def tick(self, dt):
+                return {self.motor: {"velocity": self.gain * self.imu.gyro[2]}}
+
+            def stop(self):
+                log.append("stop")
+
+        @component(label="Воздух", physics=True)
+        class Air:
+            def tick(self, dt):
+                return {self.object: {"force": [0, self.body["mass"] * 9.81, 0]}}
+
+        try:
+            scene = Scene(Editor())
+            plugin._run_components(scene, "play", {})
+            calls.clear()
+            commands = plugin._run_components(scene, "tick", {"dt": 0.01, "sensors": [{"id": 5, "kind": "imu", "gyro": [0, 0, 0.5]}],
+                                                              "bodies": {"2": {"mass": 0.4}}})
+            plugin._run_components(scene, "stop", {})
+            self.assertEqual(log, [("start", 2, 9, 5), "stop"])
+            self.assertEqual(commands, {"9": {"velocity": 1.0}, "2": {"force": [0, 0.4 * 9.81, 0]}})
+            self.assertEqual(calls, [], "a tick reads its frame: no call")
+            self.assertEqual(plugin._ticking, [], "Стоп: they are gone")
+        finally:
+            plugin._components.pop("hold"), plugin._components.pop("air")
 
     def test_run_hooks_on_their_wire(self):
         editor = socket.socket()

@@ -64,9 +64,8 @@ bool objectList(const SceneGraph& g, const std::string& word, const std::string&
         for (const auto& o : objects) {
             if (!word.empty() && !isOfKind(g, o.id, word)) continue;
             if (!tag.empty() && std::find(o.tags.begin(), o.tags.end(), tag) == o.tags.end()) continue;
-            const SceneObject* placed = findObject(g, o.id);
-            const uint32_t over = placed ? placed->parent : 0;
-            if (parent && (o.id == parent || !(deep ? isInside(g, o.id, parent) : over == parent))) continue;
+            const uint32_t over = treeParent(g, o.id);
+            if (parent && !(deep ? isUnderInTree(g, o.id, parent) : over == parent)) continue;
             Value row = Value::map();
             row.set("id", o.id), row.set("kind", kindOf(g, o.id)), row.set("name", o.name);
             if (over) row.set("parent", over);
