@@ -8,7 +8,13 @@
 
 #include <QAction>
 #include <QJsonArray>
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QComboBox>
 #include <QKeyEvent>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 
 namespace {
 
@@ -32,7 +38,7 @@ NextHint::NextHint(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObjec
     action_->setObjectName("nextHint");
     action_->setEnabled(false);
     view->addAction(action_);
-    view->installEventFilter(this);
+    qApp->installEventFilter(this); // Tab is the hint's wherever the keyboard is - a button of the bar had it after a click
     connect(action_, &QAction::triggered, this, &NextHint::take);
     ops->addListener([this](const QString& source, const QString& name, const QJsonObject&, const QJsonObject& answer, bool query) {
         if (query || taking_) return;
@@ -46,7 +52,14 @@ bool NextHint::eventFilter(QObject* watched, QEvent* event) {
     if (!action_->isEnabled() || (event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress)) return QObject::eventFilter(watched, event);
     const auto* k = static_cast<QKeyEvent*>(event);
     if (k->key() != Qt::Key_Tab || (k->modifiers() & ~Qt::KeypadModifier) != Qt::NoModifier) return QObject::eventFilter(watched, event);
-    event->accept(); // the view's: no shortcut, no walk to the next field
+    auto* to = qobject_cast<QWidget*>(watched);
+    if (!to || to->window() != view_->window()) return QObject::eventFilter(watched, event); // a dialog's Tab is its own
+    const auto typing = [](const QWidget* w) { // a field being typed in walks to the next one, as Tab does in every form
+        return qobject_cast<const QLineEdit*>(w) || qobject_cast<const QAbstractSpinBox*>(w) || qobject_cast<const QTextEdit*>(w) ||
+               qobject_cast<const QPlainTextEdit*>(w) || (qobject_cast<const QComboBox*>(w) && static_cast<const QComboBox*>(w)->isEditable());
+    };
+    if (typing(to) || (to->parentWidget() && typing(to->parentWidget()))) return QObject::eventFilter(watched, event);
+    event->accept(); // the hint's: no shortcut, no walk to the next button
     if (event->type() == QEvent::KeyPress) action_->trigger();
     return true;
 }
