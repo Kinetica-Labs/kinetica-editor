@@ -862,6 +862,16 @@ class Watcher:
                 qPrintable(script), QFileInfo::exists(script) ? "made" : "missing", put ? "yes" : "no", row ? "yes" : "no", at, swing);
     c.check(addScript && addScript->isVisibleTo(&w) && addScript->menu() && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
             "«Скрипт ▾ → Python» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
+    // A script's @button: a button on its object's card and an operation - pressed by a hand or a call alike, on the object.
+    b.select(arm);
+    pump(30);
+    auto* press = w.findChild<QPushButton*>("componentButton:kachanie_kachanie_which");
+    QJsonObject pressed;
+    ops->run("kachanie_kachanie_which", {{"object", int(arm)}}, [&pressed](const QJsonObject& r) { pressed = r; }, "ui");
+    waitUntil([&] { return !pressed.isEmpty(); }, 15000);
+    c.check(press && press->text() == "Какой сустав?" && pressed.value("ok").toBool(),
+            QString("a script's @button is a button on its object's card (%1) and an operation: %2")
+                .arg(press ? press->text() : "none", QString::fromUtf8(QJsonDocument(pressed).toJson(QJsonDocument::Compact))).toUtf8().constData());
     // A script is the scene's, not an extension of the editor: no «Плагины» entry; saved, it goes beside the scene's file
     // (<scene>.scripts/) and runs from there - the component on the arm keeps its type.
     QString error;

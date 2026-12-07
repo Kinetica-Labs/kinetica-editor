@@ -821,6 +821,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Body.roles` | роли тела | stable |
 | `Body.sensors` | датчики на теле | stable |
 | `Body.velocity` | скорость тела сейчас, м/с | stable |
+| `button` | метод компонента - кнопка на карточке его объекта и операция `<плагин>_<компонент>_<метод>` | stable |
 | `Camera` | камера сцены | stable |
 | `Camera.aim` | камера с целью - `camera_aim` | stable |
 | `Camera.free` | камера снова свободная - `camera_aim` | stable |

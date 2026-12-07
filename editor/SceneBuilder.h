@@ -361,6 +361,7 @@ signals:
     // The scene's file: opened (its path) or a new scene (""); saved as `file` - the scripts beside it (PluginHost).
     void sceneFileChanged(const QString& file);
     void sceneSaved(const QString& file);
+    void componentButtonPressed(const QString& op, uint32_t object); // a script's @button on its card: the window calls op
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
     void pathClicksToggled(bool on);                       // «Точки кликом»: the view's click tool on or off
     void showStereoRequested();                            // the «Стерео» panel comes forward: a camera was made, or its card's button was pressed

@@ -136,6 +136,29 @@ def command(label=None, key=None, tool=False, opens=None, saves=None, obsolete=N
     return make
 
 
+def button(label=None):
+    """A method of a component made a button on the card of each object that has it, as Unity's inspector buttons are::
+
+        @component(label="Качание")
+        class Swing:
+            amplitude = field(0.5, unit="рад")
+
+            @button("Сбросить в ноль")
+            def reset(self):
+                self.object.drive(target=0)
+
+    The press calls it on that object's component: the live one while the scene plays (its start() has run), else one
+    made for the press with the object's values - ``self.object``, ``self.scene`` and the fields, as at ▶. It is an
+    operation too, ``<plugin>_<component>_<method> {object}``, so a script, the console and an agent press it alike; what
+    it changes in the scene is one undo step."""
+
+    def mark(fn):
+        fn._kinetica_button = label or fn.__name__
+        return fn
+
+    return mark
+
+
 _CLICK = {"point": {"type": "vector", "label": "Точка щелчка", "unit": "м"}, "normal": {"type": "vector", "label": "Нормаль поверхности"},
           "object": {"type": "integer", "label": "Объект под мышью (0 - пол)"},
           "to": {"type": "vector", "label": "Точка, до которой дотянули", "unit": "м"},  # a tool with `to` is dragged: two points
@@ -331,10 +354,38 @@ def component(label=None, help=None, physics=False):
         except (OSError, TypeError):
             pass  # generated classes still have the plugin's entry file
         cls.instances = classmethod(_instances)
+        cls._kinetica["buttons"] = []
+        for method, fn in vars(cls).items():  # each @button: a command of the plugin, pressed on one object's component
+            if hasattr(fn, "_kinetica_button"):
+                op = f"{name}_{method}"
+                cls._kinetica["buttons"].append({"label": fn._kinetica_button, "command": op})
+                _commands[op] = {"fn": _pressed(cls, method), "label": fn._kinetica_button, "key": "", "tool": False,
+                                 "opens": [], "saves": [], "obsolete": ""}
         _components[name] = cls
         return cls
 
     return make
+
+
+def _pressed(cls, method):
+    """The command of a component's @button: its method on the object's live component, else on one made for it."""
+
+    def press(scene, object=field(0, ref="body", label="Объект")):
+        me = next((m for m in _ticking if type(m) is cls and m.object.id == object.id), None)
+        if me is None:
+            values = dict(cls.instances(scene)).get(object.id)
+            if values is None:
+                raise ValueError(f"{object.id}: no component {cls._kinetica['label']} on it")
+            me = cls.__new__(cls)
+            me.scene, me.object, me.body, me.bodies = scene, object, None, None
+            for key, f in cls._kinetica["fields"].items():
+                value = values.get(key)
+                setattr(me, key, (scene.objects[value] if value else None) if f.ref else value)
+        result = getattr(me, method)()
+        return result if isinstance(result, dict) else {}
+
+    press.__doc__ = f"«{cls._kinetica['label']}» on an object: its button {method}"
+    return press
 
 
 def _instances(cls, scene):
@@ -648,7 +699,8 @@ def _serve(file):
     for cls in _components.values():
         meta = cls._kinetica
         schema = {"name": meta["name"], "label": meta["label"], "help": meta["help"], "order": list(meta["fields"]),
-                  "fields": {key: value.schema(key) for key, value in meta["fields"].items()}}
+                  "fields": {key: value.schema(key) for key, value in meta["fields"].items()},
+                  "buttons": [{"label": b["label"], "op": f"{name}_{b['command']}"} for b in meta["buttons"]]}
         for key in ("source_file", "source_line"):
             if key in meta:
                 schema[key] = meta[key]

@@ -263,6 +263,14 @@ void SceneBuilder::fillPluginCards() {
         }
         form->fill();
         card->body()->addWidget(form);
+        for (const QJsonValue& b : schema.value("buttons").toArray()) { // a script's @button: its operation on this object
+            const QString op = b.toObject().value("op").toString();
+            auto* press = new QPushButton(b.toObject().value("label").toString(op));
+            press->setObjectName("componentButton:" + op);
+            press->setToolTip(op + " {object: " + QString::number(id) + "}");
+            connect(press, &QPushButton::clicked, this, [this, op, id] { emit componentButtonPressed(op, id); });
+            card->body()->addWidget(press);
+        }
     }
 }
 

@@ -3,12 +3,12 @@ beside it only imports it). Like a script on a game object: at ▶ one of it is 
 
 start() - once at ▶ (setup), tick(dt) - every frame (update), stop() - at Стоп. self.object is the object it is on; the
 tree reaches the rest: self.object.children, .parent_object, .descendants("joint"), .find("Имя"). The fields below are
-its numbers in the inspector. tick answers commands: {object: {"target": angle}} for a joint's servo. Save the file: the
+its numbers in the inspector, each @button a button there. tick answers commands: {object: {"target": angle}} for a joint's servo. Save the file: the
 plugin restarts within a second; print() goes to the editor's API console.
 """
 import math
 
-from kinetica.plugin import component, field
+from kinetica.plugin import button, component, field
 
 
 @component(label="LABEL")
@@ -30,3 +30,8 @@ class CLASS_NAME:
 
     def stop(self):
         pass
+
+    @button("Какой сустав?")
+    def which(self):  # a press on the card: here with the object's values, in Пуск on the running one
+        joints = self.object.descendants("joint")
+        print(f"«{self.object.name}» качает {joints[0].name if joints else 'ничего: под ним нет сустава'}")
