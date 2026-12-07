@@ -525,7 +525,7 @@ Vector3 worldPosition(const SceneGraph& g, uint32_t id) {
     return Vector3(0.0f);
 }
 
-// A robot from URDF (plugins/io_formats, the editor's own plugin; examples/robot-arm.urdf): «Импорт…» lists the format, the
+// A robot from URDF (plugins/io_formats, the editor's own plugin; examples/models/robot-arm/robot-arm.urdf): «Импорт…» lists the format, the
 // import is one undo step - six links in a group, five joints, the root fixed, z up turned to y up (the upper arm's centre
 // 0.4 m over the floor), the shoulder's limit written; Play, and the motors hold the arm up. A mesh found by package://
 // stands where URDF puts its points: a 0.1 m cube from 0 to 0.1 on each axis has its centre at 0.05, 0.05, -0.05.
@@ -565,7 +565,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
         waitUntil([&] { return !answer.isEmpty(); }, 20000);
         return answer;
     };
-    const QJsonObject made = load(resourceDir("examples") + "/robot-arm.urdf");
+    const QJsonObject made = load(resourceDir("examples") + "/models/robot-arm/robot-arm.urdf");
     const auto named = [&](const char* n) -> const Entity* {
         for (const Entity& e : b.graph().entities)
             if (e.name == n) return &e;
@@ -611,7 +611,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
     // link (the place of each, its joints and limits); «Экспорт…» lists the format; the scene is not changed by writing.
     {
         b.newScene();
-        load(resourceDir("examples") + "/robot-arm.urdf");
+        load(resourceDir("examples") + "/models/robot-arm/robot-arm.urdf");
         std::map<std::string, Vector3> first;
         for (const Entity& e : b.graph().entities)
             if (e.rigid.enabled) first[e.name] = worldPosition(b.graph(), e.id);
@@ -665,7 +665,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
     // The old name still answers - forwarded, the same robot -, and it is no menu item.
     b.newScene();
     QJsonObject old;
-    ops->run("urdf_load", {{"path", resourceDir("examples") + "/robot-arm.urdf"}}, [&old](const QJsonObject& r) { old = r; }, "ui");
+    ops->run("urdf_load", {{"path", resourceDir("examples") + "/models/robot-arm/robot-arm.urdf"}}, [&old](const QJsonObject& r) { old = r; }, "ui");
     waitUntil([&] { return !old.isEmpty(); }, 20000);
     std::printf("  the obsolete urdf_load answered: %s\n", QJsonDocument(old).toJson(QJsonDocument::Compact).left(300).constData());
     c.check(old.value("links").toInt() == 6 && !action(w, "plugin:urdf_load"), "the obsolete urdf_load still answers, forwarding to io_formats; no button");
