@@ -175,7 +175,7 @@ The toolbar is everything that creates and runs:
 | On Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
 | <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward - in the Edit menu and `Ctrl+Z` / `Ctrl+Y`, not on the bar |
-| Examples, Laboratory, Plots | ready scenes and instruments |
+| Examples, Laboratory, Plots | ready scenes - File → Examples…; the instruments and plots - the layout toggles at the top right and the View menu, not on the bar |
 
 On the right is the inspector with three tabs:
 
