@@ -73,7 +73,7 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     connect(autoKey_, &QToolButton::toggled, this, [this](bool on) { builder_->watchHands(on); autoKey_->setStyleSheet(on ? "QToolButton { color: #ff6a5a; font-weight: bold; }" : QString()); });
     connect(builder_, &SceneBuilder::handPlaced, this, &SequencerPanel::autoKey);
     record_ = button(uiText("Kinetica", "⏺ Запись"), uiText("Kinetica", "Записать физику: сцена играет, каждое свободное тело пишется каждый кадр; ещё раз или «Стоп» — "
-                                 "запись становится новой секвенцией «Запись N»"), "sequencerRecord", true);
+                                 "запись становится новой секвенцией «Запись N». Та же кнопка, что «● Запись» на верхней панели"), "sequencerRecord", true);
     curves_ = button(uiText("Kinetica", "〰 Кривые"), uiText("Kinetica", "Кривые дорожки выделенного объекта: место и поворот от времени. Ключ тянется вверх-вниз (значение) и "
                                  "вдоль (время); правый щелчок — как ключ переходит к следующему: линейно, плавно, ступенькой"), "sequencerCurvesButton", true);
     // What is right of the buttons - the filter, a refusal, the time, the play range - is a group of its own: when the

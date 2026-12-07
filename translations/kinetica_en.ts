@@ -5849,8 +5849,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="73"/>
-        <source>Записать физику: сцена играет, каждое свободное тело пишется каждый кадр; ещё раз или «Стоп» — запись становится новой секвенцией «Запись N»</source>
-        <translation>Record physics: the scene plays, each free body is written every frame; once again or &quot;Stop&quot; - the record becomes a new sequence &quot;Write N ”</translation>
+        <source>Записать физику: сцена играет, каждое свободное тело пишется каждый кадр; ещё раз или «Стоп» — запись становится новой секвенцией «Запись N». Та же кнопка, что «● Запись» на верхней панели</source>
+        <translation>Record physics: the scene plays, each free body is written every frame; once again or &quot;Stop&quot; - the record becomes a new sequence &quot;Recording N&quot;. The same button as ● Record on the top bar</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="75"/>
@@ -5950,7 +5950,7 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SequencerTimeline.cpp" line="303"/>
-        <source>Выделите объект и нажмите «◆ Ключ» (I): секвенция запомнит, где он стоит в момент бегунка. Передвиньте бегунок, переставьте объект, ещё ключ — между ключами он поедет сам. Или «▶● Запись» сверху: физика станет секвенцией.</source>
+        <source>Выделите объект и нажмите «◆ Ключ» (I): секвенция запомнит, где он стоит в момент бегунка. Передвиньте бегунок, переставьте объект, ещё ключ — между ключами он поедет сам. Или «● Запись» сверху: физика станет секвенцией.</source>
         <translation>Select an object and press ◆ Key (I) to store its pose at the playhead. Move the playhead, reposition the object, and add another key. Its pose interpolates between keys. Use Record in the toolbar to capture the simulation as a sequence.</translation>
     </message>
     <message>
