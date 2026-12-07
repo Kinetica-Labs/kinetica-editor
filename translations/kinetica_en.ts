@@ -6281,7 +6281,7 @@ Sample </translation>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="613"/>
         <source>ЛКМ по телу: схватить и тащить · </source>
-        <translation>LCD on the body: grab and drag · </translation>
+        <translation>LMB on a body: grab and drag · </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="615"/>
