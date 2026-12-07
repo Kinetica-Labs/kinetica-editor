@@ -404,18 +404,23 @@ void EditorOps::addInputOps() {
         return ok({{"widget", to->metaObject()->className()}});
     });
     addSync("ui_type", "Text typed into what has the keyboard focus - a field a click gave it to - as a person types it: each character "
-            "a key press and release with its text (capitals, digits, Cyrillic, punctuation). Enter, Tab and Escape are ui_key's",
+            "a key press and release with its text (capitals, digits, Cyrillic, punctuation); a tab, a newline or an escape in it is "
+            "that key, pressed as ui_key {window: true} does, the rest typed into whatever it gave the keyboard to - «0.4\\t1.5\\n» "
+            "fills a field, moves to the next, fills it and applies",
             "{text: str}", [this](const QJsonObject& a) {
         // The window's own focus: the editor is not made the active window (that would take the keyboard from the user's
         // other programs), and Qt names no application focus for an inactive window.
         QWidget* focus = keyFocus(window_);
         if (!focus) return error("nothing has the keyboard focus: click a field first");
-        // A tab or a newline inside the text is a key, not a character: typed, it vanished and «0.4\t1.5» became 0.415.
-        for (const QChar ch : a.value("text").toString())
-            if (ch.unicode() < 0x20 || ch.unicode() == 0x7F)
-                return error(QString("a control character (code %1) in text is a key: ui_key {key: '%2', window: true} between two ui_type")
-                                 .arg(ch.unicode()).arg(ch == '\t' ? "Tab" : ch == '\n' || ch == '\r' ? "Return" : ch == QChar(0x1B) ? "Escape" : "…"));
+        // A tab, a newline or an escape inside the text is the key a person presses there (once it vanished and «0.4\t1.5»
+        // became 0.415; then it was refused, and a tester spent two calls a field - 59 of 192 - on what a hand types at once).
         for (const QChar ch : a.value("text").toString()) {
+            if (ch == '\t' || ch == '\n' || ch == '\r' || ch == QChar(0x1B)) {
+                runNow("ui_key", {{"key", ch == '\t' ? "Tab" : ch == QChar(0x1B) ? "Escape" : "Return"}, {"window", true}});
+                if (!(focus = keyFocus(window_))) return error("the key left nothing with the keyboard focus");
+                continue;
+            }
+            if (ch.unicode() < 0x20 || ch.unicode() == 0x7F) return error(QString("a control character (code %1) is no key a person types").arg(ch.unicode()));
             // A printable ASCII character carries the key a keyboard gives it - Qt's codes are those characters ('.' is
             // Key_Period); a tester's «0.3» Enter drew a 3 m cube when the dot came as an unknown key.
             const int key = ch.unicode() >= 0x20 && ch.unicode() < 0x7f ? ch.toUpper().unicode() : int(Qt::Key_unknown);

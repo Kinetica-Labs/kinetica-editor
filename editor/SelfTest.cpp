@@ -731,7 +731,6 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
             ("a body's mass of 0 shows the mass its density gives: «" + derived + "»").toStdString().c_str());
     hand(mass, {{"action", "click"}}); // the click alone selects the number, at its release - as a hand's or the bench's click comes
     const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
-    const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.4\t1.5"}}); // a tester's «0.4 Tab 1.5» in one text: refused, nothing typed
     ops->runNow("ui_type", {{"text", "0.4"}});
     ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
     pump(100);
@@ -742,8 +741,15 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
     c.check(selected == shown && std::fabs(read("mass") - 0.4) < 1e-6,
             ("a click into a number field selects its number («" + selected + "» of «" + shown + "»): «0.4» typed and Enter make the mass 0.4 kg").toStdString().c_str());
     c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
-    c.check(!tabbed.value("ok").toBool() && tabbed.value("error").toString().contains("ui_key {key: 'Tab'"),
-            "a tab inside ui_type's text is refused, naming ui_key Tab - it once vanished and glued two numbers into one field");
+    { // a tab in the typed text is the Tab key, as a hand types «0.25 Tab»: the number applied, the next field has the keyboard
+        mass->clearFocus();
+        hand(mass, {{"action", "click"}});
+        const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.25\t"}});
+        pump(60);
+        std::printf("  «0.25\\t» into «Масса»: %.4g kg, the keyboard now on %s\n", read("mass"), qPrintable(tabbed.value("focus").toString()));
+        c.check(tabbed.value("ok").toBool() && std::fabs(read("mass") - 0.25) < 1e-6 && !mass->hasFocus(),
+                "a tab inside ui_type's text is the Tab key: the number applied, the keyboard on the next field - not glued into one");
+    }
     // A unit typed after the number is read in the field's own: «500 g» in «Масса, кг» is 0.5 kg; a foreign one («3 ft») keeps
     // the mass and says at the field which units it takes - «7 cm» once became 7 m, the «cm» dropped.
     const auto typeIn = [&](const char* text) {
