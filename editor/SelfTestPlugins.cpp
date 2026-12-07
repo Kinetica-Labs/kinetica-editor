@@ -532,7 +532,8 @@ Vector3 worldPosition(const SceneGraph& g, uint32_t id) {
 // stands where URDF puts its points: a 0.1 m cube from 0 to 0.1 on each axis has its centre at 0.05, 0.05, -0.05.
 void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, PluginHost* host, const QString& folder) {
     QDir().mkpath(folder + "/io_formats");
-    for (const char* file : {"plugin.py", "urdf.py", "gltf.py", "kpkg.py"}) QFile::copy(resourceDir("plugins") + "/io_formats/" + file, folder + "/io_formats/" + file);
+    const QDir formats(resourceDir("plugins") + "/io_formats"); // every format's file: a new one (collada.py) needs no line here
+    for (const QString& file : formats.entryList({"*.py"}, QDir::Files)) QFile::copy(formats.filePath(file), folder + "/io_formats/" + file);
     QDir().mkpath(folder + "/urdf"); // the old name, obsolete: it answers, it is no format and no button
     QFile::copy(resourceDir("plugins") + "/urdf/plugin.py", folder + "/urdf/plugin.py");
     QDir().mkpath(folder + "/kpkg/meshes");

@@ -8,6 +8,12 @@ What it reads: <link> with <visual> (else <collision>) - box, cylinder, sphere, 
 paths are found in the folders above the file. URDF stands z up, the editor y up: the robot is turned so its up is
 the editor's up. A link with nothing to show is folded into its parent; one that moves without a shape becomes a small
 ball. Masses: the link's mass over its shape's volume (a mesh's own volume - its collider, the hull, is a bit larger).
+A link drawn by a mesh collides by its <collision> primitive when it has one (a wheel rolls on its cylinder), else by
+the mesh's hull. Joints keep their URDF names.
+
+A file written for Gazebo (it has a <gazebo> tag) is read as Gazebo reads it: the root is free - a car stands on its
+wheels, its lowest collider on the floor; only a fixed joint to a «world» link holds it -, the wheels (gazebo_devices) are velocity motors with an encoder,
+and an IMU plugin's link gets an IMU. Without one the file describes a robot for RViz and its root holds, as an arm's base.
 """
 import math
 import os
@@ -21,6 +27,7 @@ import collada
 UP = ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0))  # URDF's z up as the editor's y up
 I3 = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 ENGLISH = os.environ.get("KE_UI_LANGUAGE") == "en"
+FRICTION = 0.8  # a link's friction when its <gazebo reference> names no mu1
 
 
 def mul(a, b):
@@ -29,6 +36,10 @@ def mul(a, b):
 
 def rot(m, v):
     return tuple(sum(m[i][k] * v[k] for k in range(3)) for i in range(3))
+
+
+def transposed(m):
+    return tuple(tuple(m[j][i] for j in range(3)) for i in range(3))
 
 
 def add(a, b):
@@ -134,6 +145,55 @@ def colour_of(visual, materials):
     return numbers(rgba, 3, 0.7) if rgba else None
 
 
+def collision_of(link):
+    """The link's first <collision> primitive as (kind, size, frame) - what Gazebo collides; None: a mesh or nothing."""
+    for element in link.findall("collision"):
+        g = element.find("geometry")
+        if g is None:
+            continue
+        frame = pose(element)
+        if g.find("box") is not None:
+            return "box", numbers(g.find("box").get("size")), frame
+        if g.find("sphere") is not None:
+            return "sphere", (2 * float(g.find("sphere").get("radius")),) * 3, frame
+        if g.find("cylinder") is not None:
+            r, h = float(g.find("cylinder").get("radius")), float(g.find("cylinder").get("length"))
+            upright = ((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0))  # the editor's cylinder stands on its y, URDF's on z
+            return "cylinder", (2 * r, h, 2 * r), (mul(frame[0], upright), frame[1])
+    return None
+
+
+def gazebo_devices(root):
+    """What a URDF written for Gazebo says of its devices: the wheels a velocity drives - ros_control's
+    VelocityJointInterface, gazebo_ros_diff_drive's left_joint/right_joint, ros2_control's velocity command - with a torque
+    (N m) each; and the links carrying an IMU plugin (hector, gazebo_ros_imu_sensor) or an <sensor type="imu">."""
+    wheels = {}
+    for t in root.iter("transmission"):
+        for j in t.findall("joint"):
+            if "Velocity" in "".join(h.text or "" for h in j.iter("hardwareInterface")):
+                wheels[j.get("name")] = None
+    for p in root.iter("plugin"):
+        if "diff_drive" in (p.get("filename") or ""):
+            torque = p.find("max_wheel_torque") if p.find("max_wheel_torque") is not None else p.find("torque")
+            for tag in ("left_joint", "right_joint", "leftJoint", "rightJoint"):
+                for j in p.findall(tag):
+                    wheels[(j.text or "").strip()] = float(torque.text) if torque is not None else None
+    for c in root.iter("ros2_control"):
+        for j in c.findall("joint"):
+            if any(i.get("name") == "velocity" for i in j.findall("command_interface")):
+                wheels[j.get("name")] = None
+    imus = []
+    for g in root.findall("gazebo"):
+        for p in g.iter("plugin"):
+            body = p.find("bodyName") if p.find("bodyName") is not None else p.find("body_name")
+            if "imu" in (p.get("filename") or "") and body is not None:
+                imus.append(body.text.strip())
+        for s in g.iter("sensor"):
+            if s.get("type") == "imu" and g.get("reference"):
+                imus.append(g.get("reference"))
+    return wheels, imus
+
+
 def shape_of(link, base, materials, notes):
     """The link's shape: its first visual the editor can draw, else its collision; None - nothing to show."""
     colour = colour_of(link.find("visual"), materials)
@@ -205,6 +265,12 @@ def load(scene, path):
         return world[name]
 
     moving = {j.find("child").get("link") for j in joints if j.get("type") in ("revolute", "continuous", "prismatic")}
+    # Written for Gazebo (a <gazebo> tag): read as Gazebo reads it - the root free (held only by a joint to a «world»
+    # link), the wheels driven by velocity. Without one it is a description for RViz: the root holds, as an arm's base.
+    for_gazebo = root.find("gazebo") is not None
+    wheels, imus = gazebo_devices(root) if for_gazebo else ({}, [])
+    grip = {g.get("reference"): float(g.find("mu1").get("value", g.find("mu1").text or FRICTION))
+            for g in root.findall("gazebo") if g.get("reference") and g.find("mu1") is not None}
     group = ed.scene_put(block=f'group "{root.get("name", "робот")}"\n  object id 0 visible 1 locked 0\n'
                                "  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8\nend\n")["id"]
     shapes = {name: shape_of(link, base, materials, notes) for name, link in links.items()}
@@ -219,6 +285,41 @@ def load(scene, path):
             link = up.find("parent").get("link") if up is not None else None
         return False
 
+    def mass_of(link):
+        inertial = link.find("inertial")
+        m = inertial.find("mass") if inertial is not None else None
+        return float(m.get("value")) if m is not None else 0.0
+
+    def kept(name):
+        return shapes[name] is not None or name in moving
+
+    lumped = {}  # a kept link -> the mass of the shapeless links fixed to it, as Gazebo lumps them (Husky's 46 kg inertial_link)
+    for name, link in links.items():
+        if kept(name) or not mass_of(link):
+            continue
+        up = name
+        while up is not None and not kept(up) and up in parent_of and parent_of[up].get("type") == "fixed":
+            up = parent_of[up].find("parent").get("link")
+        if up is not None and kept(up):
+            lumped[up] = lumped.get(up, 0.0) + mass_of(link)
+
+    def lowest(name):
+        """The lowest point (URDF z) of what the link collides with: its collision primitive, else its shape's box."""
+        shape = shapes[name]
+        kind, size, at = collision_of(links[name]) or (shape["kind"], shape["size"], shape["frame"])
+        turn, centre = compose(frame(name), at)
+        half = [s / 2 for s in size]
+        if kind == "sphere":
+            return centre[2] - half[0]
+        if kind == "cylinder":  # stands on its own y
+            up = abs(turn[2][1])
+            return centre[2] - up * half[1] - half[0] * math.sqrt(max(0.0, 1 - up * up))
+        return centre[2] - sum(abs(turn[2][k]) * half[k] for k in range(3))
+
+    # A free robot stands on the floor: its lowest collider at z = 0 (Husky's root sits 13 cm above its wheels' bottom)
+    shown = [n for n in links if shapes[n] is not None]
+    lift = max(0.0, -min(lowest(n) for n in shown)) if for_gazebo and shown else 0.0
+
     entity = {}  # link -> the shape made of it
     for name, link in links.items():
         shape = shapes[name]
@@ -227,22 +328,28 @@ def load(scene, path):
         if shape is None:
             continue
         turn, place = compose(frame(name), shape["frame"])
-        inertial = link.find("inertial")
-        mass = float(inertial.find("mass").get("value")) if inertial is not None and inertial.find("mass") is not None else 0.0
+        mass = mass_of(link) + lumped.get(name, 0.0)
         density = min(50000.0, max(10.0, mass / shape["volume"])) if mass > 0 and shape["volume"] > 0 else 1000.0
         j = parent_of.get(name)
-        fixed = j is None or (j.get("type") == "fixed" and not shown_above(j))
+        fixed = (j is None and not for_gazebo) or (j is not None and j.get("type") == "fixed" and not shown_above(j))
         r, g, b = shape["colour"] or (0.7, 0.7, 0.72)
-        where = rot(UP, place)
+        where = rot(UP, add(place, (0.0, 0.0, lift)))
         turn_words = degrees(mul(UP, turn))
         file = f' file "{shape["file"]}"' if shape["kind"] == "mesh" else ""
+        collider = f"  collider kind {'hull' if shape['kind'] == 'mesh' else shape['kind']} fit 1\n"  # «auto» hulls a cylinder
+        hit = collision_of(link) if shape["kind"] == "mesh" else None
+        if hit is not None:  # drawn by its mesh, collided by its primitive - as Gazebo: a wheel rolls on its cylinder
+            hit_turn, hit_at = compose(frame(name), hit[2])
+            back = transposed(turn)
+            offset = rot(back, tuple(hit_at[k] - place[k] for k in range(3)))
+            collider = (f"  collider kind {hit[0]} fit 0 size {' '.join(map(word, hit[1]))} offset {' '.join(map(word, offset))} "
+                        f"rotation {' '.join(map(word, degrees(mul(back, hit_turn))))}\n")
         block = (f'entity "{name.replace(chr(34), chr(39))}"\n'
                  f"  object id 0 visible 1 locked 0 parent {group}\n"
                  f"  shape {shape['kind']}{file} size {' '.join(map(word, shape['size']))} position {' '.join(map(word, where))} "
                  f"rotation {' '.join(map(word, turn_words))} color {word(r)} {word(g)} {word(b)}\n"
-                 f"  rigid density {word(density)} friction 0.8 restitution 0.1 fixed {int(fixed)}{f' mass {word(mass)}' if mass > 0 else ''}\n"
-                 f"  collider kind {'hull' if shape['kind'] == 'mesh' else 'auto'} fit 1\n"
-                 "end\n")
+                 f"  rigid density {word(density)} friction {word(grip.get(name, FRICTION))} restitution 0.1 fixed {int(fixed)}{f' mass {word(mass)}' if mass > 0 else ''}\n"
+                 f"{collider}end\n")
         entity[name] = ed.scene_put(block=block)["id"]
 
     def holder(link):
@@ -260,10 +367,10 @@ def load(scene, path):
         if child not in entity:
             continue
         turn, at = compose(frame(parent), pose(j))
-        anchor = list(rot(UP, at))
+        anchor = list(rot(UP, add(at, (0.0, 0.0, lift))))
         if kind == "fixed":
             if holder(parent):
-                ed.assembly_joint(a=entity[child], b=holder(parent), type="weld", anchor=anchor)
+                ed.assembly_joint(a=entity[child], b=holder(parent), type="weld", anchor=anchor, name=j.get("name"))
                 made += 1
             continue
         if kind not in ("revolute", "continuous", "prismatic"):
@@ -273,8 +380,17 @@ def load(scene, path):
         axis = rot(UP, rot(turn, numbers(a.get("xyz") if a is not None else "1 0 0")))
         length = math.sqrt(sum(x * x for x in axis)) or 1.0
         answer = ed.assembly_actuator(kind="linear" if kind == "prismatic" else "rotary", a=entity[child], b=holder(parent),
-                                      axis=[x / length for x in axis], anchor=anchor)
+                                      axis=[x / length for x in axis], anchor=anchor, name=j.get("name"))
         made += 1
+        if j.get("name") in wheels:  # a wheel: a velocity motor (Gazebo sets its speed, the torque bounded), its encoder
+            limit = j.find("limit")
+            torque = wheels[j.get("name")] or (float(limit.get("effort")) if limit is not None and limit.get("effort") else None)
+            if torque is None:  # none named: Gazebo sets the speed outright - bounded here by the grip, μ M g r of the whole robot
+                kind_, size, _ = collision_of(links[child]) or (None, shapes[child]["size"], None)
+                torque = grip.get(child, FRICTION) * sum(mass_of(l) for l in links.values()) * 9.81 * max(size) / 2
+            ed.assembly_drive(joint=answer["id"], kind="velocity", velocity=0, force=torque)
+            ed.assembly_encoder(joint=answer["id"], name=f"{j.get('name')} encoder")
+            continue
         limit = j.find("limit")
         if kind != "continuous" and limit is not None and limit.get("lower") is not None:
             lower, upper = float(limit.get("lower")), float(limit.get("upper", "0"))
@@ -287,6 +403,11 @@ def load(scene, path):
             if not n:
                 text = re.sub(r"^(  link .*)$", lambda m: m.group(1) + "\n" + line, text, count=1, flags=re.M)
             ed.scene_put(block=text)
+    for link in imus:
+        if link in entity:
+            ed.assembly_sensor(target=entity[link], kind="imu")
+        else:
+            notes.append(f"IMU on {link}: the link shows nothing" if ENGLISH else f"IMU на звене {link} не поставлен: звено пустое")
     try:
         ed.selection_set(ids=[group])  # the window selects what came; a windowless scene (ke.Scene(), ROS spawn) has no selection
     except Exception:
