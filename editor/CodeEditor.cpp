@@ -10,6 +10,8 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
+#include <QPainter>
+#include <QPixmap>
 #include <QVBoxLayout>
 #include <QFileIconProvider>
 #include <QJsonArray>
@@ -170,6 +172,25 @@ CodeEditorShortcut codeEditorShortcut() {
     const QString program = codeEditorProgram();
     const KnownEditor* known = knownEditor(program);
     return {known ? QString(known->name) : QFileInfo(program).completeBaseName(), editorIcon(program)};
+}
+
+QIcon sourceFileIcon(const QIcon& file, const QIcon& editor) {
+    QIcon out;
+    for (const int size : {22, 44}) {
+        QPixmap pm(size, size);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing);
+        file.paint(&p, QRect(0, 0, size * 4 / 5, size));
+        const int b = size * 3 / 5; // the mark: three fifths of the icon, at the lower right, on a dark ground so it reads on the file
+        const QRect mark(size - b, size - b, b, b);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(30, 33, 40, 230));
+        p.drawRoundedRect(mark, b / 4.0, b / 4.0);
+        editor.paint(&p, mark.adjusted(1, 1, -1, -1));
+        out.addPixmap(pm);
+    }
+    return out;
 }
 
 QString openCodeSource(const QString& path, int line) {

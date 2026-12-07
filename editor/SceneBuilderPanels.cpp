@@ -906,8 +906,9 @@ void SceneBuilder::refreshCodeEditorShortcuts() {
         const QString type = row->data(0, kPluginComponentRole).toString();
         if (type.isEmpty() || componentType(type.toStdString()).value("source_file").toString().isEmpty()) continue;
         if (shortcut.icon.isNull()) shortcut = codeEditorShortcut();
-        row->setIcon(1, shortcut.icon);
-        row->setToolTip(1, QString(uiText("Kinetica", "Открыть в %1")).arg(shortcut.label));
+        const QString source = componentType(type.toStdString()).value("source_file").toString();
+        row->setIcon(0, sourceFileIcon(list_->style()->standardIcon(QStyle::SP_FileIcon), shortcut.icon)); // one icon: the file and its editor's mark
+        row->setToolTip(0, source + '\n' + QString(uiText("Kinetica", "Щелчок — открыть в %1; правый щелчок — действия с компонентом")).arg(shortcut.label));
     }
 }
 

@@ -284,8 +284,8 @@ class Turbine:
         settings.setValue("tools/codeEditor", folder + "/uninstalled-editor");
         b.refreshCodeEditorShortcuts();
         QTreeWidgetItem* row = componentRows.front();
-        c.check(!row->icon(1).isNull() && row->toolTip(1).contains("uninstalled-editor"),
-                "the Scene tree's source shortcut names the configured editor");
+        c.check(row->icon(1).isNull() && !row->icon(0).isNull() && row->toolTip(0).contains("uninstalled-editor"),
+                "the Scene tree's component row has one icon - the file with its editor's mark - and names the configured editor");
         b.select(0);
         tabs->setCurrentIndex(0);
         tree->itemClicked(row, 1); // a missing editor fails without starting a process

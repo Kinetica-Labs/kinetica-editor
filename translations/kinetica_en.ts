@@ -8108,6 +8108,11 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <translation>Wireframe</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Щелчок — открыть в %1; правый щелчок — действия с компонентом</source>
+        <translation>Click - open in %1; right click - the component's actions</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
         <source>Только рёбра тел, без заливки: видно, что внутри и позади, - как Wireframe в Blender и 3ds Max. Ещё раз Alt+Z - назад</source>
         <translation>The bodies' edges only, no fill: what is inside and behind shows - as Wireframe in Blender and 3ds Max. Alt+Z again - back</translation>
