@@ -360,7 +360,7 @@ def component(label=None, help=None, physics=False):
                 op = f"{name}_{method}"
                 cls._kinetica["buttons"].append({"label": fn._kinetica_button, "command": op})
                 _commands[op] = {"fn": _pressed(cls, method), "label": fn._kinetica_button, "key": "", "tool": False,
-                                 "opens": [], "saves": [], "obsolete": ""}
+                                 "opens": [], "saves": [], "obsolete": "", "button": True}
         _components[name] = cls
         return cls
 
@@ -692,6 +692,7 @@ def _serve(file):
         if c["opens"] and "path" in args:  # the file to open: given by «Импорт…» or a drop
             args["path"] = {"type": "string", "label": "Файл"}
         commands.append({"name": n, "label": c["label"], "key": c["key"], "tool": c["tool"], "opens": c["opens"], "saves": c["saves"], "obsolete": c["obsolete"],
+                         "button": c.get("button", False),
                          "help": (inspect.getdoc(c["fn"]) or "").strip(),
                          "args": args, "order": [k for k in args if not (c["tool"] and k in _CLICK)]})
     _link.update(client=control, name=name, token=token)

@@ -868,7 +868,11 @@ void PluginHost::addOps() {
         }
         builder_->setPluginNote(p->name, {});
         builder_->setPluginComponents(p->name, components);
-        if (!p->menu && !p->scene) { // its own submenu, commands or none: whose command it is, and its code a click away
+        // Its own submenu in «Плагины» only for commands of its own: a format sits in «Файл → Импорт / Экспорт», a component
+        // and its buttons on the object's card, a panel among the panels - a menu of nothing but «Открыть код плагина»
+        // made the list 33 long. Made at its first such command; the code a click away there.
+        const auto ownMenu = [this, p] {
+            if (p->menu || p->scene) return;
             p->menu = new QMenu(p->name, window_);
             p->menu->setObjectName("pluginMenu:" + p->name);
             menu_->insertMenu(commandsEnd_, p->menu);
@@ -882,7 +886,7 @@ void PluginHost::addOps() {
                 if (!error.isEmpty())
                     if (auto* w = qobject_cast<QMainWindow*>(window_)) w->statusBar()->showMessage(error, 10000);
             });
-        }
+        };
         QJsonArray made;
         for (const QJsonValue& v : a.value("commands").toArray()) {
             const QJsonObject c = v.toObject();
@@ -932,7 +936,9 @@ void PluginHost::addOps() {
                 if (owner.isEmpty()) cmd.action->setShortcut(QKeySequence(cmd.key));
                 else emit output(p->name, uiText("Kinetica", "клавиша ") + cmd.key + uiText("Kinetica", " уже у «") + owner + uiText("Kinetica", "»: у «") + cmd.label + uiText("Kinetica", "» её нет, выберите другую"));
             }
-            if (p->menu) p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator; a scene's script has no menu
+            if (cmd.opens.isEmpty() && cmd.saves.isEmpty() && !c.value("button").toBool()) ownMenu();
+            if (p->menu && cmd.opens.isEmpty() && cmd.saves.isEmpty() && !c.value("button").toBool())
+                p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator
             connect(cmd.action, &QAction::triggered, this, [this, plugin, op = cmd.op] {
                 if (Plugin* q = find(plugin))
                     for (const Command& x : q->commands) {
