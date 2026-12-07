@@ -74,12 +74,19 @@ void droppedCube(QMainWindow& w, SceneBuilder& b) {
 
 void testOpens(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, const Lab& lab) {
     droppedCube(w, b);
-    // its button at the foot of the tool shelf, below the gizmo's tools - not only in «Вид»
+    // the engine's group on the tool shelf, under a line after the eyes: «Лаборатория», the contact points, the colliders - in this order
     auto* shelf = w.findChild<QToolBar*>("toolShelf");
-    QAction* act = w.findChild<QAction*>("actionLaboratory");
-    const QWidget *button = shelf ? shelf->widgetForAction(act) : nullptr, *ruler = shelf ? shelf->widgetForAction(w.findChild<QAction*>("toolRuler")) : nullptr;
-    c.check(button && ruler && button->isVisible() && button->y() > ruler->y() && shelf->height() - (button->y() + button->height()) < 40,
-            "«Лаборатория» sits at the foot of the tool shelf");
+    const QList<QAction*> on = shelf ? shelf->actions() : QList<QAction*>();
+    const int at = int(on.indexOf(w.findChild<QAction*>("actionLaboratory")));
+    QAction* contacts = w.findChild<QAction*>("toolContacts");
+    c.check(at > 0 && on[at - 1]->isSeparator() && at + 2 < int(on.size()) && on[at + 1] == contacts && on[at + 2] == w.findChild<QAction*>("actionColliders"),
+            "the tool shelf has «Лаборатория», «Точки контакта» and the colliders as a group under a line");
+    if (contacts) {
+        contacts->trigger();
+        const bool layer = ke::Probe::layerOn(ke::DrawLayer::ContactPoints) && lab.panel->layerBox(ke::DrawLayer::ContactPoints)->isChecked();
+        contacts->trigger();
+        c.check(layer && !ke::Probe::layerOn(ke::DrawLayer::ContactPoints) && !contacts->isChecked(), "«Точки контакта» on the shelf turns the laboratory's layer on and off");
+    }
     trigger(w, "actionLaboratory");
     pump(200);
     const bool open = lab.dock->isVisible() && v->labInspect();

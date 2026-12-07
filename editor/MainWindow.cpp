@@ -23,10 +23,12 @@
 #include "StereoPanel.h"
 
 #include "core/Probe.h"
+#include "LabPanel.h"
 #include "scene/Assembly.h"
 
 #include <QActionGroup>
 #include <QApplication>
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QLabel>
@@ -569,13 +571,22 @@ void MainWindow::buildToolShelf() {
             button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
-    // At the shelf's foot, under a stretch: «Лаборатория» (F8) - the contacts, the colliders and the engine's drawings - where the
-    // eye finds it, not only in «Вид» (a person looked for it there twice)
-    auto* stretch = new QWidget(tb);
-    stretch->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
-    tb->addWidget(stretch);
+    // What the engine sees, a group of its own under a line: «Лаборатория» (F8), the contact points (its layer, the same box as the
+    // panel's) and the colliders' wireframes - where the eye finds them, not only in «Вид» (a person looked there twice)
+    tb->addSeparator();
     labAct_->setIcon(panelIcon(PanelIcon::Laboratory, 28));
     tb->addAction(labAct_);
+    QAction* contacts = tb->addAction(svgIcon("tools/contacts", 28), uiText("Kinetica", "Точки контакта"));
+    contacts->setObjectName("toolContacts");
+    contacts->setCheckable(true);
+    contacts->setToolTip(uiText("Kinetica", "Точки контакта: где тела касаются, пока сцена идёт; щелчок по точке — её карточка в «Лаборатории»"));
+    if (QCheckBox* box = lab_->layerBox(ke::DrawLayer::ContactPoints)) {
+        contacts->setChecked(box->isChecked());
+        connect(contacts, &QAction::triggered, box, &QCheckBox::setChecked);
+        connect(box, &QCheckBox::toggled, contacts, &QAction::setChecked);
+    }
+    collidersAct_->setIcon(roleIcon(RoleIcon::Collider, 28));
+    tb->addAction(collidersAct_);
     setTool(GizmoMode::Translate);
 }
 
