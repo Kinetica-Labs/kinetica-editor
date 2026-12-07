@@ -41,6 +41,9 @@
 #include <QTabWidget>
 #include <QDockWidget>
 #include <QToolButton>
+#include <QTimer>
+
+#include <memory>
 
 namespace {
 
@@ -705,6 +708,9 @@ void MainWindow::addRenderButton(QToolBar* tb) {
     icons->setParent(menu);
     menu->setStyle(icons);
     auto* choices = new QActionGroup(this);
+    // One of the three is always on; the key of «Каркас» pressed again goes back to the way the view was drawn before it
+    choices->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);
+    const auto before = std::make_shared<QAction*>(nullptr);
     const auto add = [&](const char* name, RenderIcon icon, const QString& text, const QString& tip, Viewport::RenderQuality quality, bool checked) {
         QAction* action = menu->addAction(renderIcon(icon, 28), text);
         action->setObjectName(name);
@@ -717,8 +723,14 @@ void MainWindow::addRenderButton(QToolBar* tb) {
             render->setToolTip(QString(uiText("Kinetica", "Рендер: %1. Как рисуется вид, пока вы работаете; ниже - снимок окна и видео: картинки для вывода лучами")).arg(text.toLower()));
         };
         if (checked) show();
-        connect(action, &QAction::toggled, this, [this, quality, show](bool on) {
-            if (!on) return;
+        connect(action, &QAction::toggled, this, [this, quality, show, action, choices, before](bool on) {
+            if (!on) {
+                QTimer::singleShot(0, this, [=] { // after the group has settled: none on - this one again, or what «Каркас» replaced
+                    if (!choices->checkedAction()) (quality == Viewport::RenderQuality::Wire && *before ? *before : action)->setChecked(true);
+                });
+                return;
+            }
+            if (quality != Viewport::RenderQuality::Wire) *before = action;
             if (view_) view_->setRenderQuality(quality);
             show();
         });
@@ -728,6 +740,12 @@ void MainWindow::addRenderButton(QToolBar* tb) {
     add("qualityBeautiful", RenderIcon::Beautiful, uiText("Kinetica", "Красиво"),
         uiText("Kinetica", "Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты свыше"),
         Viewport::RenderQuality::Beautiful, false);
+    add("qualityWire", RenderIcon::Wire, uiText("Kinetica", "Каркас"),
+        uiText("Kinetica", "Только рёбра тел, без заливки: видно, что внутри и позади, - как Wireframe в Blender и 3ds Max. Ещё раз Alt+Z - назад"),
+        Viewport::RenderQuality::Wire, false);
+    QAction* wire = choices->actions().last();
+    wire->setShortcut(QKeySequence("Alt+Z")); // Blender's key for seeing through; plain Z locks the gizmo's axis
+    addAction(wire);                          // the key works with the menu shut
     menu->addSection(uiText("Kinetica", "На выход"));
     QAction* traced = menu->addAction(svgIcon("render/still-frame", 28), uiText("Kinetica", "Снимок «точно»…"));
     traced->setObjectName("tracedPicture");

@@ -44,7 +44,7 @@ enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lida
 QIcon deviceIcon(DeviceIcon kind, int size = 28);
 
 // The render button shows the active viewport quality with a flat or studio-lit cube. A clapper marks output actions.
-enum class RenderIcon { Quick, Beautiful, Output, Count };
+enum class RenderIcon { Quick, Beautiful, Output, Wire, Count };
 QIcon renderIcon(RenderIcon kind, int size = 28);
 
 // The layout buttons of the window: the left side bar, the layout menu,

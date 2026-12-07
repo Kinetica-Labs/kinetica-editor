@@ -219,6 +219,16 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
             c.check(inBeautiful == QImage(again.value("left").toString()), "a camera's own picture is the same in both qualities");
             QFile::remove(QDir::temp().filePath("kinetica-selftest-quality_left.png")), QFile::remove(QDir::temp().filePath("kinetica-selftest-quality_right.png"));
         } else std::printf("  (this GL cannot run the chain: the beautiful frame is skipped)\n");
+        // «Каркас»: the bodies' edges, no fill - a frame of its own; Alt+Z (its action) goes there and back to what was on
+        call("view_set_quality", {{"quality", "quick"}});
+        const QImage wire = frame("wire");
+        c.check(!MainWindow::looksBlank(wire) && wire != quick && call("view_set_quality", {}).value("quality").toString() == "wire", "«Каркас» draws a frame of its own");
+        QAction* key = w.findChild<QAction*>("qualityWire");
+        const auto now = [&] { return call("view_set_quality", {}).value("quality").toString(); };
+        key->trigger(), pump(50);
+        const QString back = now();
+        key->trigger(), pump(50);
+        c.check(back == "quick" && now() == "wire" && key->shortcut() == QKeySequence("Alt+Z"), "Alt+Z turns «Каркас» off to the quality before it and on again");
         call("view_set_quality", {{"quality", "quick"}});
     }
     // «Точно»: the view traced by rays - a picture of its own, saved, of the size asked and not blank; the answer comes from the pool's thread when it is done.

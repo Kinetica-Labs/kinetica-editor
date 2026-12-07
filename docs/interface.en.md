@@ -700,7 +700,9 @@ real time.
 ### Pictures and the view's quality
 
 The «Render ▾» button after Undo and Redo on the toolbar shows the current viewport mode. «Quick», the default, shows a cube with flat colors on each face. «Beautiful» shows the same cube with an edge highlight and a contact shadow. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
-the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change.
+the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change. «Wireframe» (`Alt+Z`) draws only the bodies' edges, no fill: what is inside the body and behind it shows, as Wireframe in
+Blender and 3ds Max. A box gets its twelve edges, not the diagonals of its triangles; a sphere its whole mesh. `Alt+Z` again
+brings the previous mode back.
 
 File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»
 (without the editor's marks, the gizmo and plates; the floor grid stays) and «Whole window» (panels too). The picture is taken the moment the item is chosen and the file name is asked after: a running scene does not move on meanwhile. Render ▾ → For output → Traced
@@ -869,6 +871,7 @@ while an agent or a script drives the editor through the API; to record the scre
 | Plots | `F9` | | Open / Save | `Ctrl+O` / `Ctrl+S` |
 | Laboratory | `F8` | | 3D View Only | `F11` |
 | Performance | `F3` | | <img src="images/ui/icons/stop.png" height="22" alt=""> Stop / Deselect | `Esc` |
+| Wireframe | `Alt+Z` | | | |
 
 Every key and the mouse — the «Help → Keys» window (`?`): it reads them from the editor's commands by itself, by menu, with a search.
 

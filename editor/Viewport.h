@@ -264,7 +264,7 @@ public:
     // frame is what a camera would film. What a plugin or an agent drew (view_draw) is the scene's and stays.
     // How the view is drawn: Quick - the scene as it is, the lightest; Beautiful - the same scene through the chain of passes of PostChain.h (occlusion in the
     // creases, a glow round highlights, smooth edges), a few milliseconds more on the card. The window's view only: a camera's picture is never touched by it.
-    enum class RenderQuality { Quick, Beautiful };
+    enum class RenderQuality { Quick, Beautiful, Wire }; // Wire: «Каркас» - every body its edges only, no fill
     void setRenderQuality(RenderQuality quality) { quality_ = quality, update(); }
     RenderQuality renderQuality() const { return quality_; }
     double beautifulMs() const { return post_.passMs(); } // what the chain's passes took on the card last, ms (0: not drawn that way yet)
@@ -501,6 +501,7 @@ private:
     void releaseImageTextures();
     void drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj);
     void drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj);
+    void drawWire(const QMatrix4x4& vp);
     void drawOverlays3D(const QMatrix4x4& vp);
     void drawDebugProbe(const QMatrix4x4& vp); // the probe's lines and points
     // Silhouette outlines: selection (orange), hover (faint white), geometry without a role (fainter).
@@ -582,6 +583,7 @@ private:
     QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_;
     Buffer bg_, lines_;
     std::map<std::pair<const ke::TriMesh*, bool>, GpuMesh> meshCache_; // by mesh and smooth
+    std::map<const ke::TriMesh*, std::pair<std::shared_ptr<const ke::TriMesh>, std::vector<float>>> wireCache_; // featureEdges, the mesh held so its address is not reused
     std::map<QString, ImageTexture> imageTextures_;
     std::vector<const ke::Frame::Body*> seeThrough_; // reused every frame
 

@@ -254,7 +254,7 @@
 | `resume`               | `bool`   | не делать заново кадры, чьи файлы уже есть (`sequence_render`)                                                                   | testing  |            |
 | `samples`              | `int`    | лучей на пиксель у снимка «точно»: больше - тише шум и дольше счёт (`view_screenshot`)                                          | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
-| `quality`              | `str`    | как рисуется вид: quick (быстро, как есть) или beautiful (красиво: цепочка шейдеров) (`view_set_quality`)                           | testing  |            |
+| `quality`              | `str`    | как рисуется вид: quick (быстро, как есть), beautiful (красиво: цепочка шейдеров) или wire (каркас: только рёбра) (`view_set_quality`)| testing  |            |
 | `quaternion`           | `[4]`    | поворот кватернионом [w, x, y, z]                                                                                               | stable   |            |
 | `quaternions`          | `[[]]`   | повороты кватернионами `[[w, x, y, z], ...]`                                                                                    | stable   |            |
 | `radius`               | `number` | радиус, м                                                                                                                       | stable   |            |
@@ -484,7 +484,7 @@
 | `presets` | заготовки деталей: `name` и `word` каждой | stable |  |
 | `problem` | неисправность датчика: текст, пусто - нет | stable |  |
 | `protocol_version` | версия протокола в ответе `ops_list`: клиент, собранный под N, работает с программой N и новее; нет поля - 0 | stable |  |
-| `quality` | как рисуется вид сейчас: quick или beautiful - `view_set_quality`; у датчика `optical_flow` - есть ли за чем следить, 0 … 255 (0: потока нет) | testing |  |
+| `quality` | как рисуется вид сейчас: quick, beautiful или wire - `view_set_quality`; у датчика `optical_flow` - есть ли за чем следить, 0 … 255 (0: потока нет) | testing |  |
 | `flow` | показание `optical_flow`: как быстро поверхность скользит по его виду, рад/с вокруг его y и z | testing |  |
 | `range` | значения кривых секвенсора [низ, верх] | stable |  |
 | `ranges` | дальности лучей лидара по порядку, м (-1: ничего в пределах) | stable  |  |

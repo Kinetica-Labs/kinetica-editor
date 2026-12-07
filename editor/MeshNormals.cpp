@@ -62,3 +62,31 @@ std::vector<Vector3> meshNormals(const ke::TriMesh& m, bool smooth) {
     for (size_t t = 0; t < m.triangles.size(); ++t) normals[3 * t] = normals[3 * t + 1] = normals[3 * t + 2] = m.faceNormal(t);
     return normals;
 }
+
+std::vector<float> featureEdges(const ke::TriMesh& m, float creaseDegrees) {
+    const std::vector<uint32_t> welded = weldByPosition(m);
+    // Every edge (welded ends, smaller first) and the faces on it.
+    std::map<std::pair<uint32_t, uint32_t>, std::vector<uint32_t>> faces;
+    for (size_t t = 0; t < m.triangles.size(); ++t)
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t a = welded[m.triangles[t][k]], b = welded[m.triangles[t][(k + 1) % 3]];
+            if (a != b) faces[{std::min(a, b), std::max(a, b)}].push_back(uint32_t(t));
+        }
+    const auto collect = [&](float degrees) {
+        const float creaseCos = std::cos(degrees * ke::kPi / 180.0f);
+        std::vector<float> out;
+        for (const auto& [edge, on] : faces) {
+            // an outline (one face), a seam of many, or a fold sharper than the crease; a flat diagonal of a quad is not drawn
+            const bool fold = on.size() != 2 || ke::dot(m.faceNormal(on[0]), m.faceNormal(on[1])) < creaseCos;
+            if (!fold) continue;
+            for (const uint32_t i : {edge.first, edge.second}) {
+                const Vector3& p = m.positions[i];
+                out.insert(out.end(), {p.x, p.y, p.z, 0.0f});
+            }
+        }
+        return out;
+    };
+    std::vector<float> edges = collect(creaseDegrees);
+    // A smooth shape - a sphere, a scan - has no crease at all: its tessellation is all there is to draw.
+    return edges.size() < 6 * 8 ? collect(0.5f) : edges;
+}

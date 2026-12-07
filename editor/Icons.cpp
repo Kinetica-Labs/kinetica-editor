@@ -1007,6 +1007,7 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 // card), the sun, shadows, a highlight and a reflection (beautiful) - and a clapper for output.
 // ---------------------------------------------------------------------------
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
+    if (kind == RenderIcon::Wire) return QSvgRenderer(resourceDir("data") + "/icons/render/wireframe.svg").render(&p, QRectF(0, 0, 100, 100));
     if (kind == RenderIcon::Quick || kind == RenderIcon::Beautiful) {
         QSvgRenderer(resourceDir("data") + (kind == RenderIcon::Quick ? "/icons/render/quick.svg" : "/icons/render/beautiful.svg"))
             .render(&p, QRectF(0, 0, 100, 100));

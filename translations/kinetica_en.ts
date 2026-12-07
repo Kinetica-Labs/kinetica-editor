@@ -8104,6 +8104,16 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Каркас</source>
+        <translation>Wireframe</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Только рёбра тел, без заливки: видно, что внутри и позади, - как Wireframe в Blender и 3ds Max. Ещё раз Alt+Z - назад</source>
+        <translation>The bodies' edges only, no fill: what is inside and behind shows - as Wireframe in Blender and 3ds Max. Alt+Z again - back</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
         <source>Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху</source>
         <translation>The same frames through a chain of shaders: shade in the creases, a glow round highlights, smooth edges. A few milliseconds of the card more</translation>
     </message>

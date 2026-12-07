@@ -593,6 +593,10 @@ void Viewport::pruneMeshCache() {
         if (it->second.mesh.use_count() == 1) it = meshCache_.erase(it);
         else ++it;
     }
+    for (auto it = wireCache_.begin(); it != wireCache_.end();) {
+        if (it->second.first.use_count() == 1) it = wireCache_.erase(it);
+        else ++it;
+    }
 }
 
 // A body's mesh on the GPU, made once per mesh and shading (MeshNormals.h): expanded triangles -
@@ -687,6 +691,7 @@ void Viewport::drawBackground() {
 // shares with the one before it - its surface, its mesh - is not set again: ten thousand cubes of one kind set a
 // surface's seven uniforms and bind a mesh once, not ten thousand times (it was 14 ms of a 20 ms paint).
 void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
+    if (quality_ == RenderQuality::Wire) return drawWire(proj * view);
     meshProg_.bind();
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);
@@ -720,10 +725,26 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
     meshProg_.setUniformValue("uUvMap", 0);
 }
 
+// «Каркас»: every body - see-through ones too - its outline and folds (featureEdges) in its own colour lifted toward
+// white, no fill: nothing writes depth, so an edge behind a body shows and only the floor hides what is under it.
+void Viewport::drawWire(const QMatrix4x4& vp) {
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (const ke::Frame::Body& b : snap_->bodies) {
+        if (!b.mesh || (b.marker && !marksVisible_)) continue;
+        auto& [held, edges] = wireCache_[b.mesh.get()];
+        if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
+        const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
+        drawLines(edges, GL_LINES, vp * modelMatrix(b), QVector4D(c, b.opacity < 1 ? 0.5f : 1.0f));
+    }
+    glDisable(GL_BLEND);
+}
+
 // See-through bodies (an IK goal around the hand it drives): after everything opaque, blended with no
 // depth write, inner walls first so the far side shows through the near one.
 void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
+    if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
         if (b.opacity < 1 && b.mesh && (marksVisible_ || !b.marker)) seeThrough_.push_back(&b);
     if (seeThrough_.empty()) return;
