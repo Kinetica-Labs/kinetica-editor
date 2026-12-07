@@ -693,6 +693,7 @@ void SceneBuilder::newScene() {
     refreshView();
     frameObjects();
     codeAction("scene_new", "scene.new()", {}, false);
+    emit sceneFileChanged({});
 }
 
 bool SceneBuilder::openFile(const QString& path, QString& error) {
@@ -722,6 +723,7 @@ bool SceneBuilder::openFile(const QString& path, QString& error) {
     refreshView();
     frameObjects();
     const QString file = QFileInfo(path).absoluteFilePath();
+    emit sceneFileChanged(file);
     codeAction("scene_open", "scene.open(" + QString::fromUtf8(QJsonDocument(QJsonArray{file}).toJson(QJsonDocument::Compact)).mid(1).chopped(1) + ")",
                {{"file", file}}, false);
     return true;
@@ -741,6 +743,7 @@ bool SceneBuilder::restoreRestartSnapshot(const QJsonObject& snapshot, QString& 
     if (!restoreSnapshot(snapshot.value("scene").toString(), snapshot.value("base").toString(),
                          uint32_t(snapshot.value("next_id").toDouble()), error)) return false;
     fileName_ = snapshot.value("file").toString();
+    if (!fileName_.isEmpty()) emit sceneFileChanged(snapshot.value("base").toString() + "/" + fileName_);
     for (const QJsonValue& id : snapshot.value("selection").toArray()) {
         const auto n = uint32_t(id.toDouble());
         if (findObject(graph_, n) || isDevice(n)) selection_.push_back(n);
@@ -775,13 +778,14 @@ bool SceneBuilder::restoreSnapshot(const QString& text, const QString& baseDirec
 
 // Into another folder ("Save as"), the models' and textures' relative paths are written from there (rebaseFiles).
 // Written whole or not at all: a failed save leaves the old file as it was.
-bool SceneBuilder::saveFile(const QString& path, QString& error) const {
+bool SceneBuilder::saveFile(const QString& path, QString& error) {
     SceneGraph saved = graph_;
     rebaseFiles(saved, QFileInfo(path).absolutePath().toStdString());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return error = f.errorString(), false;
     f.write(QString::fromStdString(saved.save()).toUtf8());
     if (!f.commit()) return error = f.errorString(), false;
+    emit sceneSaved(QFileInfo(path).absoluteFilePath());
     return true;
 }
 

@@ -125,7 +125,7 @@ public:
     void newScene();                         // a floor and nothing else, in edit mode
     void assignImage(uint32_t id, const QString& file);
     bool openFile(const QString& path, QString& error);
-    bool saveFile(const QString& path, QString& error) const;
+    bool saveFile(const QString& path, QString& error); // sceneSaved: its scripts go beside it
     // The scene as a snapshot of the journal (EditorJournal.cpp): the scene file, its folder, the next id the builder gives out - all a replay needs to give the same ids; and back, as one
     // undo step (a restore can be undone).
     QString snapshotText() const;
@@ -358,6 +358,9 @@ public:
     size_t undoTaken() const { return doc_.history.steps() + doc_.history.forgotten(); }
 
 signals:
+    // The scene's file: opened (its path) or a new scene (""); saved as `file` - the scripts beside it (PluginHost).
+    void sceneFileChanged(const QString& file);
+    void sceneSaved(const QString& file);
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
     void pathClicksToggled(bool on);                       // «Точки кликом»: the view's click tool on or off
     void showStereoRequested();                            // the «Стерео» panel comes forward: a camera was made, or its card's button was pressed

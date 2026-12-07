@@ -832,7 +832,7 @@ class Watcher:
     pump(60);
     auto* addScript = w.findChild<QToolButton*>("scriptButton");
     if (auto* python = w.findChild<QAction*>("script_python")) python->trigger(); // «Скрипт ▾ → Python» on the top bar, in sight whatever tab shows
-    const QString script = host->userFolder() + "/kachanie/kachanie.py";
+    const QString script = host->sceneScripts() + "/kachanie/kachanie.py"; // beside the scene: an unsaved one's folder
     const bool put = waitUntil([&] {
         const Entity* e = entity(b, arm);
         return e && !b.componentType("kachanie.kachanie").isEmpty() &&
@@ -862,7 +862,20 @@ class Watcher:
                 qPrintable(script), QFileInfo::exists(script) ? "made" : "missing", put ? "yes" : "no", row ? "yes" : "no", at, swing);
     c.check(addScript && addScript->isVisibleTo(&w) && addScript->menu() && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
             "«Скрипт ▾ → Python» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
-    QDir(host->userFolder() + "/kachanie").removeRecursively();
+    // A script is the scene's, not an extension of the editor: no «Плагины» entry; saved, it goes beside the scene's file
+    // (<scene>.scripts/) and runs from there - the component on the arm keeps its type.
+    QString error;
+    const QString saved = QFileInfo(host->userFolder()).absolutePath() + "/script-scene/Качели.kscene";
+    QDir().mkpath(QFileInfo(saved).absolutePath());
+    const bool listed = w.findChild<QMenu*>("pluginMenu:kachanie") != nullptr;
+    const bool wrote = b.saveFile(saved, error);
+    const QString moved = QFileInfo(saved).absolutePath() + "/Качели.scripts/kachanie/kachanie.py";
+    const bool runs = waitUntil([&] { return !b.componentType("kachanie.kachanie").isEmpty() && host->sceneScripts().endsWith("Качели.scripts"); }, 15000);
+    c.check(!listed && wrote && QFileInfo::exists(moved) && !QFileInfo::exists(script) && runs,
+            QString("a scene's script has no «Плагины» entry (%1); saved, it moves beside the scene - %2 %3 - and runs from there (%4)")
+                .arg(listed ? "listed" : "none", moved, QFileInfo::exists(moved) ? "there" : "missing", runs ? "yes" : "no").toUtf8().constData());
+    b.newScene();
+    QDir(QFileInfo(saved).absolutePath()).removeRecursively();
 }
 
 // A plugin's folder made while the editor runs is not seen by itself: plugin_scan starts it. With a folder - a plugins'
