@@ -259,3 +259,51 @@ QString jointLiveText(const Simulation& sim, uint32_t id) {
     if (d.enabled) t += QString(turn ? uiText("Kinetica", "\nмомент мотора %1 Н·м") : uiText("Kinetica", "\nсила мотора %1 Н")).arg(double(robot->jointEffort(*sim.physics(), id)), 0, 'f', 3);
     return t;
 }
+
+// ---------------------------------------------------------------------------
+// The gizmo on a joint: its frame - the point and the axes - as an object's pose
+// ---------------------------------------------------------------------------
+bool SceneBuilder::jointGizmoTarget() {
+    const JointObject* j = jointById(selectedId_);
+    if (!j || !editing()) return false;
+    Vector3 pa, pb;
+    Quaternion qa, qb;
+    jointWorldFrames(graph_, *j, pa, qa, pb, qb); // frame b: where it stands on what holds it (jointWorldFrame)
+    emit gizmoTarget(true, pb, qb);
+    return true;
+}
+
+bool SceneBuilder::beginJointDrag() {
+    const JointObject* j = jointById(selectedId_);
+    if (!j || !editing()) return false;
+    flushCode(); // what the hand did before the drag is said before it
+    jointDrag_ = j->id;
+    jointStart_ = *j;
+    return true;
+}
+
+// Previewed on the graph itself; the edit goes in on release (finishJointDrag), as the card's numbers do.
+void SceneBuilder::moveJoint(const GizmoPose& pose) {
+    JointObject* j = jointById(jointDrag_);
+    if (!j || pose.mode == GizmoMode::Scale || pose.mode == GizmoMode::Select) return;
+    Vector3 pa, pb;
+    Quaternion qa, qb;
+    jointWorldFrames(graph_, jointStart_, pa, qa, pb, qb);
+    if (pose.mode == GizmoMode::Translate) placeJointFrame(graph_, *j, pose.position, qb);
+    else placeJointFrame(graph_, *j, pb, pose.rotation);
+    refreshView();
+}
+
+void SceneBuilder::finishJointDrag(bool cancelled) {
+    JointObject* j = jointById(jointDrag_);
+    jointDrag_ = 0;
+    if (!j) return;
+    const JointObject moved = *j;
+    *j = jointStart_; // the scene as before the drag: the edit below is the one change, one undo step
+    const auto same = [](const Vector3& a, const Vector3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    const bool changed = !same(moved.anchorA, j->anchorA) || !same(moved.anchorB, j->anchorB) || !same(moved.frameA, j->frameA) || !same(moved.frameB, j->frameB);
+    if (!cancelled && changed) commitDraft(j, moved, &SceneGraph::joints, true);
+    refreshView();
+    updateGizmoTarget();
+    fillInspector();
+}

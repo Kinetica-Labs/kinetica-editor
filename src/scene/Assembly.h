@@ -52,7 +52,10 @@ uint32_t addJoint(SceneGraph& g, JointType type, uint32_t a, uint32_t b, const V
 // The two bodies still collide: a weight on a rope knocks against its beam. Returns its id.
 uint32_t addTether(SceneGraph& g, bool spring, uint32_t a, const Vector3& pa, uint32_t b, const Vector3& pb, Real length, Real stiffness = 0,
                    Real damping = 0);
-// A joint put anew at a world point along a world axis, its links where they stand (the card's «Ось» and «Точка оси»).
+// A joint's both frames put at one world pose - its point and its turn (x: what a hinge turns about, a slider slides
+// along) -, its links where they stand: the gizmo on a joint (Unity's anchor and axis, Onshape's mate connector).
+void placeJointFrame(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Quaternion& worldTurn);
+// The same along a world axis, the frame's other two axes any square to it (the card's «Ось» and «Точка оси»).
 void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Vector3& worldAxis);
 // After an edit of poses or sizes (`before`: the scene as it was), the joints hold, as an assembly's mates do: a body that
 // grew keeps its joints on its faces (their points scale with it); a link that only grew moves so its joint meets again; a

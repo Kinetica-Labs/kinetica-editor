@@ -668,6 +668,14 @@ private:
     void showCollider(const ke::ColliderRole& c);                  // the numbers in, the wireframe and the points after them
     void finishColliderDrag(bool cancelled);
     QString colliderLine(QJsonObject& args) const;                 // ed.scene_collider(...) of what the drag made
+    // The gizmo on a joint (SceneBuilderJoints.cpp): it stands on the joint's frame; a drag moves its point (Move) or turns its
+    // axes (Rotate), the links where they stand; previewed live, one edit and one undo step on release, Esc puts it back.
+    bool jointGizmoTarget();                                       // a joint selected in edit mode: the gizmo on its frame (true)
+    bool beginJointDrag();                                         // false: no joint selected - the objects' drag
+    void moveJoint(const GizmoPose& pose);
+    void finishJointDrag(bool cancelled);
+    uint32_t jointDrag_ = 0;                                       // the joint dragged (0: none)
+    ke::JointObject jointStart_;                                   // as it was when the drag began
     std::map<QString, QJsonObject> componentTypes_;                // "<plugin>.<name>" -> its schema
     struct ComponentHandleField { QString type, field, kind; int part = 0; }; // part: which of a box's three sizes
     std::vector<ComponentHandleField> componentHandleFields_;      // what each orange point is (componentHandles' order)

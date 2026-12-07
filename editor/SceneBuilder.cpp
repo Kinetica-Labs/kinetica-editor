@@ -571,6 +571,7 @@ void SceneBuilder::updateGizmoTarget() {
         const bool placed = colliderBodyPose(p, q);
         return emit gizmoTarget(placed, p + q.rotate(c.offset), q * colliderTurn(c));
     }
+    if (jointGizmoTarget()) return; // a joint: the gizmo on its frame
     const SceneObject* o = findObject(graph_, selectedId_);
     const SensorObject* sensor = sensorById(selectedId_);
     const bool onJoint = sensor && findJoint(graph_, sensor->parent); // its place is the joint's

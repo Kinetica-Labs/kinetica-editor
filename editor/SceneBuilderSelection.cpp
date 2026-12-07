@@ -163,6 +163,7 @@ void SceneBuilder::unhideAll() {
 // ---------------------------------------------------------------------------
 void SceneBuilder::onGizmoStarted() {
     if (colliderEdit_) return beginColliderDrag();
+    if (beginJointDrag()) return; // a joint selected: the gizmo holds its frame
     flushCode(); // what the hand did before the drag is said before it
     if (clonePending_) cancelClone(); // a popover left open: its clone is dropped
     SceneObject* active = selectedObject();
@@ -214,6 +215,7 @@ void SceneBuilder::onGizmoMoved(const GizmoPose& pose) {
         }
         return showCollider(c);
     }
+    if (jointDrag_) return moveJoint(pose);
     if (!gizmoEntity_) return;
     lastPose_ = pose;
     applyGizmo(stepOf(pose));
@@ -265,6 +267,7 @@ void SceneBuilder::applyGizmo(const GizmoStep& step) {
 
 void SceneBuilder::onGizmoFinished() {
     if (colliderDrag_) return finishColliderDrag(false);
+    if (jointDrag_) return finishJointDrag(false);
     const bool moved = gizmoEntity_ != 0;
     QString op;
     QJsonObject args;
@@ -284,6 +287,7 @@ void SceneBuilder::onGizmoFinished() {
 
 void SceneBuilder::onGizmoCancelled() {
     if (colliderDrag_) return finishColliderDrag(true);
+    if (jointDrag_) return finishJointDrag(true);
     if (!gizmoEntity_) return;
     graph_ = gizmoGraph_;
     gizmoEntity_ = 0;

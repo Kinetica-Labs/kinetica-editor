@@ -3,6 +3,7 @@
 // changes the geometry, three clicks make a cube fall, and the cards of a joint, a sensor, a battery and a driver edit
 // them. Each check prints one line.
 #include "SelfTestSupport.h"
+#include "scene/SceneActions.h"
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QApplication>
@@ -710,6 +711,57 @@ void testJointCard(Checker& c, SceneBuilder& b, EditorOps& ops) {
     std::printf("  its place: the axis onto Z %s; the anchor 10 cm along X %s; two undos back %s\n", turned ? "yes" : "no", moved ? "yes" : "no",
                 restored ? "yes" : "no");
     c.check(axisBox && anchorX && turned && moved && restored, "a joint's card turns its axis onto a world axis and moves its anchor, each one undo");
+
+    // The gizmo on the joint, as on an object (Unity's anchor and axis): Rotate turns its axes - a quarter turn about the
+    // vertical -, Move its point 5 cm up, the links where they stand; each one undo step; Esc mid-drag changes nothing.
+    {
+        b.select(7);
+        pump(30);
+        const auto frameB = [&](Vector3& p, Quaternion& q) {
+            Vector3 pa;
+            Quaternion qa;
+            jointWorldFrames(b.graph(), joint(), pa, qa, p, q);
+        };
+        const auto linkAt = [&] { return findEntity(b.graph(), joint().a)->position; };
+        const Vector3 link0 = linkAt();
+        Vector3 p0, p1, p2, axisStart, axisTurned, axisMoved;
+        Quaternion q0, q1;
+        frameB(p0, q0);
+        jointWorldFrame(b.graph(), joint(), p1, axisStart);
+        const Quaternion quarter = turnOf(Vector3(0, 1, 0), 90.0f);
+        GizmoPose pose;
+        b.onGizmoStarted();
+        pose.mode = GizmoMode::Rotate, pose.position = p0, pose.rotation = (quarter * q0).normalized();
+        b.onGizmoMoved(pose);
+        b.onGizmoFinished();
+        pump(30);
+        jointWorldFrame(b.graph(), joint(), p1, axisTurned);
+        frameB(p1, q1);
+        b.onGizmoStarted();
+        pose.mode = GizmoMode::Translate, pose.position = p1 + Vector3(0, 0.05f, 0), pose.rotation = q1;
+        b.onGizmoMoved(pose);
+        b.onGizmoFinished();
+        pump(30);
+        jointWorldFrame(b.graph(), joint(), p2, axisMoved);
+        const Vector3 linkAfter = linkAt();
+        b.onGizmoStarted(); // Esc mid-drag: back as it was, no undo step
+        pose.position = p2 + Vector3(1, 0, 0);
+        b.onGizmoMoved(pose);
+        b.onGizmoCancelled();
+        Vector3 p3, axis3;
+        jointWorldFrame(b.graph(), joint(), p3, axis3);
+        const bool escaped = length(p3 - p2) < 1e-4f;
+        b.undoAction()->trigger(), pump(30), b.undoAction()->trigger(), pump(30);
+        Vector3 p4, axis4;
+        jointWorldFrame(b.graph(), joint(), p4, axis4);
+        const bool turned = length(axisTurned - quarter.rotate(axisStart)) < 1e-3f && length(p1 - p0) < 1e-4f;
+        const bool lifted = std::fabs(p2.y - p1.y - 0.05f) < 1e-4f && length(axisMoved - axisTurned) < 1e-3f;
+        const bool still = length(linkAfter - link0) < 1e-6f;
+        const bool back = length(p4 - p0) < 1e-4f && length(axis4 - axisStart) < 1e-3f;
+        std::printf("  the gizmo on the joint: turned %s, lifted %s, links still %s, Esc %s, two undos back %s\n", turned ? "yes" : "no", lifted ? "yes" : "no",
+                    still ? "yes" : "no", escaped ? "yes" : "no", back ? "yes" : "no");
+        c.check(turned && lifted && still && escaped && back, "the gizmo on a joint turns its axes and moves its point, the links where they stand, each one undo, Esc puts it back");
+    }
 
     // Its own spring: «Пружина» ticked shows its three numbers and writes the line spring; a stiffness typed is the scene's;
     // the spring is no drive - the servo stays; one undo each.

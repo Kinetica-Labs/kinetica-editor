@@ -206,7 +206,11 @@ void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor,
     const Vector3 x = normalize(worldAxis), y = normalize(anyPerpendicular(x)), z = cross(x, y);
     Matrix3x3 basis;
     for (int r = 0; r < 3; ++r) basis.m[r][0] = x[r], basis.m[r][1] = y[r], basis.m[r][2] = z[r];
-    const Quaternion Q = Quaternion::fromMatrix3x3(basis).normalized();
+    placeJointFrame(g, j, worldAnchor, Quaternion::fromMatrix3x3(basis).normalized());
+}
+
+void placeJointFrame(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Quaternion& worldTurn) {
+    const Quaternion Q = worldTurn.normalized();
     Vector3 pa, pb;
     Quaternion qa, qb;
     poseOf(g, j.a, pa, qa);
