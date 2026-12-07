@@ -48,6 +48,9 @@ std::vector<std::vector<BlockWord>> blockLines(const std::string& block);
 // has no such key, or fewer words follow it.
 std::vector<BlockWord> getField(const std::string& block, const std::string& line, const std::string& key, size_t count);
 bool removeObject(SceneGraph& g, uint32_t id);
+// An object of any kind - a shape, a group, a joint, a sensor, a driver, a light - named anew; false: no such id. The one
+// rename of the scene: scene_set line name and the scene list's F2 call it.
+bool renameObject(SceneGraph& g, uint32_t id, const std::string& name);
 // The world - gravity, box - and the physics engine's settings, as the file's "world" and "physics"
 // lines (both, always), and back: the text of those lines replaces them (a missing physics line: the
 // defaults). False and `error` when the text is not those lines.

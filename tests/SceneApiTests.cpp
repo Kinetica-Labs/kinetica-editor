@@ -526,6 +526,15 @@ void testSceneApiHyperOperations() {
         bool still = false; // the wheel touches the box here: an overlap may be said, a wheel_axis may not
         for (const Value& p : again["problems"].items()) still = still || p["kind"].text("") == "wheel_axis";
         CHECK(!still, "the same wheel hinged along its own axis has no wheel_axis: %s", toJson(again).c_str());
+        // a round part with another joint is a column, not a wheel: a boom hinged across it is no weathervane
+        const std::string post = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [1, 0.5, 0], "size": [0.1, 0.8, 0.1], "role": "rigid"})")["id"].integer());
+        const std::string boom = std::to_string(call(car, "scene_add", R"({"shape": "box", "position": [1.4, 0.9, 0], "size": [0.8, 0.06, 0.06], "role": "rigid"})")["id"].integer());
+        call(car, "assembly_joint", ("{\"a\": " + post + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [1, 0.1, 0], \"axis\": [0, 1, 0]}").c_str());
+        call(car, "assembly_joint", ("{\"a\": " + boom + ", \"b\": " + post + ", \"type\": \"hinge\", \"anchor\": [1, 0.9, 0], \"axis\": [0, 0, 1]}").c_str());
+        bool column = false;
+        const Value crane = call(car, "assembly_check");
+        for (const Value& p : crane["problems"].items()) column = column || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == post);
+        CHECK(!column, "a boom hinged across a cylinder column is no wheel_axis: %s", toJson(crane).c_str());
     }
     // A wheel's velocity motor on a light hub that a slider holds without turning: the hub turns with what holds it, so
     // the motor gives its torque - a 64 g hub taken alone kept a tester's Husky motors at 1.25 N·m of their 10.
@@ -549,6 +558,17 @@ void testSceneApiHyperOperations() {
         for (const Value& j : state["joints"].items())
             if (j["id"].integer() == axle) effort = Real(j["effort"].number(0));
         CHECK(std::fabs(effort) > 9.9_r, "a wheel's motor on a hub a slider holds gives its 10 N·m, not a light hub's share: %f", double(effort));
+    }
+    // One rename for every kind: scene_set line name on a joint, what scene_get then reads (it once took a block's text).
+    {
+        Scene named(KE_DATA);
+        const std::string post = std::to_string(call(named, "scene_add", R"({"shape": "cylinder", "position": [0, 0.5, 0], "role": "rigid"})")["id"].integer());
+        const std::string hinge = std::to_string(call(named, "assembly_joint", ("{\"a\": " + post + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [0, 0, 0]}").c_str())["id"].integer());
+        call(named, "scene_set", ("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"Поворот колонны\"]}").c_str());
+        const Value got = call(named, "scene_get", ("{\"id\": " + hinge + "}").c_str());
+        CHECK(got["name"].text("") == "Поворот колонны", "scene_set line name renames a joint: %s", toJson(got).c_str());
+        Value e = named.call("scene_set", parseJson(("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"a\", \"b\"]}").c_str()));
+        CHECK(!e["error"].text("").empty(), "line name takes one value: %s", toJson(e).c_str());
     }
     // A wheel mirrored left to right, then the pair front to back: four hinges whose axes point one way - one command turns
     // them alike (a tester's rear wheels rolled backwards on the command that drove the front).

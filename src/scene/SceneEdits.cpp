@@ -205,6 +205,17 @@ static void removeSensorsOn(SceneGraph& g, uint32_t id) {
     g.wheels.erase(std::remove_if(g.wheels.begin(), g.wheels.end(), riding), g.wheels.end());
 }
 
+bool renameObject(SceneGraph& g, uint32_t id, const std::string& name) {
+    bool found = false;
+    const auto rename = [&](auto& list) {
+        for (auto& o : list)
+            if (o.id == id) o.name = name, found = true;
+    };
+    rename(g.entities), rename(g.groups), rename(g.arrays), rename(g.lights), rename(g.cameras), rename(g.joints), rename(g.batteries),
+        rename(g.drivers), rename(g.sensors), rename(g.forces), rename(g.wheels), rename(g.controllers), rename(g.sequences);
+    return found;
+}
+
 bool removeObject(SceneGraph& g, uint32_t id) {
     removeSensorsOn(g, id);
     const SceneObject* gone = findObject(g, id);

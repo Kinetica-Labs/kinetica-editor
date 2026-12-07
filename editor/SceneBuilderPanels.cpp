@@ -3,12 +3,14 @@
 // SceneBuilderColliders.cpp, several selected objects in SceneBuilderMulti.cpp. The scene list is a
 // tree: a group holds its members, an array its hidden template; ⧉ marks instances and their master.
 #include "SceneBuilder.h"
+#include "ApiConsole.h"
 #include "CodeEditor.h"
 #include "NumberField.h"
 #include "UiLanguage.h"
 #include "scene/SceneOps.h"
 #include "scene/Collider.h"
 #include "scene/SceneActions.h"
+#include "scene/SceneEdits.h"
 
 #include "IkSolverView.h"
 #include "scene/Assembly.h"
@@ -1038,11 +1040,17 @@ void SceneBuilder::startRename(uint32_t id) {
         }
 }
 
+// The row's name typed (F2): the same edit as scene_set line name - in the journal and the console, a joint's too.
 bool SceneBuilder::rename(uint32_t id, const QString& name) {
-    SceneObject* o = objectById(id);
-    if (!o || name.isEmpty() || o->name == name.toStdString()) return refreshList(), false;
+    const ke::JointObject* joint = ke::findJoint(graph_, id);
+    const SceneObject* o = objectById(id);
+    const std::string was = joint ? joint->name : o ? o->name : std::string();
+    if ((!o && !joint) || name.isEmpty() || was == name.toStdString()) return refreshList(), false;
+    flushCode();
     remember();
-    o->name = name.toStdString();
+    coreEdit([&](SceneGraph& g) { ke::renameObject(g, id, name.toStdString()); return 0; });
+    const QJsonObject args{{"id", int(id)}, {"line", "name"}, {"values", QJsonArray{name}}};
+    codeAction("scene_set", "ed." + ApiConsole::pythonCall("scene_set", args), args, false);
     refreshList();
     fillInspector();
     applyEdit(id);

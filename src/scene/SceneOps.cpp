@@ -311,10 +311,17 @@ std::vector<SceneOp> coreSceneOps() {
         return setWorldField(g, a["line"].text(""), a["key"].text(""), values, e);
     }));
     ops.push_back(edit("scene_set", "One 'line key values' of an object's block, as in the scene file (a missing role line is added); "
-                       "the joints hold: what hangs on a body moved, turned or resized comes along (carried names it)",
+                       "the joints hold: what hangs on a body moved, turned or resized comes along (carried names it). line 'name' "
+                       "with one value renames an object of any kind - a shape, a joint, a sensor, a driver -, the name scene_get reads",
                        "{id: int, line: str, key?: str, values?: [number|str]}", [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         std::vector<std::string> values;
         for (const Value& v : a["values"].items()) values.push_back(fileWord(v));
+        if (a["line"].text("") == "name") { // what scene_get reads as name, written back: a joint once was renamed only by a block's text
+            const uint32_t id = uint32_t(a["id"].integer());
+            const std::string name = values.size() == 1 ? a["values"].items()[0].text("") : std::string();
+            if (name.empty()) return e = "line name takes one value: the new name", false;
+            return renameObject(g, id, name) ? (r.set("id", id), true) : (e = "no object " + std::to_string(id), false);
+        }
         const SceneGraph before = g;
         const uint32_t id = setField(g, uint32_t(a["id"].integer()), a["line"].text(""), a["key"].text(""), values, e);
         Value carried = Value::list();
