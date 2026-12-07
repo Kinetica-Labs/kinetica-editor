@@ -3055,6 +3055,11 @@ orientation: the still start, %1 s</translation>
     <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
+    <message><source>Сделать родителем остальных</source><translation>Make Parent of the Others</translation></message>
+    <message><source>Отвязать от родителя</source><translation>Clear Parent</translation></message>
+    <message><source>Родитель: выделите детали, а родителя — последним (Ctrl+щелчок), и нажмите P</source><translation>Parent: select the children, the parent last (Ctrl+click), and press P</translation></message>
+    <message><source>Так нельзя: под себя, под своего ребёнка или датчик не на тело</source><translation>Not allowed: under itself, under its own child, or a sensor not onto a body</translation></message>
+    <message><source>Отвязать: выделенное уже в корне сцены</source><translation>Clear parent: the selection is already at the scene's root</translation></message>
     <message><source>Кнопка скрипта сработала; что он напечатал — во вкладке «Консоль API» внизу</source><translation>The script's button ran; what it printed is in the API Console tab below</translation></message>
     <message><source>Редактор кода</source><translation>Code Editor</translation></message>
     <message><source>Найденные на компьютере — или имя, путь к программе. Пустое поле — VS Code.</source><translation>Found on this computer — or a program's name or path. Empty — VS Code.</translation></message>

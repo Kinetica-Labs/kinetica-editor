@@ -65,6 +65,23 @@ void MainWindow::buildEditMenu() {
     connect(keyAction(menu, "actionUngroup", uiText("Kinetica", "Разгруппировать"), {QKeySequence("Ctrl+Shift+G")}), &QAction::triggered, builder_,
             &SceneBuilder::ungroupSelected);
     connect(keyAction(menu, "actionMakeArray", uiText("Kinetica", "Сделать массивом…"), {}), &QAction::triggered, builder_, &SceneBuilder::makeArrayOfSelected);
+    // The hierarchy from the view, as Maya's P (3ds Max: Select and Link; Blender: Ctrl+P, taken here by the snapshot): the
+    // active one - selected last - holds the others; they turn and move with it in the edit, each stays where it stands.
+    // The same scene_set_parent a row dropped on a row is.
+    connect(keyAction(menu, "actionParent", uiText("Kinetica", "Сделать родителем остальных"), {QKeySequence(Qt::Key_P)}), &QAction::triggered, this, [this] {
+        const uint32_t parent = builder_->selectedId();
+        std::vector<uint32_t> children;
+        for (uint32_t id : builder_->orderedSelection())
+            if (id != parent) children.push_back(id);
+        if (!parent || children.empty())
+            return statusBar()->showMessage(uiText("Kinetica", "Родитель: выделите детали, а родителя — последним (Ctrl+щелчок), и нажмите P"), 8000);
+        if (!builder_->hangUnder(children, parent))
+            statusBar()->showMessage(uiText("Kinetica", "Так нельзя: под себя, под своего ребёнка или датчик не на тело"), 8000);
+    });
+    connect(keyAction(menu, "actionUnparent", uiText("Kinetica", "Отвязать от родителя"), {QKeySequence("Shift+P")}), &QAction::triggered, this, [this] {
+        if (!builder_->hangUnder(builder_->orderedSelection(), 0))
+            statusBar()->showMessage(uiText("Kinetica", "Отвязать: выделенное уже в корне сцены"), 6000);
+    });
     addSelectHelpers(menu);
     menu->addSeparator();
     connect(keyAction(menu, "actionFrameSelected", uiText("Kinetica", "К выбранному (без выбора — вся сцена)"), {QKeySequence(Qt::Key_F)}), &QAction::triggered, this,

@@ -175,6 +175,15 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
         if (again) again->setText(QStringLiteral("не то")), key(again, Qt::Key_Escape);
         std::printf("  F2 in the list: a field with the bare name %d, named %d, Esc kept it '%s'\n", int(bare), int(named), entity(b, ids[0])->name.c_str());
         c.check(bare && named && again && entity(b, ids[0])->name == "Куб Ф2", "F2 renames the selected object in its row: Enter names it, Esc does not");
+        // P: the active one - selected last - holds the others (Maya's key; a drop in the list by the keyboard); Shift+P lets go
+        if (auto* parentKey = w.findChild<QAction*>("actionParent"); parentKey && ids.size() >= 2) {
+            b.selectMany({ids[0], ids[1]}); // ids[1] last: the parent
+            parentKey->trigger();
+            const bool held = b.object(ids[0])->parent == ids[1];
+            b.selectMany({ids[0]});
+            if (auto* unparent = w.findChild<QAction*>("actionUnparent")) unparent->trigger();
+            c.check(held && b.object(ids[0])->parent == 0, "P makes the last selected the parent of the others; Shift+P lets them go to the scene's root");
+        }
         // a row dragged onto another hangs under it where it stands; under its own child it may not; below the rows - back at the root
         const auto dragRow = [&](uint32_t id, const std::function<QPoint()>& target, const QString& shot) {
             const QPoint from = list->visualItemRect(rowOf(id)).center() - QPoint(list->width() / 4, 0);
