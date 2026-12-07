@@ -19,7 +19,7 @@ impl Script for Recolor {
     }
 
     fn on_contact_begin(&mut self, ctx: &mut Ctx, hit: &Hit) {
-        if hit.other != 0 && !self.touched { // the first touch of another object, not of the floor
+        if hit.other_is_body && !self.touched { // the first touch of another body, not of the floor
             self.touched = true;
             println!("{} коснулся {} в {:.3} с", ctx.me, hit.other, hit.time);
             ctx.set_color(ctx.me, &self.color);

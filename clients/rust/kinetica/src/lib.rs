@@ -20,9 +20,12 @@ use std::net::TcpStream;
 
 pub use serde_json;
 
-/// A touch of the script's object and another (0 is the floor), as the engine saw it in this frame.
+/// A touch of the script's object and another, as the engine saw it in this frame.
 pub struct Hit {
     pub other: u64,
+    /// The other is a body (rigid: moving or fixed), not an obstacle - the scene's floor, a wall with only a collider -
+    /// nor the built-in floor of a scene without its own (id 0).
+    pub other_is_body: bool,
     pub time: f64,      // s of the run
     pub point: Value,   // [x, y, z] m; none at the end of a touch
     pub normal: Value,  // from the object to the other
@@ -121,10 +124,13 @@ pub fn run<S: Script>() {
         "name": "script", "label": S::LABEL, "help": "", "source_file": code, "source_line": 1, "order": order, "fields": fields}]}));
 
     let mut scripts: Vec<(u64, S)> = Vec::new();
+    let mut bodies: Vec<u64> = Vec::new(); // the scene's bodies at «Пуск» (scene_list kind body)
     while let Some(frame) = hear(&mut frames) {
         let args = &frame["args"];
         match frame["event"].as_str().unwrap_or("") {
             "play" => {
+                let listed = ctx.call("scene_list", json!({"kind": "body"}));
+                bodies = listed["objects"].as_array().into_iter().flatten().filter_map(|o| o["id"].as_u64()).collect();
                 let rows = ctx.call("component_list", json!({"type": format!("{name}.script")}));
                 scripts = rows["components"].as_array().into_iter().flatten()
                     .map(|row| {
@@ -146,7 +152,8 @@ pub fn run<S: Script>() {
                     let (a, b) = (hit["a"].as_u64().unwrap_or(0), hit["b"].as_u64().unwrap_or(0));
                     for (me, s) in scripts.iter_mut().filter(|(me, _)| *me == a || *me == b) {
                         ctx.me = *me;
-                        let h = Hit { other: if *me == a { b } else { a }, time: hit["time"].as_f64().unwrap_or(0.0),
+                        let other = if *me == a { b } else { a };
+                        let h = Hit { other, other_is_body: bodies.contains(&other), time: hit["time"].as_f64().unwrap_or(0.0),
                                       point: hit["point"].clone(), normal: hit["normal"].clone(), impulse: hit["impulse"].as_f64().unwrap_or(0.0) };
                         match hit["phase"].as_str().unwrap_or("") {
                             "begin" => s.on_contact_begin(&mut ctx, &h),

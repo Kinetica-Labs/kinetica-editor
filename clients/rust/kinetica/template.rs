@@ -20,9 +20,9 @@ impl Script for CLASS_NAME {
         CLASS_NAME { color: values["color"].clone() }
     }
 
-    // Paints its object when it touches another (0 is the floor) - replace it with yours.
+    // Paints its object when it touches another body (not the floor) - replace it with yours.
     fn on_contact_begin(&mut self, ctx: &mut Ctx, hit: &Hit) {
-        if hit.other != 0 {
+        if hit.other_is_body {
             ctx.set_color(ctx.me, &self.color);
         }
     }
