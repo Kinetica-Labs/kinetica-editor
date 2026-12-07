@@ -346,6 +346,20 @@ const std::vector<SceneOp>& sceneOps() {
         std::vector<SceneOp> ops = coreSceneOps();
         for (std::vector<SceneOp> part : {actionSceneOps(), assemblySceneOps(), kinematicSceneOps(), controllerSceneOps(), animationSceneOps()})
             ops.insert(ops.end(), part.begin(), part.end());
+        // What an operation makes takes its name there, as scene_add's shape does: a joint, a sensor, a force once came named by
+        // their order («Шарнир 2») and a retold scene lost which was which.
+        for (SceneOp& op : ops)
+            if (op.edit && op.args.find("name?") == std::string::npos &&
+                (op.name == "assembly_joint" || op.name == "assembly_actuator" || op.name == "assembly_sensor" ||
+                 op.name == "assembly_encoder" || op.name == "scene_add_force" || op.name == "scene_import")) {
+                op.args.insert(op.args.rfind('}'), ", name?: str");
+                op.edit = [made = op.edit](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+                    if (!made(g, a, r, e)) return false;
+                    if (a.has("name") && !renameObject(g, uint32_t(r["id"].integer()), a["name"].text("")))
+                        return e = "it made no one object to name", false;
+                    return true;
+                };
+            }
         return ops;
     }();
     return all;

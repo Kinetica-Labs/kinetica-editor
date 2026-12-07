@@ -567,6 +567,14 @@ void testSceneApiHyperOperations() {
         call(named, "scene_set", ("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"Поворот колонны\"]}").c_str());
         const Value got = call(named, "scene_get", ("{\"id\": " + hinge + "}").c_str());
         CHECK(got["name"].text("") == "Поворот колонны", "scene_set line name renames a joint: %s", toJson(got).c_str());
+        // what an operation makes takes its name there: a joint with its motor, a sensor on it, a body's force
+        const std::string arm = std::to_string(call(named, "scene_add", R"({"shape": "box", "position": [0, 1, 0], "role": "rigid"})")["id"].integer());
+        const Value servo = call(named, "assembly_actuator", ("{\"a\": " + arm + ", \"b\": " + post + ", \"anchor\": [0, 1, 0], \"axis\": [0, 0, 1], \"name\": \"Подъём\"}").c_str());
+        const Value encoder = call(named, "assembly_encoder", ("{\"joint\": " + std::to_string(servo["id"].integer()) + ", \"name\": \"Угол подъёма\"}").c_str());
+        const Value push = call(named, "scene_add_force", ("{\"shape\": \"directional\", \"mode\": \"constant\", \"body\": " + arm + ", \"name\": \"Тяга\"}").c_str());
+        const auto nameOf = [&](const Value& made) { return call(named, "scene_get", ("{\"id\": " + std::to_string(made["id"].integer()) + "}").c_str())["name"].text(""); };
+        CHECK(nameOf(servo) == "Подъём" && nameOf(encoder) == "Угол подъёма" && nameOf(push) == "Тяга",
+              "a joint, a sensor and a force take their name where they are made: %s %s %s", toJson(servo).c_str(), toJson(encoder).c_str(), toJson(push).c_str());
         Value e = named.call("scene_set", parseJson(("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"a\", \"b\"]}").c_str()));
         CHECK(!e["error"].text("").empty(), "line name takes one value: %s", toJson(e).c_str());
     }
