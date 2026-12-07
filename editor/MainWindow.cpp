@@ -557,6 +557,9 @@ void MainWindow::buildToolShelf() {
         const Eye kind = sw.kind;
         const QString word = sw.word;
         connect(a, &QAction::toggled, this, [a, eye, kind](bool on) { a->setIcon(eye(on, kind)); });
+        // its state is its eye, open or shut (Blender's overlays): no tool's blue fill - it read as a fourth tool picked
+        if (QWidget* button = tb->widgetForAction(a))
+            button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
     setTool(GizmoMode::Translate);
