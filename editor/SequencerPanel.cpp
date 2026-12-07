@@ -12,6 +12,7 @@
 #include "scene/SceneEdits.h"
 #include "core/Format.h"
 
+#include <QLocale>
 #include <QApplication>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -90,7 +91,8 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     filter_->setObjectName("sequencerFilter");
     filter_->setPlaceholderText(uiText("Kinetica", "Фильтр дорожек"));
     filter_->setClearButtonEnabled(true);
-    filter_->setFixedWidth(140);
+    // wide enough for its own words: a fixed 140 px cut them («Фильтр дороже») and ran into the time beside it
+    filter_->setFixedWidth(filter_->fontMetrics().horizontalAdvance(filter_->placeholderText()) + 48);
     rest->addWidget(filter_);
     note_ = new QLabel(this);
     note_->setObjectName("sequencerNote");
@@ -98,6 +100,7 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     rest->addWidget(note_, 1);
     time_ = new QLabel(this);
     time_->setObjectName("sequencerTime");
+    time_->setMinimumWidth(time_->fontMetrics().horizontalAdvance(QLocale().toString(888.88, 'f', 2) + " / " + QLocale().toString(888.88, 'f', 2) + " с") + 8);
     rest->addWidget(time_);
     // The take's window on the world's clock: «От» where a take starts, «До» where a run and a take end.
     const auto seconds = [&](const QString& label, const char* name, const QString& none, const QString& tip, void (SequencerPanel::*set)(double)) {
@@ -480,7 +483,7 @@ void SequencerPanel::setPlayTime(double time) {
     const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
     if (!ops_->recording() && !(q && q->play)) time = 0;
     liveTime_ = playTime_ = time;
-    time_->setText(QString(uiText("Kinetica", "%1 / %2 с")).arg(time, 0, 'f', 2).arg(q ? double(q->length()) : 0.0, 0, 'f', 2));
+    time_->setText(QString(uiText("Kinetica", "%1 / %2 с")).arg(QLocale().toString(double(time), 'f', 2), QLocale().toString(q ? double(q->length()) : 0.0, 'f', 2)));
     timeline_->update(), curvesView_->update();
 }
 
@@ -515,7 +518,7 @@ void SequencerPanel::sync() {
         from_->setValue(double(g.world.recordFrom));
     }
     const double length = active ? double(active->length()) : 0;
-    time_->setText(QString(uiText("Kinetica", "%1 / %2 с")).arg(playhead(), 0, 'f', 2).arg(length, 0, 'f', 2));
+    time_->setText(QString(uiText("Kinetica", "%1 / %2 с")).arg(QLocale().toString(double(playhead()), 'f', 2), QLocale().toString(double(length), 'f', 2)));
     timeline_->refresh();
     curvesView_->update();
     drawPaths();

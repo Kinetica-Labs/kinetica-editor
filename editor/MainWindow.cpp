@@ -39,6 +39,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QScrollArea>
+#include <QSplitter>
 #include <QSettings>
 #include <QDir>
 #include <QStatusBar>
@@ -581,8 +582,24 @@ void MainWindow::buildSceneBuilderDock() {
     builder_ = new SceneBuilder(ctrl_.get(), this);
     inspectorTabs_ = new QTabWidget;
     inspectorTabs_->setObjectName("inspectorTabs");
-    inspectorTabs_->addTab(scrolled(builder_->sceneListPanel()), panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
-    inspectorTabs_->addTab(scrolled(builder_->inspectorPanel()), panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));
+    // «Сцена»: the tree above and the selected object's card under it, a splitter between - the tree and what is picked
+    // in it seen at once (Unity's Hierarchy and Inspector, Godot's Scene and Inspector); «Объект»: the card alone, the
+    // whole height. One card: it moves to the tab shown.
+    auto* card = scrolled(builder_->inspectorPanel());
+    auto* split = new QSplitter(Qt::Vertical);
+    split->setObjectName("sceneSplit");
+    split->setChildrenCollapsible(false);
+    split->addWidget(scrolled(builder_->sceneListPanel()));
+    auto* under = new QWidget, *alone = new QWidget;
+    for (QWidget* holder : {under, alone}) (new QVBoxLayout(holder))->setContentsMargins(0, 0, 0, 0);
+    split->addWidget(under);
+    split->setStretchFactor(0, 2), split->setStretchFactor(1, 3);
+    under->layout()->addWidget(card);
+    inspectorTabs_->addTab(split, panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
+    inspectorTabs_->addTab(alone, panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));
+    connect(inspectorTabs_, &QTabWidget::currentChanged, this, [under, alone, card](int tab) {
+        if (tab == 0 || tab == 1) (tab == 0 ? under : alone)->layout()->addWidget(card);
+    });
     inspectorTabs_->addTab(scrolled(builder_->worldPanel()), panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
     inspectorTabs_->setTabToolTip(0, uiText("Kinetica", "Все объекты сцены"));
     inspectorTabs_->setTabToolTip(2, uiText("Kinetica", "Физика всей сцены: гравитация, шаг, контакты, суставы"));
@@ -716,7 +733,8 @@ void MainWindow::connectSceneBuilder() {
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
         view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
         // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
-        if (id != 0 && !builder_->pickingInList()) inspectorTabs_->setCurrentIndex(1);
+        // («Сцена» shows the card under the tree: it stays)
+        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentIndex() != 0) inspectorTabs_->setCurrentIndex(1);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);

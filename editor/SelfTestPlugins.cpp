@@ -303,7 +303,8 @@ class Turbine:
         c.check(QApplication::clipboard()->text() == folder + "/turbines/plugin.py",
                 "the component menu copies the Python source path");
         if (properties) properties->trigger();
-        c.check(tabs->currentIndex() == 1 && b.selectedId() == cube && activeCard(),
+        pump(30); // the card moves under the tree of «Сцена» after the press
+        c.check((tabs->currentIndex() == 1 || tabs->currentIndex() == 0) && b.inspectorPanel()->isVisible() && b.selectedId() == cube && activeCard(),
                 "the Properties action opens the owner's component card");
         auto* card = activeCard();
         auto* open = card ? card->findChild<QPushButton*>("componentOpenSource") : nullptr;

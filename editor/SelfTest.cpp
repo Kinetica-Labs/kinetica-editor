@@ -707,6 +707,7 @@ void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
     ops->runNow("scene_new", {});
     const int id = ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{0, 0.5, 0}}}).value("id").toInt();
     ops->runNow("selection_set", {{"ids", QJsonArray{id}}});
+    if (auto* tabs = w.findChild<QTabWidget*>("inspectorTabs")) tabs->setCurrentIndex(1); // the card alone, its whole height
     pump(200);
     auto* mass = w.findChild<QDoubleSpinBox*>("rigidMass");
     auto* density = w.findChild<QDoubleSpinBox*>("rigidDensity");

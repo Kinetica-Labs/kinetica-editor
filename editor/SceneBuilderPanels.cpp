@@ -24,6 +24,8 @@
 
 #include <algorithm>
 #include <functional>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QAction>
 #include <QApplication>
 #include <QScopedValueRollback>
@@ -74,6 +76,41 @@ QString rolesText(const Entity& e) {
     const QString name = QString::fromStdString(e.name);
     return roles.isEmpty() ? name : name + " — " + roles.join(", ");
 }
+
+// A row of the scene list: its name whole, what it is («— твёрдое, коллайдер») after it in a quieter colour; a narrow
+// list shortens the words, never the name (an audit read «Кубик жёлтый — твёрдое, кол…» and lost what the row was).
+class NameFirst : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        QStyleOptionViewItem o(option);
+        initStyleOption(&o, index);
+        const QString text = o.text;
+        const int cut = index.column() == 0 ? int(text.indexOf(" — ")) : -1;
+        if (cut < 0) return QStyledItemDelegate::paint(p, option, index);
+        o.text.clear();
+        const QWidget* w = o.widget;
+        QStyle* style = w ? w->style() : QApplication::style();
+        style->drawControl(QStyle::CE_ItemViewItem, &o, p, w);
+        const QRect r = style->subElementRect(QStyle::SE_ItemViewItemText, &o, w).adjusted(2, 0, -2, 0);
+        const QFontMetrics fm(o.font);
+        const QString name = fm.elidedText(text.left(cut), Qt::ElideRight, r.width());
+        const QColor ink = o.palette.color(o.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
+        p->save();
+        p->setFont(o.font);
+        p->setPen(ink);
+        p->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, name);
+        const int used = fm.horizontalAdvance(name);
+        if (used < r.width()) {
+            QColor quiet = ink;
+            quiet.setAlphaF(0.55);
+            p->setPen(quiet);
+            const QRect rest = r.adjusted(used, 0, 0, 0);
+            p->drawText(rest, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(text.mid(cut), Qt::ElideRight, rest.width()));
+        }
+        p->restore();
+    }
+};
 
 QVBoxLayout* column(QWidget* w, int margin) {
     auto* col = new QVBoxLayout(w);
@@ -139,6 +176,7 @@ void SceneBuilder::buildSceneList() {
     list_->setHeaderHidden(true);
     list_->setRootIsDecorated(true); // groups open and shut
     list_->setObjectName("sceneList");
+    list_->setItemDelegate(new NameFirst(list_));
     list_->setIconSize(QSize(22, 22));
     list_->setUniformRowHeights(true); // every row is one line with an icon: no measuring of each at every refresh
     list_->header()->setStretchLastSection(false);

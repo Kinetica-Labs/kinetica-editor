@@ -74,7 +74,9 @@ void testBareObject(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     b.frameSelected();
     pump(300);
     auto* tabs = w.findChild<QTabWidget*>("inspectorTabs");
-    c.check(tabs && tabs->currentIndex() == 1 && tabs->tabText(1) == "Объект", "a new cube is selected and the panel turns to «Объект»");
+    // its card in sight: «Объект», or «Сцена» where the card stands under the tree
+    c.check(tabs && tabs->tabText(1) == "Объект" && (tabs->currentIndex() == 1 || tabs->currentIndex() == 0) && b.inspectorPanel()->isVisible(),
+            "a new cube is selected and its card is in sight («Объект», or under the tree of «Сцена»)");
     const QStringList cards = visibleCards(b);
     std::printf("  bare cube: %lld component card(s)\n", static_cast<long long>(cards.size()));
     c.check(cards.isEmpty() && entityIsGeometryOnly(last(b)), "a bare cube shows «Объект» and «Геометрия» only: no component cards");

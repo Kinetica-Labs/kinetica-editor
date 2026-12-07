@@ -120,6 +120,7 @@ void testPickAndGizmo(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
 void testCard(Checker& c, QMainWindow& w, SceneBuilder& b) {
     EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     b.newScene();
+    if (auto* tabs = w.findChild<QTabWidget*>("inspectorTabs")) tabs->setCurrentIndex(1); // the card alone: its width is the measure
     pump(100);
     const int panelWidth = b.inspectorPanel()->width();
     const uint32_t push = made(b, addAction(w, 0));

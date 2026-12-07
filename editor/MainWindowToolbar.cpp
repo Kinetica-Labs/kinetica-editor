@@ -1,7 +1,7 @@
 // The big bar on top of the window (see MainWindow.h), its groups in the order of the work, each on a soft plate under
 // its title (as Fusion names its panels): СОЗДАТЬ (shapes, a model, the lights, a camera), РАЗМЕСТИТЬ (the magnet, the
 // mirror), ТЕЛО (collider, rigid body), СВЯЗЬ (a joint, a force); across the room left ПОВЕДЕНИЕ (sensors, a script),
-// ЗАПУСК (run+record / pause / stop), КАДР (render); at the right end the text buttons Примеры, Лаборатория, Графики. A shape of «Фигура ▾» is drawn
+// ЗАПУСК (run+record / pause / stop), КАДР (render); the laboratory and the plots are the layout's corner toggles. A shape of «Фигура ▾» is drawn
 // with the mouse in the view (CreateTool, ViewportTools.h) and made by one call of scene_add.
 //
 // A narrow window never cuts a word ("Кол...еры"): the bar gives up room step by step instead:

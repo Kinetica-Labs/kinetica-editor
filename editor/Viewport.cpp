@@ -7,6 +7,7 @@
 #include "Viewport.h"
 #include "UiLanguage.h"
 
+#include <QLocale>
 #include <QRegularExpression>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLTimeMonitor>
@@ -427,7 +428,8 @@ void Viewport::drawEditLabel(QPainter& p) {
 }
 
 // Each joint as what it lets its links do (JointGlyphs.h), in the joints' one colour - a freedom at its limit red, a servo's
-// target blue -, two pixels wide; the selected joint brighter, three wide and a quarter bigger, with its frame's axes. Over
+// target blue -, quiet: a pixel and a half, half seen, so the robot reads through its joints (an audit found the arm drowned
+// in rings); the selected joint brighter, three wide and a quarter bigger, with its frame's axes. A limit is red on all. Over
 // everything - a joint's ring lies mostly inside its link - and on a dark edge two pixels wider, so it reads on a body of
 // its own colour as on the sky.
 void Viewport::drawJoints(const QMatrix4x4& vp) {
@@ -444,16 +446,16 @@ void Viewport::drawJoints(const QMatrix4x4& vp) {
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    for (const JointGlyphLines* g : {&calm, &chosen}) {
-        drawLines(g->fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.2f));
-        drawLines(g->limitFill, GL_TRIANGLES, vp, QVector4D(red.toVector3D(), 0.3f));
-    }
-    const QVector4D edge(0.05f, 0.06f, 0.08f, 0.6f);
-    const std::pair<const std::vector<float>*, float> wide[] = {{&calm.shape, 2.0f}, {&chosen.shape, 3.0f}, {&calm.limit, 3.0f}, {&chosen.limit, 3.0f},
+    drawLines(calm.fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.08f));
+    drawLines(chosen.fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.2f));
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawLines(g->limitFill, GL_TRIANGLES, vp, QVector4D(red.toVector3D(), 0.3f));
+    const QVector4D edge(0.05f, 0.06f, 0.08f, 0.6f), quietEdge(0.05f, 0.06f, 0.08f, 0.25f);
+    drawThick(calm.shape, vp, quietEdge, 3.0f);
+    const std::pair<const std::vector<float>*, float> wide[] = {{&chosen.shape, 3.0f}, {&calm.limit, 3.0f}, {&chosen.limit, 3.0f},
                                                                {&chosen.axis[0], 2.5f}, {&chosen.axis[1], 2.5f}, {&chosen.axis[2], 2.5f}};
     for (const auto& [lines, pixels] : wide) drawThick(*lines, vp, edge, pixels + 2.0f);
     for (const JointGlyphLines* g : {&calm, &chosen}) drawLines(g->target, GL_TRIANGLES, vp, target);
-    drawThick(calm.shape, vp, kJointColour, 2.0f);
+    drawThick(calm.shape, vp, QVector4D(kJointColour.toVector3D(), 0.5f), 1.5f);
     drawThick(chosen.shape, vp, bright, 3.0f);
     for (const JointGlyphLines* g : {&calm, &chosen}) drawThick(g->limit, vp, red, 3.0f);
     for (int k = 0; k < 3; ++k) drawThick(chosen.axis[k], vp, axes[k], 2.5f);
@@ -965,7 +967,7 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
-    if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(time, 0, 'f', 2));
+    if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(QLocale().toString(double(time), 'f', 2))); // the window's separator, as its fields
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();
