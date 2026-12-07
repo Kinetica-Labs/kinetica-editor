@@ -164,7 +164,7 @@ the usual one back.
 
 > The lesson is over. What follows is a reference by task: no need to read it in order, open what you need.
 
-The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **BODY** (collider, rigid body) · **BOND** (joint, force) — and at the right **BEHAVIOUR** (sensor, script) · **RUN** (▶ play, ● record, ■ stop) · **FRAME** (render):
+The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **PHYSICS** (collider, rigid body) · **CONNECT** (joint, force) — and at the right **BEHAVIOUR** (sensor, script) · **RUN** (▶ play, ● record, ■ stop) · **FRAME** (render):
 
 ![The toolbar](images/ui/en/map-toolbar.png)
 

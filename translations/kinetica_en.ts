@@ -3050,8 +3050,8 @@ orientation: the still start, %1 s</translation>
     <message><source>Редактор кода…</source><translation>Code Editor…</translation></message>
     <message><source>СОЗДАТЬ</source><translation>CREATE</translation></message>
     <message><source>РАЗМЕСТИТЬ</source><translation>PLACE</translation></message>
-    <message><source>ТЕЛО</source><translation>BODY</translation></message>
-    <message><source>СВЯЗЬ</source><translation>BOND</translation></message>
+    <message><source>ФИЗИКА</source><translation>PHYSICS</translation></message>
+    <message><source>СОЕДИНИТЬ</source><translation>CONNECT</translation></message>
     <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
