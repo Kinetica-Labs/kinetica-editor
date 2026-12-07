@@ -3075,6 +3075,10 @@ orientation: the still start, %1 s</translation>
     <message><source>не выбрано в карточке: %1. Подробно: %2</source><translation>not chosen in its card: %1. In detail: %2</translation></message>
     <message><source>Найти по имени…</source><translation>Find by name…</translation></message>
     <message><source>Мотор без питания (0 В, нет драйвера) — на «Пуске» стоит</source><translation>The motor has no power (0 V, no driver) — it stands still at Play</translation></message>
+    <message><source> · скорость %1 °/с</source><translation> · speed %1 °/s</translation></message>
+    <message><source> · скорость %1 м/с</source><translation> · speed %1 m/s</translation></message>
+    <message><source> (задана %1 °/с)</source><translation> (asked %1 °/s)</translation></message>
+    <message><source> (задана %1 м/с)</source><translation> (asked %1 m/s)</translation></message>
     <message><source>не число</source><translation>not a number</translation></message>
     <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
     <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>

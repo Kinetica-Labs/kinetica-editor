@@ -107,6 +107,7 @@ Value jointState(const Simulation& s, const JointObject& j) {
     const int main = mainFreedom(j);
     if (main < 0) return r;
     r.set(main >= DofRx ? "angle" : "travel", double(x[main]));
+    r.set("speed", double(robot.jointSpeed(*s.physics(), j.id))); // rad/s or m/s of that freedom, what the angle alone cannot say
     const JointDrive& d = j.dof[main].drive;
     if (!d.enabled) return r;
     const double effort = double(robot.jointEffort(*s.physics(), j.id));

@@ -252,6 +252,9 @@ QString jointLiveText(const Simulation& sim, uint32_t id) {
     const double unit = turn ? kDeg : 1.0;
     const JointDrive& d = j->dof[dof].drive;
     QString t = QString(turn ? uiText("Kinetica", "угол %1 °") : uiText("Kinetica", "ход %1 м")).arg(double(x[dof]) * unit, 0, 'f', 3);
+    t += QString(turn ? uiText("Kinetica", " · скорость %1 °/с") : uiText("Kinetica", " · скорость %1 м/с")).arg(double(robot->jointSpeed(*sim.physics(), id)) * unit, 0, 'f', 2);
+    if (d.enabled && d.stiffness == 0 && d.constant == 0) // a velocity motor: what it was told beside what it does
+        t += QString(turn ? uiText("Kinetica", " (задана %1 °/с)") : uiText("Kinetica", " (задана %1 м/с)")).arg(double(d.targetVelocity) * unit, 0, 'f', 2);
     if (d.enabled && d.stiffness > 0 && d.constant == 0) t += QString(uiText("Kinetica", " · цель %1")).arg(double(d.target) * unit, 0, 'f', 3);
     if (d.enabled) t += QString(turn ? uiText("Kinetica", "\nмомент мотора %1 Н·м") : uiText("Kinetica", "\nсила мотора %1 Н")).arg(double(robot->jointEffort(*sim.physics(), id)), 0, 'f', 3);
     return t;
