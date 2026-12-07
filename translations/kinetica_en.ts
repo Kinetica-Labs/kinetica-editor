@@ -5779,12 +5779,12 @@ Sample </translation>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="61"/>
         <source>▶ в Пуске</source>
-        <translation>▶ In Play</translation>
+        <translation>▶ During Play</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="63"/>
         <source>в Пуске</source>
-        <translation>In Play</translation>
+        <translation>During Play</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSequence.cpp" line="55"/>
@@ -5931,7 +5931,7 @@ Sample </translation>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="494"/>
         <source>нет секвенций</source>
-        <translation>No seq.</translation>
+        <translation>No sequences</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="259"/>
@@ -8365,7 +8365,7 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
         <source>На грань</source>
-        <translation>On Face</translation>
+        <translation>Onto Face</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>

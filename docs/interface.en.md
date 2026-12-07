@@ -172,7 +172,7 @@ The top bar — the steps of the work left to right, each group under its name: 
 |---|---|
 | <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
 | Joint | join two standing parts: an edge - a hinge along it, a face's centre - a shaft, a corner - a ball |
-| On Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
+| Onto Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
 | <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward - in the Edit menu and `Ctrl+Z` / `Ctrl+Y`, not on the bar |
 | Examples, Laboratory, Plots | ready scenes - File → Examples…; the instruments and plots - the layout toggles at the top right and the View menu, not on the bar |
@@ -460,7 +460,7 @@ first lesson was made. Convert to Separate Objects in the array's card makes the
 
 ### Combining tools
 
-Turn on On Face, choose a shape, then choose a kind in Joint ▾. Use Joint ▾ alone to connect two existing parts.
+Turn on Onto Face, choose a shape, then choose a kind in Joint ▾. Use Joint ▾ alone to connect two existing parts.
 These actions cover all five ready-link recipes.
 
 | Link | Shape | Joint |
@@ -471,7 +471,7 @@ These actions cover all five ready-link recipes.
 | Fixed link | Box | Weld |
 | Free rotation | Box | Ball |
 
-Add Mirror for a matching part. To place a force at a specific point, combine On Face and Force ▾.
+Add Mirror for a matching part. To place a force at a specific point, combine Onto Face and Force ▾.
 After placing the part, select its body or joint and add a sensor, such as an IMU on the body or an encoder on the hinge.
 
 ![A joint put by the plank's edge at the post, Play - the plank swings on it](images/gif/en/joint.gif)
@@ -510,11 +510,11 @@ joint the engine cannot build: its parts go free. The selected joint shows more:
 freedoms `rx`, `tx`... are named by them). Lines are two pixels wide on a dark edge, so a joint reads on a part of its
 own colour.
 
-### On Face
+### Onto Face
 
-On Face is a magnet with no joints: it puts a shape on a body, not on the floor. Two steps: choose the shape in Shape ▾
+Onto Face is a magnet with no joints: it puts a shape on a body, not on the floor. Two steps: choose the shape in Shape ▾
 first, then turn the magnet on and point at any face of any body. The button's arrow (or the keys `1`-`4`) chooses the
-place of the face, and the button takes its name: On Face - the point under the cursor; Face Centre; On Edge - the edge
+place of the face, and the button takes its name: Onto Face - the point under the cursor; Face Centre; On Edge - the edge
 nearest the cursor, the point on it under the cursor; In Corner - the nearest corner. On the point and the centre the
 shape stands on the anchor along the normal; on an edge its centre is on the edge, its axis along it (a hinge's axis); in
 a corner its centre is in the corner (a ball joint's). Edges and corners are found on a box's faces, the centre on a
@@ -531,7 +531,7 @@ shape chosen in Shape ▾ is the next one. `Esc` with nothing begun leaves. Shap
 and top faces. The shape made is `scene_add {position, size, axis}`; the axis is the one a joint at that place takes, and an
 agent or a script gives it as numbers, also as `{anchor, axis}` - standing on the anchor.
 
-The magnet puts a force on a body the same way. Turn On Face on and choose a force in Force ▾: a click now puts it at the
+The magnet puts a force on a body the same way. Turn Onto Face on and choose a force in Force ▾: a click now puts it at the
 place under the cursor, not at the centre of mass. Push and Thrust are that body's own forces at that point, into the face
 (`Tab` - out of it); off the centre they turn the body too. Torque turns the body about the face's normal, on an edge about
 the edge. Blast and Pull are a field round that point. The ghost is the mark of the very force the click puts; the status
@@ -544,8 +544,8 @@ sphere drawn at once. A body's force aimed into the body is drawn outside, its t
 diagram; one aimed out of the body starts at the point. The card of a body's force has Direction: With body - the force turns with
 the body, as an engine on it; Fixed in world - it keeps the direction it had at Play, as a wind.
 
-While On Face is on, Joint and Mirror do not turn it off: they are held with it, as words of one phrase, from narrow to
-wide. One button is just its own action: a shape on a face. On Face + a kind of Joint ▾ (or the button itself - the kind
+While Onto Face is on, Joint and Mirror do not turn it off: they are held with it, as words of one phrase, from narrow to
+wide. One button is just its own action: a shape on a face. Onto Face + a kind of Joint ▾ (or the button itself - the kind
 ticked in the menu; ★ by the place: a corner a ball, else a hinge) puts the shape on that joint at once: the point on the
 face under its centre, a round part's on its axis. The axis is the blue line at the cursor, one of three (the line says «axis 1 of
 3», `A` the next): the likeliest by the mechanism comes first - a round part turns on its own axis, a slider travels
@@ -568,7 +568,7 @@ anchor, to, length, stiffness, damping}`.
 
 ### The next step
 
-When you have made a shape - with Shape ▾, On Face or the menu - the editor guesses what you will most likely do next
+When you have made a shape - with Shape ▾, Onto Face or the menu - the editor guesses what you will most likely do next
 and writes it over the shape: «Tab - make it a body» while the shape does not move yet. Beside it, how often the rule
 met the step made in the edit journal («done so 29 % of the time»); under it, and as dots in the view, what Play would do
 in its first second if you agree: «falls 90 cm», «slides», «stays where it is». The forecast is computed on a copy of the
