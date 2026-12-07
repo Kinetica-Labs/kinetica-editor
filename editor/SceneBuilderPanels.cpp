@@ -21,6 +21,7 @@
 #include "PhysicsRoleUi.h"
 
 #include <algorithm>
+#include <functional>
 #include <QAction>
 #include <QApplication>
 #include <QScopedValueRollback>
@@ -34,6 +35,7 @@
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QMenu>
 #include <QPushButton>
@@ -239,6 +241,14 @@ void SceneBuilder::buildSceneList() {
         const auto* row = list_->currentItem();
         if (!row || !row->data(0, kPluginComponentRole).isValid()) removeSelected();
     });
+    // A tree of a robot grows a row per hub, joint and sensor: a tester spent 25 calls finding the chassis in 30 rows.
+    // Typing here keeps the rows whose name has the words, and their parents - as a 3D program's outliner search.
+    listFilter_ = new QLineEdit;
+    listFilter_->setObjectName("sceneFilter");
+    listFilter_->setPlaceholderText(uiText("Kinetica", "Найти по имени…"));
+    listFilter_->setClearButtonEnabled(true);
+    connect(listFilter_, &QLineEdit::textChanged, this, [this] { applyListFilter(); });
+    col->addWidget(listFilter_);
     col->addWidget(list_, 1);
 
     auto* row = new QHBoxLayout;
@@ -823,8 +833,20 @@ void SceneBuilder::refreshList() {
     addDeviceRows();
     refreshCodeEditorShortcuts();
     list_->expandAll();
+    applyListFilter();
     syncListSelection();
     filling_ = wasFilling;
+}
+
+void SceneBuilder::applyListFilter() {
+    const QString words = listFilter_ ? listFilter_->text().trimmed() : QString();
+    std::function<bool(QTreeWidgetItem*)> keep = [&](QTreeWidgetItem* row) { // a row stays when it or a child matches
+        bool any = words.isEmpty() || row->text(0).contains(words, Qt::CaseInsensitive);
+        for (int k = 0; k < row->childCount(); ++k) any = keep(row->child(k)) || any;
+        row->setHidden(!any);
+        return any;
+    };
+    for (int k = 0; k < list_->topLevelItemCount(); ++k) keep(list_->topLevelItem(k));
 }
 
 void SceneBuilder::refreshCodeEditorShortcuts() {

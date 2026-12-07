@@ -728,6 +728,8 @@ private:
     // Scene list panel
     QWidget* listPanel_ = nullptr;
     QTreeWidget* list_ = nullptr;
+    class QLineEdit* listFilter_ = nullptr; // «Найти по имени…» over the tree: rows whose name has it, with their parents
+    void applyListFilter();
     class WorldPanel* worldPanel_ = nullptr;
 
     // Inspector panel

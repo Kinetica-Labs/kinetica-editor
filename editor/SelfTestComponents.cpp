@@ -33,6 +33,9 @@
 #include <QToolBar>
 #include <QPainter>
 #include <QPushButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QLineEdit>
 #include <QScrollArea>
 #include <QSettings>
 #include <QTabWidget>
@@ -944,6 +947,33 @@ void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
 }
 
+// «Найти по имени…» over the scene tree keeps the rows whose name has the words and their parents; cleared, all again.
+void testSceneFilter(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    for (const char* name : {"Шасси", "Ступица 1", "Ступица 2", "Колесо 1"})
+        ops->runNow("scene_add", {{"shape", "box"}, {"name", name}});
+    pump(30);
+    auto* filter = w.findChild<QLineEdit*>("sceneFilter");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const auto shown = [&] {
+        QStringList names;
+        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            if (!(*it)->isHidden()) names << (*it)->text(0);
+        return names;
+    };
+    if (!filter || !tree) return c.check(false, "the scene tree has «Найти по имени…»");
+    filter->setText("ступ");
+    pump(30);
+    const QStringList found = shown();
+    filter->clear();
+    pump(30);
+    const int all = int(shown().size());
+    std::printf("  «ступ» in the tree's search: %s; cleared: %d rows\n", qPrintable(found.join(" | ")), all);
+    c.check(found.size() == 2 && found.join(" ").contains("Ступица 1") && found.join(" ").contains("Ступица 2") && all >= 5,
+            "«Найти по имени…» keeps the rows whose name has the words, any case; cleared, every row again");
+}
+
 int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     if (!shotsDir.isEmpty()) QDir().mkpath(shotsDir);
@@ -962,6 +992,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testPowerCards(c, w, b);
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
     testSensorOnJoint(c, w, b);  // a scene of its own too
+    testSceneFilter(c, w, b);
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;
