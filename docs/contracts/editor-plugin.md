@@ -180,7 +180,9 @@ class JointPid:
 
 ## Плагин на другом языке
 
-Папка с `Cargo.toml` вместо `plugin.py` - плагин на Rust: хост запускает `cargo run --release` (сборка только при
+«Скрипт ▾ → Rust» (`plugin_new {kind: component, language: rust}`) делает такую папку из заготовки библиотеки
+`clients/rust/kinetica`: тип с трейтом `Script`, поля карточки и только нужные обработчики. Папка с `Cargo.toml` вместо
+`plugin.py` - плагин на Rust: хост запускает `cargo run --release` (сборка только при
 изменении), сохранение `src/*.rs` перезапускает его. Плагину достаются те же переменные (`KE_EDITOR_PORT`,
 `KE_API_TOKEN`, `KE_PLUGIN_NAME`, `KE_PLUGIN_TOKEN`, `KE_RUN_PORT`) и те же два провода строк JSON: API - вызов
 `{id, op, args}` (первый несёт `token`), ответ с тем же `id`; провод такта - приветствие `{name, token, hooks}`, затем на

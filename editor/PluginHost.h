@@ -47,7 +47,7 @@ public:
     QString userFolder() const;                         // where «Новый плагин…» makes one
     // A plugin from a template, started: its file. kind: "command" (a command with a field), "controller" (a robot's
     // on_tick: sensors in, commands out), "world" (an extension of the physics: bodies in, forces out).
-    QString create(const QString& name, QString& error, const QString& kind = "command");
+    QString create(const QString& name, QString& error, const QString& kind = "command", const QString& language = "python");
     QStringList names() const;
     bool ticking(bool world = false) const; // a plugin ticks (world: one that extends the physics, it gets the bodies)
     void runStarted();                      // ▶: a hook's error is said again, once a run

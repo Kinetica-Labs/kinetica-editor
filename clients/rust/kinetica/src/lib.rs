@@ -127,7 +127,15 @@ pub fn run<S: Script>() {
             "play" => {
                 let rows = ctx.call("component_list", json!({"type": format!("{name}.script")}));
                 scripts = rows["components"].as_array().into_iter().flatten()
-                    .map(|row| (row["id"].as_u64().unwrap(), S::new(&row["values"]))).collect();
+                    .map(|row| {
+                        let mut values = row["values"].clone(); // a field the card never set: its default
+                        for (key, field) in fields.as_object().into_iter().flatten() {
+                            if values.get(key).map_or(true, Value::is_null) {
+                                values[key] = field["default"].clone();
+                            }
+                        }
+                        (row["id"].as_u64().unwrap(), S::new(&values))
+                    }).collect();
                 for (me, s) in scripts.iter_mut() {
                     ctx.me = *me;
                     s.on_play(&mut ctx);

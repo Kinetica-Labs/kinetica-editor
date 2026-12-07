@@ -191,16 +191,23 @@ void MainWindow::buildMainToolbar() {
     { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
         auto* script = new QToolButton;
         script->setObjectName("scriptButton");
-        script->setText(uiText("Kinetica", "Скрипт"));
+        script->setText(QString(uiText("Kinetica", "Скрипт")) + " ▾");
         script->setIcon(svgIcon("tools/script", 48));
         script->setIconSize(tb->iconSize());
         script->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте: файл <имя>.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода"));
-        connect(script, &QToolButton::clicked, this, [this] {
-            if (!builder_->selectedId() || !ke::findEntity(builder_->graph(), builder_->selectedId()))
-                return statusBar()->showMessage(uiText("Kinetica", "Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»"), 8000);
-            emit builder_->newScriptRequested(builder_->selectedId());
-        });
+        script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте, на выбранном языке: он сразу на объекте и открыт в редакторе кода"));
+        auto* languages = new QMenu(script);
+        for (const auto& [word, label] : {std::pair{"python", "Python"}, std::pair{"rust", "Rust"}}) {
+            QAction* a = languages->addAction(label);
+            a->setObjectName(QString("script_") + word);
+            connect(a, &QAction::triggered, this, [this, language = QString(word)] {
+                if (!builder_->selectedId() || !ke::findEntity(builder_->graph(), builder_->selectedId()))
+                    return statusBar()->showMessage(uiText("Kinetica", "Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»"), 8000);
+                emit builder_->newScriptRequested(builder_->selectedId(), language);
+            });
+        }
+        script->setMenu(languages);
+        script->setPopupMode(QToolButton::InstantPopup);
         tb->addWidget(script);
         createButtons_.push_back(script);
     }

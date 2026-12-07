@@ -811,7 +811,7 @@ class Watcher:
     b.select(arm);
     pump(60);
     auto* addScript = w.findChild<QToolButton*>("scriptButton");
-    if (addScript) addScript->click(); // «Скрипт» on the top bar, in sight whatever tab the inspector shows
+    if (auto* python = w.findChild<QAction*>("script_python")) python->trigger(); // «Скрипт ▾ → Python» on the top bar, in sight whatever tab shows
     const QString script = host->userFolder() + "/kachanie/kachanie.py";
     const bool put = waitUntil([&] {
         const Entity* e = entity(b, arm);
@@ -840,8 +840,8 @@ class Watcher:
     const double at = period, swing = most;
     std::printf("  «Новый скрипт…»: %s %s, on the arm %s, its row %s; 5 s: the joint swings with a period of %.3f s (the field: 2), up to %.3f rad (0.5)\n",
                 qPrintable(script), QFileInfo::exists(script) ? "made" : "missing", put ? "yes" : "no", row ? "yes" : "no", at, swing);
-    c.check(addScript && addScript->isVisibleTo(&w) && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
-            "«Скрипт» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
+    c.check(addScript && addScript->isVisibleTo(&w) && addScript->menu() && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
+            "«Скрипт ▾ → Python» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
     QDir(host->userFolder() + "/kachanie").removeRecursively();
 }
 

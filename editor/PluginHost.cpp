@@ -242,11 +242,29 @@ void PluginHost::scan(const QString& folder) {
     }
 }
 
-QString PluginHost::create(const QString& name, QString& error, const QString& kind) {
+QString PluginHost::create(const QString& name, QString& error, const QString& kind, const QString& language) {
     const QString folder = userFolder() + "/" + slug(name);
     if (slug(name).isEmpty()) return error = uiText("Kinetica", "имя плагина: буквы и цифры, например «my_tools»"), QString();
     if (QFileInfo::exists(folder)) return error = uiText("Kinetica", "плагин «") + slug(name) + uiText("Kinetica", "» уже есть: ") + folder, QString();
     if (kind != "command" && kind != "controller" && kind != "world" && kind != "component") return error = "kind: command, controller, world or component", QString();
+    if (language != "python" && language != "rust") return error = "language: python or rust", QString();
+    if (language == "rust") { // a script of objects: Cargo.toml on the kinetica library, src/main.rs from its template
+        if (kind != "component") return error = "language rust: only kind component", QString();
+        const QString library = QDir(pythonPackage() + "/../rust/kinetica").absolutePath();
+        QFile templ(library + "/template.rs");
+        if (!templ.open(QIODevice::ReadOnly)) return error = uiText("Kinetica", "нет заготовки плагина: ") + templ.fileName(), QString();
+        QString type;
+        for (const QString& part : slug(name).split('_', Qt::SkipEmptyParts)) type += part.left(1).toUpper() + part.mid(1);
+        QDir().mkpath(folder + "/src");
+        QFile manifest(folder + "/Cargo.toml"), code(folder + "/src/main.rs");
+        if (!manifest.open(QIODevice::WriteOnly) || !code.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + folder, QString();
+        manifest.write(QString("[package]\nname = \"%1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nkinetica = { path = \"%2\" }\n")
+                           .arg(slug(name), library).toUtf8());
+        code.write(QString::fromUtf8(templ.readAll()).replace("CLASS_NAME", type).replace("SCRIPT_LABEL", name.trimmed()).toUtf8());
+        manifest.close(), code.close();
+        scan(userFolder());
+        return code.fileName();
+    }
     QFile templ(pythonPackage() + "/kinetica/plugin_template" + (kind == "command" ? QString() : "_" + kind) + ".py");
     if (!templ.open(QIODevice::ReadOnly)) return error = uiText("Kinetica", "нет заготовки плагина: ") + templ.fileName(), QString();
     QDir().mkpath(folder);
@@ -965,11 +983,15 @@ void PluginHost::addOps() {
                               "a button in «Плагины»), controller (a robot's on_tick: its sensors in, joint commands out) or world (an "
                               "extension of the physics: the bodies in, forces out - wind, a magnet, a thruster) or component (a script on objects: "
                               "<name>.py with a class whose start, tick and stop run on each object that has it; its type <name>.<name>; plugin.py "
-                              "only imports it; answers file, that <name>.py)",
-                "{name: str, kind?: 'command'|'controller'|'world'|'component'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
+                              "only imports it; answers file, that <name>.py). language rust (only kind component): <name>/Cargo.toml on the "
+                              "kinetica library for Rust and src/main.rs with a type whose handlers run on each object that has it, built and run "
+                              "by cargo; its type <name>.script. Answers file and type",
+                "{name: str, kind?: 'command'|'controller'|'world'|'component', language?: 'python'|'rust'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         QString error;
-        const QString file = create(a.value("name").toString(), error, a.value("kind").toString("command"));
-        reply(file.isEmpty() ? EditorOps::error(error) : EditorOps::ok({{"file", file}}));
+        const QString language = a.value("language").toString("python"), kind = a.value("kind").toString("command");
+        const QString file = create(a.value("name").toString(), error, kind, language);
+        const QString module = language == "rust" ? slug(a.value("name").toString()) + ".script" : QFileInfo(file).completeBaseName() + "." + QFileInfo(file).completeBaseName();
+        reply(file.isEmpty() ? EditorOps::error(error) : EditorOps::ok({{"file", file}, {"type", kind == "component" ? module : QString()}}));
     });
     ops_->addOp("plugin_reload", "A plugin started again (as a save of its file does)", "{name: str}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         Plugin* p = find(a.value("name").toString());

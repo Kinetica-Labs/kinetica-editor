@@ -88,3 +88,4 @@ CLAUDE.local.md
 
 # a Rust plugin's build (cargo run)
 examples/plugins/*/target/
+examples/plugins/*/Cargo.lock
