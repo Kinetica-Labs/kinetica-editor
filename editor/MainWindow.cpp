@@ -912,6 +912,8 @@ void MainWindow::importFile(const QString& path) {
     ops_->run("scene_import", {{"file", path}}, [this](const QJsonObject& r) { // the operation the button is (API = UI): one undo step, a line of the journal
         if (!r.value("ok").toBool())
             return void(QMessageBox::warning(this, uiText("Kinetica", "Модель"), uiText("Kinetica", "Не удалось загрузить модель:\n") + r.value("error").toString()));
+        if (r.contains("scale")) // its size changed on the way in: said, with the way back
+            statusBar()->showMessage(uiText("Kinetica", "Модель больше 50 единиц — прочитана в миллиметрах (×0,001); другой размер — поле «Размер»"), 10000);
         ops_->run("selection_set", {{"ids", QJsonArray{r.value("id")}}}, [this](const QJsonObject&) { builder_->frameSelected(); }, "ui");
     }, "ui");
 }

@@ -713,7 +713,10 @@ void MainWindow::addMirrorButton(QToolBar* tb) {
                 return surface_->setMirror(same ? ke::Vector3(0.0f) : n);
             }
             if (!builder_->editing()) return statusBar()->showMessage(uiText("Kinetica", "Отражать можно в режиме правки — остановите сцену"), 6000);
-            if (builder_->orderedSelection().empty()) return statusBar()->showMessage(uiText("Kinetica", "Отразить: выделите детали"), 6000);
+            const std::vector<uint32_t> picked = builder_->orderedSelection();
+            // a joint alone is no part: it is mirrored with the parts it holds (a tester read «no object 7» here)
+            if (std::none_of(picked.begin(), picked.end(), [this](uint32_t id) { return ke::findObject(builder_->graph(), id) != nullptr; }))
+                return statusBar()->showMessage(uiText("Kinetica", "Отразить: выделите детали — суставы между ними отразятся вместе с ними"), 6000);
             const QJsonObject done = ops_->runNow("scene_mirror", {{"normal", normal}});
             if (!done.value("ok").toBool()) statusBar()->showMessage(uiText("Kinetica", "Отразить: ") + done.value("error").toString(), 6000);
         });

@@ -188,17 +188,17 @@ uint32_t addShape(SceneGraph& g, ShapeKind shape) {
     return e.id;
 }
 
-uint32_t importModel(SceneGraph& g, const std::string& file, std::string& error) {
+uint32_t importModel(SceneGraph& g, const std::string& file, std::string& error, Real* scale) {
     if (file.empty()) return error = "file is empty: give the path of a model (.obj, .stl)", 0;
-    Entity probe;
-    probe.shape = ShapeKind::Mesh, probe.meshFile = file, probe.size = Vector3(1.0_r);
-    const TriMesh m = entityLocalMesh(probe, g.baseDirectory, &error);
-    if (m.triangles.empty()) return error = error.empty() ? "the file " + file + " gives no triangles" : error, 0;
-    const Vector3 extent = m.bounds().extent();
+    const Vector3 extent = modelFileExtent(file, g.baseDirectory, &error); // the file's own units, not fitted to a size
+    if (!(maxComp(extent) > 0)) return error = error.empty() ? "the file " + file + " gives no triangles" : error, 0;
     const uint32_t id = addShape(g, ShapeKind::Mesh); // a free spot, as any new shape
     Entity& e = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     e.meshFile = file;
-    e.size = extent / std::max(maxComp(extent), Real(1e-6)); // its largest side 1 m, proportions kept
+    // Its own size: a tester's Husky wheel of 0.356 m came in a metre wide when every model was set to 1 m at its largest.
+    const Real unit = maxComp(extent) > Real(50) ? Real(0.001) : Real(1); // over 50 units: a CAD file in millimetres
+    e.size = Vector3(std::max(extent.x, Real(1e-4)), std::max(extent.y, Real(1e-4)), std::max(extent.z, Real(1e-4))) * unit;
+    if (scale) *scale = unit;
     const std::string base = file.substr(file.find_last_of("/\\") + 1); // npos + 1: the whole of a bare name
     e.name = base.substr(0, base.find_last_of('.'));                     // its extension off
     e.position.y = 0.5_r * e.size.y; // standing on the floor

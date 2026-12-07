@@ -51,7 +51,7 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     auto* kinds = new QMenu(view_); // the view's child: the API's ui_actions and ui_trigger find its items
     auto* kindGroup = new QActionGroup(kinds);
     const std::pair<const char*, const char*> joinKinds[] = {{"auto", uiText("Kinetica", "0  ★ по месту: центр — вал, ребро — петля, угол — шар")},
-                                                             {"hinge", uiText("Kinetica", "1  Шарнир — качается")}, {"slider", uiText("Kinetica", "2  Ползун — скользит")},
+                                                             {"hinge", uiText("Kinetica", "1  Шарнир — качается")}, {"slider", uiText("Kinetica", "2  Ползун — скользит; с пружиной в карточке — амортизатор")},
                                                              {"ball", uiText("Kinetica", "3  Шар — во все стороны")}, {"weld", uiText("Kinetica", "4  Сварка — намертво")},
                                                              {"cylinder", uiText("Kinetica", "5  Цилиндрическое — крутится и скользит вдоль оси")},
                                                              {"universal", uiText("Kinetica", "6  Карданное — две оси крест-накрест")},

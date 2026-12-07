@@ -120,6 +120,12 @@ TriMesh entityLocalMesh(const Entity& e, const std::string& baseDirectory, std::
     return baseMesh(e, baseDirectory, error);
 }
 
+Vector3 modelFileExtent(const std::string& file, const std::string& baseDirectory, std::string* error) {
+    const ModelFile& m = modelFile(resolvePath(file, baseDirectory));
+    if (!m.mesh || m.mesh->triangles.empty()) return (error ? *error = file + ": " + (m.error.empty() ? "no triangles" : m.error) : std::string()), Vector3(0.0_r);
+    return m.mesh->bounds().extent();
+}
+
 bool entityIsGeometryOnly(const Entity& e) {
     return !e.rigid.enabled && !e.collider.enabled;
 }

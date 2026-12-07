@@ -110,13 +110,15 @@ bool suggestOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return true;
 }
 
-// «Файл → Импорт…» of a model: its file a new shape, standing on the floor, its largest side 1 m; position puts it.
+// «Файл → Импорт…» of a model: its file a new shape at its own size, standing on the floor; position puts it.
 bool importOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     Vector3 position;
     bool at = false;
     if (!optionalVector(a, "position", position, at, e)) return false;
-    const uint32_t id = importModel(g, a["file"].text(""), e);
+    Real scale = 1;
+    const uint32_t id = importModel(g, a["file"].text(""), e, &scale);
     if (!id) return false;
+    if (scale != 1) r.set("scale", double(scale)); // read as millimetres: said, not done silently
     Entity& x = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     if (at) x.position = position;
     merge(r, answerOf({id}));
@@ -598,8 +600,9 @@ std::vector<SceneOp> actionSceneOps() {
                           "place taken or in the air left out). share: how often the rule's guess, shown first, was the step made on the "
                           "edit journal. The window shows the first over the new shape with sim_preview's forecast: Tab does it",
          "{id?: int, count?: int}", suggestOp, {}},
-        {"scene_import", "A model's file (OBJ, STL) as a new shape, as «Файл → Импорт…» brings it: named after the file, its largest "
-                         "side 1 m with its proportions kept (scene_set shape size, or scene_scale, to change it), standing on the floor "
+        {"scene_import", "A model's file (OBJ, STL) as a new shape, as «Файл → Импорт…» brings it: named after the file, at its own "
+                         "size - a unit of the file is a metre; a file over 50 units at its largest is read as millimetres and answers scale 0.001 "
+                         "(scene_set shape size, or scene_scale, to change it) -, standing on the floor "
                          "over a free spot; position puts its centre. A geometry only: its role (scene_role) and collider "
                          "(scene_collider - convex_parts for any shape that moves) come after. A relative path is from where the "
                          "program started",

@@ -633,6 +633,8 @@ inline bool isRoundedShape(ShapeKind s) { return s == ShapeKind::Cylinder || s =
 // The shape as a closed mesh in the entity's own frame, at its size, centred on the origin. A model
 // file is read once and cached; an unreadable file gives an empty mesh (and `error`, if asked).
 TriMesh entityLocalMesh(const Entity& e, const std::string& baseDirectory = std::string(), std::string* error = nullptr);
+// A model file's own box, in its units (before any size is put on it); zero, and `error`, when it gives no triangles.
+Vector3 modelFileExtent(const std::string& file, const std::string& baseDirectory, std::string* error = nullptr);
 // A word of a scene line and where it stands: spaces and tabs part words, a word in double quotes keeps its spaces (the
 // quotes inside begin..end, not in text; an unclosed quote runs to the line's end). The reader, the editor of a block's
 // lines (SceneEdits) and the renumberer of ids (SceneFiles) all split a line with it.

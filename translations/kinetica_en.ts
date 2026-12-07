@@ -3070,6 +3070,7 @@ orientation: the still start, %1 s</translation>
     <message><source>Без коллайдера тело упадёт сквозь пол и всё остальное</source><translation>With no collider the body falls through the floor and everything else</translation></message>
     <message><source>Скрипт на Rust собирается — в первый раз до минуты; карточка появится сама</source><translation>The Rust script is being built — up to a minute the first time; its card will appear by itself</translation></message>
     <message><source>«%1» крутится не вокруг своей оси (%2°) — не покатится</source><translation>«%1» turns off its own axis (%2°) — it will not roll</translation></message>
+    <message><source>Модель больше 50 единиц — прочитана в миллиметрах (×0,001); другой размер — поле «Размер»</source><translation>The model is over 50 units — read in millimetres (×0.001); another size — the «Size» field</translation></message>
     <message><source>не число</source><translation>not a number</translation></message>
     <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
     <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>
@@ -7652,8 +7653,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="52"/>
-        <source>2  Ползун — скользит</source>
-        <translation>2  Slider - slides</translation>
+        <source>2  Ползун — скользит; с пружиной в карточке — амортизатор</source>
+        <translation>2  Slider - slides; with a spring in its card - a shock absorber</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="53"/>
@@ -8802,8 +8803,8 @@ spring force %2 N</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
-        <source>Отразить: выделите детали</source>
-        <translation>Mirror: select the parts</translation>
+        <source>Отразить: выделите детали — суставы между ними отразятся вместе с ними</source>
+        <translation>Mirror: select parts — the joints between them are mirrored with them</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="1"/>

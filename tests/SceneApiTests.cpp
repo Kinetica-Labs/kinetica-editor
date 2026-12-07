@@ -383,16 +383,20 @@ void testSceneApiHyperOperations() {
     bool found = false;
     for (const Value& a : listed["assemblies"].items()) found = found || a["name"].text() == "Спорткар";
     CHECK(found, "assembly_list names the built-in sports car");
-    // «Файл → Импорт…» as an operation: the model a new shape named after its file, its largest side 1 m, standing on the
-    // floor (whose top is y = 0); a file that is not there refused, nothing put in.
+    // «Файл → Импорт…» as an operation: the model a new shape named after its file, at its own size (a unit a metre),
+    // standing on the floor (whose top is y = 0); a file that is not there refused, nothing put in.
     const size_t entitiesBefore = scene.graph().entities.size();
     const Value imported = scene.call("scene_import", parseJson(std::string("{\"file\": \"") + KE_EXAMPLES + "/models/house.obj\"}"));
     const Entity* house = imported["ok"].truth() ? findEntity(scene.graph(), uint32_t(imported["id"].integer())) : nullptr;
-    CHECK(house && house->name == "house" && std::fabs(maxComp(house->size) - 1) < 1e-5_r && std::fabs(house->position.y - 0.5_r * house->size.y) < 1e-5_r &&
-              house->shape == ShapeKind::Mesh,
-          "scene_import: a model a shape named after its file, 1 m at its largest, standing on the floor: %s", imported["error"].text("").c_str());
+    CHECK(house && house->name == "house" && std::fabs(maxComp(house->size) - 1) < 1e-3_r && std::fabs(house->position.y - 0.5_r * house->size.y) < 1e-5_r &&
+              house->shape == ShapeKind::Mesh && !imported.has("scale"),
+          "scene_import: a model a shape named after its file, at its own size (the house: 1 m), standing on the floor: %s", imported["error"].text("").c_str());
+    const Value huskyWheel = scene.call("scene_import", parseJson(std::string("{\"file\": \"") + KE_EXAMPLES + "/models/husky-a200/wheel.obj\"}"));
+    const Entity* tyre = huskyWheel["ok"].truth() ? findEntity(scene.graph(), uint32_t(huskyWheel["id"].integer())) : nullptr;
+    CHECK(tyre && std::fabs(tyre->size.x - 0.356_r) < 2e-3_r && std::fabs(tyre->size.y - 0.114_r) < 2e-3_r,
+          "scene_import keeps a model's own size: the Husky wheel 0.356 m across, not 1 m: %s", toJson(huskyWheel).c_str());
     const Value missing = call(scene, "scene_import", R"({"file": "no-such-model.obj"})");
-    CHECK(!missing["ok"].truth() && scene.graph().entities.size() == entitiesBefore + 1, "a model's file that is not there is refused, nothing put in");
+    CHECK(!missing["ok"].truth() && scene.graph().entities.size() == entitiesBefore + 2, "a model's file that is not there is refused, nothing put in");
     // The physics engine: world_get lists those built in, the first the default; a scene names one in its physics line -
     // kept in the file -, and a word that is no engine here is refused with the list; a scene naming none writes no word.
     const Value worldNow = call(scene, "world_get", "{}");
