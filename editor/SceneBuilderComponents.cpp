@@ -80,6 +80,12 @@ void SceneBuilder::setPluginComponents(const QString& plugin, const QJsonArray& 
     emitShapeHandles();
 }
 
+void SceneBuilder::setPluginNote(const QString& plugin, const QString& words) {
+    if (words.isEmpty() ? !pluginNotes_.remove(plugin) : pluginNotes_.value(plugin) == words) return;
+    if (!words.isEmpty()) pluginNotes_[plugin] = words;
+    fillInspector();
+}
+
 QJsonObject SceneBuilder::componentType(const std::string& type) const {
     const auto it = componentTypes_.find(QString::fromStdString(type));
     return it == componentTypes_.end() ? QJsonObject() : it->second;
@@ -155,7 +161,9 @@ void SceneBuilder::fillPluginCards() {
         if (schema.isEmpty()) {
             QString words;
             for (const auto& [k, w] : c.values) words += QString::fromStdString(k + " " + w + "  ");
-            auto* note = new QLabel(uiText("Kinetica", "Плагин «") + type.section('.', 0, 0) + uiText("Kinetica", "» не запущен: значения сохраняются как есть. ") + words);
+            // A script being built or fallen says so - a tester read «не запущен» while its Rust was compiling.
+            const QString why = pluginNotes_.value(type.section('.', 0, 0));
+            auto* note = new QLabel(why.isEmpty() ? uiText("Kinetica", "Плагин «") + type.section('.', 0, 0) + uiText("Kinetica", "» не запущен: значения сохраняются как есть. ") + words : why);
             note->setWordWrap(true);
             note->setObjectName("roleRowLabel");
             card->body()->addWidget(note);

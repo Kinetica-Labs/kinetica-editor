@@ -327,6 +327,9 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     key(QEvent::KeyPress, Qt::Key_T, "t");
     key(QEvent::KeyRelease, Qt::Key_T, "t");
     pump(100);
+    // The terminal takes text as a field does: its «t» is its own, not the pult's T (it once lost it while a scene played).
+    if (auto* terminal = w.findChild<QWidget*>("terminalView"))
+        c.check(terminal->testAttribute(Qt::WA_InputMethodEnabled), "the terminal says it takes text: the window's letter keys leave it its keys");
     std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x; Space - still playing %s\n",
                 note.left(60).toUtf8().constData(), moved, stillPlaying ? "yes" : "no");
     c.check(!note.isEmpty() && moved > 0.1 && moved < 0.2 && stillPlaying, "▶ gives the panel the keys: D moves the arm, Space grips, not pauses");

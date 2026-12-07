@@ -43,6 +43,35 @@ impl Ctx {
     pub fn call(&mut self, op: &str, args: Value) -> Value {
         self.api.call(op, args)
     }
+    /// The object it hangs under in the scene's tree (a wheel's axle); None at the root. Objects are named by their ids -
+    /// handles that stay valid as the scene changes, never pointers into it.
+    pub fn parent(&mut self, id: u64) -> Option<u64> {
+        let block = self.call("scene_get", json!({"id": id}));
+        let object = block["lines"].as_array()?.iter().find(|l| l[0] == "object")?.as_array()?.clone();
+        let at = object.iter().position(|w| w == "parent")?;
+        object.get(at + 1)?.as_u64().filter(|&p| p != 0)
+    }
+    /// What hangs right under it (an axle under its chassis).
+    pub fn children(&mut self, id: u64) -> Vec<u64> {
+        ids(&self.call("scene_list", json!({"parent": id})))
+    }
+    /// Everything anywhere under it, or only that kind of it: `descendants(car, Some("wheel"))`.
+    pub fn descendants(&mut self, id: u64, kind: Option<&str>) -> Vec<u64> {
+        let mut args = json!({"parent": id, "deep": true});
+        if let Some(k) = kind {
+            args["kind"] = json!(k);
+        }
+        ids(&self.call("scene_list", args))
+    }
+    /// The object under it by its name, or by the names down the tree joined with "/": `find(car, "Мост/Колесо 1")`.
+    pub fn find(&mut self, id: u64, path: &str) -> Option<u64> {
+        let mut here = id;
+        for name in path.split('/') {
+            let rows = self.call("scene_list", json!({"parent": here}));
+            here = rows["objects"].as_array()?.iter().find(|r| r["name"] == name)?["id"].as_u64()?;
+        }
+        Some(here)
+    }
     /// An object's colour, [r, g, b] in 0..1; while it runs, «Стоп» brings the old one back.
     pub fn set_color(&mut self, id: u64, color: &Value) {
         self.call("scene_set", json!({"id": id, "line": "shape", "key": "color", "values": color}));
@@ -64,6 +93,10 @@ pub trait Script: Sized {
     fn on_contact_begin(&mut self, _ctx: &mut Ctx, _hit: &Hit) {}
     fn on_contact_stay(&mut self, _ctx: &mut Ctx, _hit: &Hit) {}
     fn on_contact_end(&mut self, _ctx: &mut Ctx, _hit: &Hit) {}
+}
+
+fn ids(listed: &Value) -> Vec<u64> {
+    listed["objects"].as_array().into_iter().flatten().filter_map(|o| o["id"].as_u64()).collect()
 }
 
 fn env(key: &str) -> String {
@@ -130,7 +163,7 @@ pub fn run<S: Script>() {
         match frame["event"].as_str().unwrap_or("") {
             "play" => {
                 let listed = ctx.call("scene_list", json!({"kind": "body"}));
-                bodies = listed["objects"].as_array().into_iter().flatten().filter_map(|o| o["id"].as_u64()).collect();
+                bodies = ids(&listed);
                 let rows = ctx.call("component_list", json!({"type": format!("{name}.script")}));
                 scripts = rows["components"].as_array().into_iter().flatten()
                     .map(|row| {

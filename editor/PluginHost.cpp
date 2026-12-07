@@ -384,6 +384,7 @@ void PluginHost::launch(Plugin& p) {
     p.unfinished.clear();
     if (!p.since.isValid()) p.since.start();
     if (p.file.endsWith("Cargo.toml")) { // built when changed, then run: cargo replaces itself with the plugin, so stopping it stops the plugin
+        builder_->setPluginNote(p.name, uiText("Kinetica", "Скрипт на Rust собирается — в первый раз до минуты; карточка появится сама"));
         QString cargo = QStandardPaths::findExecutable("cargo");
         if (cargo.isEmpty()) cargo = QDir::homePath() + "/.cargo/bin/cargo"; // rustup's place; a window started from the desktop lacks it in PATH
         p.process->start(cargo, {"run", "--release", "--quiet", "--manifest-path", p.file});
@@ -424,7 +425,15 @@ void PluginHost::onExit(Plugin& p, int code) {
     hooks_->expect(p.name, {});
     p.state = code == 0 ? "остановлен" : "упал";
     p.error = code == 0 ? QString() : pythonError(p.stderrTail);
-    if (code != 0) notice(p.name, uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + (p.error.isEmpty() ? QString(uiText("Kinetica", "код %1")).arg(code) : p.error));
+    if (code != 0 && p.file.endsWith("Cargo.toml")) // Rust: the compiler's first error and its place, not Python's frames
+        for (int k = 0; k < p.stderrTail.size(); ++k)
+            if (p.stderrTail[k].startsWith("error")) {
+                p.error = p.stderrTail[k] + (k + 1 < p.stderrTail.size() && p.stderrTail[k + 1].contains("-->") ? " " + p.stderrTail[k + 1].trimmed() : QString());
+                break;
+            }
+    const QString fell = p.error.isEmpty() ? QString(uiText("Kinetica", "код %1")).arg(code) : p.error;
+    builder_->setPluginNote(p.name, code == 0 ? QString() : uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + fell);
+    if (code != 0) notice(p.name, uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + fell);
     emit changed();
 }
 
@@ -809,6 +818,7 @@ void PluginHost::addOps() {
             }
             components.append(c);
         }
+        builder_->setPluginNote(p->name, {});
         builder_->setPluginComponents(p->name, components);
         if (!p->menu) { // its own submenu, commands or none: whose command it is, and its code a click away
             p->menu = new QMenu(p->name, window_);

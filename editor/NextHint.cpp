@@ -12,9 +12,6 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QKeyEvent>
-#include <QLineEdit>
-#include <QPlainTextEdit>
-#include <QTextEdit>
 
 namespace {
 
@@ -55,8 +52,8 @@ bool NextHint::eventFilter(QObject* watched, QEvent* event) {
     auto* to = qobject_cast<QWidget*>(watched);
     if (!to || to->window() != view_->window()) return QObject::eventFilter(watched, event); // a dialog's Tab is its own
     const auto typing = [](const QWidget* w) { // a field being typed in walks to the next one, as Tab does in every form
-        return qobject_cast<const QLineEdit*>(w) || qobject_cast<const QAbstractSpinBox*>(w) || qobject_cast<const QTextEdit*>(w) ||
-               qobject_cast<const QPlainTextEdit*>(w) || (qobject_cast<const QComboBox*>(w) && static_cast<const QComboBox*>(w)->isEditable());
+        return w->testAttribute(Qt::WA_InputMethodEnabled) || qobject_cast<const QAbstractSpinBox*>(w) || // fields, editors, the terminal
+               (qobject_cast<const QComboBox*>(w) && static_cast<const QComboBox*>(w)->isEditable());
     };
     if (typing(to) || (to->parentWidget() && typing(to->parentWidget()))) return QObject::eventFilter(watched, event);
     event->accept(); // the hint's: no shortcut, no walk to the next button

@@ -52,6 +52,7 @@
 
 #include <optional>
 #include <QJsonArray>
+#include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QRectF>
@@ -749,6 +750,7 @@ private:
     InlineBanner* instanceLink_ = nullptr; // "Экземпляр: связан с «Куб 1»" [Отвязать]
     InlineBanner* looseBody_ = nullptr;    // the body card's "Без коллайдера…" [Добавить коллайдер]: a free body with nothing to touch
     ComponentCard *groupCard_ = nullptr, *arrayCard_ = nullptr;
+    QHash<QString, QString> pluginNotes_; // setPluginNote
     GroupPanel* groupPanel_ = nullptr;
     class FieldForm* arrayFields_ = nullptr;
     ke::ArrayObject arrayDraft_;

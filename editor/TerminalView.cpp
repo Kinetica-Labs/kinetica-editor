@@ -59,6 +59,7 @@ const VTermScreenCallbacks kCallbacks = [] {
 TerminalView::TerminalView(QWidget* parent) : QWidget(parent), font_(QFontDatabase::systemFont(QFontDatabase::FixedFont)) {
     setObjectName("terminalView");
     setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_InputMethodEnabled); // it takes text, as a line edit does: the window's letter keys (T of a pult) leave it its keys
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(120, 60);
     const QFontMetrics m(font_);

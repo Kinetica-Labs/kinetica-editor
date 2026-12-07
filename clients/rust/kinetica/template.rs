@@ -1,6 +1,8 @@
 // SCRIPT_LABEL - a script of the scene's objects in Rust («Скрипт ▾ → Rust» made this file). At ▶ one is made for each object
 // that has it; write only the handlers you need: on_play, on_tick, on_stop, on_contact_begin, on_contact_stay,
-// on_contact_end. Save the file: the editor builds it again and restarts it; println! goes to the API console.
+// on_contact_end. Its object is ctx.me; the scene's tree from it: ctx.parent(id), ctx.children(id),
+// ctx.descendants(id, Some("joint")), ctx.find(id, "Мост/Колесо 1"). Save the file: the editor builds it again and
+// restarts it; println! goes to the API console.
 use kinetica::serde_json::{json, Value};
 use kinetica::{Ctx, Hit, Script};
 
@@ -20,11 +22,10 @@ impl Script for CLASS_NAME {
         CLASS_NAME { color: values["color"].clone() }
     }
 
-    // Paints its object and the body it touched (hit.other; not the floor) - replace it with yours.
+    // Paints its own object when it touches another body (hit.other; not the floor) - replace it with yours.
     fn on_contact_begin(&mut self, ctx: &mut Ctx, hit: &Hit) {
         if hit.other_is_body {
             ctx.set_color(ctx.me, &self.color);
-            ctx.set_color(hit.other, &self.color);
         }
     }
 }

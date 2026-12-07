@@ -1269,6 +1269,23 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
     testAssistants(c, w, ops, dir.path());
+    { // A script being built says so in its card's place, not «не запущен»; the words go when it is up
+        b.newScene();
+        b.createActions()[0]->trigger();
+        const uint32_t cube = b.selectedId();
+        ops->runNow("component_set", {{"id", int(cube)}, {"type", "building.script"}});
+        b.setPluginNote("building", "Скрипт на Rust собирается");
+        pump(30); // the cards it replaced are gone at the next turn of the loop
+        const auto said = [&](const QString& words) {
+            for (const QLabel* l : b.inspectorPanel()->findChildren<QLabel*>())
+                if (l->isVisibleTo(b.inspectorPanel()) && l->text().contains(words)) return true;
+            return false;
+        };
+        const bool building = said("собирается") && !said("» не запущен");
+        b.setPluginNote("building", {});
+        pump(30);
+        c.check(building && said("» не запущен"), "a script's card says it is being built while it is, «не запущен» only after");
+    }
     { // VS Code opens a script's folder: a Rust one with its library and rust-analyzer, a Python one with the SDK and Pylance
         QDir(dir.path()).mkpath("ws_rust"), QDir(dir.path()).mkpath("ws_python");
         QFile(dir.path() + "/ws_rust/Cargo.toml").open(QIODevice::WriteOnly);
