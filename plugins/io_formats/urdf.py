@@ -2,8 +2,8 @@
 in, with their limits. It comes with the editor (plugins/io_formats, urdf.py): «Файл → Импорт…», or a .urdf dropped on the view; an
 agent calls ``ed.io_formats_urdf_load(path=...)``. All of it is one undo step.
 
-What it reads: <link> with <visual> (else <collision>) - box, cylinder, sphere, or a mesh in STL or OBJ (the formats
-the editor reads; a DAE visual gives way to the link's collision mesh), its <origin>, <material> colour and the
+What it reads: <link> with <visual> (else <collision>) - box, cylinder, sphere, or a mesh in STL, OBJ or Collada
+(.dae, read by collada.py; one it cannot read gives way to the link's collision mesh), its <origin>, <material> colour and the
 <inertial> mass; <joint> revolute, continuous, prismatic and fixed with <origin>, <axis> and <limit>. ``package://``
 paths are found in the folders above the file. URDF stands z up, the editor y up: the robot is turned so its up is
 the editor's up. A link with nothing to show is folded into its parent; one that moves without a shape becomes a small
@@ -14,6 +14,8 @@ import os
 import re
 import struct
 import xml.etree.ElementTree as ET
+
+import collada
 
 
 UP = ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0))  # URDF's z up as the editor's y up
@@ -155,7 +157,12 @@ def shape_of(link, base, materials, notes):
             if g.find("mesh") is not None:
                 name = g.find("mesh").get("filename", "")
                 path = resolve(name, base)
-                if path is None or not path.lower().endswith((".stl", ".obj")):  # a DAE, or no file: the next geometry
+                if path is not None and path.lower().endswith(".dae"):
+                    try:
+                        path = collada.read(path)  # its OBJ in the cache, z up as the link's frame
+                    except (ValueError, ET.ParseError, OSError):
+                        path = None
+                if path is None or not path.lower().endswith((".stl", ".obj")):  # no file, or one not read: the next geometry
                     notes.append(f"{tag} {os.path.splitext(name)[1].lower() or name}")
                     continue
                 s = numbers(g.find("mesh").get("scale"), 3, 1.0)
@@ -280,7 +287,10 @@ def load(scene, path):
             if not n:
                 text = re.sub(r"^(  link .*)$", lambda m: m.group(1) + "\n" + line, text, count=1, flags=re.M)
             ed.scene_put(block=text)
-    ed.selection_set(ids=[group])
+    try:
+        ed.selection_set(ids=[group])  # the window selects what came; a windowless scene (ke.Scene(), ROS spawn) has no selection
+    except Exception:
+        pass
     if ENGLISH:
         count = len(entity)
         said = f"{root.get('name', 'robot')}: {count} {'link' if count == 1 else 'links'}, {made} {'joint' if made == 1 else 'joints'}"
