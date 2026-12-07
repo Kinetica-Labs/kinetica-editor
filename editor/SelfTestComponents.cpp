@@ -166,7 +166,8 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* magnet = w.findChild<QAction*>("surfaceMagnet");
     const auto* mirror = w.findChild<QToolButton*>("mirrorButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    c.check(at >= 0 && at + 6 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() &&
+    c.check(at >= 0 && at + 6 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+            !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
             bar->widgetForAction(actions[at + 1]) == forces && bar->widgetForAction(actions[at + 2]) == sensors &&
             bar->widgetForAction(actions[at + 3]) == script && actions[at + 4]->isSeparator() &&
             actions[at + 5] == magnet && bar->widgetForAction(actions[at + 6]) == mirror,

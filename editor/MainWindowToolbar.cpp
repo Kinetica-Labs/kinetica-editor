@@ -198,7 +198,7 @@ void MainWindow::buildMainToolbar() {
         script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте, на выбранном языке: он сразу на объекте и открыт в редакторе кода"));
         auto* languages = new QMenu(script);
         for (const auto& [word, label] : {std::pair{"python", "Python"}, std::pair{"rust", "Rust"}}) {
-            QAction* a = languages->addAction(label);
+            QAction* a = languages->addAction(svgIcon(QString("languages/") + word, 32), label); // the language known before its word is read
             a->setObjectName(QString("script_") + word);
             connect(a, &QAction::triggered, this, [this, language = QString(word)] {
                 if (!builder_->selectedId() || !ke::findEntity(builder_->graph(), builder_->selectedId()))
