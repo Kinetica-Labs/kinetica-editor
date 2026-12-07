@@ -422,11 +422,15 @@ void TrackChart::drawGrid(QPainter& p, const QRectF& r) const {
     else p.drawText(QRectF(r.left(), r.bottom() + 5 + kStepWords, r.width(), 14), Qt::AlignRight | Qt::AlignTop, axisWords_);
 }
 
-// Every point of a step chart is a whole number (generations, iterations): its ticks are too.
+// Every point of a step chart is a whole number (generations, iterations): its ticks are too. The window's points only:
+// the whole history, walked at every paint, made a paint after 30 minutes twice the first one's cost.
 bool TrackChart::wholeSteps() const {
-    for (const PlotTrack& t : tracks_)
-        for (size_t i = 0; t.series && i < t.series->size(); ++i)
+    for (const PlotTrack& t : tracks_) {
+        if (!t.series) continue;
+        const auto [from, to] = inWindow(*t.series, t0_, t1_);
+        for (size_t i = from; i < to; ++i)
             if (t.series->time(i) != std::floor(t.series->time(i))) return false;
+    }
     return true;
 }
 
