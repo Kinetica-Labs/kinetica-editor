@@ -185,6 +185,9 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
     field(uiText("Kinetica", "Обмотка"), 1e-4, 1e4, 0.1, 3, &JointDrive::resistance).unit([] { return FieldForm::Unit{uiText("Kinetica", " Ом")}; }).shown(when({3}));
     field(uiText("Kinetica", "Константа K"), 0, 100, 0.01, 4, &JointDrive::constant).shown(when({3}));
     jointCard_->body()->addWidget(jointFields_);
+    jointPower_ = new InlineBanner;
+    jointPower_->setObjectName("jointPower");
+    jointCard_->body()->addWidget(jointPower_);
     jointLive_ = new QLabel;
     jointLive_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     jointLive_->setWordWrap(true);
@@ -217,6 +220,22 @@ void SceneBuilder::fillJointCard() {
                          (mainFreedom(*j) < 0 && !tie ? uiText("Kinetica", " · сварено, свободы нет") : ""));
     jointFields_->fill();
     jointLive_->setText(editing() ? uiText("Kinetica", "Угол, цель и момент — при пуске сцены") : "…");
+    // A DC motor with nothing to drive it - 0 V of its own and no driver - stands still at ▶ with no word: said here with
+    // the driver from the battery a click away (a tester found «Питание от батареи» only in a body's component menu).
+    if (jointPower_) {
+        const bool motor = std::any_of(std::begin(j->dof), std::end(j->dof), [](const JointFreedom& f) { return f.drive.enabled && f.drive.constant > 0 && f.drive.voltage == 0; });
+        const bool driven = std::any_of(graph_.drivers.begin(), graph_.drivers.end(), [&](const DriverObject& d) { return d.joint == j->id; });
+        if (motor && !driven) {
+            const uint32_t id = j->id;
+            jointPower_->showMessage(uiText("Kinetica", "Мотор без питания (0 В, нет драйвера) — на «Пуске» стоит"), uiText("Kinetica", "Питание от батареи"), [this, id] {
+                uint32_t made = 0;
+                std::string error;
+                transact([&](SceneGraph& g, std::string&) { return (made = powerMotor(g, id)) != 0; }, error);
+                if (made) emit statusMessage(uiText("Kinetica", "Мотор питается от батареи: ШИМ — в карточке драйвера, двигается и на ходу"));
+            });
+        } else
+            jointPower_->clearMessage();
+    }
 }
 
 // What a joint does now, read on the simulation's thread: its coordinate, its servo's target, its drive's effort.

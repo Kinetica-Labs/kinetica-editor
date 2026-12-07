@@ -947,6 +947,34 @@ void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
 }
 
+// A DC motor at 0 V with no driver says in its joint's card that it stands still, with «Питание от батареи» there; the
+// click powers it (a driver and a battery) and the words go - a tester found the power only in a body's component menu.
+void testMotorPower(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "a"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.1, 0}}, {"fixed", true}}}},
+        QJsonObject{{"as", "b"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "cylinder"}, {"position", QJsonArray{0, 0.4, 0}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$b"}, {"b", "$a"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.25, 0}}, {"axis", QJsonArray{0, 1, 0}}}}}}}});
+    const uint32_t joint = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    QString text = ops->runNow("scene_get", {{"id", int(joint)}}).value("text").toString();
+    text.replace("  free rx\n", "  free rx\n  dcmotor rx voltage 0 resistance 1 constant 0.3\n"); // a DC motor of no volts of its own
+    ops->runNow("scene_put", {{"block", text}});
+    b.select(joint);
+    pump(60);
+    auto* banner = w.findChild<InlineBanner*>("jointPower");
+    const bool said = banner && banner->isVisibleTo(b.inspectorPanel()) && banner->message().contains("без питания");
+    auto* power = banner ? banner->findChild<QPushButton*>() : nullptr;
+    if (power) power->click();
+    pump(60);
+    b.select(joint);
+    pump(60);
+    const bool driven = std::any_of(b.graph().drivers.begin(), b.graph().drivers.end(), [&](const ke::DriverObject& d) { return d.joint == joint; });
+    std::printf("  a DC motor at 0 V, no driver: said %s; «Питание от батареи» made a driver %s; words now «%s»\n", said ? "yes" : "no", driven ? "yes" : "no",
+                banner ? qPrintable(banner->message()) : "-");
+    c.check(said && driven && banner && banner->message().isEmpty(), "a DC motor with no power says so in its joint's card; «Питание от батареи» there powers it and the words go");
+}
+
 // «Найти по имени…» over the scene tree keeps the rows whose name has the words and their parents; cleared, all again.
 void testSceneFilter(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.newScene();
@@ -993,6 +1021,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
     testSensorOnJoint(c, w, b);  // a scene of its own too
     testSceneFilter(c, w, b);
+    testMotorPower(c, w, b);
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;

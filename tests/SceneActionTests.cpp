@@ -217,12 +217,13 @@ void testActionsDeleteAndDuplicate() {
     const Entity& copy = entity(g, copies[0]);
     CHECK(copy.name == "Куб 3" && worldAt(g, copies[0]).y > worldAt(g, a).y + 0.2_r && g.sensors.size() == 2 && g.sensors[1].parent == copies[0],
           "a copy above the original carries its sensor");
-    CHECK(g.forces.size() == 2 && g.forces[1].parent == copies[0] && g.forces[1].strength == 3 && g.forces[0].parent == a, "...and its own thrust");
+    CHECK(g.forces.size() == 2 && g.forces[1].parent == copies[0] && g.forces[1].strength == 3 && g.forces[0].parent == a && g.forces[1].name == "Тяга 2",
+          "...and its own thrust, numbered as any copy («Тяга 2», not «Тяга 1 копия»)");
     const std::vector<uint32_t> sensorCopy = duplicateObjects(g, {sonar});
     CHECK(gap(worldAt(g, sensorCopy[0]), worldAt(g, sonar)) == 0 && findObject(g, sensorCopy[0])->parent == a, "a sensor's copy stays on its mount");
     const std::vector<uint32_t> thrustCopy = duplicateObjects(g, {thrust.id});
     CHECK(gap(worldAt(g, thrustCopy[0]), worldAt(g, thrust.id)) == 0 && findObject(g, thrustCopy[0])->parent == a &&
-              findObject(g, thrustCopy[0])->name == "Тяга 2",
+              findObject(g, thrustCopy[0])->name == "Тяга 3",
           "a force's copy stays on its mount, named by the next free number");
     const Vector3 none(0, 0, 0), aside(1, 0, 0);
     const uint32_t inPlace = duplicateObjects(g, {a}, &none)[0], moved = duplicateObjects(g, {a}, &aside)[0];

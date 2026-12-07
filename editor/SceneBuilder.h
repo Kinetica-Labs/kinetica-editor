@@ -798,6 +798,7 @@ private:
     ke::DriverObject driverDraft_;
     ComponentCard* jointCard_ = nullptr;
     QLabel *jointMount_ = nullptr, *jointLive_ = nullptr;
+    InlineBanner* jointPower_ = nullptr; // a DC motor at 0 V with no driver: «стоит» and «Питание от батареи» at hand
     class FieldForm* jointFields_ = nullptr;
     ke::JointObject jointDraft_; // the joint the card shows, its edits written here first
     QTimer* liveTimer_ = nullptr;

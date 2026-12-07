@@ -17,7 +17,8 @@ namespace {
 bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.begin(), v.end(), id) != v.end(); }
 
 // A copy's name as a person numbers one: "Тяга 1" -> the first "Тяга N" no object has ("Тяга 2"); a name without a
-// number gets one ("Рама" -> "Рама 2").
+// number gets one ("Рама" -> "Рама 2"). Every copy - a body's, a joint's, a sensor's, a driver's - is named so: «копия»
+// appended once gave two mirrored drivers the same «Драйвер 1 копия», alike in every list.
 std::string copyName(const SceneGraph& g, const std::string& name) {
     const size_t cut = name.find_last_not_of("0123456789");
     const bool numbered = cut != std::string::npos && cut + 1 < name.size() && name[cut] == ' ';
@@ -25,7 +26,7 @@ std::string copyName(const SceneGraph& g, const std::string& name) {
     std::set<std::string> taken;
     const auto take = [&](const auto& v) { for (const auto& o : v) taken.insert(o.name); };
     take(g.entities), take(g.groups), take(g.arrays), take(g.lights), take(g.cameras), take(g.sensors), take(g.forces),
-        take(g.sequences), take(g.wheels), take(g.joints);
+        take(g.sequences), take(g.wheels), take(g.joints), take(g.drivers), take(g.batteries);
     for (int n = numbered ? 1 : 2;; ++n)
         if (const std::string free = stem + " " + std::to_string(n); !taken.count(free)) return free;
 }
@@ -69,15 +70,15 @@ uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent,
         std::vector<SensorObject> sensors; // its sensors, forces and point wheels go with it, as a body's components do
         for (const SensorObject& x : g.sensors)
             if (x.parent == id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name = copyName(g, x.name), g.sensors.push_back(x);
         std::vector<Force> forces; // a thrust of its own pushes the copy as it pushes the original
         for (const Force& f : g.forces)
             if (f.parent == id) forces.push_back(f);
-        for (Force f : forces) f.id = nextId(g), f.parent = c.id, f.name += " копия", g.forces.push_back(f);
+        for (Force f : forces) f.id = nextId(g), f.parent = c.id, f.name = copyName(g, f.name), g.forces.push_back(f);
         std::vector<WheelObject> wheels;
         for (const WheelObject& w : g.wheels)
             if (w.parent == id) wheels.push_back(w);
-        for (const WheelObject& w : wheels) copySubtree(g, w.id, false, c.id), objectIn(g, g.wheels.back().id)->name = w.name + " копия";
+        for (const WheelObject& w : wheels) copySubtree(g, w.id, false, c.id), objectIn(g, g.wheels.back().id)->name = copyName(g, w.name);
         return c.id;
     }
     if (const SensorObject* x = byId(g.sensors, id)) return copyPlain(g, g.sensors, SensorObject(*x), parent);
@@ -86,7 +87,7 @@ uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent,
         std::vector<SensorObject> sensors;
         for (const SensorObject& x : g.sensors)
             if (x.parent == id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = copy, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = copy, x.name = copyName(g, x.name), g.sensors.push_back(x);
         return copy;
     }
     if (const Group* o = byId(g.groups, id)) {
@@ -257,7 +258,7 @@ std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_
         const bool copiedA = a != copied.end(), copiedB = j.b != 0 && b != copied.end();
         if (mirror ? !copiedA && !copiedB : !copiedA || (j.b != 0 && !copiedB)) continue;
         JointObject c = j;
-        c.id = nextId(g), c.a = copiedA ? a->second : j.a, c.b = copiedB ? b->second : j.b, c.name += " копия";
+        c.id = nextId(g), c.a = copiedA ? a->second : j.a, c.b = copiedB ? b->second : j.b, c.name = copyName(g, c.name);
         if (mirror) {
             if (copiedA && !copiedB && j.b) c.b = mirroredSupport(g, joints, j.b, *mirror);
             mirrorJoint(g, j, c, copiedA, copiedB, *mirror);
@@ -278,11 +279,11 @@ std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_
         std::vector<SensorObject> sensors; // an encoder or an effort sensor on it
         for (const SensorObject& x : g.sensors)
             if (x.parent == j.id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name = copyName(g, x.name), g.sensors.push_back(x);
         std::vector<DriverObject> drivers; // its motor's bridge, on the same battery
         for (const DriverObject& d : g.drivers)
             if (d.joint == j.id) drivers.push_back(d);
-        for (DriverObject d : drivers) d.id = nextId(g), d.joint = c.id, d.name += " копия", g.drivers.push_back(d);
+        for (DriverObject d : drivers) d.id = nextId(g), d.joint = c.id, d.name = copyName(g, d.name), g.drivers.push_back(d);
     }
     return made;
 }
