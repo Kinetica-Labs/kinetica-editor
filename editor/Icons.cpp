@@ -631,9 +631,8 @@ void drawCameraIcon(QPainter& p) {
 
 Draw roleDraw(RoleIcon role) {
     switch (role) {
-    // What the role gives, as the view shows it: a body that falls (gravity's arrow), a collider's green wireframe.
-    case RoleIcon::Rigid: return [](QPainter& p) { QSvgRenderer(resourceDir("data") + "/icons/roles/rigid.svg").render(&p, QRectF(0, 0, 100, 100)); };
-    case RoleIcon::Collider: return [](QPainter& p) { QSvgRenderer(resourceDir("data") + "/icons/roles/collider.svg").render(&p, QRectF(0, 0, 100, 100)); };
+    case RoleIcon::Rigid: return [](QPainter& p) { drawPicture(p, "role-rigid.png"); };
+    case RoleIcon::Collider: return [](QPainter& p) { drawPicture(p, "role-collider.png"); };
     case RoleIcon::Count: break;
     }
     return [](QPainter&) {};
