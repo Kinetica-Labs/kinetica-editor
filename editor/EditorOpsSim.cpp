@@ -28,11 +28,13 @@
 #include <QDir>
 #include <QImage>
 #include <QJsonArray>
+#include <QLabel>
 #include <QMenu>
 #include <QMetaObject>
 #include <QPainter>
 #include <QPointer>
 #include <QTabBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QWidget>
@@ -516,32 +518,58 @@ void EditorOps::addViewOps() {
                     out.append(placed(entry(bar->tabText(k), bar->objectName(), bar->isTabEnabled(k), QJsonValue(bar->currentIndex() == k)), bar, bar->tabRect(k)));
         return ok({{"actions", out}});
     });
-    addSync("ui_trigger", "Press a button or a menu item by its text or name (as ui_actions lists them), a plain panel button "
-            "by its text or tooltip, or a visible tab by its text", "{text: str}", [this](const QJsonObject& a) {
-        const QString want = a.value("text").toString();
-        if (want.isEmpty()) return error("text: the button's, item's or tab's words or name (ui_actions lists them)"); // "" begins every tooltip
-        // A label such as Cylinder belongs to both Shape and Collider. The open menu owns the choice.
-        if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
-            for (QAction* item : menu->actions())
-                if (item->isEnabled() && !item->isSeparator() && !item->menu() &&
-                    (item->text().remove('&') == want || item->objectName() == want)) {
-                    menu->close();
-                    item->trigger();
-                    return ok();
-                }
-        }
-        for (QAction* act : window_->findChildren<QAction*>())
-            if (act->isEnabled() && (act->text().remove('&') == want || act->objectName() == want)) return act->trigger(), ok();
-        for (QAbstractButton* b : window_->findChildren<QAbstractButton*>())
-            if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want))) {
-                if (auto* tool = qobject_cast<QToolButton*>(b); tool && tool->menu() && tool->popupMode() == QToolButton::InstantPopup) {
-                    tool->menu()->popup(tool->mapToGlobal(QPoint(0, tool->height())));
-                    return ok();
-                }
-                return b->click(), ok();
-            }
-        return activateVisibleTab(window_, want);
+    // A press that opens a dialog waiting for words (a name of a new script) answers at once with the dialog's question -
+    // the caller types the answer (ui_type) and confirms it (ui_key Enter), as a person does; the press itself returns
+    // only when the dialog closes. A tester waited on such a press for ever.
+    add("ui_trigger", "Press a button or a menu item by its text or name (as ui_actions lists them), a plain panel button "
+            "by its text or tooltip, or a visible tab by its text. A press that opens a dialog answers dialog {title, text}: "
+            "type the answer with ui_type, confirm with ui_key Enter (Escape cancels)", "{text: str}",
+        [this](const QJsonObject& a, const Reply& reply) {
+        auto answered = std::make_shared<bool>(false);
+        const auto answer = [reply, answered](const QJsonObject& r) {
+            if (!std::exchange(*answered, true)) reply(r);
+        };
+        QPointer<QTimer> watch = new QTimer(window_);
+        watch->setInterval(30);
+        connect(watch, &QTimer::timeout, window_, [answer, watch] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            QStringList words;
+            for (const QLabel* l : dialog->findChildren<QLabel*>())
+                if (l->isVisible() && !l->text().isEmpty()) words << l->text();
+            answer(ok({{"dialog", QJsonObject{{"title", dialog->windowTitle()}, {"text", words.join(" ")}}}}));
+            watch->deleteLater();
+        });
+        watch->start();
+        const QJsonObject pressed = pressOrOpen(a.value("text").toString());
+        if (watch) watch->deleteLater();
+        answer(pressed);
     });
+}
+
+QJsonObject EditorOps::pressOrOpen(const QString& want) {
+    if (want.isEmpty()) return error("text: the button's, item's or tab's words or name (ui_actions lists them)"); // "" begins every tooltip
+    // A label such as Cylinder belongs to both Shape and Collider. The open menu owns the choice.
+    if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+        for (QAction* item : menu->actions())
+            if (item->isEnabled() && !item->isSeparator() && !item->menu() &&
+                (item->text().remove('&') == want || item->objectName() == want)) {
+                menu->close();
+                item->trigger();
+                return ok();
+            }
+    }
+    for (QAction* act : window_->findChildren<QAction*>())
+        if (act->isEnabled() && (act->text().remove('&') == want || act->objectName() == want)) return act->trigger(), ok();
+    for (QAbstractButton* b : window_->findChildren<QAbstractButton*>())
+        if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want))) {
+            if (auto* tool = qobject_cast<QToolButton*>(b); tool && tool->menu() && tool->popupMode() == QToolButton::InstantPopup) {
+                tool->menu()->popup(tool->mapToGlobal(QPoint(0, tool->height())));
+                return ok();
+            }
+            return b->click(), ok();
+        }
+    return activateVisibleTab(window_, want);
 }
 
 // Bulk stepping is cancelled between frames by the runtime's independent atomic epoch.

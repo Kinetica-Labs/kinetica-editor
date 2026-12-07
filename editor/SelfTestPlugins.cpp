@@ -5,6 +5,7 @@
 // few seconds with its new words; a plugin that falls over at its line 3 says so on the status bar - and the editor goes on.
 // A field that is an object of the scene - in a command's form, on a component's card -, and the controller's template.
 // A plugin's panel - its charts, its words, a picture: SelfTestPluginPanels.cpp.
+#include "CodeEditor.h"
 #include "SelfTestSupport.h"
 
 #include "EditorOps.h"
@@ -1268,6 +1269,19 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
     testAssistants(c, w, ops, dir.path());
+    { // VS Code opens a script's folder: a Rust one with its library and rust-analyzer, a Python one with the SDK and Pylance
+        QDir(dir.path()).mkpath("ws_rust"), QDir(dir.path()).mkpath("ws_python");
+        QFile(dir.path() + "/ws_rust/Cargo.toml").open(QIODevice::WriteOnly);
+        QFile(dir.path() + "/ws_python/plugin.py").open(QIODevice::WriteOnly);
+        const auto read = [](const QString& folder) {
+            QFile f(workspaceFor(folder));
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+        const QString rust = read(dir.path() + "/ws_rust"), python = read(dir.path() + "/ws_python");
+        c.check(rust.contains("rust-lang.rust-analyzer") && rust.contains("rust/kinetica") && !rust.contains("pylance") &&
+                    python.contains("vscode-pylance") && python.contains("extraPaths"),
+                "a Rust script opens in VS Code with its library and rust-analyzer, a Python one with the SDK and Pylance");
+    }
     qunsetenv("KE_PLUGINS");
     return c.failures;
 }

@@ -428,7 +428,7 @@ void EditorOps::addInputOps() {
         if (edit) said["shows"] = edit->text();
         return ok(said);
     });
-    addSync("ui_key", "A key pressed and released in the 3D view: 'A', '1', 'Escape', 'Delete'... - in an open popup menu first, "
+    addSync("ui_key", "A key pressed and released in the 3D view: 'A', '1', 'Escape', 'Delete'... - in an open popup menu or dialog first, "
             "where Escape closes it; a key the view does not take goes on to the window's shortcuts (F frames the selection), as a real one does; "
             "action 'press' holds it down until a 'release' (W A S D fly the view while the right button is held). "
             "window: as the window system delivers a real key - the window's shortcuts first, then whatever has the focus "
@@ -439,7 +439,8 @@ void EditorOps::addInputOps() {
         const QKeyCombination k = seq[0];
         const QString action = a.value("action").toString("tap");
         QWidget* popup = uiPopupWindow(window_);
-        if (a.value("window").toBool() || popup) { // an open visible popup always takes keys first
+        if (QWidget* modal = QApplication::activeModalWidget(); !popup && modal && modal->isVisible()) popup = modal; // a dialog asking: its keys
+        if (a.value("window").toBool() || popup) { // an open visible popup or dialog always takes keys first
             const QString name = a.value("key").toString();
             FocusMove move(keyWindow(window_));
             windowKey(popup ? popup : keyWindow(window_), name.size() == 1 ? name[0] : QChar(), k.key(), k.keyboardModifiers(),

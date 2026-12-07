@@ -124,6 +124,7 @@ private:
     // An edit of the graph: its answer, {"ok": false} to undo it (and the whole batch it is in).
     using GraphEdit = std::function<QJsonObject(ke::SceneGraph&, const QJsonObject& args)>;
     void add(const QString& name, const QString& help, const QString& args, Handler run);
+    QJsonObject pressOrOpen(const QString& want); // ui_trigger's press: a button, an item, a tab - by its words or name
     void addSync(const QString& name, const QString& help, const QString& args, std::function<QJsonObject(const QJsonObject&)> run);
     // One of the operations the windowless host has too: its help and arguments line are ke::hostOps()'s.
     void addHost(const char* name, Handler run);

@@ -47,15 +47,23 @@ QString codeWorkspaceEditorName(const QString& executable) {
     return {};
 }
 
+} // namespace
+
+// A Rust script's folder (Cargo.toml) opens with its library beside it and rust-analyzer; a Python one with the SDK and
+// Pylance. A Rust script once opened at its src/ with Python's settings: no completion at all.
 QString workspaceFor(const QString& plugin) {
-    const QString sdk = QDir::cleanPath(pythonPackage());
+    const bool rust = QFileInfo::exists(plugin + "/Cargo.toml");
+    const QString sdk = QDir::cleanPath(rust ? pythonPackage() + "/../rust/kinetica" : pythonPackage());
     const QDir directory(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/CodeWorkspaces");
     if (!QDir().mkpath(directory.absolutePath())) return {};
     const QString key = QString::fromLatin1(QCryptographicHash::hash((plugin + '\n' + sdk).toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
     const QString path = directory.filePath(QFileInfo(plugin).fileName() + "-" + key + ".code-workspace");
     if (QFileInfo::exists(path)) return path; // a person can customize their workspace in VS Code
 
-    const QJsonObject workspace{
+    const QJsonObject workspace = rust ? QJsonObject{
+        {"folders", QJsonArray{QJsonObject{{"path", plugin}}, QJsonObject{{"name", "Kinetica Rust library"}, {"path", sdk}}}},
+        {"extensions", QJsonObject{{"recommendations", QJsonArray{"rust-lang.rust-analyzer"}}}},
+    } : QJsonObject{
         {"folders", QJsonArray{QJsonObject{{"path", plugin}}, QJsonObject{{"name", "Kinetica Python SDK"}, {"path", sdk}}}},
         {"settings", QJsonObject{{"python.analysis.extraPaths", QJsonArray{sdk}}, {"python.defaultInterpreterPath", pythonInterpreter()}}},
         {"extensions", QJsonObject{{"recommendations", QJsonArray{"ms-python.python", "ms-python.vscode-pylance"}}}},
@@ -64,8 +72,6 @@ QString workspaceFor(const QString& plugin) {
     const QByteArray json = QJsonDocument(workspace).toJson();
     return file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit() ? path : QString();
 }
-
-} // namespace
 
 bool configureCodeEditor(QWidget* parent) {
     QSettings settings;
@@ -115,9 +121,9 @@ QString openCodeSource(const QString& path, int line) {
     const QString file = source.absoluteFilePath();
     QStringList args{file};
     if (!codeWorkspaceEditorName(executable).isEmpty()) {
-        // The host loads plugin.py at the root. Its source can also be in an imported module.
+        // The host loads plugin.py (or a Rust script's Cargo.toml) at the root; its source can be a module below it (src/).
         QDir plugin = source.absoluteDir();
-        while (!plugin.exists("plugin.py") && !plugin.isRoot()) plugin.cdUp();
+        while (!plugin.exists("plugin.py") && !plugin.exists("Cargo.toml") && !plugin.isRoot()) plugin.cdUp();
         const QString workspace = workspaceFor(plugin.isRoot() ? source.absolutePath() : plugin.absolutePath());
         if (workspace.isEmpty()) return uiText("Kinetica", "Не удалось создать рабочую область VS Code.");
         args = {workspace, "--goto", line > 0 ? file + ':' + QString::number(line) : file};

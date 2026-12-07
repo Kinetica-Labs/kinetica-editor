@@ -68,8 +68,19 @@ void EditorServer::accept() {
         socket->setSocketOption(QAbstractSocket::LowDelayOption, 1); // an answer goes at once: several in a row waited 40 ms
         socket->setReadBufferSize(1024 * 1024 + 1);                  // for the first one's acknowledgement (Nagle)
         connect(socket, &QTcpSocket::disconnected, this, [this, socket] { sockets_.remove(socket), trusted_.remove(socket); });
-        connect(socket, &QTcpSocket::readyRead, this, [this, socket] { readLines(socket); });
-        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        // A call can open a dialog whose own loop runs inside this read (ui_trigger of «Скрипт ▾ → Python»); a client that
+        // hangs up then must not take the socket from under it - it goes when its last read ends (a crash at Enter).
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+            ++reading_[socket];
+            readLines(socket);
+            if (--reading_[socket] > 0) return;
+            reading_.remove(socket);
+            if (socket->property("ke_gone").toBool()) socket->deleteLater();
+        });
+        connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+            if (reading_.value(socket)) socket->setProperty("ke_gone", true);
+            else socket->deleteLater();
+        });
     }
 }
 
