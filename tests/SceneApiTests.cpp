@@ -527,6 +527,29 @@ void testSceneApiHyperOperations() {
         for (const Value& p : again["problems"].items()) still = still || p["kind"].text("") == "wheel_axis";
         CHECK(!still, "the same wheel hinged along its own axis has no wheel_axis: %s", toJson(again).c_str());
     }
+    // A wheel's velocity motor on a light hub that a slider holds without turning: the hub turns with what holds it, so
+    // the motor gives its torque - a 64 g hub taken alone kept a tester's Husky motors at 1.25 N·m of their 10.
+    {
+        Scene hub(KE_DATA);
+        const auto add = [&](const char* json) { return std::to_string(call(hub, "scene_add", json)["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.4, 0.2, 0.4], "fixed": true})");
+        const std::string plate = add(R"({"shape": "box", "position": [0, 0.5, 0.25], "size": [0.1, 0.1, 0.02], "role": "rigid", "density": 300})");
+        const std::string wheel = add(R"({"shape": "cylinder", "position": [0, 0.5, 0.32], "size": [0.36, 0.11, 0.36], "rotation": [90, 0, 0], "role": "rigid"})");
+        call(hub, "assembly_joint", ("{\"a\": " + plate + ", \"b\": " + base + ", \"type\": \"slider\", \"anchor\": [0, 0.5, 0.25], \"axis\": [0, 1, 0]}").c_str());
+        const int64_t axle = call(hub, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + plate + ", \"type\": \"hinge\", \"anchor\": [0, 0.5, 0.3], \"axis\": [0, 0, 1]}").c_str())["id"].integer();
+        std::string text = call(hub, "scene_get", ("{\"id\": " + std::to_string(axle) + "}").c_str())["text"].text("");
+        text.replace(text.find("  free rx\n"), 10, "  free rx\n  drive rx stiffness 0 damping 3 target 0 velocity 10 force 10\n");
+        Value put = Value::map();
+        put.set("block", text);
+        hub.call("scene_put", put);
+        call(hub, "sim_play");
+        call(hub, "sim_step", R"({"frames": 3})");
+        Real effort = 0;
+        const Value state = call(hub, "sim_state"); // kept: the loop reads into it
+        for (const Value& j : state["joints"].items())
+            if (j["id"].integer() == axle) effort = Real(j["effort"].number(0));
+        CHECK(std::fabs(effort) > 9.9_r, "a wheel's motor on a hub a slider holds gives its 10 N·m, not a light hub's share: %f", double(effort));
+    }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
     CHECK(arm["ok"].truth() && unsaved.graph().joints.size() == 9 && unsaved.graph().controllers.size() == 1 &&

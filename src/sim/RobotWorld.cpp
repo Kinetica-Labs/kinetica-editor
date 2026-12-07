@@ -481,12 +481,30 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
     coordinates(physics, j, c);
     const int k = j.dof;
     const JointDrive& d = j.spec.dof[k].drive;
-    // How readily the two links turn (or slide) against each other along the axis: 1 / I = a's + b's.
-    auto mobility = [&](const BodyState& s) {
+    // How readily the two links turn (or slide) against each other along the axis: 1 / I = a's + b's. A link that another
+    // joint holds without that motion (a wheel's hub on its slider: no turn) moves with what holds it - their inertias add:
+    // a 64 g hub taken alone kept a wheel's velocity motor at 1.25 N·m of its 10, and a tester's Husky never moved.
+    auto own = [&](const BodyState& s) {
         if (s.mass <= 0) return Real(0);
         return turn ? dot(axis, s.inertia.inverse() * axis) : 1 / s.mass;
     };
-    const Real m = mobility(A) + mobility(B);
+    auto mobility = [&](int body, const BodyState& s) {
+        Real most = own(s);
+        if (most <= 0) return most;
+        for (const LiveJoint& held : joints_) {
+            if (&held == &j || (held.a != body && held.b != body)) continue;
+            const int from = turn ? DofRx : DofTx; // that motion, locked in all three directions by this joint
+            if (jointKind(held.spec) == JointType::Distance ||
+                std::any_of(held.spec.dof + from, held.spec.dof + from + 3, [](const JointFreedom& f) { return f.motion != JointMotion::Locked; }))
+                continue;
+            const int other = held.a == body ? held.b : held.a;
+            const BodyState o = other >= 0 ? physics.state(other) : BodyState();
+            if (other < 0 || o.mass <= 0) return Real(0); // held to the world: it does not give way at all
+            most = std::min(most, 1 / (1 / most + 1 / std::max(own(o), Real(1e-9))));
+        }
+        return most;
+    };
+    const Real m = mobility(j.a, A) + (j.b >= 0 ? mobility(j.b, B) : Real(0));
     const auto implicit = [&](Real damper) { return m > 0 ? damper / (1 + damper * h * m) : damper; }; // cannot overshoot a step
     const JointSpring& s = j.spec.dof[k].spring; // passive: toward rest, which is no command - nothing walks to it
     Real f = s.stiffness * (s.rest - c[k]) - implicit(s.damping) * v;
