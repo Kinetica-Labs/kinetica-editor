@@ -328,8 +328,11 @@ void MainWindow::buildLayoutActions() {
 void MainWindow::setGraphsVisible(bool on) {
     settingGraphs_ = true;
     if (auto* dock = findChild<QDockWidget*>("resultsDock")) {
+        const bool opening = on && !dock->isVisible();
         dock->setVisible(on);
         if (on) dock->raise(); // shares its place with the Sequencer and the console: asked for, it comes in front
+        // opened, room for a curve: a third of the window at least - a 207 px panel left the plot under 100 px
+        if (opening && dock->height() < height() / 3) resizeDocks({dock}, {height() / 3}, Qt::Vertical);
     }
     graphsAct_->setChecked(on);
     settingGraphs_ = false;
