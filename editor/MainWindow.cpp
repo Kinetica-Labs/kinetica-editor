@@ -599,7 +599,8 @@ void MainWindow::buildSceneBuilderDock() {
     auto* under = new QWidget, *alone = new QWidget;
     for (QWidget* holder : {under, alone}) (new QVBoxLayout(holder))->setContentsMargins(0, 0, 0, 0);
     split->addWidget(under);
-    split->setStretchFactor(0, 2), split->setStretchFactor(1, 3);
+    split->setStretchFactor(0, 1), split->setStretchFactor(1, 2);
+    split->setSizes({300, 600}); // the card two thirds: a tester scrolled it in its 270 px under a 400 px tree
     under->layout()->addWidget(card);
     inspectorTabs_->addTab(split, panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
     inspectorTabs_->addTab(alone, panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));

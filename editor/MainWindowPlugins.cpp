@@ -128,7 +128,9 @@ void MainWindow::buildPlugins() {
     connect(builder_, &SceneBuilder::sceneSaved, plugins_, &PluginHost::sceneSaved);
     connect(builder_, &SceneBuilder::componentButtonPressed, this, [this](const QString& op, uint32_t object) {
         ops_->run(op, {{"object", int(object)}}, [this](const QJsonObject& r) {
-            if (!r.value("ok").toBool()) statusBar()->showMessage(r.value("error").toString(), 10000);
+            // said where it is seen: a tester pressed it and found its print only in the closed console
+            statusBar()->showMessage(r.value("ok").toBool() ? uiText("Kinetica", "Кнопка скрипта сработала; что он напечатал — во вкладке «Консоль API» внизу")
+                                                            : r.value("error").toString(), 10000);
         }, "ui");
     });
     scripts_ = new ScriptRunner(ops_, builder_, [this] { return apiPort(); }, this);

@@ -3055,6 +3055,7 @@ orientation: the still start, %1 s</translation>
     <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
+    <message><source>Кнопка скрипта сработала; что он напечатал — во вкладке «Консоль API» внизу</source><translation>The script's button ran; what it printed is in the API Console tab below</translation></message>
     <message><source>Редактор кода</source><translation>Code Editor</translation></message>
     <message><source>Найденные на компьютере — или имя, путь к программе. Пустое поле — VS Code.</source><translation>Found on this computer — or a program's name or path. Empty — VS Code.</translation></message>
     <message><source>Открыть %1</source><translation>Open %1</translation></message>
