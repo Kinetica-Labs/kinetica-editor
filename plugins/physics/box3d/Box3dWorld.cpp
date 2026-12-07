@@ -337,6 +337,12 @@ public:
     void setMotor(int joint, bool on, Real speed, Real maxForce) override {
         if (!jointAlive(joint)) return;
         const Joint& j = joints_[size_t(joint)];
+        // A motor asked anew wakes its bodies (Box3D's setters do not): a car asleep on the floor drives off at the
+        // first command. The same command each frame does not, or a robot holding still would never sleep.
+        const bool asked = j.type == JointType::Hinge
+            ? b3RevoluteJoint_IsMotorEnabled(j.id) != on || b3RevoluteJoint_GetMotorSpeed(j.id) != float(speed)
+            : j.type == JointType::Slider && (b3PrismaticJoint_IsMotorEnabled(j.id) != on || b3PrismaticJoint_GetMotorSpeed(j.id) != float(speed));
+        if (asked) b3Joint_WakeBodies(j.id);
         if (j.type == JointType::Hinge) {
             b3RevoluteJoint_EnableMotor(j.id, on);
             b3RevoluteJoint_SetMotorSpeed(j.id, float(speed));
