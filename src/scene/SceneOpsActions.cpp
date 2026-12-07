@@ -37,9 +37,9 @@ bool device(const SceneGraph& g, uint32_t id) {
 }
 
 // The objects named, all of them known: why not ("" - they are).
-std::string unknown(const SceneGraph& g, const std::vector<uint32_t>& ids) {
+std::string unknown(const SceneGraph& g, const std::vector<uint32_t>& ids, bool joints = false) {
     for (uint32_t id : ids)
-        if (!findObject(g, id) && !device(g, id)) return "no object " + std::to_string(id);
+        if (!findObject(g, id) && !device(g, id) && !(joints && findJoint(g, id))) return "no object " + std::to_string(id);
     return ids.empty() ? "no objects to act on: pass ids" : "";
 }
 
@@ -223,7 +223,7 @@ bool aimCameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
     return {name, std::string(help) + "; the joints hold: what hangs on them comes along (carried names it)", args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
-        if (!(e = unknown(g, named)).empty()) return false;
+        if (!(e = unknown(g, named, op == "scene_delete")).empty()) return false; // a joint is deleted as Del does, not copied or grouped
         Vector3 step, by;
         bool stepped = false, shifted = false;
         const int count = a["count"].integer(5);
@@ -232,11 +232,13 @@ SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
         std::vector<uint32_t> made;
         if (op == "scene_delete") {
             std::vector<uint32_t> gone = roots;
-            for (uint32_t id : named) if (device(g, id)) gone.push_back(id); // a battery or a driver: no root
+            for (uint32_t id : named) if (device(g, id) || findJoint(g, id)) gone.push_back(id); // a battery, a driver, a joint: no root
             std::set<uint32_t> was;
             eachObjectList(g, [&](const auto& list) { for (const auto& o : list) was.insert(o.id); });
+            for (const JointObject& j : g.joints) was.insert(j.id);
             deleteObjects(g, gone);
             eachObjectList(g, [&](const auto& list) { for (const auto& o : list) was.erase(o.id); });
+            for (const JointObject& j : g.joints) was.erase(j.id);
             Value deleted = Value::list(); // all that went: the named, what was under them, the joints and sensors they held
             for (uint32_t id : was) deleted.push(int64_t(id));
             r.set("deleted", deleted);
@@ -622,7 +624,7 @@ std::vector<SceneOp> actionSceneOps() {
         {"camera_aim", "A target camera: it always looks at object `at` (wherever the running world takes it) or "
                        "at `point`, or (neither) at where it looks now; free: true - a free camera again, looking where it looked",
          "{camera: int, at?: int, point?: [x,y,z], free?: bool}", {}, aimCameraOp},
-        treeOp("scene_delete", "Objects deleted as Del does: with everything under them, the joints and sensors they hold (scene_remove: one object, its children kept)"),
+        treeOp("scene_delete", "Objects deleted as Del does: with everything under them, the joints and sensors they hold (scene_remove: one object, its children kept); a joint named goes alone, its links stay"),
         treeOp("scene_duplicate", "Copies a little above the originals (Ctrl+D), or each `by` metres from its original in the world "
                "([0,0,0]: in its place); the copies are the answer", "{ids, by?: [x,y,z]}"),
         {"scene_mirror", "Mirror images of the objects - copies, a symmetric shape turned to stand as its image - in the plane across `normal` "

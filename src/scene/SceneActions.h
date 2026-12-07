@@ -71,7 +71,7 @@ bool aimCamera(SceneGraph& g, uint32_t camera, uint32_t target, const Vector3* p
 bool freeCamera(SceneGraph& g, uint32_t camera); // a free camera again, looking where it looked
 
 // The objects with everything under them, the joints that lose a link, the sensors on them; an
-// array whose template goes; batteries and drivers named in `ids`.
+// array whose template goes; batteries, drivers and joints named in `ids` (a joint named: its links stay).
 void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids);
 // A copy of the object and all under it (sensors go with their body) under `parent`; an instance copy
 // shares the master's geometry. Its id; `copied` (if given) gets each entity copied -> its copy, for copyJoints.

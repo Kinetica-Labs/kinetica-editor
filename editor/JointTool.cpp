@@ -196,6 +196,7 @@ void JointTool::preview(QPointF pos) {
 
 void JointTool::press(QPointF pos) {
     if (!joining_) return;
+    refused_.clear(); // a new press: the refusal said, the hints again
     const ToolPlace p = placeUnder(builder_, view_, pos);
     if (!pair_[0]) return joinPress(p);
     if (p.found && (p.target == pair_[0] || p.target == pair_[1])) return joinPair(joinSnap(p)); // there, on one of the two
@@ -407,6 +408,19 @@ void JointTool::joinPress(const ToolPlace& p) {
         return showJoint(p);
     }
     const uint32_t mover = moverOf(joinFrom_.at.target, p.target), base = mover == p.target ? joinFrom_.at.target : p.target;
+    const auto nameOf = [this](uint32_t id) {
+        const ke::Entity* e = ke::findEntity(builder_->graph(), id);
+        return e ? QString::fromStdString(e->name) : QString::number(id);
+    };
+    // Two parts joined already: a second joint would jam them - said, not made (a tester's extra click added «Шарнир 2»).
+    for (const ke::JointObject& j : builder_->graph().joints)
+        if ((j.a == mover && j.b == base) || (j.a == base && j.b == mover)) {
+            joinFrom_ = JoinSnap();
+            refused_ = QString(uiText("Kinetica", "«%1» и «%2» уже соединены суставом «%3» — второй их заклинит; выберите его, чтобы править"))
+                           .arg(nameOf(mover), nameOf(base), QString::fromStdString(j.name));
+            redraw();
+            return emit statusMessage(refused_);
+        }
     const Align align = alignTo(joinSnap(p));
     QJsonObject done;
     const JoinSnap from = joinFrom_;
@@ -515,6 +529,7 @@ void JointTool::showJoint(const ToolPlace& p) {
                           : !joinFrom_.at.found ? (s.at.found ? QString(uiText("Kinetica", "1/2 · %1 · щёлкните — здесь ось\nA — другая ось · Tab — перевернуть · Ctrl — без привязки")).arg(where)
                                                             : QString(uiText("Kinetica", "1/2 · наведите на деталь")))
                           : other ? forecastLabel : QString(uiText("Kinetica", "2/2 · ведите на вторую деталь")));
+    if (!refused_.isEmpty()) return emit statusMessage(refused_); // the refusal stays read, the label by the cursor moves on
     emit statusMessage(!joinFrom_.at.found
                            ? (s.at.found ? QString(uiText("Kinetica", "Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–8 вид, A ось, Tab, Ctrl без привязки, Esc выход")).arg(where)
                                          : QString(uiText("Kinetica", "Сустав, шаг 1/2: наведите на деталь — центр грани, ребро или угол подскажут вид")))

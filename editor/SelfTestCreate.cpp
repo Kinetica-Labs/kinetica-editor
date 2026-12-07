@@ -355,20 +355,27 @@ void jointByMouse(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPla
                 jointTool && jointTool->isChecked(),
             "«Сустав»: a click at the block's edge and one on the bar - the bar hangs on the block about that edge, free; the tool stays on for the next");
 
+    const auto unjoin = [&] { // one pair takes one joint: the one before goes first (Del takes a joint alone)
+        QJsonArray ids;
+        for (const ke::JointObject& j : b.graph().joints) ids.append(int(j.id));
+        if (!ids.isEmpty()) ops->runNow("scene_delete", {{"ids", ids}});
+    };
+    unjoin();
     jointAnew(w);
     join({-0.19f, 0.2f, -0.19f}, {0.5f, 0.2f, 0});
     const QJsonArray two = ops->runNow("scene_list", {{"kind", "joint"}}).value("objects").toArray();
-    const QString cornerJoint = two.size() < 2 ? QString() : ops->runNow("scene_get", {{"id", two[1].toObject().value("id").toInt()}}).value("text").toString();
+    const QString cornerJoint = two.size() != 1 ? QString() : ops->runNow("scene_get", {{"id", two[0].toObject().value("id").toInt()}}).value("text").toString();
     std::printf("  «Сустав» at the block's corner:\n%s", qPrintable(cornerJoint));
     c.check(cornerJoint.contains(QRegularExpression("free[^\\n]*rx")) && cornerJoint.contains(QRegularExpression("free[^\\n]*ry")) &&
                 cornerJoint.contains(QRegularExpression("free[^\\n]*rz")) && cornerJoint.contains("anchor_b -0.2 0.1 -0.2"),
             "«Сустав» at a corner guesses a ball at the corner: turns free every way");
 
     // The edge is caught along its whole length: the mouse near its end, not its middle, is still the edge's hinge - there.
+    unjoin();
     jointAnew(w);
     join({0.19f, 0.2f, 0.17f}, {0.5f, 0.2f, 0});
     const QJsonArray three = ops->runNow("scene_list", {{"kind", "joint"}}).value("objects").toArray();
-    const QString endJoint = three.size() < 3 ? QString() : ops->runNow("scene_get", {{"id", three[2].toObject().value("id").toInt()}}).value("text").toString();
+    const QString endJoint = three.size() != 1 ? QString() : ops->runNow("scene_get", {{"id", three[0].toObject().value("id").toInt()}}).value("text").toString();
     std::printf("  «Сустав» near the end of the block's edge:\n%s", qPrintable(endJoint));
     c.check(endJoint.contains(QRegularExpression("anchor_b 0\\.2 0\\.1 0\\.1[5-9]")) && endJoint.contains("free rx") && !endJoint.contains("free ry"),
             "«Сустав» near an edge's end catches the edge: a hinge along it, where the mouse points (by the end, not the middle)");
@@ -797,6 +804,25 @@ void jointFromSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v
         c.check(made && made->a == arm && made->b == post && near(at, Vector3(0.1f, 0.55f, 0.0f)) && std::fabs(axis.x) > 0.99f && ghost && says &&
                     !scene.shape.empty() && std::search(drawn.begin(), drawn.end(), scene.shape.begin(), scene.shape.end()) != drawn.end(),
                 "two parts selected, a kind of «Сустав ▾»: the joint drawn at once where they meet, its ghost moving; Enter makes that very joint");
+        { // two clicks on a pair joined already: said, no second joint (a tester's extra click once added «Шарнир 2»)
+            b.select(0);
+            pump(30);
+            trigger(w, "joint_hinge");
+            pump(30);
+            for (const Vector3 at : {Vector3(0.3f, 0.55f, 0.03f), Vector3(0.0f, 0.45f, 0.1f)}) { // front faces, hovered first, as a hand does
+                sendMouse(v, QEvent::MouseMove, onScreen(v, at), Qt::NoButton, Qt::NoButton);
+                pump(30);
+                clickAt(v, onScreen(v, at));
+                pump(30);
+            }
+            const QString said = w.statusBar()->currentMessage();
+            std::printf("  two clicks on a joined pair: %zu joint(s), «%s»\n", b.graph().joints.size(), qPrintable(said.left(70)));
+            c.check(b.graph().joints.size() == 1 && said.contains("уже соединены"), "two clicks of «Сустав» on a pair joined already make no second joint and say why");
+            key(v, Qt::Key_Escape);
+            trigger(w, "joint_auto"); // the kind back as the next checks expect it
+            key(v, Qt::Key_Escape);
+            pump(30);
+        }
         b.selectMany({post, arm});
         jointAnew(w);
         pump(30);

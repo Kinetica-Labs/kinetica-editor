@@ -94,6 +94,7 @@ private:
     QAction* action_ = nullptr;
     QTimer* animation_ = nullptr;
     bool joining_ = false;          // on: a plain click joins
+    QString refused_;               // why the last click joined nothing: said till the next press, not wiped by the hover
     QString joinType_ = "auto";     // auto (the guess), hinge, slider, ball, weld, cylinder, universal, planar
     std::function<bool()> holdFor_; // another command on: the button is a word of its phrase
     QString held_;                  // the kind held for it (empty: none)

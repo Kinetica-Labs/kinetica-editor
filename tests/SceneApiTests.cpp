@@ -505,7 +505,11 @@ void testSceneApiHyperOperations() {
         for (const Value& p : told["problems"].items())
             said = said || (p["kind"].text("") == "wheel_axis" && p["id"].integer() == joint && std::to_string(p["with"].integer()) == wheel);
         CHECK(said, "a wheel hinged about the vertical: %s", toJson(told).c_str());
-        call(car, "scene_remove", ("{\"id\": " + std::to_string(joint) + "}").c_str()); // a joint goes by scene_remove
+        // a joint named to scene_delete (Del on a selected joint) goes alone; both its links stay
+        const Value deleted = call(car, "scene_delete", ("{\"ids\": [" + std::to_string(joint) + "]}").c_str());
+        CHECK(deleted["ok"].truth() && car.graph().joints.empty() && findEntity(car.graph(), uint32_t(std::stoul(wheel))) &&
+                  findEntity(car.graph(), uint32_t(std::stoul(body))),
+              "scene_delete of a joint takes the joint alone, its links stay: %s", toJson(deleted).c_str());
         hinge("[0, 0, 1]");
         const Value again = call(car, "assembly_check");
         bool still = false; // the wheel touches the box here: an overlap may be said, a wheel_axis may not

@@ -109,7 +109,7 @@ void SceneBuilder::selectInRect(const QRectF& rect, const GizmoView& view, bool 
 void SceneBuilder::removeSelected() {
     std::vector<uint32_t> gone = selectionRoots();
     for (uint32_t id : selection_)
-        if (isDevice(id)) gone.push_back(id); // a battery or a driver: no SceneObject, no root
+        if (isDevice(id) || ke::findJoint(graph_, id)) gone.push_back(id); // a battery, a driver, a joint: no SceneObject, no root
     if (gone.empty()) return;
     const QString py = codeCall("delete", gone);
     flushCode();

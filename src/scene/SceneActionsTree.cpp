@@ -130,6 +130,8 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids) {
     collect(g.sensors);
     std::vector<uint32_t> joints;
     for (const JointObject& j : g.joints) joints.push_back(j.id);
+    // A joint named goes itself, its links stay (a tester's Delete on a selected joint answered and left it).
+    g.joints.erase(std::remove_if(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return contains(ids, j.id); }), g.joints.end());
     for (uint32_t id : dead) removeJointsOf(g, id); // a joint cannot live without both its links
     for (uint32_t j : joints)
         if (!findJoint(g, j)) dead.insert(j); // and a sensor not without its parent, an entity or a joint
