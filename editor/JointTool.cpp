@@ -256,6 +256,14 @@ JointTool::JoinSnap JointTool::joinSnap(const ToolPlace& p) const {
         s.at.point = point, s.type = best->kind == SnapCandidate::Corner ? ke::JointType::Ball : ke::JointType::Hinge, s.kind = int(best->kind);
         s.axes.front() = best->axis;
     }
+    // A round part by its collider (a wheel's model): an axis within 20° of its own is its own, the point on that axis -
+    // a mesh's facet once gave a wheel a hinge 15° off, and it spun like a weathervane.
+    Vector3 centre, own;
+    if (!(view_->mouseKeys() & Qt::ControlModifier) && ke::roundAxis(builder_->graph(), p.target, centre, own) &&
+        std::fabs(float(ke::dot(ke::normalize(s.axes.front()), own))) > std::cos(20.0f * 3.14159265f / 180.0f)) {
+        s.axes.front() = ke::dot(s.axes.front(), own) < 0 ? own * -1.0f : own;
+        s.at.point = centre + own * float(ke::dot(s.at.point - centre, own)), s.type = ke::JointType::Hinge;
+    }
     return s;
 }
 

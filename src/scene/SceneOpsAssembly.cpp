@@ -657,21 +657,8 @@ SceneOp checkOp() {
             Quaternion qA, qB;
             jointWorldFrames(g, j, oA, qA, oB, qB);
             const Vector3 turn = qB.rotate(Vector3(1, 0, 0));
-            const auto roundAxis = [&](uint32_t id, Vector3& axis) {
-                const Entity* e = findEntity(g, id);
-                if (!e) return false;
-                const bool shape = e->shape == ShapeKind::Cylinder, collider = e->collider.enabled && e->collider.kind == ColliderKind::Cylinder;
-                if (!shape && !collider) return false;
-                Vector3 at;
-                Quaternion q;
-                worldPose(g, *e, at, q);
-                SceneObject turned; // the collider's own turn on the shape, when the round thing is its collider
-                if (collider && !shape) turned.rotationDeg = e->collider.rotationDeg;
-                axis = (q * objectRotation(turned)).rotate(Vector3(0, 1, 0));
-                return true;
-            };
-            Vector3 axisA, axisB;
-            const bool roundA = roundAxis(j.a, axisA), roundB = roundAxis(j.b, axisB);
+            Vector3 axisA, axisB, centre;
+            const bool roundA = roundAxis(g, j.a, centre, axisA), roundB = roundAxis(g, j.b, centre, axisB);
             if (roundA == roundB) continue; // a body and its wheel: two rounds (gears) or none are not this case
             const uint32_t wheel = roundA ? j.a : j.b;
             const Real off = std::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));

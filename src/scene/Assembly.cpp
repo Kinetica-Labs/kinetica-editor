@@ -374,17 +374,30 @@ std::vector<Vector3> jointAxes(const SceneGraph& g, uint32_t a, uint32_t b, cons
     std::stable_partition(axes.begin(), axes.end(), [&](const Vector3& t) { return !coaxial(t); });
     const auto ownFirst = [&](const Vector3& own) { toFront([&](const Vector3& t) { return std::fabs(dot(t, own)) > 0.99_r; }); };
     for (uint32_t id : {b, a}) { // a's own axis wins over b's: toFront of a last
-        const Entity* e = id ? findEntity(g, id) : nullptr;
-        if (!e) continue;
-        const ShapeKind shape = resolveInstance(g, *e).shape;
-        if (shape != ShapeKind::Cylinder && shape != ShapeKind::Cone) continue;
-        Vector3 p;
-        Quaternion q;
-        worldPose(g, *e, p, q);
-        ownFirst(q.rotate(Vector3(0, 1, 0)));
+        Vector3 centre, own;
+        if (id && roundAxis(g, id, centre, own)) ownFirst(own);
     }
     if (round) ownFirst(*round);
     return axes;
+}
+
+bool roundAxis(const SceneGraph& g, uint32_t id, Vector3& centre, Vector3& axis) {
+    const Entity* found = findEntity(g, id);
+    if (!found) return false;
+    const Entity e = resolveInstance(g, *found);
+    const bool shape = e.shape == ShapeKind::Cylinder || e.shape == ShapeKind::Cone;
+    const bool collider = e.collider.enabled && e.collider.kind == ColliderKind::Cylinder;
+    if (!shape && !collider) return false;
+    Quaternion q;
+    worldPose(g, *found, centre, q);
+    if (!shape) { // the collider's own turn and place on the shape
+        SceneObject turned;
+        turned.rotationDeg = e.collider.rotationDeg;
+        centre = centre + q.rotate(e.collider.offset);
+        q = q * objectRotation(turned);
+    }
+    axis = q.rotate(Vector3(0, 1, 0));
+    return true;
 }
 
 uint32_t mechanismBase(const SceneGraph& g, uint32_t part) {

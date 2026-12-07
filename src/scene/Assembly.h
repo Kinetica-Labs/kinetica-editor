@@ -96,6 +96,9 @@ std::vector<Vector3> jointAxes(const SceneGraph& g, uint32_t a, uint32_t b, cons
 // What `part` hangs on at the end: its joints followed from the moving link to what holds it (a to b) while something holds
 // that - a wheel -> its hub -> the chassis; `part` itself when nothing holds it. A mirror of a car's part goes through its centre.
 uint32_t mechanismBase(const SceneGraph& g, uint32_t part);
+// A round part - a cylinder or cone shape, or any shape whose collider is a cylinder (a wheel's model) - and its own axis
+// and centre in the world; false: not round. The joint tool, assembly_joint's axes and assembly_check's wheel_axis ask it.
+bool roundAxis(const SceneGraph& g, uint32_t id, Vector3& centre, Vector3& axis);
 bool isShock(const JointObject& j);
 uint32_t shockCarries(const SceneGraph& g, const JointObject& j);
 void shareShocks(SceneGraph& g, uint32_t body);

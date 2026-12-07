@@ -6,6 +6,7 @@
 #include "TestRunner.h"
 
 #include "api/Scene.h"
+#include "scene/Assembly.h"
 #include "api/kinetica.h"
 #include "core/Format.h"
 #include "core/Json.h"
@@ -395,6 +396,16 @@ void testSceneApiHyperOperations() {
     const Entity* tyre = huskyWheel["ok"].truth() ? findEntity(scene.graph(), uint32_t(huskyWheel["id"].integer())) : nullptr;
     CHECK(tyre && std::fabs(tyre->size.x - 0.356_r) < 2e-3_r && std::fabs(tyre->size.y - 0.114_r) < 2e-3_r,
           "scene_import keeps a model's own size: the Husky wheel 0.356 m across, not 1 m: %s", toJson(huskyWheel).c_str());
+    { // a wheel's model with a cylinder collider is round: its own axis is its collider's (a mesh's facet gave 15° off)
+        const uint32_t id = uint32_t(huskyWheel["id"].integer());
+        call(scene, "scene_set", ("{\"id\": " + std::to_string(id) + ", \"line\": \"shape\", \"key\": \"rotation\", \"values\": [90, 0, 0]}").c_str());
+        Vector3 centre, axis;
+        const bool bare = roundAxis(scene.graph(), id, centre, axis);
+        call(scene, "scene_collider", ("{\"id\": " + std::to_string(id) + ", \"kind\": \"cylinder\"}").c_str());
+        const bool round = roundAxis(scene.graph(), id, centre, axis);
+        CHECK(!bare && round && std::fabs(std::fabs(axis.z) - 1) < 1e-3_r, "a model with a cylinder collider is round, about its collider's axis (z here): %g %g %g",
+              double(axis.x), double(axis.y), double(axis.z));
+    }
     const Value missing = call(scene, "scene_import", R"({"file": "no-such-model.obj"})");
     CHECK(!missing["ok"].truth() && scene.graph().entities.size() == entitiesBefore + 2, "a model's file that is not there is refused, nothing put in");
     // The physics engine: world_get lists those built in, the first the default; a scene names one in its physics line -
