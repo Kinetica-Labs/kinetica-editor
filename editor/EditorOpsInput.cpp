@@ -58,7 +58,10 @@ QWidget* keyWindow(QWidget* main) {
 // so the digits typed into a field went into a closed list.
 QWidget* keyFocus(QWidget* main) {
     if (QWidget* popup = uiPopupWindow(main)) return popup->focusWidget() ? popup->focusWidget() : popup; // its field (the command search's), else the menu itself
-    return keyWindow(main)->focusWidget();
+    QWidget* window = keyWindow(main);
+    if (window != main && !window->focusWidget()) // a dialog not yet given the keyboard: its field, never the view behind it -
+        if (auto* field = window->findChild<QLineEdit*>()) return field; // a tester's typed name once went into the view
+    return window->focusWidget();
 }
 
 // The focus moved inside a window as a hand moves it: Qt sends the focus-out and focus-in events only in the active window,
