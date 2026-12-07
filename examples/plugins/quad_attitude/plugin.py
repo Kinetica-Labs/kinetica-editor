@@ -17,15 +17,15 @@ class AttitudeHold:
     roll = field(12.0, unit="°", range=(-180.0, 180.0), label="Крен")
     pitch = field(-8.0, unit="°", range=(-89.0, 89.0), label="Тангаж")
     yaw = field(25.0, unit="°", range=(-180.0, 180.0), label="Курс от старта")
-    imu = field(ref="imu", label="IMU в центре")
-    thrust_1 = field(ref="force", label="Тяга 1")
-    thrust_2 = field(ref="force", label="Тяга 2")
-    thrust_3 = field(ref="force", label="Тяга 3")
-    thrust_4 = field(ref="force", label="Тяга 4")
-    moment_1 = field(ref="force", label="Момент 1")
-    moment_2 = field(ref="force", label="Момент 2")
-    moment_3 = field(ref="force", label="Момент 3")
-    moment_4 = field(ref="force", label="Момент 4")
+    imu = field(ref="imu", label="IMU в центре, повёрнут -90° по X (его z вверх)")
+    thrust_1 = field(ref="force", label="Тяга 1 — сзади слева")
+    thrust_2 = field(ref="force", label="Тяга 2 — спереди слева")
+    thrust_3 = field(ref="force", label="Тяга 3 — спереди справа")
+    thrust_4 = field(ref="force", label="Тяга 4 — сзади справа")
+    moment_1 = field(ref="force", label="Момент 1 — винта сзади слева")
+    moment_2 = field(ref="force", label="Момент 2 — винта спереди слева")
+    moment_3 = field(ref="force", label="Момент 3 — винта спереди справа")
+    moment_4 = field(ref="force", label="Момент 4 — винта сзади справа")
 
 
 @component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты, скорость и опору курса даёт идеальный внешний трекер симулятора, угловую скорость — IMU.")
@@ -469,6 +469,29 @@ class Guidance:
 active = []
 
 
+# The corners the mixer expects, in the frame's own axes (x forward, z right): the order goes round - a retelling agent
+# found it only by twenty runs, and a box laid out otherwise flips at its first second.
+CORNERS = ((-1, -1, "сзади слева"), (1, -1, "спереди слева"), (1, 1, "спереди справа"), (-1, 1, "сзади справа"))
+
+
+def layout_faults(scene, owner, values):
+    """What of this frame's layout the mixer cannot fly, in words: a thrust off its corner, an IMU not turned z-up. A
+    moment's place does not matter (X500 hangs them on the blades), only its number: the way it turns."""
+    faults = []
+    for i, (sx, sz, corner) in enumerate(CORNERS, start=1):
+        ident = int(values.get(f"thrust_{i}") or 0)
+        if scene.ed.scene_get(id=ident, line="object", key="parent", count=1)["values"][0] != owner:
+            faults.append(f"тяга {i} не на корпусе")
+            continue
+        x, _, z = scene.ed.scene_get(id=ident, line="pose", key="position", count=3)["values"]
+        if x * sx <= 0 or z * sz <= 0:
+            faults.append(f"тяга {i} стоит не {corner} (x {x:+.2f}, z {z:+.2f} м)")
+    turn = scene.ed.scene_get(id=int(values.get("imu") or 0), line="pose", key="rotation", count=3)["values"]
+    if any(abs(a - b) > 1 for a, b in zip(turn, (-90, 0, 0))):
+        faults.append(f"IMU повёрнут {turn[0]:g} {turn[1]:g} {turn[2]:g}, нужен -90 0 0 (его z вверх)")
+    return faults
+
+
 @on_play
 def start(scene):
     active.clear()
@@ -478,6 +501,8 @@ def start(scene):
         links = ["imu"] + [f"{kind}_{i}" for kind in ("thrust", "moment") for i in range(1, 5)]
         ids = [int(values[k] or 0) for k in links]
         if all(ids) and len(set(ids)) == len(ids):
+            for fault in layout_faults(scene, owner, values):
+                print(f"«Ориентация по IMU» на {owner}: {fault}")
             stand = Stand(values)
             stand.owner = owner
             stand.bind_rotors(rotors)
