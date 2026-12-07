@@ -333,8 +333,8 @@ def first(s):
 # The toolbar's buttons by their names: where each stands is asked of the window (ui_actions), so a new order of the bar
 # does not cut one icon under another's name.
 BAR_ICONS = {"shape": "shapesButton", "light": "lightsButton", "camera": "camerasButton",
-             "sensor": "sensorsButton", "force": "forcesButton", "play": "actionPlay", "record": "actionRecord",
-             "undo": "actionUndo", "redo": "actionRedo"}
+             "sensor": "sensorsButton", "force": "forcesButton", "play": "actionPlay", "record": "actionRecord"}
+# undo.png and redo.png stay as they were cut: the bar has them no more (Правка, Ctrl+Z / Ctrl+Y)
 RUN_ICONS = {"pause": "actionPause", "stop": "actionStop"}  # these two are alive only while the scene plays
 TOOL_ICONS = {"select": 132, "move": 177, "rotate": 222, "scale": 267}
 ROLE_ICONS = {"rigid": 1321, "collider": 1491}

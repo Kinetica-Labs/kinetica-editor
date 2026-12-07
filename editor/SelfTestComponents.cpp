@@ -162,19 +162,22 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     if (!bar || !joint) return c.check(false, "the main toolbar has a joint tool");
     const auto actions = bar->actions();
     const auto at = actions.indexOf(joint);
-    c.check(at >= 3 && actions[at - 3]->isSeparator() && bar->widgetForAction(actions[at - 2]) == collider &&
-                bar->widgetForAction(actions[at - 1]) == rigid, "Collider and Rigid Body start the operator group immediately before Joint");
-    const auto* forces = w.findChild<QToolButton*>("forcesButton");
-    const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* magnet = w.findChild<QAction*>("surfaceMagnet");
     const auto* mirror = w.findChild<QToolButton*>("mirrorButton");
+    c.check(at >= 6 && actions[at - 6] == magnet && bar->widgetForAction(actions[at - 5]) == mirror && actions[at - 4]->isSeparator() &&
+                bar->widgetForAction(actions[at - 3]) == collider && bar->widgetForAction(actions[at - 2]) == rigid && actions[at - 1]->isSeparator(),
+            "the work's order: placement (На грань, Отразить), then the body (Коллайдер, Твёрдое тело), then Joint");
+    const auto* forces = w.findChild<QToolButton*>("forcesButton");
+    const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    c.check(at >= 0 && at + 6 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
             !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
-            bar->widgetForAction(actions[at + 1]) == forces && bar->widgetForAction(actions[at + 2]) == sensors &&
-            bar->widgetForAction(actions[at + 3]) == script && actions[at + 4]->isSeparator() &&
-            actions[at + 5] == magnet && bar->widgetForAction(actions[at + 6]) == mirror,
-            "the object's parts in the order of the work: Joint, Force, Sensor, Script last; then placement");
+            bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() && bar->widgetForAction(actions[at + 4]) == sensors &&
+            bar->widgetForAction(actions[at + 5]) == script && actions[at + 6]->isSeparator() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7])) &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
+            "the bond: Joint, Force; across the room left, the behaviour - Sensor, Script - beside the run");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     ops->runNow("ui_trigger", {{"text", "toolCollider"}});
     c.check(collider->menu()->isVisible() && b.graph().save() == before && b.undoTaken() == steps, "opening the contact menu leaves the wheel alone");

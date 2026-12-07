@@ -1006,13 +1006,13 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// A cube under two lighting conditions for the live viewport and a clapper for output.
+// The live view's two looks as Blender's shading balls show them - a matte grey sphere (as it is), a glossy one with
+// its highlight and shadow (beautiful) - and a clapper for output.
 // ---------------------------------------------------------------------------
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
-    if (kind == RenderIcon::Quick) {
-        drawPicture(p, "render-quick.png");
-    } else if (kind == RenderIcon::Beautiful) {
-        drawPicture(p, "render-beautiful.png");
+    if (kind == RenderIcon::Quick || kind == RenderIcon::Beautiful) {
+        QSvgRenderer(resourceDir("data") + (kind == RenderIcon::Quick ? "/icons/render/quick.svg" : "/icons/render/beautiful.svg"))
+            .render(&p, QRectF(0, 0, 100, 100));
     } else {
         const QColor body(98, 108, 124), dark(62, 68, 80);
         shadow(p, 50, 90, 38);

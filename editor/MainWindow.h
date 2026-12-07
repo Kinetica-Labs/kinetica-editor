@@ -294,7 +294,7 @@ private:
     QString restartFile_;
     class QToolBar* createBar_ = nullptr;
     std::vector<class QToolButton*> createButtons_; // shapes, model, lights, camera: first to lose captions
-    std::vector<class QToolButton*> runButtons_;    // run / pause / stop / step, undo / redo
+    std::vector<class QToolButton*> runButtons_;    // run / pause / record / stop
     class FirstStartHint* hint_ = nullptr;
     QAction* deleteAct_ = nullptr;
     QAction* duplicateAct_ = nullptr;

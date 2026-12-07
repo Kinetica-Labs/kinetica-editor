@@ -174,7 +174,7 @@ Enter — основание, `0,15` Enter — высота. Двойной ще
 | «Сустав» | соединить две стоящие детали: ребро — петля, центр — вал, угол — шар |
 | «На грань ▾» | нарисовать фигуру на теле под курсором шагами «Фигуры ▾» — от точки грани, её центра, ребра или угла — без сочленения |
 | <img src="images/ui/icons/play.png" height="22" alt=""> «Пуск», <img src="images/ui/icons/record.png" height="22" alt=""> «Запись», <img src="images/ui/icons/pause.png" height="22" alt=""> «Пауза», <img src="images/ui/icons/stop.png" height="22" alt=""> «Стоп» | время сцены |
-| <img src="images/ui/icons/undo.png" height="22" alt=""> «Отменить», <img src="images/ui/icons/redo.png" height="22" alt=""> «Повторить» | шаг назад и вперёд |
+| <img src="images/ui/icons/undo.png" height="22" alt=""> «Отменить», <img src="images/ui/icons/redo.png" height="22" alt=""> «Повторить» | шаг назад и вперёд - в меню «Правка» и `Ctrl+Z` / `Ctrl+Y`, не на панели |
 | «Примеры», «Лаборатория», «Графики» | готовые сцены и приборы |
 
 Справа — инспектор с тремя вкладками:

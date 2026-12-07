@@ -163,19 +163,12 @@ void MainWindow::buildMainToolbar() {
     modelAct->setToolTip(uiText("Kinetica", "Модель из файла OBJ / STL: только форма, роль — плитками справа"));
     connect(modelAct, &QAction::triggered, this, &MainWindow::importModel);
     create.push_back(modelAct);
+    // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): make the things, place them, give
+    // them their physics, join them, bring them to life; the run right of the editing, always in one place (Unity,
+    // Unreal, Godot); what shows the result at the right. Undo and redo are the history, not a tool: Правка and Ctrl+Z, Ctrl+Y.
     addShapeButton(tb, create);
     addLightButtons(tb);
     tb->addSeparator();
-    const auto addRun = [this, tb](QAction* a) { // a step: «.», Симуляция
-        tb->addAction(a);
-        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
-    };
-    playPauseButton_ = new QToolButton(tb);
-    playPauseButton_->setAutoRaise(true);
-    playPauseButton_->setDefaultAction(playAct_);
-    tb->addWidget(playPauseButton_);
-    runButtons_.push_back(playPauseButton_);
-    for (QAction* a : {recordAct_, stopAct_}) addRun(a);
     const auto addTool = [this, tb](QAction* action) {
         tb->addAction(action);
         if (auto* button = qobject_cast<QToolButton*>(tb->widgetForAction(action))) {
@@ -183,11 +176,21 @@ void MainWindow::buildMainToolbar() {
             createButtons_.push_back(button);
         }
     };
+    addTool(surface_->action()); // where it stands: on a face, mirrored - modify before assemble (Max, Fusion, Houdini)
+    addMirrorButton(tb);
     tb->addSeparator();
-    addPhysicsButtons(tb);
-    addTool(joint_->action());
+    addPhysicsButtons(tb); // the body: its collider, its motion
+    tb->addSeparator();
+    addTool(joint_->action()); // the bond: a joint, a force
     addForceButton(tb);
-    addSensorButton(tb);
+    const auto spring = [tb] { // a gap that takes the room left: the behaviour and the run stand together at the right
+        auto* spacer = new QWidget;
+        spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        tb->addWidget(spacer);
+    };
+    spring();
+    tb->addSeparator();
+    addSensorButton(tb); // the behaviour: what it senses, its code - beside the run it acts in
     { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
         auto* script = new QToolButton;
         script->setObjectName("scriptButton");
@@ -212,15 +215,19 @@ void MainWindow::buildMainToolbar() {
         createButtons_.push_back(script);
     }
     tb->addSeparator();
-    addTool(surface_->action());
-    addMirrorButton(tb);
+    const auto addRun = [this, tb](QAction* a) { // a step: «.», Симуляция
+        tb->addAction(a);
+        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
+    };
+    playPauseButton_ = new QToolButton(tb);
+    playPauseButton_->setAutoRaise(true);
+    playPauseButton_->setDefaultAction(playAct_);
+    tb->addWidget(playPauseButton_);
+    runButtons_.push_back(playPauseButton_);
+    for (QAction* a : {recordAct_, stopAct_}) addRun(a);
     tb->addSeparator();
-    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) addRun(a);
+    addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     tb->addSeparator();
-    addRenderButton(tb);
-    auto* spacer = new QWidget;
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    tb->addWidget(spacer);
     addCompactButtons(tb);
 }
 
