@@ -5,6 +5,7 @@
 // (keys, mouse schemes, many objects), MainWindowToolbar.cpp (the top bar) and MainWindowPlay.cpp
 // (the simulation status row, K, Ctrl+K, the white-window check).
 #include "MainWindow.h"
+#include "KeySheet.h"
 #include "CodeEditor.h"
 #include <utility>
 #include "Icons.h"
@@ -266,6 +267,9 @@ void MainWindow::buildMenus() {
     auto* help = menuBar()->addMenu(uiText("Kinetica", "&Справка"));
     help->setObjectName("helpMenu");
     help->addAction(uiText("Kinetica", "Управление и методы"), QKeySequence::HelpContents, this, &MainWindow::showHelp);
+    QAction* keys = help->addAction(uiText("Kinetica", "Клавиши"), this, [this] { showKeySheet(this, view_->controlScheme()); });
+    keys->setObjectName("actionKeys");
+    keys->setShortcuts({QKeySequence(Qt::Key_Question), QKeySequence("Shift+/")}); // ? as in Figma, GitHub, Gmail
     help->addAction(uiText("Kinetica", "О программе"), this, &MainWindow::showAbout);
 }
 
@@ -962,11 +966,7 @@ void MainWindow::showHelp() {
     box.setTextFormat(Qt::RichText);
     box.setText(
         uiText("Kinetica", "<h3>Управление</h3>"
-        "<b>Пробел</b> — пуск/пауза (над секвенсором — проиграть и остановить секвенцию, как в видеоредакторе), "
-        "<b>Shift+пробел</b> — стоп, <b>.</b> — шаг, <b>F</b> — показать выбранное, "
-        "<b>Ctrl+K</b> — найти команду.<br>"
-        "Камера: <b>зажатое колесо</b> — вращение, <b>Shift+колесо</b> или ПКМ — сдвиг, прокрутка — масштаб "
-        "(схема — в «Вид → Управление»).<br>"
+        "Все клавиши и мышь — «Справка → Клавиши» (<b>?</b>); <b>Ctrl+K</b> — найти команду по названию.<br>"
         "В правке: <b>щелчок</b> — выбрать (ещё щелчок там же — то, что глубже: датчик, деталь внутри), "
         "<b>тяните тело</b> при инструменте «Перемещение» — едет по полу, стрелки гизмо — по оси.<br>"
         "Добавить в сцену — меню «Сцена»: фигура, свет, камера, датчик, сочленение между двумя выбранными "

@@ -8,6 +8,7 @@
 #include "MainWindow.h"
 
 #include <QAction>
+#include <QDialog>
 #include <QTreeWidgetItemIterator>
 #include <QTabWidget>
 #include <QTreeWidget>
@@ -175,6 +176,20 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
         if (again) again->setText(QStringLiteral("не то")), key(again, Qt::Key_Escape);
         std::printf("  F2 in the list: a field with the bare name %d, named %d, Esc kept it '%s'\n", int(bare), int(named), entity(b, ids[0])->name.c_str());
         c.check(bare && named && again && entity(b, ids[0])->name == "Куб Ф2", "F2 renames the selected object in its row: Enter names it, Esc does not");
+        // ?: every key in one sheet, read from the actions themselves - a new key (P) is there with no list to keep
+        if (auto* keys = w.findChild<QAction*>("actionKeys")) {
+            keys->trigger();
+            auto* sheet = w.findChild<QDialog*>("keySheet");
+            auto* list = sheet ? sheet->findChild<QTreeWidget*>("keyList") : nullptr;
+            const auto rows = list ? list->findItems(QStringLiteral("Сделать родителем остальных"), Qt::MatchContains | Qt::MatchRecursive) : QList<QTreeWidgetItem*>{};
+            bool filtered = false;
+            if (auto* filter = sheet ? sheet->findChild<QLineEdit*>("keyFilter") : nullptr) {
+                filter->setText("Ctrl+G");
+                filtered = !rows.isEmpty() && rows.front()->isHidden();
+            }
+            c.check(rows.size() == 1 && rows.front()->text(1) == "P" && filtered, "? opens the keys sheet: P is in it by itself, the filter by a key hides the others");
+            if (sheet) sheet->close();
+        }
         // P: the active one - selected last - holds the others (Maya's key; a drop in the list by the keyboard); Shift+P lets go
         if (auto* parentKey = w.findChild<QAction*>("actionParent"); parentKey && ids.size() >= 2) {
             b.selectMany({ids[0], ids[1]}); // ids[1] last: the parent

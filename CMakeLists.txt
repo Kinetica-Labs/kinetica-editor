@@ -269,6 +269,7 @@ if(Qt6_FOUND)
     editor/PieMenu.h         editor/PieMenu.cpp
     editor/IkSolverView.h    editor/IkSolverView.cpp
     editor/CommandSearch.h   editor/CommandSearch.cpp
+    editor/KeySheet.h   editor/KeySheet.cpp
     editor/CameraPicker.h    editor/CameraPicker.cpp
     editor/FirstStartHint.h  editor/FirstStartHint.cpp
     editor/SimulationBar.h   editor/SimulationBar.cpp

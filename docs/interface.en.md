@@ -864,11 +864,13 @@ while an agent or a script drives the editor through the API; to record the scre
 | Find Command | `Ctrl+K` | | Delete | `Delete` |
 | Frame Selection | `F` | | Hide / Show Hidden | `H` / `Alt+H` |
 | Entire Scene | `Home` | | Select All | `Ctrl+A` |
-| Follow Selected | `Shift+F` | | | |
+| Follow Selected | `Shift+F` | | Make Parent / Clear Parent | `P` / `Shift+P` |
 | A Sequencer key | `I` | | New scene | `Ctrl+N` |
 | Plots | `F9` | | Open / Save | `Ctrl+O` / `Ctrl+S` |
 | Laboratory | `F8` | | 3D View Only | `F11` |
 | Performance | `F3` | | <img src="images/ui/icons/stop.png" height="22" alt=""> Stop / Deselect | `Esc` |
+
+Every key and the mouse — the «Help → Keys» window (`?`): it reads them from the editor's commands by itself, by menu, with a search.
 
 ## When something goes wrong
 
