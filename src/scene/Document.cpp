@@ -58,7 +58,7 @@ SceneGraph floorScene(uint32_t floorId) {
     // on the floor stands at half its height on that ground alone - on two level supports at once, how the load parts
     // between them is not physics' to say, and each machine would say it otherwise.
     floor.position = Vector3(0.0_r, -0.011_r, 0.0_r);
-    floor.color = Vector3(0.52_r, 0.55_r, 0.60_r);
+    floor.color = Vector3(0.36_r, 0.38_r, 0.42_r); // quieter than what stands on it: the brightest big thing on the screen was the floor
     floor.collider.enabled = true;
     floor.locked = true;
     g.entities.push_back(floor);

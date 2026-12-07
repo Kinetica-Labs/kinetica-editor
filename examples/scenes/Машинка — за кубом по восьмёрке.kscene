@@ -2,7 +2,7 @@
 world gravity 0 -9.81 0 size 24 5 18
 entity "Пол"
   object id 31 visible 1 locked 1
-  shape plane size 24 0.02 18 position 0 -0.011 0 rotation 0 0 0 color 0.52 0.55 0.6
+  shape plane size 24 0.02 18 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
   collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
 end
 entity "Шасси"
