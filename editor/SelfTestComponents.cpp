@@ -920,6 +920,30 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
 
 } // namespace
 
+// «Добавить датчик → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
+// press on a selected joint once answered nothing and made nothing.
+void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "a"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.1, 0}}, {"fixed", true}}}},
+        QJsonObject{{"as", "b"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.4, 0}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$b"}, {"b", "$a"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.25, 0}}, {"axis", QJsonArray{0, 0, 1}}}}}}}});
+    const uint32_t joint = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    b.select(joint);
+    pump(30);
+    trigger(w, "addSensor0");
+    pump(30);
+    bool onIt = false;
+    for (const ke::SensorObject& s : b.graph().sensors) onIt = onIt || (s.kind == ke::SensorKind::Encoder && s.parent == joint);
+    b.select(0);
+    pump(30);
+    const QAction* encoder = w.findChild<QAction*>("addSensor0");
+    const bool closed = encoder && !encoder->isEnabled() && encoder->toolTip().contains("Выберите"); // without its menu opened
+    std::printf("  encoder on a selected joint: joint %u, on it %s; with nothing selected the item off: %s\n", joint, onIt ? "yes" : "no", closed ? "yes" : "no");
+    c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
+}
+
 int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     if (!shotsDir.isEmpty()) QDir().mkpath(shotsDir);
@@ -937,6 +961,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testSensorCard(c, b);
     testPowerCards(c, w, b);
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
+    testSensorOnJoint(c, w, b);  // a scene of its own too
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;

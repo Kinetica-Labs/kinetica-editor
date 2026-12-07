@@ -486,6 +486,28 @@ void testSceneApiHyperOperations() {
         call(loose, "scene_role", ("{\"ids\": [" + ball + "], \"role\": \"collider\"}").c_str());
         CHECK(call(loose, "assembly_check")["clean"].truth(), "the same ball with a collider is clean");
     }
+    // A wheel hinged about the wrong axis spins like a weathervane (a tester's rear wheels, vertical hinges, «clean»):
+    // the check says wheel_axis at that joint; the same wheel hinged along its own axis is clean.
+    {
+        Scene car(KE_DATA);
+        const std::string body = std::to_string(call(car, "scene_add", R"({"shape": "box", "position": [0, 0.3, 0], "size": [0.8, 0.2, 0.4], "role": "rigid"})")["id"].integer());
+        const std::string wheel = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [0.25, 0.15, 0.25], "size": [0.3, 0.1, 0.3], "rotation": [90, 0, 0], "role": "rigid"})")["id"].integer());
+        const auto hinge = [&](const char* axis) {
+            return call(car, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [0.25, 0.15, 0.25], \"axis\": " + axis + "}").c_str())["id"].integer();
+        };
+        const auto joint = hinge("[0, 1, 0]");
+        const Value told = call(car, "assembly_check");
+        bool said = false;
+        for (const Value& p : told["problems"].items())
+            said = said || (p["kind"].text("") == "wheel_axis" && p["id"].integer() == joint && std::to_string(p["with"].integer()) == wheel);
+        CHECK(said, "a wheel hinged about the vertical: %s", toJson(told).c_str());
+        call(car, "scene_remove", ("{\"id\": " + std::to_string(joint) + "}").c_str()); // a joint goes by scene_remove
+        hinge("[0, 0, 1]");
+        const Value again = call(car, "assembly_check");
+        bool still = false; // the wheel touches the box here: an overlap may be said, a wheel_axis may not
+        for (const Value& p : again["problems"].items()) still = still || p["kind"].text("") == "wheel_axis";
+        CHECK(!still, "the same wheel hinged along its own axis has no wheel_axis: %s", toJson(again).c_str());
+    }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
     CHECK(arm["ok"].truth() && unsaved.graph().joints.size() == 9 && unsaved.graph().controllers.size() == 1 &&

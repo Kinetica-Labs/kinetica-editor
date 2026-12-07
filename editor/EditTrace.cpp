@@ -93,7 +93,8 @@ void EditTrace::edited(const QString& op, const QJsonObject& args, const QJsonOb
 // The state that stays while it is so, as a CAD's mates show theirs: a joint whose two frames part (assembly_check's
 // joint_apart) red at its point with how far, until it meets again; a drive too weak for its load (joint_weak) red at its
 // point with the torque it needs and gives; a link over 20 000 times lighter than its neighbour (mass_ratio) red over it; a free
-// body with no collider (no_collider) red over it - it falls through everything. Bodies inside each other are not shown: measured, one
+// body with no collider (no_collider) red over it - it falls through everything; a wheel hinged off its own axis (wheel_axis)
+// red at its joint. Bodies inside each other are not shown: measured, one
 // robot's links never touch each other and Box3D parts free bodies at under 5 m/s - nothing flies apart.
 void EditTrace::status() {
     view_->clearDrawings("status:");
@@ -137,6 +138,17 @@ void EditTrace::status() {
         ke::worldPose(g, *light, at, turn);
         say("status:ratio " + QString::number(light->id), at, 0.12f, QString(uiText("Kinetica", "«%1» легче соседа в %2 раз — на «Пуске» его швырнёт"))
                 .arg(QString::fromStdString(light->name)).arg(p["off"].number(0), 0, 'f', 0));
+    }
+    // A wheel hinged off its own axis spins like a weathervane - said at the joint, before ▶ (wheel_axis).
+    for (const ke::Value& p : found["problems"].items()) {
+        if (p["kind"].text("") != "wheel_axis") continue;
+        const ke::JointObject* j = ke::findJoint(g, uint32_t(p["id"].number(0)));
+        const ke::Entity* wheel = ke::findEntity(g, uint32_t(p["with"].number(0)));
+        if (!j || !wheel) continue;
+        ke::Vector3 at, axis;
+        ke::jointWorldFrame(g, *j, at, axis);
+        say("status:wheel " + QString::number(j->id), at, 0.15f,
+            QString(uiText("Kinetica", "«%1» крутится не вокруг своей оси (%2°) — не покатится")).arg(QString::fromStdString(wheel->name)).arg(p["off"].number(0) * 180 / 3.14159265, 0, 'f', 0));
     }
     // A free body nothing can touch: it falls through everything at ▶ - said over it, before.
     for (const ke::Value& p : found["problems"].items()) {

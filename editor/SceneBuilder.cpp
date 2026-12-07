@@ -48,6 +48,9 @@ SceneBuilder::SceneBuilder(SimController* ctrl, QObject* parent) : QObject(paren
     buildSceneList();
     buildWorldPanel();
     connect(this, &SceneBuilder::modeChanged, this, [this] { worldPanel_->setEditable(editing()); });
+    // The sensors' items say what fits the selection whenever it changes, not only when their menu opens: an item pressed
+    // without its menu (a key, an agent's hand) once answered done and made nothing.
+    connect(this, &SceneBuilder::selectionChanged, this, &SceneBuilder::updateSensorActions);
     buildInspector();
     loadSensorCatalog();
     fillWorld();

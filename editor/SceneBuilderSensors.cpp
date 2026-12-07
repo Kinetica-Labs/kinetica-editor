@@ -183,15 +183,20 @@ bool SceneBuilder::sensorPreview(SensorKind kind, Vector3& at, Vector3& look) {
 }
 
 void SceneBuilder::addSensor(SensorKind kind) {
+    // A joint's sensor goes on the selected joint itself; nothing to put it on is said, never dropped (a tester's
+    // «Энкодер» on a selected joint answered nothing and made nothing).
+    const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    const uint32_t chosenJoint = onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_) ? selectedId_ : 0;
     const Entity* e = selectedEntity();
-    if (!e) return;
-    const Entity target = *e;
+    if (!e && !chosenJoint) return emit statusMessage(sensorMisfit(kind));
+    const Entity target = e ? *e : Entity();
     const Vector3 eye = viewEye_ ? viewEye_() : worldPositionOf(target.id) + Vector3(1.0f, 1.0f, 1.0f);
     uint32_t made = 0;
     std::string error;
     transact([&](SceneGraph& g, std::string& err) {
-        if (kind == SensorKind::Encoder) made = attachEncoder(g, jointOfLink(g, target.id));
-        else if (kind == SensorKind::Wrench || kind == SensorKind::Effort) made = attachJointSensor(g, jointOfLink(g, target.id), kind);
+        const uint32_t joint = chosenJoint ? chosenJoint : onJoint ? jointOfLink(g, target.id) : 0;
+        if (kind == SensorKind::Encoder) made = attachEncoder(g, joint);
+        else if (kind == SensorKind::Wrench || kind == SensorKind::Effort) made = attachJointSensor(g, joint, kind);
         else if (kind == SensorKind::Stereo) { // the eyes on the face that looks at the view: the sensor rides on the body, no housing of its own
             const PlacedCamera c = mountStereoCamera(g, bareEyes(), target.id, snapToFace(g, target.id, faceToward(g, target, normalize(eye - worldPositionOf(target.id))), Vector3(0.0f)));
             if (!c.problem.empty()) return err = c.problem, false;
@@ -244,8 +249,9 @@ QString SceneBuilder::sensorMisfit(SensorKind kind) const {
     const Entity* e = nullptr;
     for (const Entity& x : graph_.entities)
         if (x.id == selectedId_) e = &x;
-    if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
     const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    if (onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_)) return QString(); // the selected joint itself
+    if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
     if (onJoint && !jointOfLink(graph_, e->id)) return uiText("Kinetica", "У «") + QString::fromStdString(e->name) + uiText("Kinetica", "» нет сочленения: этому датчику нечего мерить");
     return QString();
 }

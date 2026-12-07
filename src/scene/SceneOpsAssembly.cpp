@@ -615,8 +615,8 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap, joint_weak, mass_ratio, no_collider), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
-                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything",
+                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider) more than 10° off that link's own axis - with (the wheel), off (rad)",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
         const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
@@ -647,6 +647,38 @@ SceneOp checkOp() {
                        " off on a locked " + (k < 3 ? "travel" : "turn") + " (" + (k < 3 ? "xyz"[k] : "xyz"[k - 3]) + "): its two frames do not meet - put the joint again",
                        k, x[k]);
             }
+        }
+        // A wheel turned about the wrong axis: a hinge whose one round link (a cylinder: its shape, or its collider) does
+        // not turn about its own axis - it spins like a weathervane and the car does not roll. Both halves of such a joint
+        // agree, so joint_apart is silent; a tester's rear wheels got vertical hinges and the check said clean.
+        for (const JointObject& j : g.joints) {
+            if (j.dof[3].motion == JointMotion::Locked) continue;
+            Vector3 oA, oB;
+            Quaternion qA, qB;
+            jointWorldFrames(g, j, oA, qA, oB, qB);
+            const Vector3 turn = qB.rotate(Vector3(1, 0, 0));
+            const auto roundAxis = [&](uint32_t id, Vector3& axis) {
+                const Entity* e = findEntity(g, id);
+                if (!e) return false;
+                const bool shape = e->shape == ShapeKind::Cylinder, collider = e->collider.enabled && e->collider.kind == ColliderKind::Cylinder;
+                if (!shape && !collider) return false;
+                Vector3 at;
+                Quaternion q;
+                worldPose(g, *e, at, q);
+                SceneObject turned; // the collider's own turn on the shape, when the round thing is its collider
+                if (collider && !shape) turned.rotationDeg = e->collider.rotationDeg;
+                axis = (q * objectRotation(turned)).rotate(Vector3(0, 1, 0));
+                return true;
+            };
+            Vector3 axisA, axisB;
+            const bool roundA = roundAxis(j.a, axisA), roundB = roundAxis(j.b, axisB);
+            if (roundA == roundB) continue; // a body and its wheel: two rounds (gears) or none are not this case
+            const uint32_t wheel = roundA ? j.a : j.b;
+            const Real off = std::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
+            if (off <= Real(10) * kPi / 180) continue;
+            const Entity* e = findEntity(g, wheel);
+            report("wheel_axis", j.id, wheel, "joint " + std::to_string(j.id) + " turns " + e->name + " " + format("%.0f°", double(off) * 180 / double(kPi)) +
+                   " off its own axis: it spins like a weathervane, it does not roll - put the joint's axis along the wheel's", 3, off);
         }
         // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K U / R)
         // below the weight of everything past it at its worst lever, M |g⊥| |c⊥| about the axis - the motor that «does
