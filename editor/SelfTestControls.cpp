@@ -165,7 +165,9 @@ void testSelection(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, con
         auto* field = list->viewport()->findChild<QLineEdit*>();
         const bool bare = field && field->text() == QString::fromStdString(was);
         if (field) field->setText(QStringLiteral("Куб Ф2")), key(field, Qt::Key_Return);
-        const bool named = entity(b, ids[0])->name == "Куб Ф2" && rowOf(ids[0]) && rowOf(ids[0])->text(0).contains(QStringLiteral("Куб Ф2"));
+        const bool named = waitUntil([&] { // Enter commits the row, then the rename is a core edit with its journal line
+            return entity(b, ids[0])->name == "Куб Ф2" && rowOf(ids[0]) && rowOf(ids[0])->text(0).contains(QStringLiteral("Куб Ф2"));
+        }, 2000);
         key(list, Qt::Key_F2);
         QLineEdit* again = nullptr;
         for (QLineEdit* f : list->viewport()->findChildren<QLineEdit*>())
