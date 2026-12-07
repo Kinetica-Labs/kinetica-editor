@@ -80,7 +80,7 @@ MainWindow::MainWindow() {
     buildSequencerDock();
     buildPlugins();
     buildLayoutActions();
-    buildLaboratory(); // before the top bar: its button «Лаборатория» sits there
+    buildLaboratory(); // before the tool shelf: its button «Лаборатория» sits at the shelf's foot
     buildMainToolbar();
     buildToolShelf();
     addLayoutButtons(); // after every dock and the shelf: the switches of the panels (MainWindowLayout.cpp)
@@ -569,6 +569,13 @@ void MainWindow::buildToolShelf() {
             button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
+    // At the shelf's foot, under a stretch: «Лаборатория» (F8) - the contacts, the colliders and the engine's drawings - where the
+    // eye finds it, not only in «Вид» (a person looked for it there twice)
+    auto* stretch = new QWidget(tb);
+    stretch->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    tb->addWidget(stretch);
+    labAct_->setIcon(panelIcon(PanelIcon::Laboratory, 28));
+    tb->addAction(labAct_);
     setTool(GizmoMode::Translate);
 }
 

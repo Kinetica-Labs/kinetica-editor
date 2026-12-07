@@ -23,6 +23,7 @@
 #include <QCheckBox>
 #include <QDockWidget>
 #include <QPushButton>
+#include <QToolBar>
 
 #include <cmath>
 
@@ -73,6 +74,12 @@ void droppedCube(QMainWindow& w, SceneBuilder& b) {
 
 void testOpens(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, const Lab& lab) {
     droppedCube(w, b);
+    // its button at the foot of the tool shelf, below the gizmo's tools - not only in «Вид»
+    auto* shelf = w.findChild<QToolBar*>("toolShelf");
+    QAction* act = w.findChild<QAction*>("actionLaboratory");
+    const QWidget *button = shelf ? shelf->widgetForAction(act) : nullptr, *ruler = shelf ? shelf->widgetForAction(w.findChild<QAction*>("toolRuler")) : nullptr;
+    c.check(button && ruler && button->isVisible() && button->y() > ruler->y() && shelf->height() - (button->y() + button->height()) < 40,
+            "«Лаборатория» sits at the foot of the tool shelf");
     trigger(w, "actionLaboratory");
     pump(200);
     const bool open = lab.dock->isVisible() && v->labInspect();
