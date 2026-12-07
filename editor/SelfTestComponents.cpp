@@ -603,6 +603,13 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
     if (auto* close = w.findChild<FirstStartHint*>()) emit close->closeClicked();
     pump(100);
     c.check(mw->firstMinuteText().isEmpty(), "✕ closes the bubble");
+    // a new scene ends it: the bubble led through the UR5e and must not speak of an arm that is gone (a tester saw it stay)
+    mw->startBuilder(true);
+    pump(800);
+    const bool again = !mw->firstMinuteText().isEmpty();
+    dynamic_cast<MainWindow&>(w).operators()->runNow("scene_new", {});
+    waitUntil([mw] { return mw->firstMinuteText().isEmpty(); }, 2000);
+    c.check(again && mw->firstMinuteText().isEmpty(), "a new scene closes the UR5e's bubble: it speaks of the arm alone");
     mw->setForceFirstStart(false);
     if (seen.isValid()) QSettings().setValue("hints/firstMinuteDone", seen);
     else QSettings().remove("hints/firstMinuteDone");

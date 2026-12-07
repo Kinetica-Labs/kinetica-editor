@@ -7,6 +7,9 @@
 
 #include "SensorGlyphs.h"
 
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QLineEdit>
 #include <QApplication>
 #include <QCursor>
 #include <QGuiApplication>
@@ -225,9 +228,14 @@ void Viewport::mouseDoubleClickEvent(QMouseEvent* e) {
 }
 
 // The keys go to the view the mouse is over: the flight's and the
-// transforms' keys work without a click into the view first.
+// transforms' keys work without a click into the view first - but never from a field being typed in: the mouse passing
+// over the view took a half-typed number's keys, and its Tab made a body rigid and its space played the scene (a tester).
 void Viewport::enterEvent(QEnterEvent* e) {
-    if (window()->isActiveWindow() && !QApplication::activePopupWidget()) setFocus(Qt::MouseFocusReason);
+    // typed and not yet applied: a field's own text the person changed (Enter or Esc settle it, and the view may have the keys)
+    const QWidget* typing = window()->focusWidget();
+    const QLineEdit* line = typing ? (qobject_cast<const QLineEdit*>(typing) ? qobject_cast<const QLineEdit*>(typing) : typing->findChild<QLineEdit*>()) : nullptr;
+    const bool field = typing && typing != this && ((line && line->isModified()) || qobject_cast<const QPlainTextEdit*>(typing) || qobject_cast<const QTextEdit*>(typing));
+    if (window()->isActiveWindow() && !QApplication::activePopupWidget() && !field) setFocus(Qt::MouseFocusReason);
     QOpenGLWidget::enterEvent(e);
 }
 

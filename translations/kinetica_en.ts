@@ -2365,8 +2365,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="225"/>
-        <source>Дальше: «Датчик ▾» — глаза и чувство силы руке; «Примеры» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
-        <translation>Add vision or force sensing from Sensor ▾, or open another scene from Examples. View → API Console shows each action as a Python call.</translation>
+        <source>Дальше: «Датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
+        <translation>Add vision or force sensing from Sensor ▾, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="62"/>
