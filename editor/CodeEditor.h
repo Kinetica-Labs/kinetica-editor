@@ -3,6 +3,7 @@
 
 #include <QIcon>
 #include <QString>
+#include <QStringList>
 
 class QWidget;
 
@@ -11,6 +12,9 @@ struct CodeEditorShortcut {
     QIcon icon;
 };
 
+// The known code editors found on this computer (VS Code and its forks, Zed, Sublime, JetBrains, Kate, GNOME's), as paths.
+QStringList installedCodeEditors();
+// «Настройки → Редактор кода…»: the found ones as a list with icons; a typed name or path is kept as typed.
 bool configureCodeEditor(QWidget* parent);
 CodeEditorShortcut codeEditorShortcut();
 QString openCodeSource(const QString& path, int line = 0);

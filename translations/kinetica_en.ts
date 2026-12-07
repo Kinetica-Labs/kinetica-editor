@@ -3049,7 +3049,7 @@ orientation: the still start, %1 s</translation>
     </message>
     <message><source>Редактор кода…</source><translation>Code Editor…</translation></message>
     <message><source>Редактор кода</source><translation>Code Editor</translation></message>
-    <message><source>Имя или путь к программе. Пустое поле — VS Code.</source><translation>Executable name or path. Leave blank for VS Code.</translation></message>
+    <message><source>Найденные на компьютере — или имя, путь к программе. Пустое поле — VS Code.</source><translation>Found on this computer — or a program's name or path. Empty — VS Code.</translation></message>
     <message><source>Открыть %1</source><translation>Open %1</translation></message>
     <message><source>Открыть в %1</source><translation>Open in %1</translation></message>
     <message><source>Скопировать путь к файлу</source><translation>Copy File Path</translation></message>

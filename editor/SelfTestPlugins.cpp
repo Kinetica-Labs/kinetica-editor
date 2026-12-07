@@ -311,6 +311,20 @@ class Turbine:
                     b.componentType("turbines.turbine").value("source_line").toInt() > 0,
                 "the component inspector exposes the Python source file and line");
         if (menu) menu->hide();
+        // «Настройки → Редактор кода…» offers the editors this computer has; a typed path the person set stays shown as typed.
+        QStringList listed;
+        QString shown;
+        QTimer::singleShot(0, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            auto* choice = dialog ? dialog->findChild<QComboBox*>("codeEditorChoice") : nullptr;
+            for (int i = 0; choice && i < choice->count(); ++i) listed << choice->itemData(i).toString();
+            if (choice) shown = choice->currentText();
+            if (dialog) dialog->reject();
+        });
+        const bool changed = configureCodeEditor(&w);
+        c.check(!changed && listed == installedCodeEditors() && shown == folder + "/uninstalled-editor",
+                QString("the code editor dialog lists the %1 editors found (%2) and keeps the typed one; Cancel changes nothing")
+                    .arg(listed.size()).arg(listed.join(", ")).toUtf8().constData());
         if (previous.isValid()) settings.setValue("tools/codeEditor", previous);
         else settings.remove("tools/codeEditor");
         b.refreshCodeEditorShortcuts();

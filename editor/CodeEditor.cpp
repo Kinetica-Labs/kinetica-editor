@@ -1,16 +1,20 @@
-// Open a plugin's Python source in the configured editor, with SDK imports resolved in VS Code.
+// Open a plugin's Python source in the configured editor, with SDK imports resolved in VS Code. «Настройки → Редактор
+// кода…» lists the code editors found on this computer, as Unity's «External Script Editor» does; a typed path stays.
 #include "CodeEditor.h"
 #include "PythonRuntime.h"
 #include "UiLanguage.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QCryptographicHash>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <QFileIconProvider>
-#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QLineEdit>
 #include <QProcess>
 #include <QSaveFile>
 #include <QSettings>
@@ -39,12 +43,58 @@ QString codeEditorProgram() {
     return preferred.isEmpty() ? defaultEditor() : preferred;
 }
 
+// How an editor is told the line to open at: VS Code and its forks take a workspace and --goto file:line.
+enum class LineArg { Workspace, Colon, Plus, Kate, JetBrains };
+
+// The code editors a person may have, in the order the list offers them; program is the executable's base name.
+struct KnownEditor {
+    const char* program;
+    const char* name;
+    const char* icon; // the freedesktop theme name
+    LineArg line;
+};
+constexpr KnownEditor knownEditors[] = {
+    {"code", "VS Code", "visual-studio-code", LineArg::Workspace},
+    {"code-insiders", "VS Code Insiders", "visual-studio-code-insiders", LineArg::Workspace},
+    {"codium", "VSCodium", "vscodium", LineArg::Workspace},
+    {"cursor", "Cursor", "cursor", LineArg::Workspace},
+    {"windsurf", "Windsurf", "windsurf", LineArg::Workspace},
+    {"antigravity", "Antigravity", "antigravity", LineArg::Workspace},
+    {"zed", "Zed", "zed", LineArg::Colon},
+    {"zeditor", "Zed", "zed", LineArg::Colon},
+    {"subl", "Sublime Text", "sublime-text", LineArg::Colon},
+    {"pycharm", "PyCharm", "pycharm", LineArg::JetBrains},
+    {"pycharm-community", "PyCharm Community", "pycharm-community", LineArg::JetBrains},
+    {"rustrover", "RustRover", "rustrover", LineArg::JetBrains},
+    {"clion", "CLion", "clion", LineArg::JetBrains},
+    {"kate", "Kate", "kate", LineArg::Kate},
+    {"gnome-text-editor", "GNOME Text Editor", "org.gnome.TextEditor", LineArg::Plus},
+    {"gedit", "gedit", "org.gnome.gedit", LineArg::Plus},
+};
+
+const KnownEditor* knownEditor(const QString& executable) {
+    const QString base = QFileInfo(executable).completeBaseName().toLower();
+    for (const KnownEditor& e : knownEditors)
+        if (base == e.program) return &e;
+    return nullptr;
+}
+
 QString codeWorkspaceEditorName(const QString& executable) {
-    const QString name = QFileInfo(executable).completeBaseName().toLower();
-    if (name == "code") return "VS Code";
-    if (name == "code-insiders" || name == "code - insiders") return "VS Code Insiders";
-    if (name == "codium" || name == "vscodium") return "VSCodium";
-    return {};
+    const KnownEditor* e = knownEditor(executable);
+    return e && e->line == LineArg::Workspace ? QString(e->name) : QString();
+}
+
+QIcon editorIcon(const QString& executable) {
+    const KnownEditor* known = knownEditor(executable);
+    QIcon icon = QIcon::fromTheme(known ? QString(known->icon) : QFileInfo(executable).completeBaseName());
+    const QString path = QFileInfo(executable).isAbsolute() ? executable : QStandardPaths::findExecutable(executable);
+    if (icon.isNull() && known && known->line == LineArg::Workspace && !path.isEmpty()) { // VS Code's own picture beside its binary
+        const QDir bin(QFileInfo(QFileInfo(path).canonicalFilePath()).absolutePath());
+        const QString image = bin.filePath("../resources/app/resources/linux/code.png");
+        if (QFileInfo::exists(image)) icon = QIcon(image);
+    }
+    if (icon.isNull() && !path.isEmpty()) icon = QFileIconProvider().icon(QFileInfo(path));
+    return icon.isNull() ? QApplication::style()->standardIcon(QStyle::SP_FileIcon) : icon;
 }
 
 } // namespace
@@ -73,13 +123,44 @@ QString workspaceFor(const QString& plugin) {
     return file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit() ? path : QString();
 }
 
+QStringList installedCodeEditors() {
+    QStringList found;
+    for (const KnownEditor& e : knownEditors) {
+        const QString path = QStandardPaths::findExecutable(e.program);
+        if (!path.isEmpty() && !found.contains(path)) found << path;
+    }
+    const QString fallback = defaultEditor(); // on Windows VS Code lives off PATH
+    if (QFileInfo(fallback).isAbsolute() && QFileInfo(fallback).isFile() && !found.contains(fallback)) found.prepend(fallback);
+    return found;
+}
+
 bool configureCodeEditor(QWidget* parent) {
     QSettings settings;
-    bool accepted = false;
-    const QString editor = QInputDialog::getText(parent, uiText("Kinetica", "Редактор кода"),
-        uiText("Kinetica", "Имя или путь к программе. Пустое поле — VS Code."),
-        QLineEdit::Normal, settings.value(editorKey).toString(), &accepted).trimmed();
-    if (!accepted) return false;
+    QDialog dialog(parent);
+    dialog.setWindowTitle(uiText("Kinetica", "Редактор кода"));
+    auto* layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(uiText("Kinetica", "Найденные на компьютере — или имя, путь к программе. Пустое поле — VS Code."), &dialog));
+    auto* choice = new QComboBox(&dialog);
+    choice->setObjectName("codeEditorChoice");
+    choice->setEditable(true);
+    choice->setMinimumWidth(420);
+    for (const QString& path : installedCodeEditors()) {
+        const KnownEditor* known = knownEditor(path);
+        choice->addItem(editorIcon(path), known ? QString("%1 — %2").arg(known->name, path) : path, path);
+    }
+    const QString current = settings.value(editorKey).toString();
+    const int at = choice->findData(current);
+    if (at >= 0) choice->setCurrentIndex(at);
+    else choice->setEditText(current);
+    layout->addWidget(choice);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) return false;
+    // A listed row stores its path; a typed text is the person's own name or path.
+    const QString typed = choice->currentText().trimmed();
+    const QString editor = choice->currentIndex() >= 0 && choice->itemText(choice->currentIndex()) == typed ? choice->currentData().toString() : typed;
     if (editor.isEmpty()) settings.remove(editorKey);
     else settings.setValue(editorKey, editor);
     return true;
@@ -87,27 +168,8 @@ bool configureCodeEditor(QWidget* parent) {
 
 CodeEditorShortcut codeEditorShortcut() {
     const QString program = codeEditorProgram();
-    const QString name = codeWorkspaceEditorName(program);
-    const QString base = QFileInfo(program).completeBaseName();
-    const QString executable = QFileInfo(program).isAbsolute() ? program : QStandardPaths::findExecutable(program);
-    QIcon icon;
-    if (!name.isEmpty()) {
-        const QString theme = name == "VSCodium" ? "vscodium"
-                            : name == "VS Code Insiders" ? "visual-studio-code-insiders" : "visual-studio-code";
-        icon = QIcon::fromTheme(theme);
-#ifdef Q_OS_LINUX
-        if (icon.isNull() && !executable.isEmpty()) {
-            const QDir bin(QFileInfo(QFileInfo(executable).canonicalFilePath()).absolutePath());
-            const QString image = bin.filePath("../resources/app/resources/linux/code.png");
-            if (QFileInfo::exists(image)) icon = QIcon(image);
-        }
-#endif
-    } else {
-        icon = QIcon::fromTheme(base);
-    }
-    if (icon.isNull() && !executable.isEmpty()) icon = QFileIconProvider().icon(QFileInfo(executable));
-    if (icon.isNull()) icon = QApplication::style()->standardIcon(QStyle::SP_FileIcon);
-    return {name.isEmpty() ? base : name, icon};
+    const KnownEditor* known = knownEditor(program);
+    return {known ? QString(known->name) : QFileInfo(program).completeBaseName(), editorIcon(program)};
 }
 
 QString openCodeSource(const QString& path, int line) {
@@ -119,8 +181,14 @@ QString openCodeSource(const QString& path, int line) {
     if (!qApp->property("keInteractive").toBool()) return QString(uiText("Kinetica", "Запуск без человека: «%1» не открыт")).arg(source.fileName());
     const QString executable = codeEditorProgram();
     const QString file = source.absoluteFilePath();
+    const KnownEditor* known = knownEditor(executable);
+    const QString at = QString::number(line > 0 ? line : 1);
     QStringList args{file};
-    if (!codeWorkspaceEditorName(executable).isEmpty()) {
+    if (known && known->line == LineArg::Colon) args = {file + ':' + at};
+    if (known && known->line == LineArg::Plus) args = {file, '+' + at};
+    if (known && known->line == LineArg::Kate) args = {"--line", at, file};
+    if (known && known->line == LineArg::JetBrains) args = {"--line", at, file};
+    if (known && known->line == LineArg::Workspace) {
         // The host loads plugin.py (or a Rust script's Cargo.toml) at the root; its source can be a module below it (src/).
         QDir plugin = source.absoluteDir();
         while (!plugin.exists("plugin.py") && !plugin.exists("Cargo.toml") && !plugin.isRoot()) plugin.cdUp();
