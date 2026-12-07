@@ -194,6 +194,8 @@ public:
     // fields: {name: schema with handle?}, order}) - set again when it registers, emptied when it goes.
     void setPluginComponents(const QString& plugin, const QJsonArray& types);
     QJsonObject componentType(const std::string& type) const; // {} : no running plugin declares it
+    // Why a plugin's components have no card yet, said in their place: «собирается…», «упал: …» (empty: nothing to say).
+    void setPluginNote(const QString& plugin, const QString& words);
     // The components' object fields that must be said (a ref with no default) and are not: «Полёт к точке» на «Рама»:
     // «Куб назначения» - what Play warns of, sim_play's unset.
     QStringList unsetComponentFields() const;
@@ -748,9 +750,9 @@ private:
     ComponentCard* cards_[int(RoleIcon::Count)] = {};
     QWidget* shapePart_ = nullptr;   // "Геометрия", the components and "+ Добавить компонент"
     InlineBanner* instanceLink_ = nullptr; // "Экземпляр: связан с «Куб 1»" [Отвязать]
+    QHash<QString, QString> pluginNotes_; // setPluginNote
     InlineBanner* looseBody_ = nullptr;    // the body card's "Без коллайдера…" [Добавить коллайдер]: a free body with nothing to touch
     ComponentCard *groupCard_ = nullptr, *arrayCard_ = nullptr;
-    QHash<QString, QString> pluginNotes_; // setPluginNote
     GroupPanel* groupPanel_ = nullptr;
     class FieldForm* arrayFields_ = nullptr;
     ke::ArrayObject arrayDraft_;
