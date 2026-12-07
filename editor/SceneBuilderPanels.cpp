@@ -817,13 +817,22 @@ void SceneBuilder::refreshList() {
     list_->clear();
     std::map<uint32_t, QTreeWidgetItem*> rows;
     std::map<uint32_t, uint32_t> under; // row id -> the row it hangs under
+    static const QIcon faintUnlocked = [] { // the Outliner's way: the exception (locked) is what stands out
+        QPixmap pm(36, 36);
+        pm.setDevicePixelRatio(2.0);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setOpacity(0.28);
+        controlIcon(ControlIcon::Unlocked, 18).paint(&p, QRect(0, 0, 18, 18));
+        return QIcon(pm);
+    }();
     auto row = [&](const SceneObject& o, const QIcon& icon, const QString& text) {
         auto* item = new QTreeWidgetItem;
         item->setText(0, text);
         item->setIcon(0, icon);
         item->setData(0, Qt::UserRole, o.id);
         item->setIcon(1, controlIcon(o.visible ? ControlIcon::Visible : ControlIcon::Hidden, 18));
-        item->setIcon(2, controlIcon(o.locked ? ControlIcon::Locked : ControlIcon::Unlocked, 18));
+        item->setIcon(2, o.locked ? controlIcon(ControlIcon::Locked, 18) : faintUnlocked); // an open lock is the usual: barely there
         item->setToolTip(1, uiText("Kinetica", "Видимость"));
         item->setToolTip(2, uiText("Kinetica", "Замок: мышь не выделяет и не двигает"));
         if (!o.visible) item->setForeground(0, QColor(120, 124, 132)); // hidden: greyed

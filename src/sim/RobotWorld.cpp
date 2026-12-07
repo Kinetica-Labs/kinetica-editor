@@ -998,6 +998,12 @@ std::vector<Frame::GripInfo> RobotWorld::grips(const PhysicsWorld& physics) cons
     std::vector<Frame::GripInfo> out;
     for (const Entity& goal : live_.entities) {
         if (!goal.goalOf) continue;
+        // a gripper is a goal a panel's «grip» drives: a car's goal over its suspension's driven sliders once said
+        // «Схват: открыт (пробел — сомкнуть)» where there was no hand and no key for it
+        const bool gripped = std::any_of(live_.controllers.begin(), live_.controllers.end(), [&](const ControllerObject& c) {
+            return std::any_of(c.actions.begin(), c.actions.end(), [&](const ControllerAction& a) { return a.drive == ControlDrive::Grip && a.target == goal.id; });
+        });
+        if (!gripped) continue;
         Frame::GripInfo grip{goal.id};
         bool fingers = false, closing = false, moving = false, reached = true;
         for (const LiveJoint& j : joints_) {
