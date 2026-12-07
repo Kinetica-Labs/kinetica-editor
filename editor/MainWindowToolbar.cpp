@@ -286,7 +286,7 @@ void MainWindow::buildMainToolbar() {
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
-    tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 0, 2);
+    tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 10, 2); // room for the last title at the window's edge
     new GroupPlates(tb, {{uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
                          {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
                          {uiText("Kinetica", "ТЕЛО"), "toolCollider", "toolRigidBody"},
