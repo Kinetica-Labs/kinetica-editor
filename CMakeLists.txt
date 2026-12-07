@@ -331,7 +331,7 @@ if(Qt6_FOUND)
     resources/icons/menu-arrow.png resources/icons/menu-arrow@2x.png
     resources/icons/force-push.png
     resources/icons/lidar.png
-    resources/icons/role-collider.png resources/icons/role-rigid.png resources/icons/collider-box.png
+    resources/icons/collider-box.png
     resources/icons/body-dynamic.png resources/icons/body-kinematic.png resources/icons/body-static.png
     resources/icons/render-quick.png resources/icons/render-beautiful.png)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show

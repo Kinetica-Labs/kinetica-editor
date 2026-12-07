@@ -41,7 +41,7 @@ QString jointText(ke::JointType t) {
 
 JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObject* parent)
     : QObject(parent), ops_(ops), builder_(builder), view_(view), animation_(new QTimer(this)) {
-    action_ = new QAction(svgIcon("joints/joint-tool", 48), uiText("Kinetica", "Сустав"), this);
+    action_ = new QAction(svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав"), this);
     action_->setObjectName("jointTool");
     action_->setCheckable(true);
     action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две детали.<br>"
