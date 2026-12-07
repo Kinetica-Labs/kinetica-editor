@@ -729,6 +729,9 @@ class Watcher:
     const uint32_t thrust = id("scene_add_force", {{"shape", "directional"}, {"mode", "constant"}, {"body", int(arm)}});
     b.select(arm);
     ops->runNow("component_set", {{"id", int(arm)}, {"type", "picker.watcher"}});
+    auto* view = w.findChild<Viewport*>();
+    const QString refsKey = "status:refs " + QString::number(arm);
+    const bool saidBefore = waitUntil([&] { return view && view->hasDrawing(refsKey); }, 2000); // over the arm, before ▶
     b.select(arm);
     pump(100);
     const QJsonObject played = ops->runNow("sim_play", {}); // Play with the two fields unchosen: it runs, and says what is missing
@@ -764,6 +767,8 @@ class Watcher:
                 kept.value("encoder").toInt(), encoder, b.undoTaken() - steps);
     c.check(list && list->count() == 2 && list->itemText(0) == "—" && kept.value("encoder").toInt() == int(encoder) && b.undoTaken() == steps + 1,
             "a component's field of a scene object is a list of them on its card; the one chosen is kept as its id, one undo step");
+    const bool goneAfter = waitUntil([&] { return view && !view->hasDrawing(refsKey); }, 2000);
+    c.check(saidBefore && goneAfter, "a component's unchosen object fields are said in red over its object before ▶, and go when chosen");
     // A moving body with no joints and a controller (a drone): its card offers a goal; the cube made is its goal, at its
     // place, and the cube's card has the path by clicks.
     const uint32_t drone = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{1.0, 0.6, 0.0}}, {"size", QJsonArray{0.2, 0.03, 0.2}}, {"role", "rigid"}});

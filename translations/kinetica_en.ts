@@ -3071,6 +3071,8 @@ orientation: the still start, %1 s</translation>
     <message><source>Скрипт на Rust собирается — в первый раз до минуты; карточка появится сама</source><translation>The Rust script is being built — up to a minute the first time; its card will appear by itself</translation></message>
     <message><source>«%1» крутится не вокруг своей оси (%2°) — не покатится</source><translation>«%1» turns off its own axis (%2°) — it will not roll</translation></message>
     <message><source>Модель больше 50 единиц — прочитана в миллиметрах (×0,001); другой размер — поле «Размер»</source><translation>The model is over 50 units — read in millimetres (×0.001); another size — the «Size» field</translation></message>
+    <message><source>«%1»: не выбрано — %2; выберите в карточке</source><translation>«%1»: not chosen — %2; choose it in its card</translation></message>
+    <message><source>не выбрано в карточке: %1. Подробно: %2</source><translation>not chosen in its card: %1. In detail: %2</translation></message>
     <message><source>не число</source><translation>not a number</translation></message>
     <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
     <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>

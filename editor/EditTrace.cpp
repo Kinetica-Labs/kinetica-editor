@@ -139,6 +139,27 @@ void EditTrace::status() {
         say("status:ratio " + QString::number(light->id), at, 0.12f, QString(uiText("Kinetica", "«%1» легче соседа в %2 раз — на «Пуске» его швырнёт"))
                 .arg(QString::fromStdString(light->name)).arg(p["off"].number(0), 0, 'f', 0));
     }
+    // A component's object fields left unchosen (a ref with no default): said over its object before ▶ - a tester's
+    // «Следование за кубом» with six empty fields ran into a Python traceback at ▶, the reason never named.
+    for (const ke::Entity& e : g.entities) {
+        QStringList missing, owner;
+        for (const ke::PluginComponent& comp : e.components) {
+            const QJsonObject schema = builder_->componentType(comp.type), fields = schema.value("fields").toObject();
+            for (auto it = fields.begin(); it != fields.end(); ++it) {
+                const QJsonObject f = it.value().toObject();
+                const auto at = std::find_if(comp.values.begin(), comp.values.end(), [&](const auto& kv) { return kv.first == it.key().toStdString(); });
+                if (f.contains("ref") && !f.contains("default") && (at == comp.values.end() || at->second.empty() || at->second == "0"))
+                    missing << f.value("label").toString(it.key());
+            }
+            if (!missing.isEmpty() && owner.isEmpty()) owner << schema.value("label").toString(QString::fromStdString(comp.type));
+        }
+        if (missing.isEmpty()) continue;
+        ke::Vector3 at;
+        ke::Quaternion turn;
+        ke::worldPose(g, e, at, turn);
+        say("status:refs " + QString::number(e.id), at, 0.5f * e.size.y + 0.2f,
+            QString(uiText("Kinetica", "«%1»: не выбрано — %2; выберите в карточке")).arg(owner.join(", "), missing.join(", ")));
+    }
     // A wheel hinged off its own axis spins like a weathervane - said at the joint, before ▶ (wheel_axis).
     for (const ke::Value& p : found["problems"].items()) {
         if (p["kind"].text("") != "wheel_axis") continue;

@@ -583,7 +583,11 @@ void PluginHost::hookFailed(const QString& name, const QString& event, const QSt
     if (!q || !q->hookError.isEmpty()) return; // said once a run, not sixty times a second
     q->hookError = error;
     emit output(name, "on_" + event + ": " + error);
-    notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "»: ошибка в on_") + event + " — " + error);
+    // Components' object fields left unchosen are the likely cause: named first, the traceback after (a tester read only
+    // «plugin.py:101: TypeError: int() argument…» with six empty fields on the card).
+    const QStringList unset = builder_->unsetComponentFields();
+    notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "»: ошибка в on_") + event + " — " +
+                     (unset.isEmpty() ? error : QString(uiText("Kinetica", "не выбрано в карточке: %1. Подробно: %2")).arg(unset.join("; "), error)));
 }
 
 namespace {
