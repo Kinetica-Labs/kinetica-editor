@@ -165,7 +165,8 @@ def collision_of(link):
 
 def gazebo_devices(root):
     """What a URDF written for Gazebo says of its devices: the wheels a velocity drives - ros_control's
-    VelocityJointInterface, gazebo_ros_diff_drive's left_joint/right_joint, ros2_control's velocity command - with a torque
+    VelocityJointInterface, the diff drive's left_joint/right_joint (Gazebo Classic's gazebo_ros_diff_drive, the new Gazebo's
+    gz::sim::systems::DiffDrive), ros2_control's velocity command - with a torque
     (N m) each; and the links carrying an IMU plugin (hector, gazebo_ros_imu_sensor) or an <sensor type="imu">."""
     wheels = {}
     for t in root.iter("transmission"):
@@ -173,7 +174,8 @@ def gazebo_devices(root):
             if "Velocity" in "".join(h.text or "" for h in j.iter("hardwareInterface")):
                 wheels[j.get("name")] = None
     for p in root.iter("plugin"):
-        if "diff_drive" in (p.get("filename") or ""):
+        said = f'{p.get("filename") or ""} {p.get("name") or ""}'.lower().replace("-", "_")
+        if "diff_drive" in said or "diffdrive" in said:  # Classic's gazebo_ros_diff_drive; gz-sim-diff-drive-system (Harmonic), ignition-… (Fortress)
             torque = p.find("max_wheel_torque") if p.find("max_wheel_torque") is not None else p.find("torque")
             for tag in ("left_joint", "right_joint", "leftJoint", "rightJoint"):
                 for j in p.findall(tag):

@@ -79,6 +79,16 @@ class GazeboUrdf(unittest.TestCase):
         self.assertIn('sensor "left_wheel encoder"', b)
         self.assertTrue(any("imu" in lines for lines in b.values() if lines.startswith("sensor")))
 
+    def test_the_new_gazebos_diff_drive_drives_the_wheels_too(self):
+        """Gazebo Harmonic's DiffDrive system (gz-sim-diff-drive-system) names the wheels as Classic's plugin does."""
+        new = re.sub(r"<transmission.*?</transmission>", "", CAR, flags=re.S).replace("</robot>", """<gazebo>
+<plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+  <left_joint>left_wheel</left_joint><right_joint>right_wheel</right_joint>
+  <wheel_separation>0.4</wheel_separation><wheel_radius>0.1</wheel_radius></plugin></gazebo></robot>""")
+        b = self.load(new)
+        self.assertIn("velocity 0 force", b['joint "left_wheel"'])
+        self.assertIn('sensor "right_wheel encoder"', b)
+
     def test_without_gazebo_tags_the_root_holds(self):
         b = self.load(re.sub(r"<gazebo>.*?</gazebo>|<gazebo reference.*?</gazebo>", "", CAR, flags=re.S))
         self.assertIn("fixed 1", b['entity "base_link"'])
