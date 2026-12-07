@@ -47,7 +47,8 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две детали.<br>"
                         "Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.<br>"
                         "Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.<br>"
-                        "1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc"));
+                        "1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc.<br>"
+                        "Мотор, пружина и пределы — в карточке сустава: выделите его в дереве или в виде"));
     auto* kinds = new QMenu(view_); // the view's child: the API's ui_actions and ui_trigger find its items
     auto* kindGroup = new QActionGroup(kinds);
     const std::pair<const char*, const char*> joinKinds[] = {{"auto", uiText("Kinetica", "0  ★ по месту: центр — вал, ребро — петля, угол — шар")},

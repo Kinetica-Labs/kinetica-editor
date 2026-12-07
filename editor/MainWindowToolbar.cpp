@@ -714,7 +714,7 @@ void MainWindow::addRenderButton(QToolBar* tb) {
         choices->addAction(action);
         const auto show = [render, icon, text] { // the button says which way is on
             render->setIcon(renderIcon(icon, 48));
-            render->setToolTip(QString(uiText("Kinetica", "Рендер: %1. Как рисуется вид, пока вы работаете; ниже - картинки для вывода лучами")).arg(text.toLower()));
+            render->setToolTip(QString(uiText("Kinetica", "Рендер: %1. Как рисуется вид, пока вы работаете; ниже - снимок окна и видео: картинки для вывода лучами")).arg(text.toLower()));
         };
         if (checked) show();
         connect(action, &QAction::toggled, this, [this, quality, show](bool on) {

@@ -7653,8 +7653,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-7 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc.&lt;br&gt;Мотор, пружина и пределы — в карточке сустава: выделите его в дереве или в виде</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-7 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc.&lt;br&gt;The motor, the spring and the limits are on the joint's card: select it in the tree or in the view</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -8359,8 +8359,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
-        <source>Рендер: %1. Как рисуется вид, пока вы работаете; ниже - картинки для вывода лучами</source>
-        <translation>Render: %1. How the view is drawn while you work; below - pictures for output by rays</translation>
+        <source>Рендер: %1. Как рисуется вид, пока вы работаете; ниже - снимок окна и видео: картинки для вывода лучами</source>
+        <translation>Render: %1. How the view is drawn while you work; below - a picture of the window and a video: output traced by rays</translation>
     </message>
     <message>
         <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
