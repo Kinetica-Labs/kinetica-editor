@@ -33,7 +33,7 @@
      {"op": "assembly_drive", "args": {"joint": "$сустав", "target": 0.5}}]}
    ```
 
-4. **Один блок — `scene_put {block}`** (id 0 — новый объект); `scene_get` даёт блоки объектов.
+4. **Строка блока — `scene_set {id, line, key, values}`**, как в карточке; `scene_get` даёт блок объекта для чтения.
 5. **Едет с телом** (фара, камера) — `scene_set_parent {ids, parent}`, место в мире то же.
 
 Остальные операции — `editor_call {op, args}`; `ops_list {families: ["assembly"]}` описывает семейство (без

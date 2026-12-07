@@ -78,7 +78,7 @@ LOCAL_TOOLS.append({"name": "guide", "description": "A topic of the guide to bui
 FAMILIES = [f for f in os.environ.get("KE_MCP_FAMILIES", "agent").replace(" ", "").split(",") if f]  # agent, all, or families
 AGENT = {"assembly_list", "assembly_describe", "assembly_add", "assembly_save", "assembly_joint", "assembly_actuator", "assembly_drive", "assembly_power", "assembly_sensor",
          "assembly_goal", "controller_add", "terrain_make", "scene_batch",
-         "scene_get", "scene_list", "scene_new", "scene_delete", "scene_set", "scene_put", "sim_play", "sim_step", "sim_measure", "sim_stop",
+         "scene_get", "scene_list", "scene_new", "scene_delete", "scene_set", "sim_play", "sim_step", "sim_measure", "sim_stop",
          "controller_input", "view_screenshot", "view_follow", "view_draw", "formula_callout", "narration_say", "scene_add", "ops_list",
          # the hand's own operations, as the window's buttons make them, and named by the guide and the build topics
          # (test_editor_mcp holds it): a model takes an operation it is not given as a tool for one that does not exist - the
@@ -87,6 +87,8 @@ AGENT = {"assembly_list", "assembly_describe", "assembly_add", "assembly_save", 
          "scene_set_parent", "scene_add_camera", "scene_add_light",
          "scene_role", "scene_add_force", "assembly_encoder", "component_set", "component_remove", "sensor_spec",
          "sim_impulse"}  # a push to check what rides on a body: three ride_along runs drove the car instead, 28-51 calls
+# No scene_put: the agent builds with the hand's operations, not with the file's text - two engineers wrote ids into blocks
+# by hand (a `parent 2` that broke when the floor took id 2); scene_get still reads a block.
 # An operation's kind (ops_list) as MCP's annotations of its tool.
 HINTS = {"query": {"readOnlyHint": True}, "edit": {"readOnlyHint": False, "destructiveHint": False},
          "window": {"readOnlyHint": False, "destructiveHint": False}, "action": {"readOnlyHint": False}}

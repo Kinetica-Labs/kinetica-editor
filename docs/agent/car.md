@@ -24,17 +24,17 @@
 ## Пульт
 
 Действия машинки — `drive value` с `target` = id **шасси** (не руля и не мотора): их читает «Мозг» и сам ведёт и руль,
-и моторы. `CHASSIS` ниже — id шасси; блок ставит `scene_put {block}`:
+и моторы. `CHASSIS` ниже — id шасси; пустой пульт и его строки — одним `scene_batch`, строка за строкой, как в карточке:
 
-```text
-controller "Пульт"
-  action steer axis drive value target CHASSIS speed 1.5
-  action throttle axis drive value target CHASSIS speed 2
-  bind steer keys Right Left
-  bind steer gamepad right_x
-  bind throttle keys Up Down
-  bind throttle gamepad left_y
-end
+```json
+{"ops": [
+  {"as": "пульт", "op": "controller_add", "args": {"name": "Пульт"}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "action steer", "values": ["axis", "drive", "value", "target", CHASSIS, "speed", 1.5]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "action throttle", "values": ["axis", "drive", "value", "target", CHASSIS, "speed", 2]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind steer", "key": "keys", "values": ["Right", "Left"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind steer", "key": "gamepad", "values": ["right_x"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind throttle", "key": "keys", "values": ["Up", "Down"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind throttle", "key": "gamepad", "values": ["left_y"]}}]}
 ```
 
 Клавиши — по именам Qt (`Up Down Left Right W Space`), геймпад — `left_y right_x left_trigger …`. Проверка:

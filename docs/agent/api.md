@@ -5,11 +5,11 @@
 `ops_list {families: [...]}`, без `families` — сто тысяч знаков.
 
 - **scene** — граф: `scene_add {shape, position, size, role, fixed, density, name}`, `scene_batch {ops: [{as, op,
-  args}]}` (в пакете только правки), `scene_put {block}` (id 0 — новый), `scene_get {id}` (без id — вся сцена),
+  args}]}` (в пакете только правки), `scene_get {id}` (без id — вся сцена),
   `scene_set {id, line, key, values}`, `scene_list {kind | tag}`, `scene_describe` (сцена словами), `scene_delete {ids}`,
   `scene_move`, `scene_turn` (одно тело — вокруг себя), `scene_duplicate`, `scene_mirror {ids, normal}` (зеркальные копии с суставами), `scene_array`, `scene_group`,
   `scene_add_light`, `scene_add_camera`, `scene_add_force`, `scene_new`, `scene_open`, `scene_save {file}`;
-  `scene_import {file, position}` — модель OBJ/STL из файла, наибольшая сторона 1 м, стоит на полу (верх пола — y = 0);
+  `scene_import {file, position}` — модель OBJ/STL из файла своего размера (единица файла — метр; больше 50 — миллиметры), стоит на полу (верх пола — y = 0);
   `scene_collider {id, kind: "convex_parts", hulls, concavity}` — модель любой сложности сталкивается выпуклыми частями.
 - **assembly** — сборка: `assembly_list`, `assembly_describe {name}` (образец словами), `assembly_add {name, position,
   overrides | text}` (`text` — блоки из `scene_get`: копия части сцены), `assembly_save {ids, name}`, `assembly_joint {a, b, type, anchor, axis}` (`hinge`, `slider`,
