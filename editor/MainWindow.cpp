@@ -757,6 +757,8 @@ void MainWindow::buildSceneMenu() {
         file->insertAction(anchor, sceneActions[i]);
     }
     auto* gallery = new QAction(uiText("Kinetica", "Примеры…"), file);
+    gallery->setObjectName("actionExamples");
+    gallery->setToolTip(uiText("Kinetica", "Все готовые сцены картинками: UR5e, рука-манипулятор, текстуры… Нажмите — откроется"));
     connect(gallery, &QAction::triggered, this, &MainWindow::openGallery);
     file->insertAction(anchor, gallery);
     file->insertSeparator(anchor);

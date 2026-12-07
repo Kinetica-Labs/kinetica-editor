@@ -625,7 +625,9 @@ def examples(c):
     studio(c)
     c.begin((0, 0, 1600, 950))
     c.hold(0.4)
-    c.click(c.button(text=words("Примеры")))  # a click, not ui_trigger: the gallery is a dialog, the call would wait for it
+    c.click(c.button(text=words("Файл")), 0.7)  # «Файл → Примеры…»: the bar holds the steps of the work, the examples are a file's
+    c.hold(0.3)
+    c.click(c.button(name="actionExamples"))  # a click, not ui_trigger: the gallery is a dialog, the call would wait for it
     c.hold(2.0)
     c.move((480, 208), 0.8)  # «Рука-манипулятор»: a click on a picture opens its scene
     c.hold(0.4)

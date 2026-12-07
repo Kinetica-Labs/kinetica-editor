@@ -1006,8 +1006,8 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// The live view's two looks as Blender's shading balls show them - a matte grey sphere (as it is), a glossy one with
-// its highlight and shadow (beautiful) - and a clapper for output.
+// The live view's two looks told by one small scene drawn both ways - flat grey and a lightning bolt (quick, light for the
+// card), the sun, shadows, a highlight and a reflection (beautiful) - and a clapper for output.
 // ---------------------------------------------------------------------------
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
     if (kind == RenderIcon::Quick || kind == RenderIcon::Beautiful) {

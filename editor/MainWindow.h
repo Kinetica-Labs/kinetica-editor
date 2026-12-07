@@ -121,7 +121,7 @@ private:
     void addSensorButton(class QToolBar* tb); // "Датчик ▾": the six kinds on the selected shape or its joint
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
     void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
-    void addCompactButtons(class QToolBar* tb);
+    void addWorldPhysicsAction();
     void setToolbarLevel(int level);
     void fitMainToolbar();
     void buildToolShelf();        // the small bar at the left: select, move, rotate, scale, world / own axes

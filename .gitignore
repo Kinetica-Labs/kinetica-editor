@@ -69,6 +69,11 @@ shots/
 *.perf
 perf.data*
 
+# A session's outputs: studies, renders, notes of other tools - kept on the machine, never in the repository
+/outputs/
+/traced_*.png
+/CODEX_NOTE.md
+
 # Temporary files
 *.tmp
 *.log

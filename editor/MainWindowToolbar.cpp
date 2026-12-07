@@ -1,7 +1,7 @@
-// The big bar on top of the window (see MainWindow.h): what you can create (shapes, a model, the
-// lights, a camera), then run+record / pause / stop, then what acts on a body (the magnet, a joint, a force, the sensors), then
-// undo / redo, and at the right end the text
-// buttons Примеры, Лаборатория, Графики. A shape of «Фигура ▾» is drawn
+// The big bar on top of the window (see MainWindow.h), its groups in the order of the work, each on a soft plate under
+// its title (as Fusion names its panels): СОЗДАТЬ (shapes, a model, the lights, a camera), РАЗМЕСТИТЬ (the magnet, the
+// mirror), ТЕЛО (collider, rigid body), СВЯЗЬ (a joint, a force); across the room left ПОВЕДЕНИЕ (sensors, a script),
+// ЗАПУСК (run+record / pause / stop), КАДР (render); at the right end the text buttons Примеры, Лаборатория, Графики. A shape of «Фигура ▾» is drawn
 // with the mouse in the view (CreateTool, ViewportTools.h) and made by one call of scene_add.
 //
 // A narrow window never cuts a word ("Кол...еры"): the bar gives up room step by step instead:
@@ -35,6 +35,7 @@
 #include <QResizeEvent>
 #include <QStatusBar>
 #include <set>
+#include <QPainter>
 #include <QToolBar>
 #include <QTabWidget>
 #include <QDockWidget>
@@ -147,6 +148,61 @@ void appendPhysicsChoice(QJsonArray& steps, const QJsonValue& id, const ke::Enti
     }
 }
 
+// The plates and titles of the bar's groups, drawn under its buttons (a child lowered beneath them, blind to the mouse):
+// the eye takes a common region for one thing before it reads a word (Palmer 1992), and the title says which step of the
+// work it is. A group is named by its first and last widget; its plate follows them wherever the bar lays them out.
+class GroupPlates : public QWidget {
+public:
+    struct Group { QString title, first, last; };
+    GroupPlates(QToolBar* bar, std::vector<Group> groups) : QWidget(bar), bar_(bar), groups_(std::move(groups)) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        bar->installEventFilter(this);
+        lower();
+    }
+
+protected:
+    bool eventFilter(QObject*, QEvent* e) override {
+        if (e->type() == QEvent::Resize || e->type() == QEvent::LayoutRequest || e->type() == QEvent::Show)
+            setGeometry(bar_->rect()), lower(), update();
+        return false;
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        QFont font = p.font();
+        font.setPointSizeF(font.pointSizeF() * 0.78);
+        font.setBold(true);
+        font.setLetterSpacing(QFont::PercentageSpacing, 108);
+        p.setFont(font);
+        const QFontMetrics fm(font);
+        const QColor plate = palette().color(QPalette::Window).lighter(118), words = palette().color(QPalette::WindowText);
+        for (const Group& g : groups_) {
+            QRect span;
+            bool inside = false;
+            for (QAction* a : bar_->actions()) { // the bar's order; a button is known by its action's name or its own
+                QWidget* w = bar_->widgetForAction(a);
+                if (!w || !w->isVisible()) continue;
+                const QString name = a->objectName().isEmpty() ? w->objectName() : a->objectName();
+                if (name == g.first) inside = true;
+                if (inside) span |= w->geometry();
+                if (inside && name == g.last) break;
+            }
+            if (span.isEmpty()) continue;
+            const QRectF box(span.left() - 4, 1, span.width() + 8, height() - 3); // one height for all: a row of plates
+            p.setPen(Qt::NoPen);
+            p.setBrush(plate);
+            p.drawRoundedRect(box, 8, 8);
+            if (fm.horizontalAdvance(g.title) > box.width() - 8) continue; // a narrow bar: the plate alone
+            p.setPen(QColor(words.red(), words.green(), words.blue(), 190)); // small words: 4.5:1 on the plate at least (WCAG 1.4.3)
+            p.drawText(QRectF(box.left(), box.top() + 1, box.width(), fm.height()), Qt::AlignCenter, g.title);
+        }
+    }
+
+private:
+    QToolBar* bar_;
+    std::vector<Group> groups_;
+};
+
 } // namespace
 
 void MainWindow::buildMainToolbar() {
@@ -220,6 +276,7 @@ void MainWindow::buildMainToolbar() {
         runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
     };
     playPauseButton_ = new QToolButton(tb);
+    playPauseButton_->setObjectName("playPauseButton");
     playPauseButton_->setAutoRaise(true);
     playPauseButton_->setDefaultAction(playAct_);
     tb->addWidget(playPauseButton_);
@@ -227,8 +284,16 @@ void MainWindow::buildMainToolbar() {
     for (QAction* a : {recordAct_, stopAct_}) addRun(a);
     tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
-    tb->addSeparator();
-    addCompactButtons(tb);
+    addWorldPhysicsAction();
+    // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
+    tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 0, 2);
+    new GroupPlates(tb, {{uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
+                         {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
+                         {uiText("Kinetica", "ТЕЛО"), "toolCollider", "toolRigidBody"},
+                         {uiText("Kinetica", "СВЯЗЬ"), "jointTool", "forcesButton"},
+                         {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
+                         {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "actionStop"},
+                         {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
 }
 
 // The button highlight previews the next shape. The menus also edit the selected shapes.
@@ -382,17 +447,9 @@ void MainWindow::refreshPhysicsButtons() {
 // Compact text buttons at the right end: the examples, the Laboratory, the graphs. They keep their words at every width.
 // The world's physics is the inspector's «Мир» tab (Симуляция → Физика мира… opens it); the colliders' wireframes
 // are a switch of «Вид» (MainWindow.cpp, buildMenus).
-void MainWindow::addCompactButtons(QToolBar* tb) {
-    auto compact = [tb](QToolButton* b) {
-        b->setObjectName("compactButton");
-        b->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        tb->addWidget(b);
-    };
-    auto* samplesButton = new QToolButton;
-    samplesButton->setText(uiText("Kinetica", "Примеры"));
-    samplesButton->setToolTip(uiText("Kinetica", "Все готовые сцены картинками: UR5e, рука-манипулятор, текстуры… Нажмите — откроется"));
-    connect(samplesButton, &QToolButton::clicked, this, &MainWindow::openGallery);
-    compact(samplesButton);
+// «Физика мира…» of Симуляция. The examples are «Файл → Примеры…», the laboratory and the plots the layout's corner
+// toggles and «Вид»: the bar holds the steps of the work alone (three text pills there repeated what had its place).
+void MainWindow::addWorldPhysicsAction() {
     auto* physicsAction = new QAction(uiText("Kinetica", "Физика мира…"), this); physicsAction->setObjectName("worldPhysics");
     connect(physicsAction, &QAction::triggered, this, [this] {
         auto* dock = findChild<QDockWidget*>("inspectorDock"); dock->show(); dock->raise();
@@ -400,11 +457,6 @@ void MainWindow::addCompactButtons(QToolBar* tb) {
     });
     physicsAction->setToolTip(uiText("Kinetica", "Физика мира: гравитация, шаг и подшаги, контакты, жёсткость суставов — вкладка «Мир» инспектора"));
     menuBar()->findChild<QMenu*>("simulationMenu")->addAction(physicsAction);
-    for (QAction* a : {labAct_, graphsAct_}) {
-        auto* b = new QToolButton;
-        b->setDefaultAction(a);
-        compact(b);
-    }
 }
 
 // "Фигура ▾": the primitives in one list - the
@@ -800,12 +852,6 @@ void MainWindow::setToolbarLevel(int level) {
         if (!b) continue;
         b->setIconSize(QSize(icon, icon));
         setLook(b, level >= 1, level >= 3);
-    }
-    // Keep the settings buttons captioned, but give them less padding on narrow windows.
-    for (QToolButton* b : createBar_->findChildren<QToolButton*>("compactButton")) {
-        const QString sheet = level >= 1 ? QString("QToolButton { min-width: 0; padding: 6px %1px; margin-left: 2px; }")
-                                                .arg(level >= 4 ? 6 : 8) : QString();
-        if (b->styleSheet() != sheet) b->setStyleSheet(sheet);
     }
 }
 
