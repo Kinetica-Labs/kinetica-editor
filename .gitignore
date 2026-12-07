@@ -31,9 +31,10 @@ Testing/
 *.gch
 *.pch
 
-# Models: only the examples' meshes are kept (the robots' with their licence)
+# Models: only the examples' meshes are kept (each robot's folder with its licence and source); a large one is
+# simplified first (the X500 frame: 179k triangles, 19 MB -> 21k, 1.2 MB in Blender's Decimate) - the history keeps all
 !examples/models/*.obj
-!examples/models/ur5e/*.obj
+!examples/models/*/*.obj
 
 # IDEs and editors
 CMakeLists.txt.user*
