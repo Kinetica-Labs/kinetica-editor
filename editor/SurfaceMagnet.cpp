@@ -43,6 +43,8 @@ const QVector4D kColours[SurfaceMagnet::Layers] = {{0.3f, 0.9f, 0.8f, 0.2f},   {
 // The places of the list: the button's name for each, and its snap kind.
 const char* const kSourceNames[SurfaceMagnet::Sources] = {"На грань", "В центр грани", "На ребро", "В угол"};
 const char* const kSourceWords[SurfaceMagnet::Sources] = {"point", "centre", "edge", "corner"};
+// Each place its picture on the same plate (data/icons/tools): the button shows the one chosen, as a snap mode's does.
+const char* const kSourceIcons[SurfaceMagnet::Sources] = {"tools/place-on-face", "tools/place-face-centre", "tools/place-on-edge", "tools/place-on-corner"};
 const SnapCandidate::Kind kSourceKinds[SurfaceMagnet::Sources] = {SnapCandidate::Centre, SnapCandidate::Centre, SnapCandidate::Edge, SnapCandidate::Corner};
 
 void segment(std::vector<float>& lines, const ke::Vector3& a, const ke::Vector3& b) {
@@ -101,7 +103,7 @@ QMenu* SurfaceMagnet::buildMenu() {
     auto* menu = new QMenu(view_);
     auto* group = new QActionGroup(menu);
     for (int k = 0; k < Sources; ++k) {
-        QAction* a = menu->addAction(QString("%1  %2").arg(k + 1).arg(uiText("Kinetica", kSourceNames[k])));
+        QAction* a = menu->addAction(svgIcon(kSourceIcons[k], 24), QString("%1  %2").arg(k + 1).arg(uiText("Kinetica", kSourceNames[k])));
         a->setObjectName(QString("surfaceMagnet_") + kSourceWords[k]);
         a->setCheckable(true);
         group->addAction(a);
@@ -146,6 +148,7 @@ void SurfaceMagnet::pick(int source) {
     source_ = source;
     sourceActs_[size_t(source)]->setChecked(true);
     action_->setText(uiText("Kinetica", kSourceNames[source]));
+    action_->setIcon(svgIcon(kSourceIcons[source], 48));
     if (!active_) return action_->setChecked(true);
     if (hasLast_) preview(last_);
 }

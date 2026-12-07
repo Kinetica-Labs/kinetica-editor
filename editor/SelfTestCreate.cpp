@@ -622,7 +622,12 @@ void magnetOnFace(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, QPla
                     "«На ребро»: the cube centred on the edge near the mouse, its y along the edge");
             const auto [cornerMade, inCorner] = putAt("corner", face + along * 0.27f + side * 0.27f);
             c.check(cornerMade && length(inCorner.position - (face + along * 0.3f + side * 0.3f)) < 2e-3f, "«В угол»: the cube centred on the corner near the mouse");
-            c.check(surface->text() == uiText("Kinetica", "В угол") && b.graph().entities.size() == before + 1, "the button is named after the place chosen");
+            const QImage cornerPicture = surface->icon().pixmap(24, 24).toImage();
+            if (auto* a = w.findChild<QAction*>("surfaceMagnet_centre")) a->trigger();
+            const bool pictured = surface->icon().pixmap(24, 24).toImage() != cornerPicture;
+            if (auto* a = w.findChild<QAction*>("surfaceMagnet_corner")) a->trigger();
+            c.check(surface->text() == uiText("Kinetica", "В угол") && pictured && b.graph().entities.size() == before + 1,
+                    "the button is named and pictured after the place chosen (its icon another for «В центр грани»)");
             // A force of «Сила ▾» chosen with the magnet on is what it puts: none made by the menu, its mark the ghost; a click puts a
             // push of the block's own at the point, into the face; Tab - out of it; each one undo step.
             auto* push = w.findChild<QAction*>("addForcePush");
