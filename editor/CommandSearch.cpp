@@ -2,6 +2,7 @@
 #include "CommandSearch.h"
 #include "UiLanguage.h"
 
+#include <QToolButton>
 #include <QAction>
 #include <QKeyEvent>
 #include <QLabel>
@@ -98,10 +99,23 @@ void CommandSearch::collect() {
         if (top->menu()) collectMenu(top->menu(), plain(top->text()));
     std::set<QAction*> seen;
     for (const Command& c : commands_) seen.insert(c.action);
-    for (QToolBar* bar : window_->findChildren<QToolBar*>())
-        for (QAction* a : bar->actions())
-            if (!a->isSeparator() && !a->text().isEmpty() && !a->menu() && seen.insert(a).second)
-                commands_.push_back({a, plain(a->text()), uiText("Kinetica", "Панель"), a->shortcut().toString(QKeySequence::NativeText)});
+    // The bars' buttons, and the lists under their ▾ - «Сустав ▾», «Фигура ▾», «Добавить датчик ▾»: «сустав» typed once found
+    // nothing, the bar's lists were left out.
+    const QString bar = uiText("Kinetica", "Панель");
+    for (QToolBar* tb : window_->findChildren<QToolBar*>())
+        for (QAction* a : tb->actions()) {
+            if (a->isSeparator()) continue;
+            auto* button = qobject_cast<QToolButton*>(tb->widgetForAction(a));
+            const QString name = plain(a->text().isEmpty() && button ? button->text() : a->text()).remove(" ▾").remove("▾").trimmed();
+            if (!a->text().isEmpty() && seen.insert(a).second)
+                commands_.push_back({a, name, bar, a->shortcut().toString(QKeySequence::NativeText)});
+            if (QMenu* list = a->menu() ? a->menu() : button ? button->menu() : nullptr) {
+                const size_t before = commands_.size();
+                collectMenu(list, bar + " › " + name);
+                commands_.erase(std::remove_if(commands_.begin() + std::ptrdiff_t(before), commands_.end(),
+                                               [&](const Command& c) { return !seen.insert(c.action).second; }), commands_.end());
+            }
+        }
 }
 
 void CommandSearch::collectMenu(QMenu* menu, const QString& path) {
@@ -122,7 +136,9 @@ void CommandSearch::refill() {
     const QString query = field_->text().trimmed();
     std::vector<std::pair<int, const Command*>> ranked;
     for (const Command& c : commands_) {
-        const int r = matchRank(c.name, query);
+        int r = matchRank(c.name, query);
+        // its words say it («скорость» in a motor's help): among the near ones, after the names
+        if (r < 0 && query.size() >= 3 && c.action->toolTip().contains(query, Qt::CaseInsensitive)) r = 2;
         if (r >= 0) ranked.push_back({r, &c});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first < b.first; });

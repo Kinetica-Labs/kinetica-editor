@@ -329,6 +329,20 @@ void testCommandSearch(Checker& c, QMainWindow& w, SceneBuilder& b, const QStrin
     search->runSelected();
     pump(100);
     c.check(b.graph().groups.size() == 1 && !search->isVisible(), "Enter runs it: the two cubes are one group");
+    // the bar's lists are searched too: «сустав» finds the tool and its kinds (once nothing), «скорост» a command whose words say it
+    trigger(w, "commandSearch");
+    pump(100);
+    search->setQuery("сустав");
+    pump(100);
+    QStringList joints;
+    for (QAction* a : search->results()) joints << a->text().remove('&');
+    search->setQuery("скорост");
+    pump(100);
+    const size_t speed = search->results().size();
+    std::printf("  «сустав»: %s; «скорост»: %zu\n", qPrintable(joints.join(", ").left(160)), speed);
+    c.check(joints.size() >= 2 && joints.join(' ').contains("Сустав") && speed > 0,
+            "the command search reaches the bar's lists under ▾ and the commands' own words");
+    search->close();
 }
 
 void testPivotAndBlank(Checker& c, MainWindow& w, SceneBuilder& b, Viewport* v) {
