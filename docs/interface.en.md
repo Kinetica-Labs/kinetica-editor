@@ -164,7 +164,7 @@ the usual one back.
 
 > The lesson is over. What follows is a reference by task: no need to read it in order, open what you need.
 
-The toolbar is everything that creates and runs:
+The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **BODY** (collider, rigid body) · **BOND** (joint, force) — and at the right **BEHAVIOUR** (sensor, script) · **RUN** (▶ play, ● record, ■ stop) · **FRAME** (render):
 
 ![The toolbar](images/ui/en/map-toolbar.png)
 
@@ -177,7 +177,7 @@ The toolbar is everything that creates and runs:
 | <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward - in the Edit menu and `Ctrl+Z` / `Ctrl+Y`, not on the bar |
 | Examples, Laboratory, Plots | ready scenes - File → Examples…; the instruments and plots - the layout toggles at the top right and the View menu, not on the bar |
 
-On the right is the inspector with three tabs:
+On the right is the inspector with three tabs; under the tree of «Scene» stands the selected object's card - the tree and what is picked in it seen at once (drag the splitter between them):
 
 | Scene: the tree of objects | Object: the card of the selection | World: gravity and physics |
 |---|---|---|
