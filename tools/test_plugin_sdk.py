@@ -136,6 +136,15 @@ class PluginSdk(unittest.TestCase):
             with open(mark) as left:
                 self.assertEqual(left.read(), "bye")
 
+    def test_start_runs_each_once_whatever_the_others_do(self):
+        """@on_start: before any ▶ or command, each function once, in order, though another fails."""
+        ran = []
+        plugin.on_start(lambda scene: 1 / 0)
+        plugin.on_start(lambda scene: ran.append(scene))
+        plugin._start("the scene")
+        plugin._start("again")
+        self.assertEqual(ran, ["the scene"])
+
     def test_command_registered(self):
         self.assertIn("row", plugin._commands)
         self.assertEqual(plugin._commands["row"]["label"], "Ряд")

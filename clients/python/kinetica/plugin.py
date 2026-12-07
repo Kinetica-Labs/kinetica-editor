@@ -428,7 +428,24 @@ def on_stop(fn):
     return fn
 
 
+_starts = []  # @on_start functions
 _quits = []  # @on_quit functions
+
+
+def on_start(fn):
+    """Called once when the plugin has started and the editor knows it - before any ▶, any command: ``def start(scene)``.
+    For what must serve from the first moment: a ROS node and its services, a device's port opened. Its pair: @on_quit."""
+    _starts.append(fn)
+    return fn
+
+
+def _start(scene):
+    """The plugin's @on_start functions, each once, whatever the others do."""
+    while _starts:
+        try:
+            _starts.pop(0)(scene)
+        except Exception:
+            traceback.print_exc()
 
 
 def on_quit(fn):
@@ -711,6 +728,7 @@ def _serve(file):
     control.call("plugin_register", name=name, token=token, file=os.path.abspath(file), commands=commands,
                  components=components, **({"panel": _panel} if _panel else {}), **({"events": ["change"]} if _changes else {}))
     _ending(scene)
+    _start(scene)
     try:
         _answer(control, scene, name, token)
     finally:  # the editor is gone, or we are told to end: what must not be left behind
