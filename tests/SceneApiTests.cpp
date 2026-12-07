@@ -550,6 +550,28 @@ void testSceneApiHyperOperations() {
             if (j["id"].integer() == axle) effort = Real(j["effort"].number(0));
         CHECK(std::fabs(effort) > 9.9_r, "a wheel's motor on a hub a slider holds gives its 10 N·m, not a light hub's share: %f", double(effort));
     }
+    // A wheel mirrored left to right, then the pair front to back: four hinges whose axes point one way - one command turns
+    // them alike (a tester's rear wheels rolled backwards on the command that drove the front).
+    {
+        Scene four(KE_DATA);
+        const std::string body = std::to_string(call(four, "scene_add", R"({"shape": "box", "position": [0, 0.3, 0], "size": [0.8, 0.1, 0.4], "role": "rigid"})")["id"].integer());
+        const std::string wheel = std::to_string(call(four, "scene_add", R"({"shape": "cylinder", "position": [0.25, 0.15, 0.25], "size": [0.3, 0.1, 0.3], "rotation": [90, 0, 0], "role": "rigid"})")["id"].integer());
+        call(four, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [0.25, 0.15, 0.25], \"axis\": [0, 0, 1]}").c_str());
+        call(four, "scene_mirror", ("{\"ids\": [" + wheel + "], \"normal\": [0, 0, 1]}").c_str());
+        std::string wheels;
+        for (const Entity& e : four.graph().entities)
+            if (e.shape == ShapeKind::Cylinder) wheels += (wheels.empty() ? "" : ", ") + std::to_string(e.id);
+        call(four, "scene_mirror", ("{\"ids\": [" + wheels + "], \"normal\": [1, 0, 0]}").c_str());
+        std::string axes;
+        bool alike = four.graph().joints.size() == 4;
+        for (const JointObject& j : four.graph().joints) {
+            Vector3 at, axis;
+            jointWorldFrame(four.graph(), j, at, axis);
+            axes += format(" (%.2f %.2f %.2f)", double(axis.x), double(axis.y), double(axis.z));
+            alike = alike && axis.z > 0.99_r;
+        }
+        CHECK(alike, "four mirrored wheel hinges point one way (+z):%s", axes.c_str());
+    }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
     CHECK(arm["ok"].truth() && unsaved.graph().joints.size() == 9 && unsaved.graph().controllers.size() == 1 &&

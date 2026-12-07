@@ -203,17 +203,20 @@ uint32_t mirroredSupport(const SceneGraph& g, const std::vector<JointObject>& jo
 
 // A joint carried into the mirror. A copied link's side is reflected in its own frame: its anchor M l, its frame M F D (the
 // link itself turned M R M). A side not copied - the world, or a link left as it was - goes through the world: the point
-// and the frame reflected, then seen from that link again. D keeps the frame right-handed so that its main freedom moves as
-// the mirror shows it: a turn about the axis is the original's turn seen in the mirror (a wheel rolls the same way), a
-// travel along it goes the mirrored way (a shock's spring still carries the weight).
+// and the frame reflected, then seen from that link again. D keeps the frame right-handed. A travel goes the mirrored way
+// (a shock's spring still carries the weight). A turn keeps its axis pointing where the original's does - of the two
+// right-handed choices, ±M a, the one nearer a: one command turns the original and its copy alike (the user's choice,
+// 7 December 2026: a tester's rear wheels, mirrored front to back, rolled backwards on the command that drove the front).
 void mirrorJoint(const SceneGraph& g, const JointObject& j, JointObject& c, bool copiedA, bool copiedB, const MirrorPlane& plane) {
     const Matrix3x3 m = plane.reflection();
     const int d = mainFreedom(j);
-    const Matrix3x3 keep = Matrix3x3::diag(d >= 0 && d < DofRx ? Vector3(1, 1, -1) : Vector3(-1, 1, 1));
-    const auto frame = [&](const Quaternion& f) { return Quaternion::fromMatrix3x3(m * f.toMatrix3x3() * keep).normalized(); };
     Vector3 originA, originB;
     Quaternion frameA, frameB;
     jointWorldFrames(g, j, originA, frameA, originB, frameB);
+    const Vector3 axis = frameB.rotate(Vector3(1, 0, 0));
+    const bool along = dot(m * axis, axis) > 0; // M a itself is nearer a: keep x, flip y for the hand
+    const Matrix3x3 keep = Matrix3x3::diag(d >= 0 && d < DofRx ? Vector3(1, 1, -1) : along ? Vector3(1, -1, 1) : Vector3(-1, 1, 1));
+    const auto frame = [&](const Quaternion& f) { return Quaternion::fromMatrix3x3(m * f.toMatrix3x3() * keep).normalized(); };
     const auto side = [&](bool copiedSide, uint32_t link, const Vector3& origin, const Quaternion& world, Vector3& anchor, Vector3& turn) {
         if (copiedSide) {
             anchor = m * anchor, turn = eulerDegrees(frame(turnOfDegrees(turn)));
