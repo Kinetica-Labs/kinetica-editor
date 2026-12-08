@@ -2365,8 +2365,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="225"/>
-        <source>Дальше: «Датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
-        <translation>Add vision or force sensing from Sensor ▾, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
+        <source>Дальше: «Добавить датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
+        <translation>Choose Add sensor ▾ to add vision or force sensing, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="62"/>
@@ -2466,8 +2466,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="276"/>
-        <source>Датчик ▾</source>
-        <translation>Sensor ▾</translation>
+        <source>Добавить датчик ▾</source>
+        <translation>Add sensor ▾</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="280"/>

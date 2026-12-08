@@ -118,7 +118,7 @@ private:
     void startCreating(const CreateWhat& what);
     void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis);
     void addLightButtons(class QToolBar* tb); // "Свет ▾" (Солнце, Лампа, Прожектор) and "Камера"
-    void addSensorButton(class QToolBar* tb); // "Датчик ▾": the six kinds on the selected shape or its joint
+    void addSensorButton(class QToolBar* tb); // "Добавить датчик ▾": the six kinds on the selected shape or its joint
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
     void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
     void addWorldPhysicsAction();

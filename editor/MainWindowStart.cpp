@@ -204,7 +204,7 @@ void MainWindow::startFirstMinute() {
     showFirstMinuteStep();
 }
 
-// The bubble at the current step's button: «Запись», ■ Стоп with the keys, the Sequencer's timeline, «Датчик ▾».
+// The bubble at the current step's button: «Запись», ■ Стоп with the keys, the Sequencer's timeline, «Добавить датчик ▾».
 void MainWindow::showFirstMinuteStep() {
     if (!hint_) return;
     if (hintStep_ == 0) {
@@ -221,7 +221,7 @@ void MainWindow::showFirstMinuteStep() {
                        uiText("Kinetica", "Готово, это запись. Потяните бегунок по ленте — рука повторит. «▶ в Пуске» — Пуск сыграет её как анимацию"));
     } else {
         hint_->pointAt(findChild<QToolButton*>("sensorsButton"),
-                       uiText("Kinetica", "Дальше: «Датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: "
+                       uiText("Kinetica", "Дальше: «Добавить датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: "
                        "Вид → Консоль API"));
         QTimer::singleShot(15000, this, [this] { if (hint_ && hintStep_ == 3) finishFirstMinute(); });
     }
