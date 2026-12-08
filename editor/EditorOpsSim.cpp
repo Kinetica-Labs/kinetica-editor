@@ -1,6 +1,7 @@
 // Time and the view in the API (EditorOps.h): play, pause, stop, N frames stepped, the live state and the world's
 // own operations (src/sim/WorldOps.h) put on the simulation's thread; a screenshot, framing, an agent's note in the
 // console, and every button of the window by its text (what the UI can do, a script can).
+#include "devices/Lens.h"
 #include "TracedFrame.h"
 
 #include <QThreadPool>
@@ -415,22 +416,62 @@ void EditorOps::addViewOps() {
             "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
             "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
             "temporary folder). samples: odd, 1..7 (1) - each picture drawn samples x samples times finer and a pixel the mean of its block in "
-            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres",
+            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres. A camera (one lens, kind camera) "
+            "answers the same with its one picture as left, its own pose as left_position and left_rotation and baseline_m 0; no right, no seen; "
+            "its lens's distortion (scene words k1 k2 k3 p1 p2) bends the picture as the lens would, and distortion gives them in ROS' order "
+            "[k1, k2, p1, p2, k3] (a pair: zeros - rectified)",
             "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
         const ke::SensorVis* found = nullptr;
         if (frame)
             for (const ke::SensorVis& s : frame->sensors)
-                if (int(s.id) == id && s.kind == 6) found = &s;
-        if (!found) return error(QString("no stereo sensor %1 in the scene (scene_list kind sensor names them)").arg(id));
-        const ke::SensorVis& s = *found;
+                if (int(s.id) == id && (s.kind == 6 || s.kind == 11)) found = &s;
+        if (!found) return error(QString("no camera sensor %1 in the scene - stereo or camera (scene_list kind sensor names them)").arg(id));
+        ke::SensorVis s = *found;
+        const bool mono = s.kind == 11; // one lens: the pair's left eye at the sensor itself
+        if (mono) s.baseline = 0;
         QImage left, right;
         std::vector<float> depth, rightDepth;
         const bool truth = a.value("truth").toBool(false);
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
-        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
+        const ke::LensDistortion lensModel{s.k1, s.k2, s.k3, s.p1, s.p2};
+        if (mono && !lensModel.ideal()) { // a lens that bends: drawn wider by an ideal one, each pixel of the picture taken through the lens
+            const double f = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0);
+            double reach[2] = {0, 0}; // how far the picture's border looks, in the ideal plane, across and down
+            for (int k = 0; k <= 64; ++k)
+                for (const auto& [u, v] : {std::pair<double, double>{k * (s.width - 1) / 64.0, 0}, {k * (s.width - 1) / 64.0, s.height - 1.0},
+                                           {0, k * (s.height - 1) / 64.0}, {s.width - 1.0, k * (s.height - 1) / 64.0}}) {
+                    ke::Real x, y;
+                    lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
+                    reach[0] = std::max(reach[0], std::abs(double(x))), reach[1] = std::max(reach[1], std::abs(double(y)));
+                }
+            ke::SensorVis wide = s;
+            wide.width = std::min(4 * s.width, int(std::ceil(2 * reach[0] * f)) + 3), wide.height = std::min(4 * s.height, int(std::ceil(2 * reach[1] * f)) + 3);
+            wide.fovDeg = ke::Real(2 * std::atan(0.5 * wide.width / f) * 180 / M_PI), wide.cx = ke::Real((wide.width - 1) / 2.0), wide.cy = ke::Real((wide.height - 1) / 2.0);
+            QImage source, unused;
+            std::vector<float> sourceDepth;
+            if (!view_->renderStereo(wide, source, unused, truth ? &sourceDepth : nullptr, nullptr, samples))
+                return error("the view could not draw the picture (no OpenGL, or nothing in the scene yet)");
+            source = source.convertToFormat(QImage::Format_RGB888);
+            left = QImage(s.width, s.height, QImage::Format_RGB888);
+            if (truth) depth.assign(size_t(s.width) * size_t(s.height), 0.0f);
+            for (int v = 0; v < s.height; ++v)
+                for (int u = 0; u < s.width; ++u) {
+                    ke::Real x, y;
+                    lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
+                    const double su = double(x) * f + wide.cx, sv = double(y) * f + wide.cy; // bilinear, as a lens blurs the in-between
+                    const int u0 = std::clamp(int(std::floor(su)), 0, wide.width - 2), v0 = std::clamp(int(std::floor(sv)), 0, wide.height - 2);
+                    const double a = std::clamp(su - u0, 0.0, 1.0), b = std::clamp(sv - v0, 0.0, 1.0);
+                    uchar* out = left.scanLine(v) + 3 * u;
+                    for (int c = 0; c < 3; ++c) {
+                        const auto px = [&](int x, int y) { return double(source.constScanLine(y)[3 * x + c]); };
+                        out[c] = uchar(std::lround((1 - b) * ((1 - a) * px(u0, v0) + a * px(u0 + 1, v0)) + b * ((1 - a) * px(u0, v0 + 1) + a * px(u0 + 1, v0 + 1))));
+                    }
+                    if (truth) depth[size_t(v) * size_t(s.width) + size_t(u)] = sourceDepth[size_t(std::lround(sv)) * size_t(wide.width) + size_t(std::lround(su))];
+                }
+        } else if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
@@ -438,10 +479,17 @@ void EditorOps::addViewOps() {
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
         QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
                         {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
+                        {"distortion", QJsonArray{double(s.k1), double(s.k2), double(s.p1), double(s.p2), double(s.k3)}},
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
                         {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
-        if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);
-        if (truth) {
+        if (mono) out.remove("right");
+        if (!left.save(out["left"].toString()) || (!mono && !right.save(out["right"].toString()))) return error("could not write the pictures: " + base);
+        if (truth && mono) {
+            QFile f(base + "_depth.f32");
+            if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(depth.data()), qint64(depth.size() * sizeof(float))) != qint64(depth.size() * sizeof(float)))
+                return error("could not write the truth: " + base);
+            out["depth"] = base + "_depth.f32";
+        } else if (truth) {
             const int w = s.width, h = s.height;
             std::vector<float> disparity(depth.size(), 0.0f);
             QImage seen(w, h, QImage::Format_Grayscale8);

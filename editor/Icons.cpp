@@ -1035,6 +1035,20 @@ void drawGnssIcon(QPainter& p) {
     p.restore();
 }
 
+// A camera: a body with one lens - the stereo camera's glass, alone.
+void drawCameraSensorIcon(QPainter& p) {
+    const QColor body(60, 66, 78), glass(80, 140, 240);
+    p.setPen(outline(body));
+    p.setBrush(body);
+    p.drawRoundedRect(QRectF(18, 28, 64, 44), 12, 12);
+    p.setPen(outline(QColor(205, 210, 218)));
+    p.setBrush(QColor(205, 210, 218));
+    p.drawEllipse(QPointF(50, 50), 16, 16);
+    p.setPen(Qt::NoPen);
+    p.setBrush(glass);
+    p.drawEllipse(QPointF(50, 50), 10, 10);
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -1048,6 +1062,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
     case DeviceIcon::Barometer: drawBarometerIcon(p); break;
     case DeviceIcon::Gnss: drawGnssIcon(p); break;
+    case DeviceIcon::Camera: drawCameraSensorIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;

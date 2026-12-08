@@ -15,7 +15,7 @@ from .objects import (Barometer, Battery, Body, Camera, Controller, Driver, Effo
                       _q, _t)
 
 _KINDS = {"entity": Body, "group": Group, "camera": Camera, "joint": Joint, "battery": Battery, "driver": Driver, "wheel": PointWheel, "controller": Controller, "force": Force, "light": Light}
-_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar, "optical_flow": OpticalFlow, "barometer": Barometer, "gnss": Gnss}
+_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar, "optical_flow": OpticalFlow, "barometer": Barometer, "gnss": Gnss, "camera": Sensor}
 
 
 _frame_live = threading.local()  # a running component's tick on this thread: {part: {id: row}} of its frame (plugin.py)

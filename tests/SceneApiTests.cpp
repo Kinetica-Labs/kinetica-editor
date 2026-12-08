@@ -3,6 +3,7 @@
 // window said it (the machine's timing and the operating system's words masked). Around it, what the recording cannot
 // say: the operations list, a world that takes an edit and one that does not, the words of this host's own refusals, its
 // files, and that two scenes given one script say one thing.
+#include "devices/Lens.h"
 #include "TestRunner.h"
 
 #include "api/Scene.h"
@@ -431,6 +432,27 @@ void testSceneApiHyperOperations() {
           "world_set line plugins names the scene's plugins in its line 'plugins', once each; world_get reads them; a wrong name is refused: %s", pluginsError.c_str());
     call(scene, "world_set", R"({"line": "plugins", "values": []})");
     CHECK(scene.graph().save().find("\nplugins") == std::string::npos, "a scene naming no plugin writes no line 'plugins'");
+    // A camera - one lens, no depth: assembly_sensor puts it on a face looking out, its line keeps its picture's numbers.
+    const Value block = call(scene, "scene_add", R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.2, 0.2, 0.2]})");
+    const Value lens = call(scene, "assembly_sensor", ("{\"target\": " + std::to_string(block["id"].integer()) + R"(, "kind": "camera", "face": "+x"})").c_str());
+    const SensorObject* cam = nullptr;
+    for (const SensorObject& o : scene.graph().sensors)
+        if (lens["ok"].truth() && o.id == uint32_t(lens["id"].integer())) cam = &o;
+    SceneGraph withCamera;
+    std::string cameraError;
+    CHECK(cam && cam->kind == SensorKind::Camera && scene.graph().save().find("  camera width 320 height 240 fov 65") != std::string::npos &&
+              withCamera.load(scene.graph().save(), cameraError) && withCamera.sensors.back().kind == SensorKind::Camera,
+          "a camera sensor goes on a face and its line survives a round trip: %s %s", lens["error"].text("").c_str(), cameraError.c_str());
+    // Its lens: OpenCV's distortion, written only when not ideal, and the model inverts - a point distorted and undistorted is
+    // where it was (a barrel of a wide lens, to the frame's corner).
+    const Value bent = call(scene, "scene_set", ("{\"id\": " + std::to_string(lens["id"].integer()) + R"(, "line": "camera", "key": "k1", "values": [-0.28]})").c_str());
+    const LensDistortion wide{-0.28_r, 0.07_r, 0, 0.001_r, -0.0005_r};
+    Real xd, yd, x, y;
+    wide.distort(0.6_r, 0.45_r, xd, yd);
+    wide.undistort(xd, yd, x, y);
+    CHECK(bent["ok"].truth() && scene.graph().save().find(" k1 -0.28") != std::string::npos && std::fabs(double(x - 0.6_r)) < 1e-5 &&
+              std::fabs(double(y - 0.45_r)) < 1e-5 && xd < 0.6_r,
+          "a camera's lens: k1 written, the barrel pulls the corner in (%.4f) and undistort brings it back (%.6f, %.6f)", double(xd), double(x), double(y));
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,

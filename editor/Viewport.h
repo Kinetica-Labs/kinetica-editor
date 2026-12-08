@@ -74,7 +74,7 @@ public:
     // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
     QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
                      std::vector<float>* depth = nullptr);
-    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's.
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's. A camera (kind 11): its one picture as left, right untouched.
     // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
     // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
     bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr,

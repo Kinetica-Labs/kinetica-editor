@@ -157,6 +157,12 @@ std::string sensors(const SceneGraph& g) {
                    direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
             continue;
         }
+        if (s.kind == SensorKind::Camera) {
+            const SceneObject* on = findObject(g, s.parent);
+            out += "камера " + std::to_string(s.width) + "×" + std::to_string(s.height) + format(", %.0f°", double(s.fovDeg)) + (on ? " на " + quoted(on->name) : std::string(" в мире")) +
+                   ", смотрит " + direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
+            continue;
+        }
         if (s.kind == SensorKind::Lidar) {
             const SceneObject* on = findObject(g, s.parent);
             const LidarSpec l = lidarSpec(s);

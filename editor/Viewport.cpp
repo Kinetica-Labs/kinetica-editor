@@ -857,7 +857,7 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
 QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth) {
     paintEye(eye, forward, up, lens, w, h);
     QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4); // a QImage's rows start on 4 bytes: GL pads its rows the same (a width not a multiple of 4 skewed them)
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
     picture = picture.mirrored(false, true); // GL's rows start at the bottom
     if (depth) {

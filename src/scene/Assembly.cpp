@@ -612,7 +612,7 @@ Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity
 // "Сонар 2": the kind's word and one more than the sensors of that kind there are.
 static std::string sensorName(const SceneGraph& g, SensorKind kind) {
     static const char* const words[] = {"Энкодер", "IMU", "Сонар", "Касание", "Сила-момент", "Усилие", "Стереокамера", "Лидар", "Оптический поток",
-                                        "Барометр", "GNSS"}; // in the order of SensorKind
+                                        "Барометр", "GNSS", "Камера"}; // in the order of SensorKind
     static_assert(sizeof(words) / sizeof(words[0]) == size_t(kLastSensorKind) + 1, "a name for every SensorKind");
     const char* word = words[int(kind)];
     int n = 1;
@@ -627,13 +627,13 @@ static std::string sensorName(const SceneGraph& g, SensorKind kind) {
 uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, SensorKind kind) {
     const Entity* e = findEntity(g, target);
     if (!e || !at.found || (kind != SensorKind::Imu && kind != SensorKind::Sonar && kind != SensorKind::Touch && kind != SensorKind::Stereo && kind != SensorKind::Lidar && kind != SensorKind::OpticalFlow &&
-                              kind != SensorKind::Barometer && kind != SensorKind::Gnss)) return 0;
+                              kind != SensorKind::Barometer && kind != SensorKind::Gnss && kind != SensorKind::Camera)) return 0;
     Vector3 p;
     Quaternion q;
     worldPose(g, *e, p, q);
     const Vector3 n = normalize(at.normal), up = Vector3(0, 1, 0) - n * n.y;
     Vector3 u = normalize(at.across[0] - n * dot(at.across[0], n));
-    if ((kind == SensorKind::Stereo || kind == SensorKind::Lidar) && length(up) > 0.3_r) u = normalize(cross(up, n)); // then n x u = up
+    if ((kind == SensorKind::Stereo || kind == SensorKind::Camera || kind == SensorKind::Lidar) && length(up) > 0.3_r) u = normalize(cross(up, n)); // then n x u = up
     const Vector3 w = cross(n, u);
     const Matrix3x3 frame = kind != SensorKind::Imu ? Matrix3x3::fromColumns(n, u, w) : Matrix3x3::fromColumns(u, w, n); // x out: a beam, a pad, a lens
     SensorObject s;
@@ -684,8 +684,9 @@ std::vector<SensorVis> sensorVisuals(const SceneGraph& g) {
         v.id = s.id;
         v.kind = int(s.kind);
         v.reading = s.kind == SensorKind::Sonar ? Real(sonarSpec(s).maxM) : 0.0_r;
-        if (s.kind == SensorKind::Stereo) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width), v.width = s.width, v.height = s.height,
-                                            v.cx = s.cx >= 0 ? s.cx : Real(s.width - 1) / 2, v.cy = s.cy >= 0 ? s.cy : Real(s.height - 1) / 2;
+        if (s.kind == SensorKind::Stereo || s.kind == SensorKind::Camera) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width), v.width = s.width, v.height = s.height,
+                                            v.cx = s.cx >= 0 ? s.cx : Real(s.width - 1) / 2, v.cy = s.cy >= 0 ? s.cy : Real(s.height - 1) / 2,
+                                            v.k1 = s.k1, v.k2 = s.k2, v.k3 = s.k3, v.p1 = s.p1, v.p2 = s.p2;
         if (s.kind == SensorKind::Lidar) v.lidar = lidarSpec(s);
         if (const JointObject* j = findJoint(g, s.parent)) {
             Vector3 oa, ob;

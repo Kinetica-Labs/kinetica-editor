@@ -83,6 +83,7 @@ add_library(kecore STATIC
   src/devices/Barometer.h src/devices/Barometer.cpp
   src/devices/Gnss.h src/devices/Gnss.cpp
   src/devices/Lidar.h      src/devices/Lidar.cpp
+  src/devices/Lens.h
   src/devices/ForceTorque.h src/devices/ForceTorque.cpp
   src/electro/Battery.h    src/electro/Battery.cpp
   src/scene/JointModel.h   src/scene/JointModel.cpp src/scene/Visuals.h

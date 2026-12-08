@@ -513,6 +513,7 @@ std::unique_ptr<LiveSensor> makeSensor(const SensorObject& s, const SceneGraph& 
         device = std::make_unique<LidarDevice>(lidarSpec(s), seed, s.noise);
         break;
     case SensorKind::Stereo:
+    case SensorKind::Camera:
         return why.clear(), nullptr; // its frame is taken on request (sensor_capture), not every substep
     }
     return std::make_unique<LiveSensor>(s, std::move(probe), std::move(device));

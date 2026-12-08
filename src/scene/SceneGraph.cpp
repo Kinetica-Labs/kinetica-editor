@@ -513,6 +513,16 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
         o << "  effort dof " << kDofNames[std::clamp(s.dof, 0, 5)] << "\nend\n";
         return;
     }
+    if (s.kind == SensorKind::Camera) { // one lens of a stereo camera: its picture, no depth
+        o << "  camera width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
+        if (s.cx >= 0) o << " cx " << num(s.cx);
+        if (s.cy >= 0) o << " cy " << num(s.cy);
+        const std::pair<const char*, Real> lens[] = {{"k1", s.k1}, {"k2", s.k2}, {"k3", s.k3}, {"p1", s.p1}, {"p2", s.p2}};
+        for (const auto& [word, value] : lens) // the words only for a lens that is not ideal
+            if (value != 0) o << ' ' << word << ' ' << num(value);
+        o << "\nend\n";
+        return;
+    }
     if (s.kind == SensorKind::Stereo) {
         o << "  stereo width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " baseline " << num(s.baseline) << " projector "
           << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << (s.depth ? "" : " depth 0"); // the word only for an output turned off
@@ -901,6 +911,20 @@ static const Key<SensorObject> kStereoKeys[] = {
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
     {"depth", "flag: its pictures and depth are shown", "", flag<SensorObject, &SensorObject::depth>},
 };
+static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without what two lenses add
+    {"width", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.width, 16, 4096); }},
+    {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
+    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
+    {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
+    {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
+    {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"k1", "number: radial distortion, r^2 (below 0 - barrel)", "", number<SensorObject, &SensorObject::k1>},
+    {"k2", "number: radial distortion, r^4", "", number<SensorObject, &SensorObject::k2>},
+    {"k3", "number: radial distortion, r^6", "", number<SensorObject, &SensorObject::k3>},
+    {"p1", "number: tangential distortion", "", number<SensorObject, &SensorObject::p1>},
+    {"p2", "number: tangential distortion", "", number<SensorObject, &SensorObject::p2>},
+};
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
 };
@@ -1134,6 +1158,7 @@ static const Part<SensorObject> kSensorParts[] = { // a sensor's kind is the fir
     {"effort", "", [] { return described(kEffortKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Effort>(w, s, kEffortKeys, bad); }},
     {"stereo", "", [] { return described(kStereoKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Stereo>(w, s, kStereoKeys, bad); }},
     {"lidar", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Lidar>(w, s, kNoisyKeys, bad); }},
+    {"camera", "", [] { return described(kCameraKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Camera>(w, s, kCameraKeys, bad); }},
     {"optical_flow", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::OpticalFlow>(w, s, kNoisyKeys, bad); }},
     {"barometer", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Barometer>(w, s, kNoisyKeys, bad); }},
     {"gnss", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Gnss>(w, s, kNoisyKeys, bad); }},

@@ -592,7 +592,7 @@ by Kinetica X, newer than this program (Y)…».
 | `bump` | texture | высота рельефа, м | stable |  |
 | `button` | action | вид действия: кнопка | stable |  |
 | `c1` | cells | ёмкость RC-звена, Ф | stable |  |
-| `camera` | строка; target | камера; у target - чья это цель | stable |  |
+| `camera` | строка; target; датчик | камера; у target - чья это цель; у датчика - камера робота: одна линза, кадр без глубины (`width`, `height`, `fov`, `cx`, `cy`) | stable |  |
 | `capacity` | cells | ёмкость, А·ч | stable |  |
 | `capsule` | collider | капсула | stable |  |
 | `cells` | часть | банки батареи и их модель | stable |  |
@@ -679,6 +679,9 @@ by Kinetica X, newer than this program (Y)…».
 | `joint` | строка; bridge | сустав; у драйвера - его сустав | stable |  |
 | `joint_damping` | physics | демпфирование суставов, доля критического | stable |  |
 | `joint_hertz` | physics | жёсткость суставов, Гц | stable |  |
+| `k1` | камера | дисторсия линзы, радиальная, при r² (меньше 0 - бочка); модель OpenCV, plumb_bob ROS | testing |  |
+| `k2` | камера | дисторсия линзы, радиальная, при r⁴ | testing |  |
+| `k3` | камера | дисторсия линзы, радиальная, при r⁶ | testing |  |
 | `key` | часть | ключ дорожки: время, положение, поворот | stable |  |
 | `keys` | bind | клавиатура: имена клавиш Qt | stable |  |
 | `kind` | часть | вид: коллайдера, текстуры, света | stable |  |
@@ -714,6 +717,8 @@ by Kinetica X, newer than this program (Y)…».
 | `object` | часть; target, track | id и флаги объекта; у target и track - id объекта | stable |  |
 | `offset` | collider | смещение от центра тела, м | stable |  |
 | `opacity` | shape | непрозрачность 0-1 | stable |  |
+| `p1` | камера | дисторсия линзы, тангенциальная | testing |  |
+| `p2` | камера | дисторсия линзы, тангенциальная | testing |  |
 | `parallel` | cells | банок параллельно | stable |  |
 | `parent` | object | id родителя | stable |  |
 | `path` | часть | путь цели: скорость, круг, сглаживание | stable |  |

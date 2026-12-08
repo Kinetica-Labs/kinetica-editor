@@ -48,7 +48,7 @@ static void gatherPixels(int k, int w, int h, QImage& picture, std::vector<float
 }
 
 bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth, std::vector<float>* rightDepth, int samples) {
-    if (s.kind != 6 || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_ || samples < 1 || samples % 2 == 0) return false;
+    if ((s.kind != 6 && s.kind != 11) || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_ || samples < 1 || samples % 2 == 0) return false;
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
     const int k = samples, W = s.width * k, H = s.height * k;
@@ -56,11 +56,12 @@ bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right,
     makeCurrent();
     prepareScene(); // once for the pair: the shadow maps and the meshes are the same for both eyes
     left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, lens, W, H, leftDepth);
-    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, W, H, rightDepth);
-    gatherPixels(k, s.width, s.height, left, leftDepth), gatherPixels(k, s.width, s.height, right, rightDepth);
+    if (s.kind == 6) right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, W, H, rightDepth); // a camera: one eye
+    gatherPixels(k, s.width, s.height, left, leftDepth);
+    if (s.kind == 6) gatherPixels(k, s.width, s.height, right, rightDepth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
-    return !left.isNull() && !right.isNull();
+    return !left.isNull() && (s.kind != 6 || !right.isNull());
 }
 
 void Viewport::ensureGpuPair(int w, int h) {

@@ -6492,6 +6492,71 @@ Sample </translation>
         <translation>&quot;]} or «Plugins → In this scene»</translation>
     </message>
     <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> пикс</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>глубина с </source>
+        <translation>depth from </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>до </source>
+        <translation>to </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>: 1 пикс = 5 %</source>
+        <translation>: 1 px = 5 %</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> см</source>
+        <translation> cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>: 1 пикс = 1 см</source>
+        <translation>: 1 px = 1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> мм/пикс</source>
+        <translation> mm/px</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>Картинка</source>
+        <translation>Picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>Камера смотрит из грани к виду: угол и разрешение — в карточке, кадр — sensor_frame</source>
+        <translation>The camera looks out of the face toward the view: angle and resolution in its card, its frame by sensor_frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="292"/>
+        <source>Камера робота из грани, обращённой к виду: одна линза, кадр без глубины; угол и разрешение — числами её строки</source>
+        <translation>A robot's camera out of the face toward the view: one lens, a picture without depth; angle and resolution by the numbers of its line</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="339"/>
+        <source>Камера робота из грани, обращённой к виду: одна линза, кадр без глубины — линия на полу, метки, нейросеть по картинке</source>
+        <translation>A robot's camera out of the face toward the view: one lens, a picture without depth — a line on the floor, markers, a network on the picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="160"/>
+        <source>дисторсия на краю </source>
+        <translation>distortion at the edge </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="170"/>
+        <source>модель линзы не держит край кадра: нужен k2</source>
+        <translation>the lens model does not hold the frame's edge: k2 is needed</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

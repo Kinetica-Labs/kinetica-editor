@@ -169,7 +169,8 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
             for (const char* key : {"position", "velocity", "lat", "lon", "alt"}) r.set(key, Value());
         }
         break;
-    case SensorKind::Stereo: break;
+    case SensorKind::Stereo:
+    case SensorKind::Camera: break;
     }
     return r;
 }
