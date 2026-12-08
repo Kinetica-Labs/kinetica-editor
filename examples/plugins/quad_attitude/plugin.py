@@ -471,14 +471,14 @@ active = []
 
 # The corners the mixer expects, in the frame's own axes (x forward, z right): the order goes round - a retelling agent
 # found it only by twenty runs, and a box laid out otherwise flips at its first second.
-CORNERS = ((-1, -1, "сзади слева"), (1, -1, "спереди слева"), (1, 1, "спереди справа"), (-1, 1, "сзади справа"))
+CORNER_NAMES = ((-1, -1, "сзади слева"), (1, -1, "спереди слева"), (1, 1, "спереди справа"), (-1, 1, "сзади справа"))  # CORNERS: their spins
 
 
 def layout_faults(scene, owner, values):
     """What of this frame's layout the mixer cannot fly, in words: a thrust off its corner, an IMU not turned z-up. A
     moment's place does not matter (X500 hangs them on the blades), only its number: the way it turns."""
     faults = []
-    for i, (sx, sz, corner) in enumerate(CORNERS, start=1):
+    for i, (sx, sz, corner) in enumerate(CORNER_NAMES, start=1):
         ident = int(values.get(f"thrust_{i}") or 0)
         if scene.ed.scene_get(id=ident, line="object", key="parent", count=1)["values"][0] != owner:
             faults.append(f"тяга {i} не на корпусе")
