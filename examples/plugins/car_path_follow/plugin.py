@@ -5,6 +5,8 @@ from collections import deque
 from kinetica.client import OperationError
 from kinetica.plugin import component, draw, field, on_change, on_play, on_tick, path_setpoint, show, ui
 
+from navigation import Navigator
+
 
 @component(label="Следование за кубом", help="Координаты шасси оцениваются по колёсным энкодерам и IMU. Каждый драйвер использует энкодер своего шарнира.")
 class PathFollower:
@@ -16,6 +18,9 @@ class PathFollower:
     rear_right = field(ref="driver", label="Задний правый привод")
     wheel_scale = field(1.0, range=(.7, 1.2), label="Масштаб пути колеса",
                         help="Измеренное перемещение на прямой, делённое на путь по номинальному диаметру.")
+    lidar = field(0, ref="lidar", label="Лидар для объезда",
+                  help="Плоский лидар на шасси, повёрнутый -90° по X (его z вверх). С ним куб без пути - цель: "
+                       "машинка строит карту препятствий по сканам и едет в обход, как Nav2.")
 
 
 ui.panel("Движение по пути", ui.value("phase", "Режим"), ui.value("distance", "До куба по одометрии, м"),
@@ -81,6 +86,8 @@ class Car:
         self.phase = "Калибровка IMU"
         self.distance = self.report_time = 0.0
         self.trail = deque(maxlen=650)
+        self.navigator = None
+        self.goal_place, self.goal_read_in = None, 0.0
 
     @classmethod
     def from_scene(cls, scene, owner, fields):
@@ -112,7 +119,18 @@ class Car:
             scales.append(-math.pi * diameter * float(fields.get("wheel_scale", 1.0)) / (4 * lines))
         if len(set(drivers)) != 4 or len(set(encoders)) != 4:
             raise ValueError("Для каждого колеса нужны собственные привод и энкодер")
-        return cls(owner, int(fields["goal"]), int(fields["imu"]), drivers, encoders, scales, pose)
+        car = cls(owner, int(fields["goal"]), int(fields["imu"]), drivers, encoders, scales, pose)
+        lidar = int(fields.get("lidar") or 0)
+        if lidar:
+            ring = rows(lidar)
+            at = value(ring, "pose", "position", 3)
+            turn = value(ring, "pose", "rotation", 3)
+            if any(abs(a - b) > 1 for a, b in zip(turn, (-90, 0, 0))):
+                raise ValueError(f"Лидар повёрнут {turn[0]:g} {turn[1]:g} {turn[2]:g}, нужен -90 0 0 (его z вверх)")
+            row = next(r for r in ring if r[0] == "spec")
+            spec = dict(zip(row[1::2], row[2::2]))
+            car.navigator = Navigator(lidar, (at[0], -at[2]), math.radians(min(float(spec["fov_h_deg"]), 360.0)))
+        return car
 
     def command(self, forward, turn):
         left, right = -forward + turn, -forward - turn
@@ -190,6 +208,29 @@ class Car:
 cars = []
 
 
+def navigate(scene, car, dt):
+    """A cube without a path is a place to go: the carrot on the plan to it, the cube read from the scene twice a second."""
+    car.goal_read_in -= dt
+    if car.goal_read_in <= 0:
+        car.goal_read_in = 0.5
+        try:
+            car.goal_place = tuple(value(scene.ed.scene_get(id=car.goal)["lines"], "shape", "position", 3))
+        except (OperationError, StopIteration, ValueError):
+            car.goal_place = None
+    if car.goal_place is None or car.elapsed < 1.0:
+        return None
+    return car.navigator.carrot_for(car, car.goal_place, dt)
+
+
+def draw_plan(car, height):
+    nav = car.navigator
+    walls = [(i * 0.1, height, k * 0.1) for i, k in nav.costmap.obstacles()]
+    if walls:
+        draw.points(f"car/map/{car.owner}", walls, colour="#ff5d5d", size=5)
+    if nav.path and len(nav.path) > 1:
+        draw.line(f"car/plan/{car.owner}", [(x, height, z) for x, z in nav.path], colour="#5ec8ff")
+
+
 @on_play
 def start(scene):
     cars.clear()
@@ -204,6 +245,10 @@ def track(scene, dt, sensors):
     commands = {}
     for car in cars:
         goal = path_setpoint(car.goal)
+        if car.navigator:
+            car.navigator.observe(car, sensors)
+            if goal is None:
+                goal = navigate(scene, car, dt)
         commands.update(car.step(dt, sensors, goal))
         car.report_time += dt
         if car.report_time >= .20:
@@ -214,6 +259,9 @@ def track(scene, dt, sensors):
                 if len(car.trail) > 1:
                     draw.line(f"car/odometry/{car.owner}", list(car.trail), colour="#ffac49")
                 draw.circle(f"car/target/{car.owner}", (gx, gy + .28, gz), .31, colour="#64ff9b")
+            if car.navigator:
+                draw_plan(car, .05)
+                car.phase = car.navigator.state if car.phase == "Следование по пути" else car.phase
             show(phase=car.phase, distance=round(car.distance, 3), x=round(car.x, 3),
                  z=round(car.z, 3), yaw=round(math.degrees(car.yaw), 1))
     return commands
