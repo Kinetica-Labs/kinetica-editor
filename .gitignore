@@ -32,8 +32,7 @@ Testing/
 *.pch
 
 # Models: only the examples' meshes are kept (the robots' with their licence)
-!examples/models/*.obj
-!examples/models/ur5e/*.obj
+!examples/models/**/*.obj
 
 # IDEs and editors
 CMakeLists.txt.user*

@@ -35,7 +35,9 @@ int framesArg(const Value& args);
 
 // The live state: the time, every body's pose and velocity, every joint, every sensor's reading with its truth, the
 // contacts, triggers, grips and what the world could not build. {time, frame} alone when no world is built.
-Value liveState(const Simulation& s);
+// `ids` (a list of entity ids; none: all): only those bodies' poses and velocities - no joints, sensors or contacts: a cheap read for a
+// client that steps often and needs a few bodies.
+Value liveState(const Simulation& s, const Value& ids = Value());
 // liveState and what sim_step did: the frames asked, the frames stepped, whether it stopped short.
 Value stepAnswer(const Simulation& s, int requested, int completed, bool state = true);
 

@@ -1,6 +1,6 @@
 ---
 name: order
-description: Keep the Kinetica editor's order against entropy - run the project map (tools/project_map.py), bring its rules to zero, and propose changes that strengthen what exists (merge, move, delete) with numbers before and after. Use when asked to tidy or clean up the project, fight chaos or entropy, find junk, duplicates or dead code, check the structure, show the project map, or before committing a large batch.
+description: Keep the Kinetica editor's order against entropy, in the code and in the model's context - run the project map (tools/project_map.py), bring its rules to zero, propose changes that strengthen what exists (merge, move, delete) with numbers before and after; then distil the context - memory, CLAUDE.md, prompts - to the few true and direct facts a session needs. Use when asked to tidy or clean up the project, fight chaos or entropy, find junk, duplicates or dead code, ablate, check the structure, show the project map, clean the memory or the context, cut hallucinations or wasted prompts, or before committing a large batch.
 ---
 
 # Order in the project
@@ -38,3 +38,24 @@ merges, moves into its layer, links to the one place a fact lives - rather than 
    every ordered triple of actions, the coverage curve). For a person: `python3 tools/project_map.py --html
    <scratchpad>/kinetica-map.html --algebra <scratchpad>/algebra.json --walk <scratchpad>/walk.json` and publish it with
    the Artifact tool (the same file path keeps the page's link).
+
+## The context: the same order for what the model reads
+
+Every session reads `CLAUDE.md` (both levels) and the memory index before the first word; what is stale there is read as
+true and costs prompts. The same work, on that text:
+
+1. **Measure.** Bytes and files: `cat <memory>/*.md | wc -c`, `ls <memory> | wc -l`, `wc -c CLAUDE.md ../CLAUDE.md` -
+   the «before».
+2. **Sort each memory** into one of four, with a line of reason:
+   - *keep* - a rule or fact the code cannot tell and a session still needs;
+   - *merge* - says what another says: one file, the other's `[[link]]` pointed at it;
+   - *done* - a plan carried out, a state of a day, a bug fixed: the repo or git history holds it - delete;
+   - *wrong* - contradicted by the code or a later decision - delete.
+   A memory naming a file, function or flag: check it still exists before keeping it.
+3. **CLAUDE.md:** a line the code or a contract already says goes; a rule broken twice stays.
+4. **Show the list before deleting** - path, verdict, reason; delete and merge only after the user's yes. Then the index
+   (`MEMORY.md`): one line per memory, no orphans, no dead links.
+5. **Check by a fresh reader.** A subagent reads only `CLAUDE.md` and the memory and answers five questions a session
+   meets (how to build and test, where the work is, what never to do, how to report, what is open). A «not said» - add
+   the missing line; a file it never needed - a candidate for the next pass.
+6. **Report** «было N КБ, M файлов → стало N′, M′» and what the reader missed.

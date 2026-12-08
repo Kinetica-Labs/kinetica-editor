@@ -1,0 +1,12 @@
+newmtl base
+Kd 0.27 0.28 0.29
+Ns 28
+newmtl deck
+Kd 0.25 0.26 0.27
+Ns 30
+newmtl yellow
+Kd 0.97 0.81 0.10
+Ns 36
+newmtl tire
+Kd 0.23 0.24 0.25
+Ns 14

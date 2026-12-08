@@ -1,0 +1,157 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 4 3 4 duration 10
+entity "Пол"
+  object id 67 visible 1 locked 1
+  shape plane size 4 0.02 4 position 0 -0.011 0 rotation 0 0 0 color 0.52 0.55 0.6
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Шасси"
+  object id 68 visible 1 locked 0
+  shape box size 0.4 0.08 0.25 position 0 0.12 0 rotation 0 0 0 color 0.31 0.59 0.92
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component encoder_roundtrip.route_controller imu 94 left_front 76 left_rear 84 right_front 74 right_rear 82 first 0.65000000000000002 last 0.55000000000000004 max_speed 0.32000000000000001 odometry_scale 0.98350000000000004 right 0.55000000000000004
+end
+entity "Куб 2"
+  object id 69 visible 1 locked 0
+  shape box size 0.06 0.06 0.061 position 0.13 0.12 0.155 rotation 90 0 0 color 0.43 0.77 0.38
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Куб 2 копия"
+  object id 71 visible 1 locked 0
+  shape box size 0.06 0.06 0.061 position 0.13 0.12 -0.155 rotation -90 0 0 color 0.43 0.77 0.38
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Цилиндр 1"
+  object id 73 visible 1 locked 0
+  shape cylinder size 0.141 0.042 0.141 position 0.13 0.12 0.206 rotation 90 0 0 color 0.72 0.47 0.88
+  rigid density 500 friction 0.11 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Цилиндр 1 копия"
+  object id 75 visible 1 locked 0
+  shape cylinder size 0.141 0.042 0.141 position 0.13 0.12 -0.206 rotation -90 0 0 color 0.72 0.47 0.88
+  rigid density 500 friction 0.11 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Куб 4"
+  object id 77 visible 1 locked 0
+  shape box size 0.06 0.059 0.061 position -0.13 0.12 0.155 rotation 90 0 0 color 0.93 0.42 0.55
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Куб 4 копия"
+  object id 79 visible 1 locked 0
+  shape box size 0.06 0.059 0.061 position -0.13 0.12 -0.155 rotation -90 0 0 color 0.93 0.42 0.55
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Цилиндр 3"
+  object id 81 visible 1 locked 0
+  shape cylinder size 0.138 0.039 0.138 position -0.13 0.12 0.204 rotation 90 0 0 color 0.31 0.59 0.92
+  rigid density 500 friction 0.11 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Цилиндр 3 копия"
+  object id 83 visible 1 locked 0
+  shape cylinder size 0.138 0.039 0.138 position -0.13 0.12 -0.204 rotation -90 0 0 color 0.31 0.59 0.92
+  rigid density 500 friction 0.11 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+joint "Призматическое 1"
+  object id 70
+  link a 69 b 68 anchor_a 0 -0.03 -1.7881394e-09 frame_a 0 -90.00001 180 anchor_b 0.13 0 0.125 frame_b 0 -90 90
+  limit tx lower -0.05 upper 0.05
+  drive tx stiffness 631.7 damping 25.13 target -0.016 velocity 0
+end
+joint "Призматическое 2"
+  object id 72
+  link a 71 b 68 anchor_a 0 -0.03 1.7881394e-09 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b 0.13 0 -0.125 frame_b 0 90 90
+  limit tx lower -0.05 upper 0.05
+  drive tx stiffness 631.7 damping 25.13 target -0.016 velocity 0
+end
+joint "Шарнир 1"
+  object id 74
+  link a 73 b 69 anchor_a 0 -0.020999996 -1.2516974e-09 frame_a 0 -90 90 anchor_b 0 0.03 1.7881394e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 3 constant 0.22
+end
+joint "Шарнир 2"
+  object id 76
+  link a 75 b 71 anchor_a 0 -0.020999996 1.2516974e-09 frame_a 0 -90 90 anchor_b 0 0.03 -1.7881394e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 3 constant 0.22
+end
+joint "Призматическое 3"
+  object id 78
+  link a 77 b 68 anchor_a 0 -0.03 -1.7881394e-09 frame_a 0 -90.00001 180 anchor_b -0.13 0 0.125 frame_b 0 -90 90
+  limit tx lower -0.05 upper 0.05
+  drive tx stiffness 631.7 damping 25.13 target -0.016 velocity 0
+end
+joint "Призматическое 4"
+  object id 80
+  link a 79 b 68 anchor_a 0 -0.03 1.7881394e-09 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b -0.13 0 -0.125 frame_b 0 90 90
+  limit tx lower -0.05 upper 0.05
+  drive tx stiffness 631.7 damping 25.13 target -0.016 velocity 0
+end
+joint "Шарнир 3"
+  object id 82
+  link a 81 b 77 anchor_a 0 -0.0195 6.2882894e-09 frame_a 0 -90 90 anchor_b 0 0.02949999 9.208916e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 3 constant 0.22
+end
+joint "Шарнир 4"
+  object id 84
+  link a 83 b 79 anchor_a 0 -0.0195 -6.2882894e-09 frame_a 0 -90 90 anchor_b 0 0.02949999 -9.208916e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 3 constant 0.22
+end
+battery "Батарея 1"
+  object id 86
+  cells series 3 parallel 1 capacity 2.5 r0 0.03 r1 0.015 c1 2000 cutoff 3 soc 1
+end
+driver "Драйвер 1"
+  object id 87
+  bridge joint 74 dof rx battery 86 duty 0 switches 0.1 limit 2 stop brake
+end
+driver "Драйвер 2"
+  object id 89
+  bridge joint 76 dof rx battery 86 duty 0 switches 0.1 limit 2 stop brake
+end
+driver "Драйвер 3"
+  object id 91
+  bridge joint 82 dof rx battery 86 duty 0 switches 0.1 limit 2 stop brake
+end
+driver "Драйвер 4"
+  object id 93
+  bridge joint 84 dof rx battery 86 duty 0 switches 0.1 limit 2 stop brake
+end
+sensor "Энкодер 1"
+  object id 85 visible 1 locked 0 parent 74
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 2"
+  object id 88 visible 1 locked 0 parent 76
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 3"
+  object id 90 visible 1 locked 0 parent 82
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 4"
+  object id 92 visible 1 locked 0 parent 84
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU 1"
+  object id 94 visible 1 locked 0 parent 68
+  pose position 0 0.04 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "ICM-42688-P"
+  spec rate_hz 1000 bandwidth_hz 250 accel_range_g 16 gyro_range_dps 2000 bits 16 accel_noise_ug_rthz 65 gyro_noise_dps_rthz 0.0028 accel_offset_mg 20 gyro_offset_dps 0.5 scale_error_pct 0.5 mass_kg 0
+end

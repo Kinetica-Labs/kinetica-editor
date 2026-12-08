@@ -7431,8 +7431,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две стоящие детали.&lt;br&gt;Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.&lt;br&gt;Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).&lt;br&gt;0–4 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two standing parts.&lt;br&gt;Hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; the ghost shows the motion.&lt;br&gt;Click - the axis&apos;s place, click the other part - done (the smaller moves).&lt;br&gt;0-4 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две стоящие детали.&lt;br&gt;Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.&lt;br&gt;Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).&lt;br&gt;0–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two standing parts.&lt;br&gt;Hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; the ghost shows the motion.&lt;br&gt;Click - the axis&apos;s place, click the other part - done (the smaller moves).&lt;br&gt;0-7 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -7491,8 +7491,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="468"/>
-        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–4 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
-        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-4 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
+        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–7 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
+        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-7 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="469"/>
@@ -7595,16 +7595,6 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/JointTool.cpp" line="457"/>
         <source>2/2 · щёлкните — «%1» подъедет сюда, грань к грани, и встанет на сустав</source>
         <translation>2/2 · click - «%1» comes here, face to face, and joins</translation>
-    </message>
-    <message>
-        <location filename="../editor/JointTool.cpp" line="57"/>
-        <source>8  Амортизатор — пружина с демпфером, несёт вес</source>
-        <translation>8  Shock absorber - a spring with a damper, carries the weight</translation>
-    </message>
-    <message>
-        <location filename="../editor/JointTool.cpp" line="235"/>
-        <source>амортизатор</source>
-        <translation>shock absorber</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="260"/>

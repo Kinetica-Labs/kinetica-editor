@@ -21,6 +21,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(KE_TESTS  "Build ke_tests" ON)
+set(KE_MUJOCO_DIR "" CACHE PATH "Folder with include/mujoco and libmujoco.so: builds the MuJoCo engine (plugins/physics/mujoco)")
+set(KE_PHYSX_LIB_DIR "" CACHE PATH "Folder with PhysX's static libraries (extern/physx built by its CMake): builds the PhysX engine (plugins/physics/physx)")
 option(KE_DOUBLE "ke::Real is double in the whole core (default float)" OFF)
 
 # Box3D as a subproject builds only its library: its samples, tests and validation are top-level only.
@@ -100,13 +102,35 @@ add_library(kecore STATIC
   src/api/Scene.h          src/api/Scene.cpp
   src/api/Wire.h           src/api/Wire.cpp
 )
+if(KE_MUJOCO_DIR)
+  file(GLOB KE_MUJOCO_LIB "${KE_MUJOCO_DIR}/libmujoco.so*" "${KE_MUJOCO_DIR}/libmujoco*.dylib" "${KE_MUJOCO_DIR}/mujoco.lib")
+  list(GET KE_MUJOCO_LIB 0 KE_MUJOCO_LIB)
+  target_sources(kecore PRIVATE plugins/physics/mujoco/MujocoWorld.cpp)
+  target_include_directories(kecore PRIVATE "${KE_MUJOCO_DIR}/include")
+  target_compile_definitions(kecore PUBLIC KE_HAVE_MUJOCO)
+  target_link_libraries(kecore PRIVATE "${KE_MUJOCO_LIB}")
+  set(CMAKE_BUILD_RPATH "${KE_MUJOCO_DIR}")
+endif()
+if(KE_PHYSX_LIB_DIR)
+  target_sources(kecore PRIVATE plugins/physics/physx/PhysxWorld.cpp)
+  target_include_directories(kecore PRIVATE extern/physx/physx/include)
+  target_compile_definitions(kecore PUBLIC KE_HAVE_PHYSX PRIVATE PX_PHYSX_STATIC_LIB PX_SUPPORT_PVD=0)
+  set(KE_PHYSX_CUDA "")
+  if(EXISTS "${KE_PHYSX_LIB_DIR}/libPhysXCudaContextManager_static.a") # a build with the GPU projects: KE_PHYSX_GPU=1 runs on the card
+    set(KE_PHYSX_CUDA "${KE_PHYSX_LIB_DIR}/libPhysXCudaContextManager_static.a")
+  endif()
+  target_link_libraries(kecore PRIVATE -Wl,--start-group ${KE_PHYSX_CUDA}
+    "${KE_PHYSX_LIB_DIR}/libPhysXExtensions_static.a" "${KE_PHYSX_LIB_DIR}/libPhysX_static.a" "${KE_PHYSX_LIB_DIR}/libPhysXPvdSDK_static.a"
+    "${KE_PHYSX_LIB_DIR}/libPhysXCommon_static.a" "${KE_PHYSX_LIB_DIR}/libPhysXFoundation_static.a" -Wl,--end-group ${CMAKE_DL_LIBS})
+  list(APPEND CMAKE_BUILD_RPATH "${KE_PHYSX_LIB_DIR}")
+endif()
 # ke/Config.h: the options that change the core's types, one header for the library and its programs.
 configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
 target_include_directories(kecore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d ke_kp_facade)
 get_target_property(KE_CORE_LIBS kecore LINK_LIBRARIES)
 string(REGEX REPLACE "\\$<LINK_ONLY:([^>]*)>" "\\1" KE_CORE_LIBS "${KE_CORE_LIBS}")
-if(NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d;ke_kp_facade")
+if(NOT KE_MUJOCO_DIR AND NOT KE_PHYSX_LIB_DIR AND NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d;ke_kp_facade")
   message(FATAL_ERROR "kecore must depend on the C++ standard library and the physics engines only, got: ${KE_CORE_LIBS}")
 endif()
 if(MSVC)
@@ -235,7 +259,7 @@ if(Qt6_FOUND)
   endif()
   qt_add_resources(kinetica shaders PREFIX "/shaders" BASE shaders FILES
     shaders/background.vert shaders/background.frag shaders/outline.frag shaders/mesh.vert shaders/mesh.frag
-    shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag)
+    shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag shaders/wire.vert shaders/wire.frag)
   # The application's icon is embedded, so a launch from a terminal has it too; so are the pictures of the four forces and the lidar.
   qt_add_resources(kinetica app_identity PREFIX "/app" BASE resources FILES
     resources/icons/kinetica-16.png resources/icons/kinetica-24.png resources/icons/kinetica-32.png resources/icons/kinetica-48.png

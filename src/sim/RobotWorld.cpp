@@ -716,8 +716,8 @@ int RobotWorld::engineSteps(int substeps) const {
 void RobotWorld::dropLost(PhysicsWorld& physics) {
     for (size_t b = 0; b < entityOfBody_.size(); ++b) {
         if (entityOfBody_[b] == 0 || !physics.alive(int(b))) continue;
-        const BodyState s = physics.state(int(b));
-        if (s.mass > 0 && s.position.y < -kLostDepth) physics.removeBody(int(b)), contactsKnown_ = false;
+        const BodyPose s = physics.pose(int(b));
+        if (s.movable && s.position.y < -kLostDepth) physics.removeBody(int(b)), contactsKnown_ = false;
     }
 }
 
@@ -798,7 +798,7 @@ void RobotWorld::readPoses(const PhysicsWorld& physics) {
         const int b = bodyOf(e.id);
         if (b < 0 || !physics.alive(b)) continue;
         if (stands(b)) continue; // static: where it was put. A kinematic body has no mass and moves
-        const BodyState s = physics.state(b);
+        const BodyPose s = physics.pose(b);
         setWorldPose(live_, e, s.position, s.rotation);
     }
 }
@@ -847,10 +847,10 @@ void RobotWorld::fill(const PhysicsWorld& physics, Frame& out, bool contacts) co
     for (const Drawn& d : drawn_) {
         Frame::Body b = d.body;
         if (b.body >= 0 && physics.alive(b.body)) {
-            const BodyState s = physics.state(b.body);
+            const BodyPose s = physics.pose(b.body);
             b.pos = s.position, b.rot = s.rotation;
             b.sleeping = !s.awake;
-            b.movable = s.mass > 0;
+            b.movable = s.movable;
         } else if (d.entity != SIZE_MAX) { // no body of its own: where the scene has it now - a goal dragged, a parent moved
             const Entity source = worldEntity(live_, live_.entities[d.entity]);
             b.pos = source.position, b.rot = entityRotation(source);

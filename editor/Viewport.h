@@ -387,6 +387,8 @@ private:
         std::unique_ptr<QOpenGLVertexArrayObject> vao;
         std::unique_ptr<QOpenGLBuffer> vbo;
         int count = 0;
+        float boxCentre[3] = {0, 0, 0}, boxSize[3] = {1, 1, 1}; // the mesh's bounding box, for the wire view
+        bool boxKnown = false;
         // A model with pictures of its own: its triangles in runs, one a material, each with its picture laid by UV
         // (a submesh). Empty: the mesh is drawn whole.
         struct Part { int first = 0, count = 0; ke::SurfaceTexture surface; };
@@ -487,8 +489,12 @@ private:
     std::shared_ptr<const ke::Frame> snap_;
     uint64_t snapSerial_ = 0; // every snapshot gets a new serial: the outline mask is rebuilt once per snapshot
 
-    QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_;
-    Buffer bg_, lines_;
+    QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_, wireProg_;
+    Buffer bg_, lines_, wire_;                 // wire_: the unit box's 12 edges; wireInstances_: a matrix and a colour for each body
+    QOpenGLBuffer wireInstances_{QOpenGLBuffer::VertexBuffer};
+    std::vector<float> wireData_;              // the instances of the frame, refilled
+    bool wireMode_ = qEnvironmentVariableIsSet("KE_WIRE"); // bodies drawn as wire boxes, one call: the view of a hundred thousand
+    void drawBodiesWire(const QMatrix4x4& vp);
     std::map<std::pair<const ke::TriMesh*, bool>, GpuMesh> meshCache_; // by mesh and smooth
     std::map<QString, ImageTexture> imageTextures_;
     std::vector<const ke::Frame::Body*> seeThrough_; // reused every frame

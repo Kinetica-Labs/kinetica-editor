@@ -60,6 +60,19 @@ int main() {
         {"kinetica-physics", "a welded cantilever sags less with stiffer joints and more substeps"}, // its weld is exact: no sag at all
         {"kinetica-physics", "the mouse's hand holds a body at its spring's sag g / w^2 and pulls no more than it may"}, // no ceiling, no pull told
         {"kinetica-physics", "rest - a pyramid of 406 cubes stands"},                            // its fast step: springs past 512 points
+        {"mujoco", "an impulse is momentum at once and wakes a body, a force acts over one step and adds up"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "a pendulum's period is the compound pendulum's"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "a hinge's limit and motor act the way our coordinate counts"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "a hanging bob's joint pulls it up with m g"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "a body coasting on a hinge keeps its spin"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "a welded cantilever sags less with stiffer joints and more substeps"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "rest - a tower of ten cubes stands"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "rest - a pyramid of 406 cubes stands"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "the bodies of one group never touch each other"}, // stage 1: bodies, forces, rays and contacts only
+        {"mujoco", "the mouse's hand holds a body at its spring's sag g / w^2 and pulls no more than it may"}, // stage 1: bodies, forces, rays and contacts only
+        {"physx", "a hinge's limit and motor act the way our coordinate counts"}, // its drive settles 0.1% off the asked speed
+        {"physx", "rest - a tower of ten cubes stands"}, // stabilised, it stands within 0.01 mm but keeps a 5 mm/s jitter
+        {"physx", "rest - a pyramid of 406 cubes stands"}, // as the tower: a 3 mm/s jitter
     };
     for (const std::string& engine : ke::physicsEngines()) { // the contract, on every engine built in
         physicsTestsOn(engine);

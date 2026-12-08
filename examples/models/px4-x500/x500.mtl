@@ -1,0 +1,43 @@
+newmtl LandingFoam-material
+Kd 0.855366256 0.855366256 0.855366256
+Ns 0
+newmtl LandingRubber-material
+Kd 0.049840094 0.049840094 0.049840094
+Ns 0
+newmtl CarbonFiber-material
+Kd 1 1 1
+Ns 0
+map_Kd carbon.png
+newmtl Metal-material
+Kd 0.600000019 0.600000019 0.600000019
+Ns 0
+newmtl RailsRubber-material
+Kd 0.349999983 0.349999983 0.349999983
+Ns 0
+newmtl FMUK66-material
+Kd 0.998274154 0.998274154 0.998274154
+Ns 0
+newmtl RailsAntennaHolder-material
+Kd 0.980793394 0.980793394 0
+Ns 0
+newmtl LandingPlastic-material
+Kd 0.75000003 0.75000003 0.75000003
+Ns 0
+newmtl FMURubber-material
+Kd 0.471071255 0.518300643 0.790730724
+Ns 0
+newmtl Material_003-material
+Kd 0.53709873 0.53709873 0.53709873
+Ns 0
+newmtl Material_002-material
+Kd 0.193326888 0.193326888 0.193326888
+Ns 0
+newmtl Material_001-material
+Kd 0.53709873 0.53709873 0.53709873
+Ns 0
+newmtl FMU-nxp
+Kd 1 1 1
+map_Kd nxp.png
+newmtl FMU-rd
+Kd 1 1 1
+map_Kd rd.png

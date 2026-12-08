@@ -45,7 +45,7 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     action_->setToolTip(uiText("Kinetica", "<b>Сустав</b>: соединить две стоящие детали.<br>"
                         "Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.<br>"
                         "Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).<br>"
-                        "0–4 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc"));
+                        "0–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc"));
     auto* kinds = new QMenu(view_); // the view's child: the API's ui_actions and ui_trigger find its items
     auto* kindGroup = new QActionGroup(kinds);
     const std::pair<const char*, const char*> joinKinds[] = {{"auto", uiText("Kinetica", "0  ★ по месту: центр — вал, ребро — петля, угол — шар")},
@@ -53,15 +53,14 @@ JointTool::JointTool(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
                                                              {"ball", uiText("Kinetica", "3  Шар — во все стороны")}, {"weld", uiText("Kinetica", "4  Сварка — намертво")},
                                                              {"cylinder", uiText("Kinetica", "5  Цилиндрическое — крутится и скользит вдоль оси")},
                                                              {"universal", uiText("Kinetica", "6  Карданное — две оси крест-накрест")},
-                                                             {"planar", uiText("Kinetica", "7  Плоское — скользит по плоскости")},
-                                                             {"shock", uiText("Kinetica", "8  Амортизатор — пружина с демпфером, несёт вес")}};
-    for (int k = 0; k < 9; ++k) {
-        QAction* a = kinds->addAction(svgIcon(QString("joints/") + (k == 8 ? "linear-actuator" : joinKinds[k].first), 24), joinKinds[k].second);
-        a->setObjectName(QString("joint_") + joinKinds[k].first);
+                                                             {"planar", uiText("Kinetica", "7  Плоское — скользит по плоскости")}};
+    for (const auto& kind : joinKinds) {
+        QAction* a = kinds->addAction(svgIcon(QString("joints/") + kind.first, 24), kind.second);
+        a->setObjectName(QString("joint_") + kind.first);
         a->setCheckable(true);
-        a->setChecked(k == 0);
+        a->setChecked(QString(kind.first) == joinType_);
         kindGroup->addAction(a);
-        connect(a, &QAction::triggered, this, [this, word = QString(joinKinds[k].first)] {
+        connect(a, &QAction::triggered, this, [this, word = QString(kind.first)] {
             joinType_ = word;
             if (!action_->isChecked()) action_->setChecked(true);
             else if (hasLast_) preview(last_);
@@ -125,7 +124,7 @@ void JointTool::key(int key) {
         if (hasLast_) preview(last_);
         return;
     }
-    if (key >= Qt::Key_0 && key <= Qt::Key_8)
+    if (key >= Qt::Key_0 && key <= Qt::Key_7)
         if (QAction* a = action_->menu()->actions().value(key - Qt::Key_0)) a->trigger();
     if (key == Qt::Key_A) ++joinAxis_;
     if (key == Qt::Key_Tab) flip_ = !flip_;
@@ -208,22 +207,14 @@ JointTool::JoinSnap JointTool::joinSnap(const ToolPlace& p) const {
 }
 
 Vector3 JointTool::joinAxis(const JoinSnap& s) const {
-    std::vector<Vector3> axes = s.axes.empty() ? std::vector<Vector3>{s.at.normal} : s.axes;
-    if (joinType_ == "shock") { // a shock carries weight: first the snap's direction nearest "up", as a car's (AssemblyPresets.cpp)
-        const Vector3 up = ke::normalize(builder_->graph().world.gravity) * -1.0f;
-        std::stable_sort(axes.begin(), axes.end(), [&up](const Vector3& x, const Vector3& y) {
-            return std::fabs(float(ke::dot(x, up))) > std::fabs(float(ke::dot(y, up)));
-        });
-        for (Vector3& x : axes) x = float(ke::dot(x, up)) < 0 ? x * -1.0f : x;
-    }
-    const Vector3 a = axes[size_t(joinAxis_) % axes.size()];
+    const Vector3 a = s.axes.empty() ? s.at.normal : s.axes[size_t(joinAxis_) % s.axes.size()];
     return ke::normalize(a) * (flip_ ? -1.0f : 1.0f);
 }
 
 // The kind drawn and forecast: a cylinder's as a hinge (it also slides), a universal's as a ball (it turns two ways), a planar's
 // as a slider (it slides in the plane square to the axis).
 ke::JointType JointTool::joinKind(const JoinSnap& s) const {
-    return joinType_ == "hinge" || joinType_ == "cylinder" ? ke::JointType::Hinge : joinType_ == "slider" || joinType_ == "planar" || joinType_ == "shock" ? ke::JointType::Slider
+    return joinType_ == "hinge" || joinType_ == "cylinder" ? ke::JointType::Hinge : joinType_ == "slider" || joinType_ == "planar" ? ke::JointType::Slider
            : joinType_ == "ball" || joinType_ == "universal" ? ke::JointType::Ball : joinType_ == "weld" ? ke::JointType::Fixed : s.type;
 }
 
@@ -232,7 +223,7 @@ QString JointTool::joinWord(const JoinSnap& s) const { return joinType_ == "auto
 
 QString JointTool::joinText(const JoinSnap& s) const {
     return joinType_ == "cylinder" ? uiText("Kinetica", "цилиндрическое") : joinType_ == "universal" ? uiText("Kinetica", "карданное")
-           : joinType_ == "planar" ? uiText("Kinetica", "плоское") : joinType_ == "shock" ? uiText("Kinetica", "амортизатор") : jointText(joinKind(s));
+           : joinType_ == "planar" ? uiText("Kinetica", "плоское") : jointText(joinKind(s));
 }
 
 // What Play will do with the joint about to be made, said before the click (the ghost shows only what the joint lets): a base
@@ -256,9 +247,7 @@ QString JointTool::playForecast(uint32_t second, const Vector3* centre) const {
         said << (turn > 0.01f * float(ke::maxComp(m->size)) ? QString(uiText("Kinetica", "в Пуске: «%1» качнётся вниз")).arg(name)
                  : std::fabs(float(ke::dot(axis, g))) > 0.9f * weight ? QString(uiText("Kinetica", "в Пуске стоит: ось вертикальна — тяжесть не крутит; A — другая ось, или толчок"))
                                                                        : QString(uiText("Kinetica", "в Пуске стоит: ось через центр масс — щёлкните ближе к краю детали или A — другая ось")));
-    } else if (joinType_ == "shock")
-        said << QString(uiText("Kinetica", "в Пуске: «%1» повиснет на пружине, просев на 1,6 см, и будет пружинить")).arg(name);
-    else if (joinType_ == "planar")
+    } else if (joinType_ == "planar")
         said << (std::fabs(float(ke::dot(axis, g))) < 0.95f * weight ? QString(uiText("Kinetica", "в Пуске: «%1» поедет вниз по плоскости")).arg(name)
                                                                       : QString(uiText("Kinetica", "в Пуске стоит: плоскость горизонтальна — нужен толчок")));
     else if (type == ke::JointType::Slider)
@@ -396,15 +385,6 @@ void JointTool::showJoint(const ToolPlace& p) {
         if (v.type == ke::JointType::Hinge) appendArrow(glyphs_, o - v.axis * (1.5f * size), o + v.axis * (3.0f * size), eye, 0.6f * size);
         if (v.type == ke::JointType::Slider && joinType_ != "planar")
             for (float k : {-1.0f, 1.0f}) appendArrow(glyphs_, o, o + v.axis * (k * 3.0f * size), eye, 0.6f * size);
-        if (joinType_ == "shock") { // a coil spring along the axis, beside the travel's arrows
-            const Vector3 side = v.reference * (0.45f * size);
-            Vector3 prev = o - v.axis * (2.0f * size);
-            for (int z = 1; z <= 14; ++z) {
-                const Vector3 q = o + v.axis * (-2.0f * size + 4.0f * size * float(z) / 14.0f) + (z % 2 ? side : side * -1.0f);
-                glyphs_.insert(glyphs_.end(), {prev.x, prev.y, prev.z, 0.0f, q.x, q.y, q.z, 0.0f});
-                prev = q;
-            }
-        }
         if (joinType_ == "cylinder") // it slides along its axis too
             for (float k : {-1.0f, 1.0f}) appendArrow(glyphs_, o, o + v.axis * (k * 2.2f * size), eye, 0.5f * size);
         if (joinType_ == "planar") // it slides every way in the plane square to the axis
@@ -465,7 +445,7 @@ void JointTool::showJoint(const ToolPlace& p) {
                                                             : QString(uiText("Kinetica", "1/2 · наведите на деталь")))
                           : other ? forecastLabel : QString(uiText("Kinetica", "2/2 · ведите на вторую деталь")));
     emit statusMessage(!joinFrom_.at.found
-                           ? (s.at.found ? QString(uiText("Kinetica", "Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–4 вид, A ось, Tab, Ctrl без привязки, Esc выход")).arg(where)
+                           ? (s.at.found ? QString(uiText("Kinetica", "Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–7 вид, A ось, Tab, Ctrl без привязки, Esc выход")).arg(where)
                                          : QString(uiText("Kinetica", "Сустав, шаг 1/2: наведите на деталь — центр грани, ребро или угол подскажут вид")))
                        : other ? QString(uiText("Kinetica", "Сустав, шаг 2/2 · %1: щёлкните — детали соединятся; призрак показывает, как пойдёт · M — двигать другую")).arg(where)
                                : QString(uiText("Kinetica", "Сустав, шаг 2/2: ведите стрелку на ВТОРУЮ деталь и щёлкните · Esc — заново")));

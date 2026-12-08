@@ -373,22 +373,20 @@ int runCreateTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
         }
     }
 
-    // 8: a shock absorber - a slider whose spring and damper carry the moving part's weight.
+    // The joint menu offers the seven kinematic kinds. An unused number leaves the chosen slider active.
     b.newScene();
     const uint32_t frame = put({0, 0.2f, 0}, {0.4f, 0.4f, 0.4f}), hub = put({0.3f, 0.2f, 0}, {0.2f, 0.1f, 0.1f});
     ops->runNow("scene_set", {{"id", int(frame)}, {"line", "rigid"}, {"key", "fixed"}, {"values", QJsonArray{1}}});
     v->camera().lookAt(QVector3D(1.2f, 1.0f, 1.4f), QVector3D(0.15f, 0.2f, 0.0f));
     pump(100);
     trigger(w, "jointTool");
+    key(v, Qt::Key_2);
     key(v, Qt::Key_8);
     join({0.2f, 0.25f, 0.15f}, {0.3f, 0.25f, 0.0f});
-    const QString shock = b.graph().joints.empty() ? QString() : ops->runNow("scene_get", {{"id", int(b.graph().joints[0].id)}}).value("text").toString();
-    std::printf("  key 8, a shock absorber:\n%s", qPrintable(shock));
-    ke::Vector3 shockAt, shockAxis;
-    if (!b.graph().joints.empty()) ke::jointWorldFrame(b.graph(), b.graph().joints[0], shockAt, shockAxis);
-    c.check(shock.contains("Амортизатор") && shock.contains(QRegularExpression("drive t[xyz] stiffness [1-9]")) && hub &&
-                std::fabs(shockAxis.y) > 0.99f,
-            "«Сустав» 8: a shock absorber - a slider with a spring that carries the part, its travel upright");
+    const auto& selectedJoints = b.graph().joints;
+    c.check(!w.findChild<QAction*>("joint_shock") && selectedJoints.size() == 1 && selectedJoints[0].a == hub &&
+                ke::jointKind(selectedJoints[0]) == ke::JointType::Slider && !selectedJoints[0].dof[ke::DofTx].drive.enabled,
+            "the Joint menu offers a plain slider on 2; 8 leaves it selected");
     b.newScene();
     pump(60);
     return c.failures;

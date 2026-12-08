@@ -43,11 +43,21 @@ const EditView::Source& EditView::source(const SceneGraph& g, const Entity& e) {
     s.key = key;
     s.mesh = std::make_shared<const TriMesh>(entityLocalMesh(e, g.baseDirectory));
     s.bounds = s.mesh->bounds();
+    s.reach = length((s.bounds.lo + s.bounds.hi) * 0.5f) + length((s.bounds.hi - s.bounds.lo) * 0.5f);
     s.bvh.reset();
     if (s.mesh->triangles.size() > 2000) {
         s.bvh = std::make_shared<MeshBVH>();
         s.bvh->build(*s.mesh);
     }
+    return s;
+}
+
+const EditView::Source& EditView::source(const SceneGraph& g, const Entity& e, Memo& memo) {
+    if (memo.source && e.shape == memo.shape && e.size.x == memo.size.x && e.size.y == memo.size.y && e.size.z == memo.size.z &&
+        (e.shape != ShapeKind::Mesh || e.meshFile == memo.meshFile))
+        return *memo.source;
+    const Source& s = source(g, e);
+    memo = {&s, e.shape, e.size, e.shape == ShapeKind::Mesh ? e.meshFile : std::string()};
     return s;
 }
 
@@ -58,9 +68,11 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
     snap->sceneName = name;
     describeLights(g, *snap); // the scene's lights shade the authored scene as they will the played one
     bodyEntity.clear();
-    for (const Entity& e : worldEntities(g)) {
+    world_ = worldEntities(g), worldOf_ = &g, ++worldStamp_;
+    Memo memo;
+    for (const Entity& e : world_) {
         if (!e.visible) continue;
-        const Source& s = source(g, e);
+        const Source& s = source(g, e, memo);
         if (s.mesh->triangles.empty()) continue; // an unreadable model file
         Frame::Body b;
         b.object = e.id;
@@ -132,12 +144,31 @@ Vector3 hitNormal(const TriMesh& m, int triangle, const Matrix3x3& R, const Vect
 }
 } // namespace
 
+void EditView::buildPickItems(const SceneGraph& g) {
+    pickItems_.clear();
+    pickItems_.reserve(world_.size());
+    Memo memo;
+    for (size_t i = 0; i < world_.size(); ++i) {
+        const Entity& e = world_[i];
+        if (!e.visible || e.locked) continue;
+        const Source& s = source(g, e, memo);
+        if (s.mesh->triangles.empty()) continue;
+        pickItems_.push_back({e.position, s.reach, uint32_t(i)});
+    }
+    pickStamp_ = worldStamp_;
+}
+
 std::vector<PickHit> EditView::pickAll(const SceneGraph& g, const Ray& ray) {
     std::vector<PickHit> hits;
-    for (const Entity& e : worldEntities(g)) {
-        if (!e.visible || e.locked) continue;
-        const Source& s = source(g, e);
-        if (s.mesh->triangles.empty()) continue;
+    world(g); // the expansion as the last snapshot left it (renewed for another graph)
+    if (pickStamp_ != worldStamp_) buildPickItems(g);
+    Memo memo;
+    for (const PickItem& item : pickItems_) {
+        const Vector3 oc = ray.origin - item.position; // the ray misses the sphere of the entity's bounds: nothing more to ask of it
+        const float along = dot(oc, ray.dir);
+        if (dot(oc, oc) - along * along > item.reach * item.reach) continue;
+        const Entity& e = world_[item.index];
+        const Source& s = source(g, e, memo);
         const Matrix3x3 R = entityRotation(e).toMatrix3x3(), Rt = R.transposed(); // the ray in the entity's frame
         float t;
         int triangle = -1;

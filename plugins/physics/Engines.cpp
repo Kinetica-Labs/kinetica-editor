@@ -13,6 +13,13 @@ namespace ke {
 std::unique_ptr<PhysicsWorld> makeBox3dWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
 std::unique_ptr<PhysicsWorld> makeKineticaWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
 
+#ifdef KE_HAVE_MUJOCO
+std::unique_ptr<PhysicsWorld> makeMujocoWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
+#endif
+#ifdef KE_HAVE_PHYSX
+std::unique_ptr<PhysicsWorld> makePhysxWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
+#endif
+
 namespace {
 
 struct Engine {
@@ -23,6 +30,12 @@ struct Engine {
 const Engine kEngines[] = {
     {"box3d", makeBox3dWorld},
     {"kinetica-physics", makeKineticaWorld},
+#ifdef KE_HAVE_MUJOCO
+    {"mujoco", makeMujocoWorld},
+#endif
+#ifdef KE_HAVE_PHYSX
+    {"physx", makePhysxWorld},
+#endif
 };
 
 } // namespace

@@ -40,10 +40,25 @@ namespace {
 // mesh's box first, then its triangles.
 bool rayBody(const ke::Frame::Body& b, const Ray& ray, float& t) {
     if (!b.mesh || b.mesh->empty()) return false;
+    // A mesh's bounds are read once for a run of bodies of one mesh (a hundred thousand cubes share one), and a body whose bounding
+    // sphere the ray misses is left at once - a pick over the whole frame costs a few instructions a body, not a matrix and a box.
+    thread_local const ke::TriMesh* boundsOf = nullptr;
+    thread_local ke::AABB bounds;
+    thread_local float reach = 0;
+    if (b.mesh.get() != boundsOf) {
+        boundsOf = b.mesh.get(), bounds = b.mesh->bounds();
+        const Vector3 c = 0.5f * (bounds.lo + bounds.hi), e = 0.5f * (bounds.hi - bounds.lo);
+        reach = ke::length(c) + ke::length(e);
+    }
+    {
+        const Vector3 oc = ray.origin - b.pos;
+        const float along = ke::dot(oc, ray.dir), miss2 = ke::dot(oc, oc) - along * along;
+        if (miss2 > reach * reach) return false;
+    }
     const ke::Matrix3x3 Rt = b.rot.toMatrix3x3().transposed();
     const Vector3 o = Rt * (ray.origin - b.pos), d = Rt * ray.dir;
     float tNear, tFar;
-    if (!intersectBox(Ray{o, d}, b.mesh->bounds(), tNear, tFar)) return false;
+    if (!intersectBox(Ray{o, d}, bounds, tNear, tFar)) return false;
     const ke::TriMesh& m = *b.mesh;
     t = ke::kInf;
     for (const auto& tri : m.triangles) {
@@ -121,6 +136,7 @@ void Viewport::buildShaders() {
     buildProgram(outlineProg_, h + shaderSource("background.vert"), h + shaderSource("outline.frag"), "outline", {});
     buildProgram(shadowProg_, h + shaderSource("shadow.vert"), h + shaderSource("shadow.frag"), "shadow", {"aPos"});
     buildProgram(distanceProg_, h + shaderSource("shadow-distance.vert"), h + shaderSource("shadow-distance.frag"), "distance", {"aPos"});
+    buildProgram(wireProg_, h + shaderSource("wire.vert"), h + shaderSource("wire.frag"), "wire", {"aPos", "aM0", "aM1", "aM2", "aM3", "aCol"});
 }
 
 void Viewport::initializeGL() {
@@ -149,6 +165,30 @@ void Viewport::initializeGL() {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
     lines_.vao.release();
+    // The wire view: the unit box's 12 edges (24 points) once, and an instance buffer of a matrix and a colour a body, refilled a frame.
+    wire_.vao.create();
+    wire_.vbo.create();
+    wireInstances_.create();
+    wireInstances_.setUsagePattern(QOpenGLBuffer::StreamDraw);
+    const float c = 0.5f;
+    const float corners[8][3] = {{-c, -c, -c}, {c, -c, -c}, {c, c, -c}, {-c, c, -c}, {-c, -c, c}, {c, -c, c}, {c, c, c}, {-c, c, c}};
+    const int edges[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    float box[24 * 3];
+    for (int e = 0; e < 12; ++e)
+        for (int k = 0; k < 2; ++k)
+            for (int a = 0; a < 3; ++a) box[(e * 2 + k) * 3 + a] = corners[edges[e][k]][a];
+    wire_.vao.bind();
+    wire_.vbo.bind();
+    wire_.vbo.allocate(box, sizeof box);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+    wireInstances_.bind();
+    for (int a = 0; a < 5; ++a) { // a matrix's four columns and a colour, one set an instance
+        glEnableVertexAttribArray(1 + a);
+        glVertexAttribPointer(1 + a, 4, GL_FLOAT, GL_FALSE, 20 * sizeof(float), reinterpret_cast<const void*>(a * 4 * sizeof(float)));
+        glVertexAttribDivisor(1 + a, 1);
+    }
+    wire_.vao.release();
 }
 
 void Viewport::resizeGL(int, int) {}
@@ -199,7 +239,10 @@ bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit) const {
         if (!grabbable(b)) continue;
         const float t = ke::dot(b.pos - ray.origin, ray.dir);
         if (t <= 0) continue;
-        const float radius = 0.5f * ke::length(b.mesh->bounds().extent());
+        thread_local const ke::TriMesh* extentOf = nullptr; // the bounds of one mesh, read once for a run of its bodies
+        thread_local float extentLength = 0;
+        if (b.mesh.get() != extentOf) extentOf = b.mesh.get(), extentLength = ke::length(b.mesh->bounds().extent());
+        const float radius = 0.5f * extentLength;
         const float ratio = ke::length(b.pos - ray.at(t)) / (radius + 15.0f * pixel * t);
         if (ratio >= bestRatio) continue;
         bestRatio = ratio, body = b.body;
@@ -608,11 +651,51 @@ void Viewport::drawBackground() {
     glEnable(GL_DEPTH_TEST);
 }
 
+// The wire view (KE_WIRE): every opaque body as the 12 edges of its mesh's bounding box, all in one instanced call. A hundred
+// thousand bodies cost a matrix and a colour each, copied once - no shader state, no call a body.
+void Viewport::drawBodiesWire(const QMatrix4x4& vp) {
+    const size_t n = snap_->bodies.size();
+    wireData_.resize(n * 20);
+    float* out = wireData_.data();
+    const ke::TriMesh* lastMesh = nullptr; // a run of one mesh asks the cache once
+    bool lastSmooth = false;
+    GpuMesh* gm = nullptr;
+    for (const ke::Frame::Body& b : snap_->bodies) {
+        if (!b.mesh || b.opacity < 1 || (b.marker && !marksVisible_)) continue;
+        if (b.mesh.get() != lastMesh || b.smooth != lastSmooth) gm = &gpuMesh(b.mesh, b.smooth), lastMesh = b.mesh.get(), lastSmooth = b.smooth;
+        GpuMesh& g = *gm;
+        if (!g.boxKnown) {
+            const ke::AABB box = g.mesh->bounds();
+            for (int a = 0; a < 3; ++a) g.boxCentre[a] = float(0.5 * (box.lo[a] + box.hi[a])), g.boxSize[a] = std::max(1e-4f, float(box.hi[a] - box.lo[a]));
+            g.boxKnown = true;
+        }
+        const ke::Matrix3x3 R = b.rot.toMatrix3x3();
+        for (int j = 0; j < 3; ++j) // the columns of the pose, each scaled by the box's size
+            out[j * 4 + 0] = float(R.m[0][j]) * g.boxSize[j], out[j * 4 + 1] = float(R.m[1][j]) * g.boxSize[j], out[j * 4 + 2] = float(R.m[2][j]) * g.boxSize[j], out[j * 4 + 3] = 0;
+        const float* at = &b.pos.x;
+        for (int i = 0; i < 3; ++i) out[12 + i] = float(at[i] + R.m[i][0] * g.boxCentre[0] + R.m[i][1] * g.boxCentre[1] + R.m[i][2] * g.boxCentre[2]);
+        out[15] = 1;
+        const float dim = sleepDim(b);
+        out[16] = float(b.color.x) * dim, out[17] = float(b.color.y) * dim, out[18] = float(b.color.z) * dim, out[19] = 1.0f;
+        out += 20;
+    }
+    wireData_.resize(size_t(out - wireData_.data()));
+    if (wireData_.empty()) return;
+    wireProg_.bind();
+    wireProg_.setUniformValue("uVP", vp);
+    wire_.vao.bind();
+    wireInstances_.bind();
+    wireInstances_.allocate(wireData_.data(), int(wireData_.size() * sizeof(float)));
+    glDrawArraysInstanced(GL_LINES, 0, 24, GLsizei(wireData_.size() / 20));
+    wire_.vao.release();
+}
+
 // Every opaque body from its mesh at its pose, in its colour (a model's own colours where it has
 // them) and with its surface; the see-through ones wait for drawSeeThrough. In the frame's order, and what a body
 // shares with the one before it - its surface, its mesh - is not set again: ten thousand cubes of one kind set a
 // surface's seven uniforms and bind a mesh once, not ten thousand times (it was 14 ms of a 20 ms paint).
 void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
+    if (wireMode_) return drawBodiesWire(proj * view);
     meshProg_.bind();
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);

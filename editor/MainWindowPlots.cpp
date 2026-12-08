@@ -242,6 +242,7 @@ void MainWindow::buildSequencerDock() {
     connect(new QShortcut(QKeySequence(Qt::Key_I), this), &QShortcut::activated, sequencer_, &SequencerPanel::keySelected);
     ops_->addListener([this](const QString&, const QString& name, const QJsonObject&, const QJsonObject&, bool) {
         if (name == "sim_record" || name == "scene_put") syncRecord(), sequencer_->sync(); // the take started or came in
+        if (name == "world_set") builder_->refreshWorldPanel();
     });
     if (auto* view = menuBar()->findChild<QMenu*>("viewMenu")) {
         QAction* show = view->addAction(uiText("Kinetica", "Секвенсор"));

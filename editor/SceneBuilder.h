@@ -219,6 +219,7 @@ public:
     // and the selection box add more. Delete, duplicate, hide and the gizmo act on all of them
     // (SceneBuilderSelection.cpp).
     const std::vector<uint32_t>& selection() const { return selection_; }
+    void refreshWorldPanel() { fillWorld(); } // the API changed the world's lines: the panel shows them (it read the scene only at a load)
     bool isSelected(uint32_t id) const;
     void toggleSelected(uint32_t id); // Shift / Ctrl + click
     void selectAll();                 // Ctrl+A: every visible, unlocked object
@@ -660,6 +661,7 @@ private:
     // A clone drag: each original and the copy of it the gizmo moves; after the drag, the popover.
     std::vector<std::pair<uint32_t, uint32_t>> cloneOf_;
     bool cloneDrag_ = false, clonePending_ = false;
+    bool guidesDrawn_ = false;        // the collider wireframes of the running world are on the screen (playColliderGuides)
     std::vector<uint32_t> selection_; // every selected object, the active one (selectedId_) among them
     ke::Entity shown_;                // the widgets as they were filled: an edit is what differs from it
 
