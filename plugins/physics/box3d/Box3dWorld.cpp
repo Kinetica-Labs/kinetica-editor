@@ -89,6 +89,7 @@ public:
         def.contactDampingRatio = float(s.contactDamping);
         def.enableSleep = s.sleeping;
         def.enableContinuous = s.continuous;
+        def.maximumLinearSpeed = 10000; // m/s: past orbit (7.8 km/s) - its own 400 m/s would cap a rocket
         def.workerCount = uint32_t(std::max(threads, 1)); // Box3D's own scheduler; the same bits on any count (tested)
         world_ = b3CreateWorld(&def);
         b3World_SetCustomFilterCallback(world_, &Box3dWorld::mayTouch, this);
@@ -193,6 +194,15 @@ public:
     }
     void wake(int body) override {
         if (alive(body)) b3Body_SetAwake(bodies_[size_t(body)], true);
+    }
+    void setMass(int body, Real mass) override {
+        if (!alive(body) || !(mass > 0) || b3Body_GetType(bodies_[size_t(body)]) != b3_dynamicBody) return;
+        b3MassData m = b3Body_GetMassData(bodies_[size_t(body)]);
+        if (!(m.mass > 0)) return;
+        const float k = float(mass) / m.mass;
+        m.mass = float(mass);
+        m.inertia.cx = b3MulSV(k, m.inertia.cx), m.inertia.cy = b3MulSV(k, m.inertia.cy), m.inertia.cz = b3MulSV(k, m.inertia.cz);
+        b3Body_SetMassData(bodies_[size_t(body)], m);
     }
     void applyForce(int body, const Vector3& f, const Vector3& p) override {
         if (alive(body)) b3Body_ApplyForce(bodies_[size_t(body)], b3v(f), b3v(p), true);

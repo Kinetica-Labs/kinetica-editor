@@ -79,6 +79,7 @@ struct RigidRole {
     Vector3 inertiaProducts{0.0_r}; //   ixy ixz iyz
     // This body's own, apart from the world's:
     Real gravityScale = 1;      // how much of the world's gravity takes it: 0 - it floats (a balloon, a body held by thrust in a test)
+    Real propellant = 0;        // kg on board besides its own mass, burnt by the forces it feeds (Force::isp): a rocket's tank
     Real linearDamping = -1;    // 1/s; below 0: the world's (physics linear_damping)
     Real angularDamping = -1;   // 1/s; below 0: the world's (physics angular_damping)
     Real friction = 0.5_r;      // kinetic friction coefficient
@@ -144,6 +145,7 @@ extern const char* kForceSpaceNames[2]; // by ForceSpace
 constexpr Real kForceMaxStrength = 100000_r;  // |strength|, N s or N
 constexpr Real kForceMaxRadius = 1000_r;      // m
 constexpr Real kForceMaxStart = 3600_r;       // s
+constexpr Real kForceMaxIsp = 10000_r;        // s: an ion engine's; a chemical one's 200...460
 struct Force : SceneObject {
     ForceShape shape = ForceShape::Directional;
     ForceMode mode = ForceMode::Impulse;
@@ -153,6 +155,11 @@ struct Force : SceneObject {
     ForceSpace space = ForceSpace::Local; // a body's own: its push turns with the body, or keeps the world's way it had at the play
     Real start = 0_r;             // s of world time from play; impulse only, >= 0
     std::string tag;              // tag word; "" = every dynamic body
+    // A body's own constant push that burns propellant - a rocket engine: its specific impulse, s (0: it burns
+    // nothing), each newton for a second taking 1 / (isp g0) kg from the propellant of `feed` (an entity; 0: the body it
+    // pushes). An empty tank: no push.
+    Real isp = 0_r;
+    uint32_t feed = 0;
 };
 // The one validation of a force: null when it is valid, else an English refusal text.
 const char* forceFault(const Force& f);

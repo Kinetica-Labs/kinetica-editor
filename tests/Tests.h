@@ -103,6 +103,7 @@ void testMetamorphicHalfTurned();
 void testMetamorphicMirrored();
 void testMetamorphicOrder();
 void testSimForces();
+void testRocketBurn();
 void testSimForceOnBody();
 void testSimFrameFollowsTheLiveScene();
 void testSimLostBodiesLeaveTheWorld();

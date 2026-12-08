@@ -236,6 +236,11 @@ void RobotWorld::build(PhysicsWorld& physics) {
         bodyOfEntity_[e.id] = b;
         if (size_t(b) >= stands_.size()) stands_.resize(size_t(b) + 1, 1);
         stands_[size_t(b)] = d.type == BodyDesc::Type::Static;
+        if (e.rigid.propellant > 0 && d.type == BodyDesc::Type::Dynamic) { // the tank full at the play: it weighs with the body
+            if (size_t(b) >= propellant_.size()) propellant_.resize(size_t(b) + 1, 0), dry_.resize(size_t(b) + 1, 0);
+            propellant_[size_t(b)] = double(e.rigid.propellant), dry_[size_t(b)] = double(physics.state(b).mass);
+            physics.setMass(b, Real(dry_[size_t(b)] + propellant_[size_t(b)]));
+        }
         if (e.collider.enabled && e.collider.trigger) zones_.push_back({e.id, b});
         if (animated.count(e.id)) animated_.push_back({e.id, b});
         else if (d.type != BodyDesc::Type::Static && !isArrayCopyId(e.id)) free_.push_back(e.id); // a take records it: a robot's link, a body led by its own velocity
@@ -679,7 +684,7 @@ void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
                 physics.applyTorque(body, ft.second);
             }
             for (const Force& f : graph_.forces) {
-                if (f.mode == ForceMode::Constant) actForce(physics, f);
+                if (f.mode == ForceMode::Constant) actForce(physics, f, dt / Real(n));
                 else if (!fired(f.id) && clockNs_ >= forceDueNs(f)) actForce(physics, f), markFired(f.id);
             }
             if (!animated_.empty()) leadAnimation(physics, Real(double(clockNs_) * 1e-9) + dt / Real(n), dt / Real(n)); // the clock moves on per substep
@@ -711,7 +716,7 @@ void RobotWorld::markFired(uint32_t id) {
 // field acts on each rigid body of its reach alike, light or heavy, at the centre of mass (no torque): its strength
 // is the velocity (m/s) or the acceleration (m/s^2) it gives, times the falloff's weight, along the axis or away from
 // the force's origin; its poses are the end of the last frame's.
-void RobotWorld::actForce(PhysicsWorld& physics, const Force& f) {
+void RobotWorld::actForce(PhysicsWorld& physics, const Force& f, Real h) {
     if (!effectivelyVisible(live_, f)) return;
     if (forceBody(live_, f)) {
         const int own = bodyOf(f.parent);
@@ -722,7 +727,19 @@ void RobotWorld::actForce(PhysicsWorld& physics, const Force& f) {
         Quaternion q;
         worldPose(graph_, f, p, q); // its body as the scene has it (live_ follows the physics): a push of the world's keeps that way
         const Vector3 at = s.position + s.rotation.rotate(f.position);
-        const Vector3 push = forceAxis(f.space == ForceSpace::World ? q : s.rotation * objectRotation(f)) * f.strength;
+        Vector3 push = forceAxis(f.space == ForceSpace::World ? q : s.rotation * objectRotation(f)) * f.strength;
+        if (f.isp > 0 && f.mode == ForceMode::Constant && f.shape == ForceShape::Directional) { // a rocket: what it burns over h
+            const int tank = f.feed ? bodyOf(f.feed) : own;
+            const double need = std::fabs(double(f.strength)) / (double(f.isp) * 9.80665) * double(h);
+            if (need > 0) {
+                double* left = tank >= 0 && size_t(tank) < propellant_.size() ? &propellant_[size_t(tank)] : nullptr;
+                if (!left || *left <= 0) return; // dry: no push
+                const double share = std::min(1.0, *left / need); // the last drops push their share
+                *left = share < 1 ? 0 : *left - need;
+                physics.setMass(tank, Real(dry_[size_t(tank)] + *left));
+                push = push * Real(share);
+            }
+        }
         if (f.shape == ForceShape::Torque) { // about its own +y, wherever on the body it stands
             if (f.mode == ForceMode::Constant) physics.applyTorque(own, push);
             else physics.applyAngularImpulse(own, push);

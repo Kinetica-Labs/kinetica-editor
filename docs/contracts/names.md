@@ -632,6 +632,7 @@ by Kinetica X, newer than this program (Y)…».
 | `engine` | physics | физический движок сцены, одно из engines; нет слова - первый, Box3D | testing |  |
 | `entity` | строка | форма - тело, коллайдер, цель, путь | stable |  |
 | `falloff` | effect | спад силы с расстоянием | stable |  |
+| `feed` | effect | тело, чьё топливо жжёт сила с `isp`; 0 - то, кого толкает | testing |  |
 | `far` | lens | дальше не видит, м | stable |  |
 | `field` | часть | дорожка поля секвенции: object, line, key - поле объекта, как его называет scene_set | stable |  |
 | `file` | shape, texture | файл: сетка OBJ/STL, картинка текстуры | stable |  |
@@ -667,6 +668,7 @@ by Kinetica X, newer than this program (Y)…».
 | `interp` | key | интерполяция: step, linear, smooth | stable |  |
 | `inverse_square` | effect | спад по обратному квадрату | stable |  |
 | `invert` | bind | обратное направление | stable |  |
+| `isp` | effect | удельный импульс силы-двигателя, с: ньютон за секунду сжигает 1 / (isp g0) кг топлива | testing |  |
 | `jitter` | pattern | случайный разброс положения, м | stable |  |
 | `jog` | action | привод сустава, пока держат | stable |  |
 | `joint` | строка; bridge | сустав; у драйвера - его сустав | stable |  |
@@ -717,6 +719,7 @@ by Kinetica X, newer than this program (Y)…».
 | `point` | kind | лампа - во все стороны | stable |  |
 | `pose` | часть | положение, поворот и цвет объекта | stable |  |
 | `position` | pose, shape, key | где, м | stable |  |
+| `propellant` | rigid | топливо на борту сверх массы тела, кг: его жгут силы с `isp` | testing |  |
 | `projector` | stereo | у камеры проектор узора | stable |  |
 | `r0` | cells | внутреннее сопротивление, Ом | stable |  |
 | `r1` | cells | сопротивление RC-звена, Ом | stable |  |

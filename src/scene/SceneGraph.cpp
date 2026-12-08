@@ -317,6 +317,7 @@ const char* forceFault(const Force& f) {
     if (!std::isfinite(f.start) || f.start < 0 || f.start > kForceMaxStart) return "a force's start is from 0 to 3600 s";
     if (!f.tag.empty() && !tagWord(f.tag)) return "a force's tag is one word, without spaces or quotes";
     if (f.shape == ForceShape::Radial && f.radius <= 0) return "a radial force needs a radius above 0";
+    if (!std::isfinite(f.isp) || f.isp < 0 || f.isp > kForceMaxIsp) return "a force's isp is from 0 to 10000 s";
     return nullptr;
 }
 
@@ -330,6 +331,8 @@ static void saveForce(std::ostringstream& o, const Force& f) {
     if (f.space != ForceSpace::Local) o << " space " << kForceSpaceNames[int(f.space)];
     if (f.start != 0) o << " start " << num(f.start);
     if (!f.tag.empty()) o << " tag " << named(f.tag);
+    if (f.isp > 0) o << " isp " << num(f.isp);
+    if (f.feed != 0) o << " feed " << f.feed;
     o << "\nend\n";
 }
 
@@ -397,6 +400,7 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
         if (e.rigid.centerGiven) o << " center_of_mass " << vec(e.rigid.centerOfMass);
         if (e.rigid.inertiaGiven) o << " inertia " << vec(e.rigid.inertiaDiagonal) << " " << vec(e.rigid.inertiaProducts);
         if (e.rigid.gravityScale != 1) o << " gravity_scale " << num(e.rigid.gravityScale);
+        if (e.rigid.propellant > 0) o << " propellant " << num(e.rigid.propellant);
         if (e.rigid.linearDamping >= 0) o << " linear_damping " << num(e.rigid.linearDamping);
         if (e.rigid.angularDamping >= 0) o << " angular_damping " << num(e.rigid.angularDamping);
         o << "\n";
@@ -758,6 +762,8 @@ static const Key<RigidRole> kRigidKeys[] = {
          return g.inertiaGiven = r.vector(g.inertiaDiagonal) && r.vector(g.inertiaProducts) && inertiaOk(g);
      }},
     {"gravity_scale", "number -100..100", "", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.gravityScale, -100, 100); }},
+    {"propellant", "number 0 or above: on board besides its mass, burnt by the forces it feeds (a force's isp)", "kg",
+     [](LineReader& r, RigidRole& g, std::string&) { return r.number(g.propellant) && std::isfinite(g.propellant) && g.propellant >= 0 && g.propellant <= 1e7_r; }},
     {"linear_damping", "number 0..100", "1/s", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.linearDamping, 0, 100); }},
     {"angular_damping", "number 0..100", "1/s", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.angularDamping, 0, 100); }},
 };
@@ -819,6 +825,8 @@ static const Key<Force> kEffectKeys[] = {
     {"falloff", "one of: none linear inverse_square", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceFalloffNames, f.falloff, why); }},
     {"space", "one of: local world - a body's own push turns with the body, or keeps the world's way it had at the play", "",
      [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceSpaceNames, f.space, why); }},
+    {"isp", "number 0..10000: a body's own constant push burns propellant - each N for a second 1 / (isp g0) kg; 0 - none", "s", number<Force, &Force::isp>},
+    {"feed", "id: the body whose propellant it burns; 0 - the body it pushes", "", whole<Force, &Force::feed>},
 };
 static const Key<Camera> kLensKeys[] = {
     {"fov", "number: the vertical field of view", "°", number<Camera, &Camera::fovDeg>},

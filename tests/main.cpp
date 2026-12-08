@@ -112,6 +112,7 @@ int main() {
     run("metamorphic: the scene mirrored, the run mirrored", testMetamorphicMirrored);
     run("metamorphic: the objects made in the other order, the same run to the bit", testMetamorphicOrder);
     run("world: a force acts on rigid bodies by the formulas, once or all the time, and takes live edits", testSimForces);
+    run("world: a rocket burns its propellant by its isp - its mass and its velocity against Tsiolkovsky, in each engine", testRocketBurn);
     run("world: a body's own force acts on it alone at its own point - momentum, and spin off the centre", testSimForceOnBody);
     run("world: the frame is the live scene flattened - a body, a child without one, a goal moved while it runs", testSimFrameFollowsTheLiveScene);
     run("world: a body fallen out of the world leaves the engine; the frame's contacts only when they are read", testSimLostBodiesLeaveTheWorld);

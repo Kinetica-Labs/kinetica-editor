@@ -261,7 +261,9 @@ private:
     void drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // h: the substep
     void pullSpring(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // a spring between two points (JointType::Distance)
     void readPoses(const PhysicsWorld& physics);
-    void actForce(PhysicsWorld& physics, const Force& f); // the force on every body in its reach: one impulse, or one substep's share of a constant one
+    // The force on every body in its reach: one impulse, or a substep h's share of a constant one (a rocket's burns its
+    // feed's propellant over h).
+    void actForce(PhysicsWorld& physics, const Force& f, Real h = 0);
     bool fired(uint32_t id) const { return std::binary_search(firedIds_.begin(), firedIds_.end(), id); }
     void markFired(uint32_t id);
     void dropLost(PhysicsWorld& physics);
@@ -301,6 +303,7 @@ private:
     std::vector<std::pair<uint32_t, int>> animated_;   // the clip's entities and their kinematic bodies
     std::vector<uint32_t> free_;                       // the entities on bodies the engine moves (dynamic, or kinematic by their own velocity) that no sequence leads: what a take records
     std::vector<std::pair<uint32_t, int>> zones_;      // the entities whose collider is a trigger, and their bodies
+    std::vector<double> propellant_, dry_;             // body -> its propellant left and its mass without it, kg (Force::isp)
     std::vector<char> stands_;                         // body -> it is static (stands()): its pose is the scene's, and in a zone that stands it is not news
     std::vector<std::pair<int, int>> inside_;          // after the last step: a zone's body and a body inside it
     bool recording_ = false;

@@ -565,6 +565,8 @@ void SceneBuilder::buildMaterialCards(QVBoxLayout* col) {
     shapeFields(rigid, &SceneBuilder::rigidFields_)->number(uiText("Kinetica", "Плотность, кг/м³"), 1, 30000, 50, 0, r->density).name("rigidDensity").shown(massApplies)
         .number(uiText("Kinetica", "Масса, кг"), 0, 100000, 0.1, 3, r->mass).name("rigidMass").shown(massApplies)
         .tip(uiText("Kinetica", "0 — масса из плотности и объёма формы. Своё число — тело весит столько, какой бы ни была форма."))
+        .number(uiText("Kinetica", "Топливо, кг"), 0, 1e7, 1, 2, r->propellant).name("rigidPropellant").shown(massApplies)
+        .tip(uiText("Kinetica", "Топливо на борту сверх массы тела: при «Пуске» тело весит с ним, его жгут силы-двигатели с удельным импульсом"))
         .number(uiText("Kinetica", "Трение"), 0, 2, 0.05, 2, r->friction)
         .number(uiText("Kinetica", "Упругость удара"), 0, 1, 0.05, 2, r->restitution)
         .choice(uiText("Kinetica", "Тело"), [] {

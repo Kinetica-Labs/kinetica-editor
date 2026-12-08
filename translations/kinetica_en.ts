@@ -6984,6 +6984,41 @@ error %5 m from the truth</translation>
         <translation>A GNSS receiver on top of the body: where it is on Earth and how fast it goes - its error of metres wanders slowly, the first fix comes in half a minute</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо, кг</source>
+        <translation>Propellant, kg</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо на борту сверх массы тела: при «Пуске» тело весит с ним, его жгут силы-двигатели с удельным импульсом</source>
+        <translation>Propellant on board besides the body's mass: at Play the body weighs with it; engine forces with a specific impulse burn it</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Удельный импульс, с</source>
+        <translation>Specific impulse, s</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Двигатель ракеты: каждый ньютон тяги за секунду сжигает 1 / (Isp·g₀) кг топлива; бак пуст — тяги нет. 0 — топлива не тратит</source>
+        <translation>A rocket engine: each newton of thrust for a second burns 1 / (Isp·g₀) kg of propellant; an empty tank - no thrust. 0 - it burns none</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо из</source>
+        <translation>Propellant from</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Своего тела</source>
+        <translation>Its own body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Из чьего бака: сопло на карданном шарнире жжёт топливо ступени</source>
+        <translation>Whose tank: a nozzle on a gimbal burns the stage's propellant</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="35"/>
         <source>Магнитометр: частота (0 - нет)</source>
         <translation>Magnetometer: rate (0 - none)</translation>

@@ -5,6 +5,7 @@
 #include "TestRunner.h"
 
 #include "scene/SceneOps.h"
+#include "scene/PhysicsSettings.h"
 #include "sim/Simulation.h"
 
 #include <cmath>
@@ -502,4 +503,51 @@ void testSimForceOnBody() {
     none.load(t);
     for (int k = 0; k < 10; ++k) none.stepFrame();
     CHECK(length(none.physics()->state(none.robot()->bodyOf(1)).angularVelocity) < 1e-9_r, "a torque on no body turns nothing");
+}
+
+// A rocket in empty space against Tsiolkovsky: 100 kg dry with 300 kg of propellant, 1000 N at an isp of 30 s - it
+// burns 1000 / (30 g0) = 3.399 kg/s for 88.26 s and gains isp g0 ln(400 / 100) = 407.8 m/s, then coasts at 100 kg; its
+// mass m0 - mdot t meanwhile. A force feeding from another body: that body lighter, its own the same. An isp of 0 burns
+// nothing. In each engine of the build.
+void testRocketBurn() {
+    const double g0 = 9.80665, mdot = 1000 / (30 * g0), burn = 300 / mdot, dv = 30 * g0 * std::log(4.0);
+    for (const std::string& engine : physicsEngines()) {
+        SceneGraph g = calm();
+        g.world.physics.engine = engine;
+        Entity stage = solid(1, "Ступень", Vector3(0.5_r, 2, 0.5_r), Vector3(0, 3, 0), false); // above the floor
+        stage.rigid.mass = 100, stage.rigid.propellant = 300;
+        g.entities.push_back(stage);
+        Entity other = solid(2, "Бак", Vector3(0.2_r), Vector3(5, 3, 0), false);
+        other.rigid.mass = 10, other.rigid.propellant = 40;
+        g.entities.push_back(other);
+        Entity sled = solid(3, "Тележка", Vector3(0.2_r), Vector3(10, 3, 0), false);
+        sled.rigid.mass = 20;
+        g.entities.push_back(sled);
+        Force engineForce = forceOf(4, Vector3(0.0_r), ForceShape::Directional, ForceMode::Constant, 1000);
+        engineForce.parent = 1, engineForce.isp = 30;
+        g.forces.push_back(engineForce);
+        Force fed = forceOf(5, Vector3(0.0_r), ForceShape::Directional, ForceMode::Constant, 20);
+        fed.parent = 3, fed.isp = 30, fed.feed = 2;
+        g.forces.push_back(fed);
+        Force free = forceOf(6, Vector3(0.0_r), ForceShape::Directional, ForceMode::Constant, 10);
+        free.parent = 2;
+        g.forces.push_back(free);
+        Simulation s;
+        s.load(g);
+        const double m0 = massOf(s, 1);
+        double half = 0;
+        int frames = 0;
+        for (; frames < 60 * 100; ++frames) {
+            s.stepFrame();
+            if (frames + 1 == 60 * 44) half = massOf(s, 1);
+        }
+        const double v = velocityOf(s, 1).y, m1 = massOf(s, 1), sledV = velocityOf(s, 3).y, tankM = massOf(s, 2);
+        const double expectHalf = 400 - mdot * 44, expectTank = 50 - 20 / (30 * g0) * 100;
+        std::printf("  %s: %.2f kg at the start (400), %.2f after 44 s (%.2f), %.3f after the burn (100); %.2f m/s at 100 s (Tsiolkovsky %.2f, burn %.2f s); "
+                    "fed from another body: it %.3f kg (%.3f), the sled %.3f m/s (20 N / 20 kg for 100 s: 100)\n", engine.c_str(), m0, half,
+                    expectHalf, m1, v, dv, burn, tankM, expectTank, sledV);
+        CHECK(std::fabs(m0 - 400) < 1e-3 && std::fabs(half - expectHalf) < 0.05 && std::fabs(m1 - 100) < 1e-3, "%s: the stage weighs %f, %f, %f", engine.c_str(), m0, half, m1);
+        CHECK(std::fabs(v - dv) < 0.005 * dv, "%s: %f m/s against Tsiolkovsky's %f", engine.c_str(), v, dv);
+        CHECK(std::fabs(tankM - expectTank) < 0.01 && std::fabs(sledV - 100) < 0.5, "%s: the fed tank %f kg, the sled %f m/s", engine.c_str(), tankM, sledV);
+    }
 }

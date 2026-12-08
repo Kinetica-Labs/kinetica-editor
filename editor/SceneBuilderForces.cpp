@@ -167,6 +167,16 @@ void SceneBuilder::buildForceCard(QVBoxLayout* col) {
             return QString(impulse ? uiText("Kinetica", "Скорость, м/с") : uiText("Kinetica", "Ускорение, м/с²"));
         }).name("forceStrength");
     const auto field = [this, d] { return !forceBody(graph_, *d); }; // a field's own: a body's own force has no reach, falloff or tag
+    const auto rocket = [this, d] { return forceBody(graph_, *d) && d->mode == ForceMode::Constant && d->shape == ForceShape::Directional; };
+    forceFields_->number(uiText("Kinetica", "Удельный импульс, с"), 0, double(kForceMaxIsp), 10, 1, d->isp).shown(rocket).name("forceIsp")
+        .tip(uiText("Kinetica", "Двигатель ракеты: каждый ньютон тяги за секунду сжигает 1 / (Isp·g₀) кг топлива; бак пуст — тяги нет. 0 — топлива не тратит"));
+    forceFields_->choice(uiText("Kinetica", "Топливо из"), [this] {
+        std::vector<FieldForm::Option> out{{QString(uiText("Kinetica", "Своего тела")), 0.0}};
+        for (const Entity& e : graph_.entities)
+            if (e.rigid.enabled && e.rigid.propellant > 0) out.push_back({QString::fromStdString(e.name), double(e.id)});
+        return out;
+    }, [d] { return double(d->feed); }, [d](double v) { d->feed = uint32_t(v); }).shown([rocket, d] { return rocket() && d->isp > 0; }).name("forceFeed")
+        .tip(uiText("Kinetica", "Из чьего бака: сопло на карданном шарнире жжёт топливо ступени"));
     forceFields_->choice(uiText("Kinetica", "Направление"), QStringList{uiText("Kinetica", "С телом"), uiText("Kinetica", "По миру")},
                          [d] { return double(int(d->space)); }, [d](double v) { d->space = ForceSpace(int(v)); })
         .shown([field] { return !field(); }).name("forceSpace")

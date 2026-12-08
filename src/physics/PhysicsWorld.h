@@ -140,6 +140,9 @@ public:
     virtual void setVelocity(int body, const Vector3& velocity, const Vector3& angularVelocity) = 0;
     virtual void setPose(int body, const Vector3& position, const Quaternion& rotation) = 0;
     virtual void wake(int body) = 0;
+    // A dynamic body lighter or heavier on its way - a rocket's propellant burnt: its inertia scaled with the mass, its
+    // centre of mass and its velocity kept (what leaves takes its own momentum: the thrust is a force of its own).
+    virtual void setMass(int body, Real mass) = 0;
     virtual void applyForce(int body, const Vector3& force, const Vector3& point) = 0; // world, at a world point
     virtual void applyTorque(int body, const Vector3& torque) = 0;
     virtual void applyImpulse(int body, const Vector3& impulse, const Vector3& point) = 0;

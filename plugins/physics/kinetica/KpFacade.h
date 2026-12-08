@@ -95,6 +95,7 @@ public:
     void setVelocity(int body, const Vec& velocity, const Vec& spin);
     void setPose(int body, const Vec& position, const Turn& rotation);
     void wake(int body);
+    void setMass(int body, double mass); // its inertia scaled with it, its centre and velocity kept
     void applyForce(int body, const Vec& force, const Vec& point);
     void applyTorque(int body, const Vec& torque);
     void applyImpulse(int body, const Vec& impulse, const Vec& point);
