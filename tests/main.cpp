@@ -61,6 +61,7 @@ int main() {
     run("devices: a lidar's noise grows with the range - millimetres plus a share of it", testLidarNoiseOfRange);
     run("devices: an IMU's cross-axis sensitivity - each axis a drawn share of the others", testImuCrossAxis);
     run("devices: a 9-axis IMU's magnetometer - its own clock, range and word; a 6-axis one has none", testImuMagnetometer);
+    run("devices: a barometer - the standard atmosphere's pressure of its height, its datasheet's noise and offset", testBarometer);
     run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);

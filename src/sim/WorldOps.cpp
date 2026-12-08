@@ -159,6 +159,7 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         if (!truth) r.set("quality", double(v.count));
         break;
     }
+    case SensorKind::Barometer: r.set("pressure", double(v.value)); break; // Pa
     case SensorKind::Stereo: break;
     }
     return r;

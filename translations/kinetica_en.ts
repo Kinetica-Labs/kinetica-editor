@@ -6882,6 +6882,61 @@ Sample </translation>
         <translation>Cross-axis sensitivity, ±</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр</source>
+        <translation>Barometer</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Высота по давлению</source>
+        <translation>Height by pressure</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Диапазон: от</source>
+        <translation>Range: from</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Диапазон: до</source>
+        <translation>Range: to</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Шум (1σ)</source>
+        <translation>Noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Абсолютная точность, ± (3σ)</source>
+        <translation>Absolute accuracy, ± (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>давление </source>
+        <translation>pressure </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> Па · истина </source>
+        <translation> Pa · truth </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> Па (стандартная атмосфера)</source>
+        <translation> Pa (standard atmosphere)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv</source>
+        <translation>A barometer on top of the body: the air pressure at its height, standard atmosphere; model from data/sensors/barometer.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр</source>
+        <translation>A barometer on top of the body: the air pressure at its height - a drone's or a rocket's height without GPS, about −12 Pa per metre</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="35"/>
         <source>Магнитометр: частота (0 - нет)</source>
         <translation>Magnetometer: rate (0 - none)</translation>

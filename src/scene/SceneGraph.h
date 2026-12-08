@@ -389,8 +389,8 @@ struct ControllerObject {
 // A lidar is a pattern of rays sent out of its x at once - a beam, a ring, a sphere, a narrow grid as a flashlight's
 // - by how many rays and how wide a field across each axis (devices/Lidar.h); each reads the distance to the first
 // surface at any angle, a scan `rate_hz` times a second.
-enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow };
-inline constexpr SensorKind kLastSensorKind = SensorKind::OpticalFlow;
+enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer };
+inline constexpr SensorKind kLastSensorKind = SensorKind::Barometer;
 struct SensorObject : SceneObject {
     SensorKind kind = SensorKind::Encoder;
     std::string model;                  // the catalog's model the datasheet was copied from ("": its own numbers)

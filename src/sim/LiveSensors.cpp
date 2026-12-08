@@ -3,6 +3,7 @@
 #include "sim/LiveSensors.h"
 
 #include "devices/Attitude.h"
+#include "devices/Barometer.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -87,6 +88,23 @@ private:
     Mount mount_;
     Vector3 gravity_, last_{0.0_r};
     bool had_ = false;
+};
+
+// A barometer's air: the standard atmosphere's pressure at the height of its place (devices/Barometer.h), the world's
+// y = 0 at sea level. Wind, a rotor's downwash and the air of a moving body's own wake are not modelled.
+class AirProbe : public SensorProbe {
+public:
+    explicit AirProbe(const Mount& m) : mount_(m) {}
+    bool sense(const PhysicsWorld& physics, const RobotWorld&, Real, int64_t, SensorValues& truth, std::string&) override {
+        Vector3 p;
+        Quaternion q;
+        mount_.pose(physics, p, q);
+        truth.value = Real(standardPressure(double(p.y)));
+        return true;
+    }
+
+private:
+    Mount mount_;
 };
 
 // A sonar's echo: sound reflects specularly off a surface smooth at its wavelength (8.6 mm at 40 kHz), so a surface sends an
@@ -283,6 +301,18 @@ private:
     int64_t lastNs_ = -1;
 };
 
+class BarometerDevice : public SensorDevice {
+public:
+    BarometerDevice(const BarometerSpec& spec, uint32_t seed, bool noise) : baro_(spec, seed, noise) {}
+    void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
+        baro_.run(untilNs, double(truth.value));
+        out.value = Real(baro_.pressure()), out.sampleNs = baro_.sampleNs(), out.saturated = baro_.saturated();
+    }
+
+private:
+    Barometer baro_;
+};
+
 class WrenchDevice : public SensorDevice {
 public:
     WrenchDevice(const ForceTorqueSpec& spec, uint32_t seed, bool noise) : ft_(spec, seed, noise) {}
@@ -411,6 +441,10 @@ std::unique_ptr<LiveSensor> makeSensor(const SensorObject& s, const SceneGraph& 
     case SensorKind::OpticalFlow:
         probe = std::make_unique<FlowProbe>(mountOf(s, g, robot), opticalFlowSpec(s));
         device = std::make_unique<FlowDevice>(opticalFlowSpec(s), seed, s.noise);
+        break;
+    case SensorKind::Barometer:
+        probe = std::make_unique<AirProbe>(mountOf(s, g, robot));
+        device = std::make_unique<BarometerDevice>(barometerSpec(s), seed, s.noise);
         break;
     case SensorKind::Touch:
         probe = std::make_unique<TouchProbe>(mountOf(s, g, robot));

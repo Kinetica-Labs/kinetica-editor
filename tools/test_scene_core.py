@@ -119,6 +119,22 @@ class SceneCore(unittest.TestCase):
         self.assertAlmostEqual(abs(cross), 400e-12, delta=10e-12)
         self.assertAlmostEqual(dot, 0, delta=10e-12)
 
+    def test_a_barometer_reads_its_height(self):
+        """An ideal MS5611 on a box: at 0.1 m it reads the standard atmosphere, 101324 Pa; the box lifted 10 m, about 120 Pa less
+        (ISA: -12.0 Pa a metre near the ground)."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(0, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider")
+            baro = box.add_barometer(model="MS5611")
+            self.assertIsInstance(baro, ke.Barometer)
+            baro.noise = False
+            scene.step(12)
+            low = baro.pressure
+            box.position = (0, 10.1, 0)
+            scene.step(12)
+            high = baro.pressure
+        self.assertAlmostEqual(low, 101325 - 12.01 * 0.2, delta=0.1)  # the barometer on top of the box, at 0.2 m
+        self.assertAlmostEqual(low - high, 120.0, delta=0.5)
+
     def test_a_quiet_step(self):
         """sim_step state false: the time, the frame and the frames stepped - none of the live state."""
         with ke.Scene() as scene:

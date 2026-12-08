@@ -529,13 +529,13 @@ static bool placeSensor(SceneGraph& g, const Value& a, Value& r, std::string& e)
         return r.set("id", id), id != 0 || (e = "no joint " + std::to_string(a["joint"].integer()), false);
     }
     const Entity* t = entityOf(g, a);
-    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar" && kind != "optical_flow"))
-        return e = "needs a shape's id and kind imu, sonar, touch, stereo, lidar or optical_flow - or a joint's id and kind wrench or effort", false;
+    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar" && kind != "optical_flow" && kind != "barometer"))
+        return e = "needs a shape's id and kind imu, sonar, touch, stereo, lidar, optical_flow or barometer - or a joint's id and kind wrench or effort", false;
     const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar
-                       : kind == "optical_flow" ? SensorKind::OpticalFlow : SensorKind::Stereo;
-    const bool placed = a.has("face") || a.has("point");
-    if (!placed && k != SensorKind::Imu) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
-    const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU: flat on top
+                       : kind == "optical_flow" ? SensorKind::OpticalFlow : kind == "barometer" ? SensorKind::Barometer : SensorKind::Stereo;
+    const bool placed = a.has("face") || a.has("point"), onTop = k == SensorKind::Imu || k == SensorKind::Barometer;
+    if (!placed && !onTop) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
+    const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU, a barometer: flat on top
     const uint32_t id = attachSensor(g, t->id, at, k);
     return r.set("id", id), id != 0 || (e = "no place on the shape: face '+x'..'-z', or point on its surface", false);
 }
@@ -889,14 +889,15 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "camera looks out of it (its two lenses across the face; sensor_capture takes its frame), a lidar "
                                       "sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, "
                                       "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "
-                                      "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed); on a joint "
+                                      "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its "
+                                      "height (no face: on top); on a joint "
                                       "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom",
-                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar'|'optical_flow', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
-                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar or an optical_flow model?: str (a row of "
+                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar'|'optical_flow'|'barometer', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
+                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow or a barometer model?: str (a row of "
                    "its table, sensor_models; none: the table's first), spec?: {key: number} over it", {}, sensorOp});
     ops.push_back({"sensor_models", "The tables of sensor models (data/sensors/<kind>.csv, a row per model as its datasheet states it) "
                                     "and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one",
-                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
+                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
         Value kinds = Value::list();
         for (SensorKind k : kTableKinds) {
             if (a.has("kind") && a["kind"].text("") != sensorKindKey(k)) continue;
@@ -916,7 +917,7 @@ std::vector<SceneOp> assemblySceneOps() {
             kind.set("kind", sensorKindKey(k)), kind.set("fields", fields), kind.set("models", models);
             kinds.push(kind);
         }
-        if (kinds.size() == 0) return e = "kind is imu, sonar, wrench, lidar or optical_flow", false;
+        if (kinds.size() == 0) return e = "kind is imu, sonar, wrench, lidar, optical_flow or barometer", false;
         Value files = Value::list();
         for (const std::string& f : sensorCatalog().files()) files.push(f);
         return r.set("kinds", kinds), r.set("files", files), true;

@@ -611,7 +611,9 @@ Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity
 
 // "Сонар 2": the kind's word and one more than the sensors of that kind there are.
 static std::string sensorName(const SceneGraph& g, SensorKind kind) {
-    const char* words[] = {"Энкодер", "IMU", "Сонар", "Касание", "Сила-момент", "Усилие", "Стереокамера", "Лидар", "Оптический поток"}; // in the order of SensorKind
+    static const char* const words[] = {"Энкодер", "IMU", "Сонар", "Касание", "Сила-момент", "Усилие", "Стереокамера", "Лидар", "Оптический поток",
+                                        "Барометр"}; // in the order of SensorKind
+    static_assert(sizeof(words) / sizeof(words[0]) == size_t(kLastSensorKind) + 1, "a name for every SensorKind");
     const char* word = words[int(kind)];
     int n = 1;
     for (const SensorObject& s : g.sensors) n += s.kind == kind;
@@ -624,7 +626,8 @@ static std::string sensorName(const SceneGraph& g, SensorKind kind) {
 // up or down, the face's own direction across); so does a lidar, so its ring lies level.
 uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, SensorKind kind) {
     const Entity* e = findEntity(g, target);
-    if (!e || !at.found || (kind != SensorKind::Imu && kind != SensorKind::Sonar && kind != SensorKind::Touch && kind != SensorKind::Stereo && kind != SensorKind::Lidar && kind != SensorKind::OpticalFlow)) return 0;
+    if (!e || !at.found || (kind != SensorKind::Imu && kind != SensorKind::Sonar && kind != SensorKind::Touch && kind != SensorKind::Stereo && kind != SensorKind::Lidar && kind != SensorKind::OpticalFlow &&
+                              kind != SensorKind::Barometer)) return 0;
     Vector3 p;
     Quaternion q;
     worldPose(g, *e, p, q);

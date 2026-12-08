@@ -77,9 +77,16 @@ const std::vector<Field> kOpticalFlow = {
     num("rate_hz", "Hz", 1, 1e4, 10, 1, 100, KE_UI_LABEL("Kinetica", "Кадров в секунду")),
     num("noise_rad_s", "rad/s", 0, 10, 0.01, 3, 0.02, KE_UI_LABEL("Kinetica", "Шум потока (1σ)")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kBarometer = {
+    num("rate_hz", "Hz", 0.1, 1e4, 10, 1, 50, KE_UI_LABEL("Kinetica", "Частота")),
+    num("min_pa", "Pa", 0, 2e5, 1000, 0, 30000, KE_UI_LABEL("Kinetica", "Диапазон: от")),
+    num("max_pa", "Pa", 1, 2e5, 1000, 0, 110000, KE_UI_LABEL("Kinetica", "Диапазон: до")),
+    num("noise_pa", "Pa", 0, 1e4, 0.1, 3, 1.2, KE_UI_LABEL("Kinetica", "Шум (1σ)")),
+    num("offset_pa", "Pa", 0, 1e5, 1, 1, 50, KE_UI_LABEL("Kinetica", "Абсолютная точность, ± (3σ)")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kNone;
 
-const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow"}; // SensorKind
+const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow", "barometer"}; // SensorKind
 
 std::string trimmed(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
@@ -110,7 +117,7 @@ const Field* fieldOf(SensorKind kind, const std::string& key) {
 } // namespace
 
 const std::vector<Field>& specFields(SensorKind kind) {
-    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kNone;
+    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kind == SensorKind::Barometer ? kBarometer : kNone;
 }
 
 const char* sensorKindKey(SensorKind kind) { return kKindKeys[std::clamp(int(kind), 0, int(kLastSensorKind))]; }
@@ -137,6 +144,11 @@ SonarSpec sonarSpec(const SensorObject& s) {
 LidarSpec lidarSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {int(v("rays_h")), int(v("rays_v")), v("fov_h_deg"), v("fov_v_deg"), v("min_m"), v("max_m"), v("accuracy_mm"), v("accuracy_pct"), v("rate_hz")};
+}
+
+BarometerSpec barometerSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("rate_hz"), v("min_pa"), v("max_pa"), v("noise_pa"), v("offset_pa")};
 }
 
 OpticalFlowSpec opticalFlowSpec(const SensorObject& s) {

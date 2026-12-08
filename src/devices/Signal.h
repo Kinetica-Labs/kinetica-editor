@@ -68,6 +68,7 @@ public:
     void drawCross(Random& r);  // none drawn without crossSigma
     // One sample of the true value: the axes' shares of each other, the unit's sensitivity and offset, then the stages.
     Vector3 sample(const Vector3& truth, Random* noise);
+    Real sample(Real truth, Random* noise); // a channel of one value: its x alone, one draw a stage
     bool saturated() const;
     const ChannelSpec& spec() const { return spec_; }
 

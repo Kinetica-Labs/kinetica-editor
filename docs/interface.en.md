@@ -614,6 +614,21 @@ One ray is a range finder; 360 rays over 360° - a ring around the robot; layers
 in a narrow field - a flashlight. Each ray sees a surface at any angle, unlike a sonar, which a slanted wall does not
 answer. On a side face its ring lies level; in play the rays reach what they hit.
 
+With no body selected every item of the menu is grey, and its first line says why: «Select one body…».
+
+**A datasheet is the stages of a real chip.** Each number of a datasheet switches on its stage: noise, zero offset,
+sensitivity error, the axes' cross-axis sensitivity (`cross_axis_pct`), the filter, the latency (`latency_ms`), the range
+and the word. No number - no stage. A lidar's noise grows with the range: Precision (3σ) in millimetres plus Plus of the
+range (3σ) in percent, as the TFmini and RPLIDAR datasheets state it.
+
+**Magnetometer** - part of the IMU, as in the 9-axis BNO085 and ICM-20948: their rows of the table have Magnetometer: rate,
+and the IMU then reads `mag` too - the Earth's field in its axes, in tesla. The scene has one field, about Kyiv's: 20 µT
+toward magnetic north (+x) and 46 µT down. A 6-axis chip (MPU-6050) has the magnetometer's rate 0 - none.
+
+**Barometer** - Height by pressure: it lies on top of a body and reads the air pressure of its height in the standard
+atmosphere (sea level at the scene's floor, about −12 Pa a metre). Models MS5611, BMP388, DPS310: noise, absolute
+accuracy, range and rate from their datasheets.
+
 **Stereo camera** - two lenses on one baseline: put on a face of a body or free where you look («+ Camera» in the Stereo panel, the
 Sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
 View → Stereo shows a row for every camera with that box on - its left and right pictures and the depth found from them as a heat map;

@@ -6,6 +6,7 @@
 // `model` and `source` - the datasheet it was read from) are data: a model is added by a row, not by code. A sensor
 // keeps its own copy of the numbers (SensorObject::spec), so a scene reads the same with no table at hand.
 #include "core/Field.h"
+#include "devices/Barometer.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
 #include "devices/Lidar.h"
@@ -21,7 +22,7 @@ namespace ke {
 
 // The fields of a kind's datasheet (core/Field.h: key with its unit's suffix, UCUM unit, range, the value with no model).
 const std::vector<Field>& specFields(SensorKind kind); // empty: the kind has no datasheet (yet)
-inline constexpr SensorKind kTableKinds[] = {SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar, SensorKind::OpticalFlow}; // the kinds that have a table file
+inline constexpr SensorKind kTableKinds[] = {SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer}; // the kinds that have a table file
 const char* sensorKindKey(SensorKind kind);                // "imu", "sonar", "wrench"...: its table's name, its file word
 
 Real specValue(const SensorObject& s, const std::string& key); // the sensor's number, else its field's value
@@ -29,6 +30,7 @@ ImuSpec imuSpec(const SensorObject& s);
 SonarSpec sonarSpec(const SensorObject& s);
 LidarSpec lidarSpec(const SensorObject& s);
 OpticalFlowSpec opticalFlowSpec(const SensorObject& s);
+BarometerSpec barometerSpec(const SensorObject& s);
 ForceTorqueSpec wrenchSpec(const SensorObject& s);
 Real sensorMass(const SensorObject& s); // kg
 

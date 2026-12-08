@@ -962,6 +962,36 @@ void drawOpticalFlowIcon(QPainter& p) {
     p.drawEllipse(QPointF(50, 38), 7, 7);
 }
 
+// A barometer: its chip, and on it a dial whose needle stands for the air's pressure - with height it falls, the arrow up.
+void drawBarometerIcon(QPainter& p) {
+    const QColor board(38, 128, 96), face(236, 240, 246), needle(255, 120, 60), sky(90, 175, 255);
+    QLinearGradient g(QPointF(16, 54), QPointF(84, 92));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(16, 60, 68, 30), 6, 6);
+    QRadialGradient dial(QPointF(44, 38), 30);
+    dial.setColorAt(0, face);
+    dial.setColorAt(1, shade(face, 80));
+    p.setPen(QPen(QColor(70, 78, 92), 4));
+    p.setBrush(dial);
+    p.drawEllipse(QPointF(46, 42), 28, 28);
+    p.setPen(QPen(QColor(70, 78, 92), 3, Qt::SolidLine, Qt::RoundCap));
+    for (int k = 0; k < 7; ++k) { // the scale's marks over 270 degrees
+        const double a = (225 - 45 * k) * 3.14159265358979 / 180;
+        p.drawLine(QPointF(46 + 21 * std::cos(a), 42 - 21 * std::sin(a)), QPointF(46 + 25 * std::cos(a), 42 - 25 * std::sin(a)));
+    }
+    p.setPen(QPen(needle, 5, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(QPointF(46, 42), QPointF(34, 26));
+    p.setBrush(QColor(70, 78, 92));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(QPointF(46, 42), 4, 4);
+    p.setPen(QPen(sky, 6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)); // height
+    p.drawLine(QPointF(86, 50), QPointF(86, 14));
+    p.drawPolyline(QPolygonF() << QPointF(77, 23) << QPointF(86, 13) << QPointF(95, 23));
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -973,6 +1003,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Stereo: drawStereoIcon(p); break;
     case DeviceIcon::Lidar: drawPicture(p, "lidar.png"); break;
     case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
+    case DeviceIcon::Barometer: drawBarometerIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;

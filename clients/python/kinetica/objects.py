@@ -301,6 +301,11 @@ class Body(SceneObject):
         +x, left -z) - looking out of it. `model`: a row of data/sensors/sonar.csv ("HC-SR04"); none: the table's first."""
         return self._add_sensor("sonar", face, model)
 
+    def add_barometer(self, model=None):
+        """A barometer on top: the air's pressure of its height, Pa (the standard atmosphere, about -12 Pa a metre near the
+        ground). `model`: a row of data/sensors/barometer.csv ("MS5611", "BMP388", "DPS310"); none: the table's first."""
+        return self._add_sensor("barometer", "+y", model)
+
     def add_lidar(self, face="+x", model=None):
         """A lidar on a face (as add_sonar names them), its rays out of it - a beam, a ring, a sphere or a narrow grid as
         its datasheet has them. `model`: a row of data/sensors/lidar.csv ("RPLIDAR A1"...); none: the table's first. Its
@@ -525,6 +530,12 @@ class OpticalFlow(Sensor):
     quality = property(lambda self: self._reading("quality"), doc="0 ... 255; 0: nothing to follow (too near, too far, too fast) - then no flow")
     noise = property(lambda self: self._get("optical_flow", "noise") == 1,
                      lambda self, v: self._set("optical_flow", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
+class Barometer(Sensor):
+    pressure = property(lambda self: self._reading("pressure"), doc="The air's pressure, Pa, as its datasheet reads it")
+    noise = property(lambda self: self._get("barometer", "noise") == 1,
+                     lambda self, v: self._set("barometer", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 
 
 class Lidar(Sensor):

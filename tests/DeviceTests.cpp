@@ -7,6 +7,7 @@
 #include "TestRunner.h"
 
 #include "devices/Attitude.h"
+#include "devices/Barometer.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -246,6 +247,40 @@ void testImuMagnetometer() {
     CHECK(nine.magnetic() && worst <= step / 2 + 1e-12 && magSamples == 100 && nine.samples() == 1000 && !six.magnetic() && length(six.mag()) == 0.0_r &&
               inertialSame,
           "the magnetometer reads %g T off, %d samples, the 6-axis one magnetic %d", worst, magSamples, int(six.magnetic()));
+}
+
+// A barometer against the standard atmosphere and its datasheet. ISA: 101325 Pa at sea level, 89875 Pa at 1000 m (the
+// tables' 898.75 hPa), about -12 Pa a metre near the ground. An MS5611's numbers (1.2 Pa RMS, ±150 Pa absolute): 5000
+// samples at 100 Hz of a still 10 m - their spread 1.2 Pa within 4 %, their mean the unit's own offset; 400 units' offsets
+// spread 50 Pa within 8 %; ideal, it reads the atmosphere to its float, 8 mPa.
+void testBarometer() {
+    const double sea = standardPressure(0), km = standardPressure(1000), metre = standardPressure(1) - sea;
+    BarometerSpec ms5611;
+    ms5611.rateHz = 100, ms5611.noisePa = 1.2, ms5611.offsetPa = 150, ms5611.minPa = 1000, ms5611.maxPa = 120000;
+    const double truth = standardPressure(10);
+    Barometer unit(ms5611, 4, true), ideal(ms5611);
+    double sum = 0, sq = 0;
+    int n = 0;
+    for (int64_t t = 10000000; t <= 50000000000LL; t += 10000000) {
+        unit.run(t, truth), ideal.run(t, truth);
+        sum += unit.pressure(), sq += unit.pressure() * unit.pressure(), ++n;
+    }
+    const double mean = sum / n, sd = std::sqrt(std::max(sq / n - mean * mean, 0.0));
+    double offsets = 0;
+    for (int u = 0; u < 400; ++u) {
+        BarometerSpec quiet = ms5611;
+        quiet.noisePa = 0;
+        Barometer b(quiet, uint32_t(50 + u), true);
+        b.run(10000000, truth);
+        offsets += (b.pressure() - truth) * (b.pressure() - truth);
+    }
+    offsets = std::sqrt(offsets / 400);
+    std::printf("  the standard atmosphere: %.1f Pa at sea level, %.1f at 1000 m (89874.6), %.2f Pa the first metre; an MS5611 at 10 m: "
+                "spread %.3f Pa (1.2), mean %.2f off the truth; 400 units' offsets spread %.1f Pa (50); ideal %.4f Pa off\n", sea, km, metre, sd,
+                mean - truth, offsets, std::fabs(ideal.pressure() - truth));
+    CHECK(std::fabs(sea - 101325) < 0.01 && std::fabs(km - 89874.6) < 1 && std::fabs(metre + 12.01) < 0.05, "the atmosphere: %f, %f, %f", sea, km, metre);
+    CHECK(std::fabs(sd / 1.2 - 1) < 0.04 && std::fabs(offsets / 50 - 1) < 0.08 && std::fabs(ideal.pressure() - truth) < 0.01 && unit.samples() == 5000,
+          "an MS5611 spreads %f Pa, its units %f Pa, ideal %f off", sd, offsets, ideal.pressure() - truth);
 }
 
 void testImuNoise() {

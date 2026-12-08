@@ -136,4 +136,10 @@ Vector3 Channel3::sample(const Vector3& truth, Random* noise) {
     return Vector3(Real(x[0]), Real(x[1]), Real(x[2]));
 }
 
+Real Channel3::sample(Real truth, Random* noise) {
+    double x = double(scale[0] * truth + offset[0]);
+    for (const std::unique_ptr<Stage>& s : stages_) s->apply(&x, 1, noise);
+    return Real(x);
+}
+
 } // namespace ke

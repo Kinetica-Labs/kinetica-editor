@@ -469,6 +469,7 @@
 | `on` | включено ли | stable |  |
 | `ops` | операции `[{name, kind, args, help, schema}]` | stable |  |
 | `orientation` | ориентация IMU по его же показаниям, `[w, x, y, z]`: его оси в горизонтальной системе его старта, z вверх; нет - пока идёт неподвижный старт | testing |  |
+| `pressure` | давление воздуха, Па (барометр) | testing |  |
 | `rate` | угловая скорость IMU за вычетом оценённого смещения гироскопа, рад/с в осях датчика: её держит контур скорости; нет - пока идёт неподвижный старт | testing |  |
 | `parent` | id объекта, под которым висит строка списка (`scene_list`), как в инспекторе: сустав - под звеном, которое он двигает | testing |  |
 | `paint_ms` | время рисования кадра на процессоре, мс | stable |  |
@@ -677,6 +678,7 @@ by Kinetica X, newer than this program (Y)…».
 | `lens` | часть | объектив камеры | stable |  |
 | `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик; точность `accuracy_mm` плюс `accuracy_pct` от дальности | stable  |  |
 | `optical_flow` | датчик | оптический поток (как у дронов): как быстро поверхность бежит по его виду, рад/с; паспорт `min_m`, `max_m`, `max_rad_s`, `rate_hz`, `noise_rad_s` | testing |  |
+| `barometer` | датчик | барометр: давление воздуха его высоты (стандартная атмосфера), Па; паспорт `rate_hz`, `min_pa`, `max_pa`, `noise_pa`, `offset_pa` | testing |  |
 | `lift` | action | ведёт цель вверх и вниз | stable |  |
 | `light` | строка | свет | stable |  |
 | `limit` | часть; bridge | ограниченная степень сустава; у драйвера - предел тока, А | stable |  |
@@ -810,6 +812,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Body.add_goal` | цель ИК для эффектора - `assembly_goal` | stable |
 | `Body.add_imu` | IMU на грань - `assembly_sensor` | stable |
 | `Body.add_lidar` | лидар на грань - `assembly_sensor` | stable  |
+| `Body.add_barometer` | барометр на верх тела - `assembly_sensor` | testing |
 | `Body.add_sonar` | дальномер на грань - `assembly_sensor` | stable |
 | `Body.add_touch` | датчик касания на грань - `assembly_sensor` | stable |
 | `Body.add_wheel` | колесо - `assembly_wheel` | stable |
@@ -964,6 +967,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Sonar` | ультразвуковой дальномер | stable |
 | `Lidar` | лидар: лучи по паспорту, дальность каждого | stable  |
 | `OpticalFlow` | оптический поток: `flow` - скольжение поверхности по виду, рад/с, `quality` | testing |
+| `Barometer` | барометр: `pressure` - давление воздуха его высоты, Па | testing |
 | `Touch` | датчик касания | stable |
 | `tr` | слово плагина на языке окна: его перевод из каталога плагина `i18n/<язык>.json`, иначе само слово | stable  |
 | `ui` | панель плагина как данные | stable |
