@@ -217,6 +217,7 @@ private:
         QString key, title;
         std::vector<SharedChart> charts;
         std::vector<TrackChart*> views;
+        bool heard = false; // a value came: until then the section is neither listed nor drawn (a plugin idle in this scene)
     };
     std::vector<PluginSection> plugins_; // a plugin panel's charts, after the scene's: they come and go with the panel
     void linkZoom(TrackChart* v, const QString& key);

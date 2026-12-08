@@ -832,6 +832,7 @@ void PlotPanel::rebuildCharts() {
     std::vector<std::pair<QString, Rows>> sections{{sceneTitle, rowsOf(scene)}};
     if (!object.empty()) sections.push_back({objectTitle(), rowsOf(object)});
     for (const PluginSection& p : plugins_) {
+        if (!p.heard) continue;
         sections.push_back({p.title, {}});
         for (const SharedChart& c : p.charts) sections.back().second.push_back({c.title, pluginKey(p.title, c.title)});
     }
@@ -879,6 +880,7 @@ void PlotPanel::rebuildCharts() {
         if (const int own = shownOf(rowsOf(object)); own) box->addWidget(section(objectTitle(), object, false), own);
     }
     for (size_t i = 0; i < plugins_.size(); ++i) { // in every layout
+        if (!plugins_[i].heard) continue;
         Rows rows;
         for (const SharedChart& c : plugins_[i].charts) rows.push_back({c.title, pluginKey(plugins_[i].title, c.title)});
         if (const int shown = shownOf(rows)) box->addWidget(pluginSection(i), shown);
@@ -1131,7 +1133,20 @@ std::vector<TrackChart*> PlotPanel::allViews() const {
     return out;
 }
 
+// A plugin's section shows once any of its lines has a value: a plugin running with nothing to say in this scene (a camera
+// not plugged in, a trainer not training) does not fill the plots.
+static bool heardFrom(const std::vector<SharedChart>& charts) {
+    for (const SharedChart& c : charts)
+        for (const PlotTrack& t : c.tracks)
+            if (t.series && t.series->size() > 0) return true;
+    return false;
+}
+
 void PlotPanel::refreshPluginCharts() {
+    bool fresh = false;
+    for (PluginSection& s : plugins_)
+        if (!s.heard && heardFrom(s.charts)) s.heard = fresh = true;
+    if (fresh) return rebuildCharts();
     for (PluginSection& s : plugins_)
         for (size_t k = 0; k < s.views.size() && k < s.charts.size(); ++k) {
             const double width = view_.span(s.charts[k].xWords), live = width > 0 ? width : kLiveSeconds; // its clock's group
@@ -1196,7 +1211,7 @@ void PlotPanel::refreshCharts() {
 
 // Before the first frame: one quiet line instead of the charts - nothing to press, nothing to choose.
 void PlotPanel::showHint() {
-    const bool shown = frames_ > 0 || !plugins_.empty(); // a plugin's chart needs no run
+    const bool shown = frames_ > 0 || std::any_of(plugins_.begin(), plugins_.end(), [](const PluginSection& s) { return s.heard; }); // a plugin's chart needs no run
     body_->setVisible(shown);
     placeholder_->setVisible(!shown);
 }

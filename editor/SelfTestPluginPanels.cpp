@@ -89,13 +89,25 @@ def count(scene, dt, sensors):
 )py";
     write(folder + "/meter/plugin.py", file);
     host->start(true);
-    TrackChart* chart = nullptr;
-    waitUntil([&] { return (chart = plotted(w, "Счётчик")) != nullptr && host->ticking(); }, 10000);
-    if (!chart) return c.check(false, "a plugin's chart comes with its panel, in the plots"), void();
+    const auto heard = [&] { // a frame: the plugin's first value brings its section into the plots
+        QJsonObject stepped;
+        ops->run("sim_step", {{"frames", 1}}, [&stepped](const QJsonObject& r) { stepped = r; }, "ui");
+        waitUntil([&] { return !stepped.isEmpty(); }, 20000);
+        waitUntil([&] { return plotted(w, "Счётчик") != nullptr; }, 5000);
+        b.stop();
+        pump(100);
+    };
+    waitUntil([&] { return w.findChild<QWidget*>("pluginPanel") != nullptr && host->ticking(); }, 10000);
+    pump(300);
+    c.check(!plotted(w, "Счётчик") && !treeRow(w.findChild<PlotPanel*>(), "Счётчик"),
+            "a plugin's charts wait for its first value: a plugin with nothing to say in this scene adds nothing to the plots");
+    heard();
+    if (!plotted(w, "Счётчик")) return c.check(false, "a plugin's chart comes into the plots with its first value"), void();
     const QWidget* first = w.findChild<QWidget*>("pluginPanel");
     write(folder + "/meter/plugin.py", file + "\n");
-    waitUntil([&] { return host->ticking() && plotted(w, "Счётчик") && w.findChild<QWidget*>("pluginPanel") != first; }, 10000); // started again
+    waitUntil([&] { return host->ticking() && w.findChild<QWidget*>("pluginPanel") != first; }, 10000); // started again
     pump(300);
+    heard();
     auto* panel = w.findChild<QWidget*>("pluginPanel");
     QWidget* dock = panel;
     while (dock && !qobject_cast<QDockWidget*>(dock)) dock = dock->parentWidget();
@@ -116,7 +128,7 @@ def count(scene, dt, sensors):
     auto* wide = w.findChild<QToolButton*>("actionBottomWidePlots");
     c.check(wide && wide->defaultAction() && wide->defaultAction()->objectName() == "actionBottomWide",
             "the plots' bar has the bottom panel's ⇔ (the window's whole width), as the Sequencer's has");
-    chart = plotted(w, "Счётчик");
+    TrackChart* chart = plotted(w, "Счётчик");
     b.newScene();
     ops->runNow("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 1.0, 0.0}}, {"role", "rigid"}});
     const PlotSeries* line = chart->tracks().size() == 2 ? chart->tracks()[0].series : nullptr;
@@ -314,17 +326,22 @@ def train(scene, generations: int = 5, first: int = 0):
     threading.Thread(target=loop).start()
 )py");
     host->start(true);
-    TrackChart* chart = nullptr;
-    waitUntil([&] { return (chart = plotted(w, "Обучение")) != nullptr && action(w, "plugin:trainer_train") != nullptr; }, 10000);
+    waitUntil([&] { return action(w, "plugin:trainer_train") != nullptr; }, 10000);
+    pump(300);
     auto* plots = w.findChild<PlotPanel*>();
-    if (!chart || !plots) return c.check(false, "a step chart comes with its panel, in the plots"), void();
-    const PlotSeries* best = chart->tracks().size() == 2 ? chart->tracks()[0].series : nullptr;
+    c.check(plots && !plotted(w, "Обучение"), "a step chart waits for its first point: an idle trainer adds nothing to the plots");
+    TrackChart* chart = nullptr;
+    const PlotSeries* best = nullptr;
     const auto train = [&](int n, size_t points, int first = 0) {
         ops->run("trainer_train", {{"generations", n}, {"first", first}}, [](const QJsonObject&) {}, "ui");
-        waitUntil([&] { return best && best->size() == points; }, 5000);
+        waitUntil([&] {
+            if (!best && (chart = plotted(w, "Обучение")) && chart->tracks().size() == 2) best = chart->tracks()[0].series;
+            return best && best->size() == points;
+        }, 5000);
         pump(150);
     };
     train(5, 5);
+    if (!best || !plots) return c.check(false, "a step chart comes into the plots with its first point"), void();
     chart = plotted(w, "Обучение");
     bool stepped = chart && best && best->size() == 5 && chart->axisWords() == "поколение";
     for (size_t k = 0; stepped && k < best->size(); ++k) stepped = best->time(k) == double(k) && best->value(k) == 10.0 * double(k);

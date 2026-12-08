@@ -175,7 +175,7 @@ void MainWindow::forgetWatched() {
     ctrl_->post([](ke::Simulation& sim) { sim.channels.objects.clear(), sim.channels.joints.clear(), sim.channels.goals.clear(); });
 }
 
-// An IK goal selected while the scene runs: its arm in the plots, «Рука: Цель «Схват»» - for each joint of the
+// An arm's IK goal selected while the scene runs: its arm in the plots, «Рука: Цель «Схват»» - for each joint of the
 // chain its angle with its servo's target, the motors' torques together, and the goal's miss (its turn's too
 // when the chain can take a turn: six freedoms or more). False: no goal selected.
 bool MainWindow::watchArm() {
@@ -184,12 +184,13 @@ bool MainWindow::watchArm() {
     for (const ke::Entity& e : g.entities)
         if (e.id == builder_->selectedId() && e.goalOf != 0) goal = &e;
     if (!goal || builder_->editing()) return false;
+    const std::vector<ke::IkLink> chain = ke::ikChain(g, goal->goalOf);
+    if (chain.empty()) return false; // a drone's or a car's goal: no arm's joints to plot, the body's own charts instead
     const char* dofs[] = {"tx", "ty", "tz", "rx", "ry", "rz"};
     ke::ChannelRequests asked;
     std::vector<PlotPanel::Chart> charts;
     std::vector<std::string> prefixes;
     PlotPanel::Chart torques{uiText("Kinetica", "Моторы руки: момент"), {}, {}, true};
-    const std::vector<ke::IkLink> chain = ke::ikChain(g, goal->goalOf);
     for (const ke::IkLink& l : chain) {
         const ke::JointObject* j = ke::findJoint(g, l.joint);
         const std::string label = j && !j->name.empty() ? j->name : uiText("Kinetica", "Шарнир ") + std::to_string(l.joint), id = label + "/" + dofs[l.dof];
