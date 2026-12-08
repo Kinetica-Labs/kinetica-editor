@@ -33,6 +33,11 @@ const std::vector<Field> kImu = {
     num("scale_error_pct", "%", 0, 50, 0.5, 2, 3, KE_UI_LABEL("Kinetica", "Ошибка чувствительности, ±")),
     num("cross_axis_pct", "%", 0, 50, 0.5, 2, 0, KE_UI_LABEL("Kinetica", "Перекрёстная чувствительность, ±")),
     num("latency_ms", "ms", 0, 1000, 1, 2, 0, KE_UI_LABEL("Kinetica", "Задержка")),
+    num("mag_rate_hz", "Hz", 0, 1e4, 10, 1, 0, KE_UI_LABEL("Kinetica", "Магнитометр: частота (0 - нет)")),
+    num("mag_range_ut", "uT", 0, 1e5, 100, 0, 0, KE_UI_LABEL("Kinetica", "Магнитометр: диапазон, ±")),
+    num("mag_bits", "bit", 2, 32, 1, 0, 16, KE_UI_LABEL("Kinetica", "Магнитометр: разрядность")),
+    num("mag_noise_ut", "uT", 0, 1000, 0.1, 3, 0, KE_UI_LABEL("Kinetica", "Магнитометр: шум (1σ)")),
+    num("mag_offset_ut", "uT", 0, 1e4, 1, 2, 0, KE_UI_LABEL("Kinetica", "Магнитометр: смещение нуля, ±")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kSonar = {
     num("min_m", "m", 0, 100, 0.01, 3, 0.02, KE_UI_LABEL("Kinetica", "Ближе не видит")),
@@ -120,7 +125,8 @@ Real specValue(const SensorObject& s, const std::string& key) {
 ImuSpec imuSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {v("rate_hz"), v("bandwidth_hz"), v("accel_range_g"), v("gyro_range_dps"), int(v("bits")), v("accel_noise_ug_rthz"),
-            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct"), v("cross_axis_pct"), v("latency_ms")};
+            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct"), v("cross_axis_pct"), v("latency_ms"), v("mag_rate_hz"), v("mag_range_ut"),
+            int(v("mag_bits")), v("mag_noise_ut"), v("mag_offset_ut")};
 }
 
 SonarSpec sonarSpec(const SensorObject& s) {

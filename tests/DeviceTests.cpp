@@ -219,6 +219,35 @@ void testImuCrossAxis() {
     CHECK(std::fabs(sd / (0.02 / 3) - 1) < 0.04 && xExact, "the cross-axis share spreads %f, not 2 %% / 3", sd);
 }
 
+// A 9-axis chip's magnetometer, ICM-20948's AK09916 (±4900 µT, 16 bits - 0.15 µT a count -, 100 Hz) beside its
+// 1 kHz gyroscope, for 1 s of a field from 20 µT north, 46 µT down: 100 samples of its own against 1000 inertial ones,
+// the last the field at 1 s within half a count; without mag_rate_hz none is taken; with no noise the inertial
+// readings are the 6-axis chip's.
+void testImuMagnetometer() {
+    ImuSpec spec;
+    spec.magRateHz = 100, spec.magRangeUt = 4900, spec.magBits = 16;
+    Imu nine(spec), six;
+    const auto same = [](const Vector3& a, const Vector3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    Vector3 field, last(0.0_r); // none read yet: zero
+    int magSamples = 0;
+    bool inertialSame = true;
+    for (int64_t t = 1000000; t <= 1000000000LL; t += 1000000) {
+        field = Vector3(20e-6_r + Real(double(t) * 1e-12), -46e-6_r, 0.0_r); // north rising 1000 µT a second: each sample new
+        nine.run(t, Vector3(0, 9.8_r, 0), Vector3(0.0_r), field), six.run(t, Vector3(0, 9.8_r, 0), Vector3(0.0_r), field);
+        if (!same(nine.mag(), last)) ++magSamples, last = nine.mag();
+        inertialSame = inertialSame && same(nine.accel(), six.accel()) && same(nine.gyro(), six.gyro());
+    }
+    const double step = 4900e-6 / 32768;
+    double worst = 0;
+    for (int k = 0; k < 3; ++k) worst = std::max(worst, std::fabs(double(nine.mag()[k] - field[k])));
+    std::printf("  a 9-axis IMU: magnetometer step %.3f µT, the field at 1 s read within %.3f µT, %d samples of it in 1 s at 100 Hz, inertial %lld; "
+                "a 6-axis one: magnetic %s, mag %g; the inertial readings of both the same: %s\n", step * 1e6, worst * 1e6, magSamples, nine.samples(),
+                six.magnetic() ? "yes" : "no", double(length(six.mag())), inertialSame ? "yes" : "no");
+    CHECK(nine.magnetic() && worst <= step / 2 + 1e-12 && magSamples == 100 && nine.samples() == 1000 && !six.magnetic() && length(six.mag()) == 0.0_r &&
+              inertialSame,
+          "the magnetometer reads %g T off, %d samples, the 6-axis one magnetic %d", worst, magSamples, int(six.magnetic()));
+}
+
 void testImuNoise() {
     const double g = 9.80665, deg = kPiD / 180;
     const ImuSpec spec;

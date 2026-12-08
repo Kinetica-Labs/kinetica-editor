@@ -122,14 +122,18 @@ Value jointState(const Simulation& s, const JointObject& j) {
     return r;
 }
 
-// A sensor's quantities by its kind's words (what Python's kinetica.Sensor reads): an IMU's accel and gyro, a wrench's
+// A sensor's quantities by its kind's words (what Python's kinetica.Sensor reads): an IMU's accel and gyro (and mag, T,
+// with a magnetometer; its truth always has it), a wrench's
 // force and torque, a sonar's distance, a touch pad's force and points, an effort's effort, an encoder's count and the
 // coordinate it means (`reading`: with a known zero only), a lidar's ranges - its rays in their order, -1 where nothing
 // is in range. The truth has the quantities of the probe: no counts.
 Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool truth) {
     Value r = Value::map();
     switch (kind) {
-    case SensorKind::Imu: r.set("accel", listOf(v.a)), r.set("gyro", listOf(v.b)); break;
+    case SensorKind::Imu:
+        r.set("accel", listOf(v.a)), r.set("gyro", listOf(v.b));
+        if (v.magnetic) r.set("mag", listOf(v.c));
+        break;
     case SensorKind::Wrench: r.set("force", listOf(v.a)), r.set("torque", listOf(v.b)); break;
     case SensorKind::Sonar: r.set("distance", double(v.value)); break;
     case SensorKind::Touch:

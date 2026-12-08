@@ -95,6 +95,30 @@ class SceneCore(unittest.TestCase):
             scene.step(12)
             self.assertEqual(len(lidar.ranges), 4)
 
+    def test_a_9_axis_imu_reads_the_earths_field(self):
+        """An ICM-20948 flat on a box (its z up): its magnetometer reads the field 46 µT down along its z, 20 µT across;
+        the box turned 90 degrees about up, the 20 µT turn 90 degrees in its x-y and the down part stays. A 6-axis
+        MPU-6050 reads no field at all."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(0, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider")
+            imu = box.add_imu(model="ICM-20948")
+            six = box.add_imu(face="+x", model="MPU-6050")
+            imu.noise = False
+            scene.step(12)
+            before = imu.mag
+            self.assertIsNone(six.mag)
+            box.rotation = (0, 90, 0)
+            scene.step(12)
+            after = imu.mag
+        step = 0.15e-6
+        for m in (before, after):
+            self.assertAlmostEqual(m[2], -46e-6, delta=step)
+            self.assertAlmostEqual((m[0] ** 2 + m[1] ** 2) ** 0.5, 20e-6, delta=step)
+        cross = before[0] * after[1] - before[1] * after[0]  # sin of the turn times 20 µT squared
+        dot = before[0] * after[0] + before[1] * after[1]
+        self.assertAlmostEqual(abs(cross), 400e-12, delta=10e-12)
+        self.assertAlmostEqual(dot, 0, delta=10e-12)
+
     def test_a_quiet_step(self):
         """sim_step state false: the time, the frame and the frames stepped - none of the live state."""
         with ke.Scene() as scene:

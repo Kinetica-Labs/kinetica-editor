@@ -26,6 +26,8 @@ class RobotWorld;
 // encoder's steps, a touch pad's points of contact: count.
 struct SensorValues {
     Vector3 a{0.0_r}, b{0.0_r};
+    Vector3 c{0.0_r};         // an IMU's magnetic field, T, in its axes - when `magnetic`
+    bool magnetic = false;
     Real value = 0;
     int64_t count = 0;
     std::vector<Real> ranges; // a lidar's rays, in their order (devices/Lidar.h)

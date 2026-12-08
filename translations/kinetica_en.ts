@@ -6882,6 +6882,31 @@ Sample </translation>
         <translation>Cross-axis sensitivity, ±</translation>
     </message>
     <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: частота (0 - нет)</source>
+        <translation>Magnetometer: rate (0 - none)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: диапазон, ±</source>
+        <translation>Magnetometer: range, ±</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: разрядность</source>
+        <translation>Magnetometer: bits</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: шум (1σ)</source>
+        <translation>Magnetometer: noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: смещение нуля, ±</source>
+        <translation>Magnetometer: zero offset, ±</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="40"/>
         <source>Цикл измерения</source>
         <translation>Measurement cycle</translation>

@@ -60,7 +60,9 @@ struct Unwrap {
 
 // An accelerometer and a gyroscope at a point: the specific force - the point's acceleration less gravity, so at rest
 // it reads 1 g up - and the angular rate, in the sensor's axes. The acceleration is the change of the point's velocity
-// v + w x (p - c) over the substep: at rest from the start, the first is taken as none.
+// v + w x (p - c) over the substep: at rest from the start, the first is taken as none. And the Earth's magnetic field in
+// the sensor's axes, one field over the whole world - about Kyiv's (WMM: 50 µT, dipping 66 degrees): 20 µT toward
+// magnetic north, +x, and 46 µT down; the declination is left out. Steel bodies do not bend it.
 class InertialProbe : public SensorProbe {
 public:
     InertialProbe(const Mount& m, const Vector3& gravity) : mount_(m), gravity_(gravity) {}
@@ -77,6 +79,7 @@ public:
         last_ = v, had_ = true;
         truth.a = q.conjugate().rotate(a - gravity_);
         truth.b = q.conjugate().rotate(w);
+        truth.c = q.conjugate().rotate(Vector3(20e-6_r, -46e-6_r, 0.0_r)), truth.magnetic = true;
         return true;
     }
 
@@ -265,12 +268,12 @@ class ImuDevice : public SensorDevice {
 public:
     ImuDevice(const ImuSpec& spec, uint32_t seed, bool noise) : imu_(spec, seed, noise) {}
     void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
-        imu_.run(untilNs, truth.a, truth.b);
+        imu_.run(untilNs, truth.a, truth.b, truth.c);
         if (imu_.sampleNs() > lastNs_) { // a new sample: the estimate takes it, its time since the last
             if (lastNs_ >= 0) attitude_.update(imu_.accel(), imu_.gyro(), double(imu_.sampleNs() - lastNs_) * 1e-9);
             lastNs_ = imu_.sampleNs();
         }
-        out.a = imu_.accel(), out.b = imu_.gyro(), out.sampleNs = imu_.sampleNs(), out.saturated = imu_.saturated();
+        out.a = imu_.accel(), out.b = imu_.gyro(), out.c = imu_.mag(), out.magnetic = imu_.magnetic(), out.sampleNs = imu_.sampleNs(), out.saturated = imu_.saturated();
         out.oriented = attitude_.ready(), out.orientation = attitude_.orientation(), out.rate = attitude_.rate();
     }
 

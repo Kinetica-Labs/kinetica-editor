@@ -503,6 +503,7 @@ class Encoder(Sensor):
 class Imu(Sensor):
     accel = property(lambda self: self._reading("accel"), doc="Specific force in the chip's axes, m/s^2, as its counts say")
     gyro = property(lambda self: self._reading("gyro"), doc="Angular rate in the chip's axes, rad/s, as its counts say")
+    mag = property(lambda self: self._reading("mag"), doc="Magnetic field in the chip's axes, T, as its counts say - a 9-axis chip's (mag_rate_hz); None without one")
     orientation = property(lambda self: self._reading("orientation"),
                            doc="Its axes in the level frame of its start, z up, [w, x, y, z] - estimated from its own samples; None during its still start")
     rate = property(lambda self: self._reading("rate"),
