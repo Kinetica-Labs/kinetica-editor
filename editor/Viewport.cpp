@@ -466,9 +466,11 @@ void Viewport::drawJoints(const QMatrix4x4& vp) {
 // The sensors: an encoder's ring orange, a chip and transducers light grey, an IMU's axes x red, y
 // green, z blue, a sonar's beam green to its echo (faint grey to its range when nothing answers).
 void Viewport::drawSensors(const QMatrix4x4& vp) {
+    sensorWords_.clear();
     if (snap_->sensors.empty()) return;
     SensorGlyphLines lines;
-    for (const auto& s : snap_->sensors) appendSensorGlyph(lines, s);
+    for (const auto& s : snap_->sensors) appendSensorGlyph(lines, s, s.id == selectedSensor_);
+    sensorWords_ = std::move(lines.words);
     const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
     glDisable(GL_DEPTH_TEST);
     drawLines(lines.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, 1));
@@ -985,6 +987,22 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     if (marksVisible_) drawJointTies(p);
     drawOverlayFills(p); // under the view's own words
+    if (marksVisible_ && !sensorWords_.empty()) { // the selected sensor's numbers, small, light, shadowed, at their points
+        const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
+        QFont small = p.font();
+        small.setPointSizeF(8.5);
+        p.setFont(small);
+        for (const SensorWord& w : sensorWords_) {
+            const QVector3D eye = view.map(QVector3D(w.at.x, w.at.y, w.at.z));
+            if (eye.z() > -1e-3f) continue; // behind the eye
+            const QVector3D n = projection.map(eye);
+            const QPointF at((n.x() + 1) * 0.5 * width() + 6, (1 - n.y()) * 0.5 * height() - 4);
+            p.setPen(QColor(0, 0, 0, 190));
+            p.drawText(at + QPointF(1, 1), w.text);
+            p.setPen(QColor(205, 232, 210));
+            p.drawText(at, w.text);
+        }
+    }
     p.setPen(QColor(235, 238, 245));
     p.drawText(14, 24, QString::fromStdString(snap_->sceneName));
     f.setBold(false);

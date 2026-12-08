@@ -773,6 +773,10 @@ void MainWindow::connectSceneBuilder() {
     });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
         view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
+        uint32_t sensor = 0; // a sensor, or the eyes of the housing it rides on: drawn with its numbers
+        for (const ke::SensorObject& s : builder_->graph().sensors)
+            if (id != 0 && (s.id == id || (s.parent == id && s.kind == ke::SensorKind::Stereo && !sensor))) sensor = s.id;
+        view_->setSelectedSensor(sensor);
         // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
         // («Сцена» shows the card under the tree: it stays)
         if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_) inspectorTabs_->setCurrentWidget(objectTab_);

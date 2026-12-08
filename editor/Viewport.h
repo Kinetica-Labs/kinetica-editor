@@ -165,6 +165,7 @@ public:
     // get an outline; in edit mode the body under the mouse a lighter one and geometry without a role a faint one.
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
     void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
+    void setSelectedSensor(uint32_t id) { selectedSensor_ = id; update(); } // drawn with its numbers (0: none)
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
     // Per body (index into the frame's bodies): locked, the mouse passes through it to what is behind.
@@ -631,6 +632,8 @@ private:
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
     uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
+    uint32_t selectedSensor_ = 0;  // the sensor selected (or the eyes of the housing selected): its glyph's numbers
+    std::vector<struct SensorWord> sensorWords_; // those numbers, written over the view after the frame
     std::vector<int> hoverBodies_, ghostBodies_;
     bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
     QColor runFrame_;                   // the frame round the view while the scene runs (invalid: none)
