@@ -1,9 +1,10 @@
 // The component tests of the self-test (see SelfTest.h): the "Объект" tab shows only what an object
-// has, "Твёрдое тело" comes with a collider, a collider alone is a fixed obstacle, the collider never
+// has, "Твёрдое тело" and the collider are independent, a collider alone is a fixed obstacle, the collider never
 // changes the geometry, three clicks make a cube fall, and the cards of a joint, a sensor, a battery and a driver edit
 // them. Each check prints one line.
 #include "SelfTestSupport.h"
-#include "RoleBar.h"
+#include "scene/SceneActions.h"
+#include <QJsonArray>
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QApplication>
@@ -20,18 +21,23 @@
 #include "MainWindow.h"
 
 #include <QAction>
+#include <QActionGroup>
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QSlider>
-#include <QSpinBox>
 #include <QDir>
 #include <QImage>
 #include <QTemporaryDir>
 #include <QMenu>
+#include <QToolBar>
 #include <QPainter>
 #include <QPushButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QLineEdit>
 #include <QScrollArea>
 #include <QSettings>
 #include <QTabWidget>
@@ -70,50 +76,266 @@ void testBareObject(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     b.frameSelected();
     pump(300);
     auto* tabs = w.findChild<QTabWidget*>("inspectorTabs");
-    c.check(tabs && tabs->currentIndex() == 1 && tabs->tabText(1) == "Объект", "a new cube is selected and the panel turns to «Объект»");
+    // its card in sight: «Объект», or «Сцена» where the card stands under the tree
+    c.check(tabs && tabs->tabText(1) == "Объект" && (tabs->currentIndex() == 1 || tabs->currentIndex() == 0) && b.inspectorPanel()->isVisible(),
+            "a new cube is selected and its card is in sight («Объект», or under the tree of «Сцена»)");
     const QStringList cards = visibleCards(b);
     std::printf("  bare cube: %lld component card(s)\n", static_cast<long long>(cards.size()));
     c.check(cards.isEmpty() && entityIsGeometryOnly(last(b)), "a bare cube shows «Объект» and «Геометрия» only: no component cards");
+    auto* mass = b.inspectorPanel()->findChild<QWidget*>("rigidMass");
+    auto* collider = b.inspectorPanel()->findChild<QWidget*>("colliderEdit");
+    c.check(mass && collider && !mass->isVisibleTo(b.inspectorPanel()) && !collider->isVisibleTo(b.inspectorPanel()) &&
+                b.inspectorPanel()->findChildren<QToolButton*>("roleButton").isEmpty(),
+            "a new shape shows neither physics fields nor tiles for components it does not own");
     if (!dir.isEmpty()) windowShot(w).save(dir + "/object-tab-bare-cube.png");
 }
 
-void testRigidBringsCollider(Checker& c, QMainWindow& w, SceneBuilder& b) {
-    const auto said = [&w] { auto* l = w.findChild<QLabel*>("roleRowLabel"); return l ? l->text() : QString(); };
-    const QString bare = said();
+// Conditional rows follow the common motion of the selected bodies. Hiding a row is not an edit.
+void testMotionFields(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    b.createActions()[int(ShapeKind::Box)]->trigger();
+    const uint32_t first = last(b).id;
+    trigger(w, "toolRigidBody_dynamic");
+    // A body alone, held by no joint: its card says it falls through everything, and one click there adds the collider.
+    {
+        pump(30);
+        auto* loose = b.inspectorPanel()->findChild<InlineBanner*>("looseBody");
+        const bool said = loose && loose->isVisibleTo(b.inspectorPanel()) && !loose->message().isEmpty();
+        auto* fix = loose ? loose->findChild<QPushButton*>() : nullptr;
+        const int steps = b.undoTaken();
+        if (fix) fix->click();
+        pump(30);
+        c.check(said && last(b).collider.enabled && b.undoTaken() == steps + 1 && loose->message().isEmpty(),
+                "a body with no collider says so in its card; «Добавить коллайдер» there adds it in one edit and the words go");
+        b.undoAction()->trigger();
+        pump(30);
+    }
+    b.editEntity(first, [](Entity& e) { e.rigid.mass = 7.5f; e.rigid.velocity.x = 1.25f; });
+    auto* panel = b.inspectorPanel();
+    auto* mass = panel->findChild<QDoubleSpinBox*>("rigidMass");
+    auto* density = panel->findChild<QDoubleSpinBox*>("rigidDensity");
+    auto* form = mass ? mass->parentWidget() : nullptr;
+    while (form && !qobject_cast<ComponentCard*>(form)) form = form->parentWidget();
+    auto* card = qobject_cast<ComponentCard*>(form);
+    if (!card || !density) return c.check(false, "rigid component fields exist");
+    card->setOpen(true);
+    auto* group = w.findChild<QAction*>("joint_chain");
+    const auto state = [&](const char* name, int expected) {
+        pump(35);
+        auto vectors = card->findChildren<Vec3Row*>();
+        int visible = int(mass->isVisible()) + int(density->isVisible());
+        for (auto* v : vectors) visible += int(v->isVisible());
+        std::printf("  ablation rigid %s: %d of 4 mass and velocity rows visible\n", name, visible);
+        c.check(vectors.size() == 2 && visible == expected, name);
+    };
+    state("dynamic", 4);
+    if (!group) return c.check(false, "batch joint action exists");
+    c.check(!group->isVisible(), "one shape has no batch joint actions");
+    trigger(w, "toolRigidBody_static");
+    state("static", 0);
+    trigger(w, "toolRigidBody_kinematic");
+    state("kinematic", 2);
+    b.createActions()[int(ShapeKind::Box)]->trigger();
+    const uint32_t second = last(b).id;
+    trigger(w, "toolRigidBody_dynamic");
+    for (const auto& ids : {std::vector<uint32_t>{first, second}, std::vector<uint32_t>{second, first}}) {
+        b.selectMany(ids);
+        state("mixed dynamic and kinematic", 2);
+        c.check(group->isVisible(), "two shapes offer batch joint actions");
+    }
+    b.select(first);
+    trigger(w, "toolRigidBody_dynamic");
+    state("back to dynamic", 4);
+    const auto* restored = entity(b, first);
+    c.check(restored && restored->rigid.mass == 7.5f && restored->rigid.velocity.x == 1.25f,
+            "changing the motion type preserves authored kilograms and initial velocity");
+}
+
+void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& dir) {
+    b.newScene();
+    b.createActions()[int(ShapeKind::Cylinder)]->trigger();
+    const auto id = last(b).id;
+    const auto before = b.graph().save();
+    const size_t steps = b.undoTaken();
+    auto* collider = w.findChild<QToolButton*>("toolCollider");
+    auto* rigid = w.findChild<QToolButton*>("toolRigidBody");
+    auto* cylinder = w.findChild<QAction*>("toolCollider_cylinder");
+    if (!collider || !rigid || !cylinder || !collider->menu() || !rigid->menu()) return c.check(false, "both physics buttons have menus");
+    auto* bar = w.findChild<QToolBar*>("createBar");
+    auto* joint = w.findChild<QAction*>("jointTool");
+    if (!bar || !joint) return c.check(false, "the main toolbar has a joint tool");
+    const auto actions = bar->actions();
+    const auto at = actions.indexOf(joint);
+    const auto* magnet = w.findChild<QAction*>("surfaceMagnet");
+    const auto* mirror = w.findChild<QToolButton*>("mirrorButton");
+    c.check(at >= 6 && actions[at - 6] == magnet && bar->widgetForAction(actions[at - 5]) == mirror && actions[at - 4]->isSeparator() &&
+                bar->widgetForAction(actions[at - 3]) == collider && bar->widgetForAction(actions[at - 2]) == rigid && actions[at - 1]->isSeparator(),
+            "the work's order: placement (На грань, Отразить), then the body (Коллайдер, Твёрдое тело), then Joint");
+    const auto* forces = w.findChild<QToolButton*>("forcesButton");
+    const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
+    const auto* script = w.findChild<QToolButton*>("scriptButton");
+    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+            !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
+            bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() && bar->widgetForAction(actions[at + 4]) == sensors &&
+            bar->widgetForAction(actions[at + 5]) == script && actions[at + 6]->isSeparator() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7])) &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
+            "the bond: Joint, Force; across the room left, the behaviour - Sensor, Script - beside the run");
+    EditorOps* ops = static_cast<MainWindow&>(w).operators();
+    // Nothing selected, every sensor grey: the menu says why at its top, no hover needed; a body selected, the line goes.
+    const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
+    const auto whyShown = [&](const QJsonArray& ids) {
+        ops->runNow("selection_set", {{"ids", ids}});
+        emit sensors->menu()->aboutToShow();
+        return why->isVisible() ? why->text() : QString();
+    };
+    const QString bare = why ? whyShown(QJsonArray()) : QString(), onBody = why ? whyShown(QJsonArray{int(id)}) : QString("-");
+    c.check(bare.startsWith("Выберите одно тело") && onBody.isEmpty(),
+            qPrintable("nothing selected, the sensor menu's top line says why its items are grey («" + bare + "»); a body selected, no such line («" + onBody + "»)"));
+    ops->runNow("ui_trigger", {{"text", "toolCollider"}});
+    c.check(collider->menu()->isVisible() && b.graph().save() == before && b.undoTaken() == steps, "opening the contact menu leaves the wheel alone");
+    ops->runNow("ui_trigger", {{"text", cylinder->text()}});
+    c.check(!collider->menu()->isVisible() && b.selectedId() == id && cylinder->isChecked() &&
+            last(b).collider.enabled && last(b).collider.kind == ColliderKind::Cylinder && !last(b).rigid.enabled &&
+            b.undoTaken() == steps + 1, "Cylinder in the open Collider menu fits the selected wheel in one edit");
+    auto* group = rigid->menu()->findChild<QActionGroup*>();
+    if (!group || !group->isExclusive() || group->actions().size() != 3)
+        return c.check(false, "the body has one radio group of exactly three motion types");
+    const auto picked = [group](const char* word) {
+        int checked = 0;
+        for (auto* action : group->actions()) {
+            if (!action->isIconVisibleInMenu() || action->icon().pixmap(24, 24).isNull()) return false;
+            checked += action->isChecked();
+        }
+        return checked == 1 && group->checkedAction() && group->checkedAction()->data().toString() == word;
+    };
+    auto* removeBody = w.findChild<QAction*>("toolRigidBody_none");
+    c.check(!group->checkedAction() && removeBody && !removeBody->isCheckable() && !removeBody->isEnabled(),
+            "geometry with no body has no motion type selected");
+    trigger(w, "toolRigidBody_kinematic");
+    c.check(picked("kinematic") && cylinder->isChecked() && collider->isEnabled() && rigid->isEnabled() &&
+            !collider->isChecked() && !rigid->isChecked(),
+            "selected components are marked in their menus; both toolbar commands stay available and unpressed");
+    auto* kind = b.inspectorPanel()->findChild<QComboBox*>("rigidBodyKind");
+    bool matchingIcons = kind && kind->count() == group->actions().size() && kind->currentIndex() == 1;
+    for (int i = 0; matchingIcons && i < kind->count(); ++i) {
+        const QImage inspectorIcon = kind->itemIcon(i).pixmap(24, 24).toImage();
+        matchingIcons = !inspectorIcon.isNull() && !kind->itemText(i).isEmpty() &&
+                        inspectorIcon == group->actions()[i]->icon().pixmap(24, 24).toImage();
+    }
+    c.check(matchingIcons, "all three inspector motion types use the same artwork as the toolbar");
+    if (!dir.isEmpty()) {
+        if (kind) {
+            if (auto* card = cardTitled(b, "Твёрдое тело")) card->setOpen(true);
+            pump(100);
+            for (QWidget* parent = kind->parentWidget(); parent; parent = parent->parentWidget())
+                if (auto* scroll = qobject_cast<QScrollArea*>(parent)) scroll->ensureWidgetVisible(kind);
+            pump(60);
+            kind->grab().save(dir + "/inspector-motion-current.png");
+            kind->showPopup();
+            pump(60);
+            kind->view()->window()->grab().save(dir + "/inspector-motion-list.png");
+            kind->hidePopup();
+        }
+        rigid->menu()->popup(rigid->mapToGlobal(QPoint(0, rigid->height())));
+        pump(60);
+        rigid->menu()->grab().save(dir + "/rigid-body-motion.png");
+        rigid->menu()->hide();
+    }
+    trigger(w, "toolRigidBody_static");
+    trigger(w, "toolRigidBody_static");
+    c.check(picked("static") && last(b).rigid.fixed && !last(b).rigid.kinematic && b.undoTaken() == steps + 3, "a new motion replaces the old; picking it again is not an edit");
+    b.undoAction()->trigger();
+    c.check(picked("kinematic") && last(b).rigid.kinematic && !last(b).rigid.fixed, "undo restores the prescribed motion");
+    trigger(w, "toolRigidBody_dynamic");
+    trigger(w, "toolCollider_none");
+    c.check(picked("dynamic") && last(b).rigid.dynamic() && !last(b).collider.enabled && !last(b).rigid.autoCollider, "removing contacts leaves the dynamic wheel");
+    for (int i = 0; i < 4; ++i) b.undoAction()->trigger();
+    c.check(b.graph().save() == before, "undo returns the wheel to its drawn geometry");
+
+    trigger(w, "toolRigidBody_dynamic");
+    trigger(w, "toolCollider_cylinder");
+    b.createActions()[int(ShapeKind::Box)]->trigger();
+    const auto second = last(b).id;
+    trigger(w, "toolRigidBody_static");
+    b.createActions()[int(ShapeKind::Box)]->trigger();
+    const auto third = last(b).id;
+    b.selectMany({id, second, third});
+    const auto heading = [](QToolButton* button) { return button->menu()->actions().first()->text(); };
+    c.check(heading(collider).contains("1 из 3") && heading(rigid).contains("2 из 3") &&
+            heading(rigid).contains("разные типы движения") && !group->checkedAction() && !cylinder->isChecked(),
+            "mixed selection reports component counts and differing motion types");
+    const auto mixed = b.graph().save();
+    trigger(w, "toolRigidBody_dynamic");
+    c.check(heading(rigid).contains("3 из 3") && picked("dynamic") && !rigid->isChecked(),
+            "one batch sets the same motion on every selected shape");
+    b.undoAction()->trigger();
+    c.check(b.graph().save() == mixed, "one undo restores a mixed selection's original physics");
+}
+
+// Both entry points show the same picture even when Box is the current choice.
+void testBoxColliderIcon(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& dir) {
+    b.newScene();
+    b.createActions()[int(ShapeKind::Sphere)]->trigger();
+    trigger(w, "toolCollider_box");
+    auto* box = w.findChild<QAction*>("toolCollider_box");
+    auto* button = w.findChild<QToolButton*>("toolCollider");
+    const auto tiles = b.inspectorPanel()->findChildren<QToolButton*>("colliderButton");
+    auto* tile = tiles.value(colliderTile(ColliderKind::Box));
+    if (!box || !button || !tile) return c.check(false, "the box collider has a menu entry and an inspector tile");
+    const auto picture = [](const QIcon& icon) {
+        return icon.pixmap(QSize(24, 24), 1.0).toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    };
+    const QImage source(":/app/icons/collider-box.png");
+    const QImage expected = source.scaled(24, 24, Qt::KeepAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    c.check(box->isChecked() && box->isIconVisibleInMenu() && !expected.isNull() &&
+                picture(tile->icon()) == expected && picture(box->icon()) == expected,
+            "the selected box collider shows its embedded artwork in both the menu and inspector");
+    if (!dir.isEmpty()) {
+        if (auto* card = cardTitled(b, "Коллайдер")) card->setOpen(true);
+        pump(50);
+        tile->parentWidget()->grab().save(dir + "/box-collider-inspector.png");
+        button->menu()->popup(button->mapToGlobal(QPoint(0, button->height())));
+        pump(60);
+        button->menu()->grab().save(dir + "/box-collider-menu.png");
+        button->menu()->hide();
+    }
+}
+
+void testIndependentRoles(Checker& c, QMainWindow& w, SceneBuilder& b) {
     clickRole(w, RoleIcon::Rigid);
     pump(100);
-    std::printf("  the role bar says: «%s», then «%s»\n", qPrintable(bare), qPrintable(said()));
-    c.check(bare.contains("только картинка") && said().contains("падает и сталкивается"),
-            "the role bar says in words what the lit tiles make: a picture only, then a body that falls and collides");
-    // ▶ changes words, not where the fields are: the role bar stands where it stood (a newcomer's click lands on it).
-    auto* bar = w.findChild<RoleBar*>();
+    c.check(visibleCards(b) == QStringList{"Твёрдое тело"} && !last(b).collider.enabled && !last(b).rigid.autoCollider,
+            "one menu choice adds one card and the body has no automatic contacts");
+    auto* header = w.findChild<QLabel*>("headerName");
     b.showBanner("a message of the edit, gone with ▶"); // the worst case: a note in edit that play takes away
     pump(50);
-    const int editY = bar ? bar->mapTo(&w, QPoint(0, 0)).y() : -1;
+    const int editY = header ? header->mapTo(&w, QPoint(0, 0)).y() : -1;
     b.play();
     pump(150);
-    const int playY = bar ? bar->mapTo(&w, QPoint(0, 0)).y() : -2;
+    const int playY = header ? header->mapTo(&w, QPoint(0, 0)).y() : -2;
     b.stop();
     pump(150);
-    std::printf("  the role bar at y %d in edit, %d in play\n", editY, playY);
-    c.check(bar && editY == playY, "▶ does not move the inspector's fields, whatever note comes or goes: the notes are under the cards");
+    std::printf("  the object header at y %d in edit, %d in play\n", editY, playY);
+    c.check(header && editY == playY, "▶ does not move the inspector's fields, whatever note comes or goes: the notes are under the cards");
+    c.check(last(b).rigid.enabled && !last(b).collider.enabled, "adding only the rigid body leaves contacts off");
+    trigger(w, "toolCollider_auto");
+    pump(50);
     const QStringList cards = visibleCards(b);
     std::printf("  after «Твёрдое»: cards %s\n", qPrintable(cards.join(", ")));
     c.check(cards.size() == 2 && cards.contains("Твёрдое тело") && cards.contains("Коллайдер") && last(b).collider.enabled &&
                 last(b).collider.kind == ColliderKind::Auto,
-            "+Твёрдое: two cards, the rigid body and an automatic collider");
+            "the toolbar adds a collider to the selected body and the inspector shows both cards");
     ComponentCard* collider = cardTitled(b, "Коллайдер");
     if (auto* remove = collider ? collider->findChild<QToolButton*>("cardRemove") : nullptr) remove->click();
     pump(50);
-    ComponentCard* rigid = cardTitled(b, "Твёрдое тело");
-    InlineBanner* banner = rigid ? rigid->findChild<InlineBanner*>() : nullptr;
-    const QString warning = banner ? banner->message() : QString();
-    std::printf("  collider removed; the rigid card says: %s\n", qPrintable(warning));
-    c.check(!last(b).collider.enabled && last(b).rigid.enabled && warning.contains("провалится"),
-            "✕ on the collider: the rigid card warns that the body falls through everything");
-    if (auto* fix = banner ? banner->findChild<QPushButton*>("bannerButton") : nullptr) fix->click();
+    c.check(visibleCards(b) == QStringList{"Твёрдое тело"} && !last(b).collider.enabled && last(b).rigid.enabled,
+            "removing Collider leaves precisely the Rigid Body card");
+    b.undoAction()->trigger();
     pump(50);
-    c.check(last(b).collider.enabled && banner && banner->message().isEmpty(), "[Добавить коллайдер] puts the collider back");
+    c.check(visibleCards(b).size() == 2 && last(b).collider.enabled && last(b).rigid.enabled,
+            "undo restores the removed component and its card");
 }
 
 void testAddComponentMenu(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& dir) {
@@ -134,7 +356,7 @@ void testAddComponentMenu(Checker& c, QMainWindow& w, SceneBuilder& b, const QSt
     if (!dir.isEmpty()) windowWithPopup(w, menu).save(dir + "/add-component-menu.png");
     QAction* imu = nullptr;
     for (QAction* a : menu->actions())
-        if (a->text() == "IMU") imu = a;
+        if (a->text().endsWith("IMU")) imu = a; // «Наклон и вращение — IMU»: what it answers, then its name
     menu->hide();
     for (ComponentCard* card : b.inspectorPanel()->findChildren<ComponentCard*>()) card->setOpen(true);
     c.check(!items.contains("Твёрдое тело") && !items.contains("Коллайдер") && imu, "the menu offers only what the object does not have");
@@ -212,6 +434,7 @@ void testSphereCapsule(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v,
     b.newScene();
     b.createActions()[1]->trigger(); // Сфера
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     clickColliderKind(b, ColliderKind::Capsule);
     v->setFocusBox(AABB(last(b).position - Vector3(0.6f, 0.9f, 0.6f), last(b).position + Vector3(0.6f, 0.2f, 0.6f)));
     v->frameScene(); // the ball and the floor it lands on
@@ -260,6 +483,7 @@ void testColliderMode(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, 
     b.newScene();
     b.createActions()[0]->trigger(); // Куб
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     clickColliderKind(b, ColliderKind::Box);
     const Entity before = last(b);
     v->setFocusBox(AABB(before.position - Vector3(0.8f), before.position + Vector3(0.8f)));
@@ -321,26 +545,27 @@ void cubeCapsuleShot(QMainWindow& w, SceneBuilder& b, const QString& dir) {
     b.createActions()[0]->trigger();
     b.editEntity(last(b).id, [](Entity& e) { e.size = Vector3(0.4f, 0.6f, 0.4f); });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     clickColliderKind(b, ColliderKind::Capsule);
     b.frameSelected();
     pump(400);
     windowShot(w).save(dir + "/object-tab-cube-rigid-capsule.png");
 }
 
-// The first minute: Куб, the tile «Твёрдое», ▶ - three clicks and the cube falls onto the floor.
-void testThreeClicks(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+// A body without a collider falls through the floor.
+void testBodyWithoutContacts(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     b.newScene();
     int clicks = 0;
     b.createActions()[0]->trigger(), ++clicks;
     const float start = last(b).position.y;
-    clickRole(w, RoleIcon::Rigid), ++clicks;
+    clickRole(w, RoleIcon::Rigid), clicks += 2; // open the menu and pick Dynamic
     if (auto* play = w.findChild<QAction*>("actionPlay")) play->trigger(), ++clicks;
     waitFrames(v, 90, 15000);
     float y = 1e9f;
     const int body = b.bodyOfEntity(last(b).id);
     if (body >= 0 && size_t(body) < v->snapshot()->bodies.size()) y = v->snapshot()->bodies[size_t(body)].pos.y;
     std::printf("  %d clicks: the cube went from y = %.2f m to y = %.3f m\n", clicks, double(start), double(y));
-    c.check(clicks == 3 && y < 0.2f, "three clicks (Куб, Твёрдое, ▶): the cube falls and lands on the floor");
+    c.check(clicks == 4 && y < -0.3f, "four clicks (Куб, Твёрдое, Динамическое, ▶): the cube falls through the floor");
     b.stop();
     pump(200);
 }
@@ -390,6 +615,13 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
     if (auto* close = w.findChild<FirstStartHint*>()) emit close->closeClicked();
     pump(100);
     c.check(mw->firstMinuteText().isEmpty(), "✕ closes the bubble");
+    // a new scene ends it: the bubble led through the UR5e and must not speak of an arm that is gone (a tester saw it stay)
+    mw->startBuilder(true);
+    pump(800);
+    const bool again = !mw->firstMinuteText().isEmpty();
+    dynamic_cast<MainWindow&>(w).operators()->runNow("scene_new", {});
+    waitUntil([mw] { return mw->firstMinuteText().isEmpty(); }, 2000);
+    c.check(again && mw->firstMinuteText().isEmpty(), "a new scene closes the UR5e's bubble: it speaks of the arm alone");
     mw->setForceFirstStart(false);
     if (seen.isValid()) QSettings().setValue("hints/firstMinuteDone", seen);
     else QSettings().remove("hints/firstMinuteDone");
@@ -399,7 +631,7 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
 // drive picked starts from that drive's usual numbers and shows only its own fields; a target typed in degrees is
 // radians in the scene; a limit ticked shows its two ends; each edit one undo step - a number typed right after an undo
 // its own, not joined to the step before (it took the scene's opening with it).
-void testJointCard(Checker& c, SceneBuilder& b) {
+void testJointCard(Checker& c, SceneBuilder& b, EditorOps& ops) {
     b.stop(); // the first minute ended playing
     pump(60);
     QString error;
@@ -408,11 +640,11 @@ void testJointCard(Checker& c, SceneBuilder& b) {
     b.select(7);
     pump(60);
     ComponentCard* card = cardTitled(b, "Сочленение");
-    const auto driveSpins = [card] { // the drive's numbers, without the axis' place
+    const auto driveSpins = [card] { // the drive's numbers, without the axis' place, a rope's own and the freedom's spring
         QList<QDoubleSpinBox*> out;
         if (card)
             for (QDoubleSpinBox* s : card->findChildren<QDoubleSpinBox*>())
-                if (!s->objectName().startsWith("jointAnchor")) out << s;
+                if (!s->objectName().startsWith("jointAnchor") && !s->objectName().startsWith("tether") && !s->objectName().startsWith("jointSpring")) out << s;
         return out;
     };
     const QList<QDoubleSpinBox*> spins = driveSpins();
@@ -439,8 +671,20 @@ void testJointCard(Checker& c, SceneBuilder& b) {
     driveSpins()[2]->setValue(30);
     pump(30);
     const Real target = joint().dof[DofRx].drive.target;
+    // A person clicking the limit should leave the same executable edit a script would use.
+    const auto waitForSet = [&](const QString& line, const QString& key = {}) {
+        return waitUntil([&] {
+            const QJsonArray entries = ops.runNow("journal_lines", {{"last", 1}}).value("lines").toArray();
+            if (entries.isEmpty()) return false;
+            const QJsonObject entry = entries.last().toObject(), args = entry.value("args").toObject();
+            return entry.value("op") == "scene_set" && args.value("id").toInt() == 7 &&
+                   args.value("line").toString() == line && args.value("key").toString() == key;
+        }, 2000);
+    };
+    c.check(waitForSet("drive", "target"), "the target edit reaches the journal before the next click");
     limit->setChecked(true);
     pump(30);
+    c.check(waitForSet("limit rx"), "ticking the elbow limit records scene_set on limit rx");
     const QList<QDoubleSpinBox*> limited = driveSpins();
     const bool ends = joint().dof[DofRx].motion == JointMotion::Limited && shows(limited[0]) && shows(limited[1]);
     b.undoAction()->trigger();
@@ -449,6 +693,10 @@ void testJointCard(Checker& c, SceneBuilder& b) {
     b.undoAction()->trigger();
     pump(30);
     const bool back = unticked && findJoint(b.graph(), 7) && joint().dof[DofRx].drive.target == 0;
+    limit->setChecked(true);
+    c.check(waitForSet("limit rx"), "the second click is recorded independently after undo");
+    limit->setChecked(false);
+    c.check(waitForSet("free rx"), "unticking the elbow limit records scene_set on free rx");
     std::printf("  the elbow's card: a servo %s; a DC motor picked %s, undone %s; 30 deg typed: %.4f rad; a limit %s; two undos back %s\n",
                 servo ? "yes" : "no", motor ? "yes" : "no", undone ? "yes" : "no", double(target), ends ? "shows its ends" : "no", back ? "yes" : "no");
     c.check(servo && motor && undone && std::fabs(target - 0.5236_r) < 1e-3_r && ends && back,
@@ -474,6 +722,75 @@ void testJointCard(Checker& c, SceneBuilder& b) {
     std::printf("  its place: the axis onto Z %s; the anchor 10 cm along X %s; two undos back %s\n", turned ? "yes" : "no", moved ? "yes" : "no",
                 restored ? "yes" : "no");
     c.check(axisBox && anchorX && turned && moved && restored, "a joint's card turns its axis onto a world axis and moves its anchor, each one undo");
+
+    // The gizmo on the joint, as on an object (Unity's anchor and axis): Rotate turns its axes - a quarter turn about the
+    // vertical -, Move its point 5 cm up, the links where they stand; each one undo step; Esc mid-drag changes nothing.
+    {
+        b.select(7);
+        pump(30);
+        const auto frameB = [&](Vector3& p, Quaternion& q) {
+            Vector3 pa;
+            Quaternion qa;
+            jointWorldFrames(b.graph(), joint(), pa, qa, p, q);
+        };
+        const auto linkAt = [&] { return findEntity(b.graph(), joint().a)->position; };
+        const Vector3 link0 = linkAt();
+        Vector3 p0, p1, p2, axisStart, axisTurned, axisMoved;
+        Quaternion q0, q1;
+        frameB(p0, q0);
+        jointWorldFrame(b.graph(), joint(), p1, axisStart);
+        const Quaternion quarter = turnOf(Vector3(0, 1, 0), 90.0f);
+        GizmoPose pose;
+        b.onGizmoStarted();
+        pose.mode = GizmoMode::Rotate, pose.position = p0, pose.rotation = (quarter * q0).normalized();
+        b.onGizmoMoved(pose);
+        b.onGizmoFinished();
+        pump(30);
+        jointWorldFrame(b.graph(), joint(), p1, axisTurned);
+        frameB(p1, q1);
+        b.onGizmoStarted();
+        pose.mode = GizmoMode::Translate, pose.position = p1 + Vector3(0, 0.05f, 0), pose.rotation = q1;
+        b.onGizmoMoved(pose);
+        b.onGizmoFinished();
+        pump(30);
+        jointWorldFrame(b.graph(), joint(), p2, axisMoved);
+        const Vector3 linkAfter = linkAt();
+        b.onGizmoStarted(); // Esc mid-drag: back as it was, no undo step
+        pose.position = p2 + Vector3(1, 0, 0);
+        b.onGizmoMoved(pose);
+        b.onGizmoCancelled();
+        Vector3 p3, axis3;
+        jointWorldFrame(b.graph(), joint(), p3, axis3);
+        const bool escaped = length(p3 - p2) < 1e-4f;
+        b.undoAction()->trigger(), pump(30), b.undoAction()->trigger(), pump(30);
+        Vector3 p4, axis4;
+        jointWorldFrame(b.graph(), joint(), p4, axis4);
+        const bool turned = length(axisTurned - quarter.rotate(axisStart)) < 1e-3f && length(p1 - p0) < 1e-4f;
+        const bool lifted = std::fabs(p2.y - p1.y - 0.05f) < 1e-4f && length(axisMoved - axisTurned) < 1e-3f;
+        const bool still = length(linkAfter - link0) < 1e-6f;
+        const bool back = length(p4 - p0) < 1e-4f && length(axis4 - axisStart) < 1e-3f;
+        std::printf("  the gizmo on the joint: turned %s, lifted %s, links still %s, Esc %s, two undos back %s\n", turned ? "yes" : "no", lifted ? "yes" : "no",
+                    still ? "yes" : "no", escaped ? "yes" : "no", back ? "yes" : "no");
+        c.check(turned && lifted && still && escaped && back, "the gizmo on a joint turns its axes and moves its point, the links where they stand, each one undo, Esc puts it back");
+    }
+
+    // Its own spring: «Пружина» ticked shows its three numbers and writes the line spring; a stiffness typed is the scene's;
+    // the spring is no drive - the servo stays; one undo each.
+    auto* spring = card->findChild<QCheckBox*>("jointSpring");
+    const auto field = [card](const char* name) { return card->findChild<QDoubleSpinBox*>(name); };
+    const bool hidden = spring && !spring->isChecked() && !shows(field("jointSpringStiffness"));
+    if (spring) spring->setChecked(true);
+    pump(30);
+    const bool three = shows(field("jointSpringStiffness")) && shows(field("jointSpringDamping")) && shows(field("jointSpringRest"));
+    if (field("jointSpringStiffness")) field("jointSpringStiffness")->setValue(1234);
+    pump(30);
+    const JointFreedom& elbow = joint().dof[DofRx];
+    const bool written = elbow.spring.stiffness == 1234 && elbow.drive.enabled && elbow.drive.stiffness > 0;
+    b.undoAction()->trigger(), pump(30), b.undoAction()->trigger(), pump(30);
+    const bool gone = !joint().dof[DofRx].spring.on() && spring && !spring->isChecked();
+    std::printf("  its spring: hidden at first %s, three numbers %s, 1234 written beside the servo %s, two undos back %s\n", hidden ? "yes" : "no",
+                three ? "yes" : "no", written ? "yes" : "no", gone ? "yes" : "no");
+    c.check(hidden && three && written && gone, "«Пружина» on a joint's card shows its three numbers, writes them beside the drive, each one undo");
 }
 
 // The card «Датчик»: an encoder put on the UR5e's shoulder (on its joint: nothing to pick it «относительно») shows
@@ -541,8 +858,7 @@ void testSensorCard(Checker& c, SceneBuilder& b) {
     const auto field = [panel](const char* name) { return panel->findChild<QWidget*>(name); };
     const auto shows = [&](const char* name) { return field(name) && field(name)->isVisibleTo(panel); };
     const auto number = [&](const char* name, double v) {
-        if (auto* s = qobject_cast<QSpinBox*>(field(name))) s->setValue(int(v)), emit s->editingFinished();
-        else if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v), emit d->editingFinished();
+        if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v), emit d->editingFinished();
         pump(30);
     };
     const auto tick = [&](const char* name, bool on) { if (auto* box = qobject_cast<QCheckBox*>(field(name))) box->setChecked(on); pump(30); };
@@ -636,8 +952,7 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
     QWidget* panel = b.inspectorPanel();
     const auto field = [panel](const char* name) { return panel->findChild<QWidget*>(name); };
     const auto number = [&](const char* name, double v) {
-        if (auto* s = qobject_cast<QSpinBox*>(field(name))) s->setValue(int(v));
-        else if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v);
+        if (auto* d = qobject_cast<QDoubleSpinBox*>(field(name))) d->setValue(v);
         else if (auto* s = qobject_cast<QSlider*>(field(name))) s->setValue(int(v));
         pump(30);
     };
@@ -683,21 +998,106 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
 
 } // namespace
 
+// «Добавить датчик → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
+// press on a selected joint once answered nothing and made nothing.
+void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "a"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.1, 0}}, {"fixed", true}}}},
+        QJsonObject{{"as", "b"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.4, 0}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$b"}, {"b", "$a"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.25, 0}}, {"axis", QJsonArray{0, 0, 1}}}}}}}});
+    const uint32_t joint = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    b.select(joint);
+    pump(30);
+    trigger(w, "addSensor0");
+    pump(30);
+    bool onIt = false;
+    for (const ke::SensorObject& s : b.graph().sensors) onIt = onIt || (s.kind == ke::SensorKind::Encoder && s.parent == joint);
+    b.select(0);
+    pump(30);
+    const QAction* encoder = w.findChild<QAction*>("addSensor0");
+    const bool closed = encoder && !encoder->isEnabled() && encoder->toolTip().contains("Выберите"); // without its menu opened
+    std::printf("  encoder on a selected joint: joint %u, on it %s; with nothing selected the item off: %s\n", joint, onIt ? "yes" : "no", closed ? "yes" : "no");
+    c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
+}
+
+// A DC motor at 0 V with no driver says in its joint's card that it stands still, with «Питание от батареи» there; the
+// click powers it (a driver and a battery) and the words go - a tester found the power only in a body's component menu.
+void testMotorPower(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "a"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.1, 0}}, {"fixed", true}}}},
+        QJsonObject{{"as", "b"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "cylinder"}, {"position", QJsonArray{0, 0.4, 0}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$b"}, {"b", "$a"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.25, 0}}, {"axis", QJsonArray{0, 1, 0}}}}}}}});
+    const uint32_t joint = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    QString text = ops->runNow("scene_get", {{"id", int(joint)}}).value("text").toString();
+    text.replace("  free rx\n", "  free rx\n  dcmotor rx voltage 0 resistance 1 constant 0.3\n"); // a DC motor of no volts of its own
+    ops->runNow("scene_put", {{"block", text}});
+    b.select(joint);
+    pump(60);
+    auto* banner = w.findChild<InlineBanner*>("jointPower");
+    const bool said = banner && banner->isVisibleTo(b.inspectorPanel()) && banner->message().contains("без питания");
+    auto* power = banner ? banner->findChild<QPushButton*>() : nullptr;
+    if (power) power->click();
+    pump(60);
+    b.select(joint);
+    pump(60);
+    const bool driven = std::any_of(b.graph().drivers.begin(), b.graph().drivers.end(), [&](const ke::DriverObject& d) { return d.joint == joint; });
+    std::printf("  a DC motor at 0 V, no driver: said %s; «Питание от батареи» made a driver %s; words now «%s»\n", said ? "yes" : "no", driven ? "yes" : "no",
+                banner ? qPrintable(banner->message()) : "-");
+    c.check(said && driven && banner && banner->message().isEmpty(), "a DC motor with no power says so in its joint's card; «Питание от батареи» there powers it and the words go");
+}
+
+// «Найти по имени…» over the scene tree keeps the rows whose name has the words and their parents; cleared, all again.
+void testSceneFilter(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    for (const char* name : {"Шасси", "Ступица 1", "Ступица 2", "Колесо 1"})
+        ops->runNow("scene_add", {{"shape", "box"}, {"name", name}});
+    pump(30);
+    auto* filter = w.findChild<QLineEdit*>("sceneFilter");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const auto shown = [&] {
+        QStringList names;
+        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            if (!(*it)->isHidden()) names << (*it)->text(0);
+        return names;
+    };
+    if (!filter || !tree) return c.check(false, "the scene tree has «Найти по имени…»");
+    filter->setText("ступ");
+    pump(30);
+    const QStringList found = shown();
+    filter->clear();
+    pump(30);
+    const int all = int(shown().size());
+    std::printf("  «ступ» in the tree's search: %s; cleared: %d rows\n", qPrintable(found.join(" | ")), all);
+    c.check(found.size() == 2 && found.join(" ").contains("Ступица 1") && found.join(" ").contains("Ступица 2") && all >= 5,
+            "«Найти по имени…» keeps the rows whose name has the words, any case; cleared, every row again");
+}
+
 int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     if (!shotsDir.isEmpty()) QDir().mkpath(shotsDir);
+    testWheelMenus(c, w, b, shotsDir);
+    testBoxColliderIcon(c, w, b, shotsDir);
     testBareObject(c, w, b, shotsDir);
-    testRigidBringsCollider(c, w, b);
+    testIndependentRoles(c, w, b);
     testAddComponentMenu(c, w, b, shotsDir);
     testStaticCollider(c, b, v);
     testSphereCapsule(c, w, b, v, shotsDir);
     testColliderMode(c, w, b, v, shotsDir);
-    testThreeClicks(c, w, b, v);
+    testBodyWithoutContacts(c, w, b, v);
     testFirstMinute(c, w, b, v, shotsDir);
-    testJointCard(c, b);
+    testJointCard(c, b, *dynamic_cast<MainWindow&>(w).operators());
     testSensorCard(c, b);
     testPowerCards(c, w, b);
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
+    testSensorOnJoint(c, w, b);  // a scene of its own too
+    testSceneFilter(c, w, b);
+    testMotorPower(c, w, b);
+    testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;
 }

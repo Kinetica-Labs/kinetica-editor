@@ -17,6 +17,7 @@
 #include "scene/SceneActions.h"
 #include "scene/SceneOps.h"
 
+#include <QCheckBox>
 #include <QJsonArray>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -59,7 +60,7 @@ void SceneBuilder::syncListSelection() {
         QTreeWidgetItem* item = *it;
         const uint32_t id = item->data(0, Qt::UserRole).toUInt();
         item->setSelected(isSelected(id));
-        if (id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        if (id && id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
     }
 }
 
@@ -108,7 +109,7 @@ void SceneBuilder::selectInRect(const QRectF& rect, const GizmoView& view, bool 
 void SceneBuilder::removeSelected() {
     std::vector<uint32_t> gone = selectionRoots();
     for (uint32_t id : selection_)
-        if (isDevice(id)) gone.push_back(id); // a battery or a driver: no SceneObject, no root
+        if (isDevice(id) || ke::findJoint(graph_, id)) gone.push_back(id); // a battery, a driver, a joint: no SceneObject, no root
     if (gone.empty()) return;
     const QString py = codeCall("delete", gone);
     flushCode();
@@ -162,6 +163,7 @@ void SceneBuilder::unhideAll() {
 // ---------------------------------------------------------------------------
 void SceneBuilder::onGizmoStarted() {
     if (colliderEdit_) return beginColliderDrag();
+    if (beginJointDrag()) return; // a joint selected: the gizmo holds its frame
     flushCode(); // what the hand did before the drag is said before it
     if (clonePending_) cancelClone(); // a popover left open: its clone is dropped
     SceneObject* active = selectedObject();
@@ -213,6 +215,7 @@ void SceneBuilder::onGizmoMoved(const GizmoPose& pose) {
         }
         return showCollider(c);
     }
+    if (jointDrag_) return moveJoint(pose);
     if (!gizmoEntity_) return;
     lastPose_ = pose;
     applyGizmo(stepOf(pose));
@@ -264,6 +267,7 @@ void SceneBuilder::applyGizmo(const GizmoStep& step) {
 
 void SceneBuilder::onGizmoFinished() {
     if (colliderDrag_) return finishColliderDrag(false);
+    if (jointDrag_) return finishJointDrag(false);
     const bool moved = gizmoEntity_ != 0;
     QString op;
     QJsonObject args;
@@ -283,6 +287,7 @@ void SceneBuilder::onGizmoFinished() {
 
 void SceneBuilder::onGizmoCancelled() {
     if (colliderDrag_) return finishColliderDrag(true);
+    if (jointDrag_) return finishJointDrag(true);
     if (!gizmoEntity_) return;
     graph_ = gizmoGraph_;
     gizmoEntity_ = 0;
@@ -395,10 +400,15 @@ void SceneBuilder::refreshIkView() {
     const bool link = selected && !ke::ikChain(graph_, selectedId_).empty();
     const bool movable = selected && selected->rigid.dynamic(); // a thing to take, not the floor, a table or what is led
     const bool reach = selected && !link && !selected->goalOf && movable && goalNear(selectedId_) != 0;
-    goalButton_->setVisible(link || reach);
-    goalButton_->setText(reach ? uiText("Kinetica", "Рука — к этому предмету") : uiText("Kinetica", "Вести звено мышью (цель)")); // it said «рука тянется сюда» and did not
+    const bool led = selected && std::any_of(graph_.entities.begin(), graph_.entities.end(), [this](const Entity& e) { return e.goalOf == selectedId_; });
+    const bool free = selected && !link && !reach && !selected->goalOf && movable && !led && !selected->components.empty(); // a drone, a cart: its controller leads it
+    goalButton_->setVisible(link || reach || free);
+    goalButton_->setText(reach ? uiText("Kinetica", "Рука — к этому предмету") : free ? uiText("Kinetica", "Цель — куб, к которому тело ведёт его регулятор")
+                               : uiText("Kinetica", "Вести звено мышью (цель)")); // it said «рука тянется сюда» and did not
     goalButton_->setToolTip(reach ? uiText("Kinetica", "Цель руки встаёт на 10 см над предметом, рука идёт к ней. Дальше: опустить — F, сомкнуть схват — пробел "
                                     "(в «Пуске»; в правке — кнопка «Схват: сжать» у цели)")
+                                  : free ? uiText("Kinetica", "Прозрачный куб-цель в позе тела: регулятор тела (компонент плагина) ведёт его к кубу. "
+                                                  "У куба в карточке — «Путь: точки кликом»")
                                   : uiText("Kinetica", "Для последнего звена руки: прозрачный куб-цель в его позе. Тяните и вращайте куб гизмо — "
                                     "инверсная кинематика ведёт сочленения (в «Пуске» — сервоприводами)"));
     const Entity* goal = nullptr;
@@ -409,6 +419,12 @@ void SceneBuilder::refreshIkView() {
     grip_->setVisible(goal && fingers);
     grip_->setText(closed ? uiText("Kinetica", "Схват: разжать") : uiText("Kinetica", "Схват: сжать"));
     ikMore_->setVisible(goal != nullptr);
+    pathBox_->setVisible(goal != nullptr);
+    if (!goal && pathClicks_->isChecked()) pathClicks_->setChecked(false); // another thing selected: the clicks end
+    if (goal) {
+        const QSignalBlocker a(pathLoop_), b(pathSmooth_);
+        pathLoop_->setChecked(goal->pathLoop), pathSmooth_->setChecked(goal->pathSmooth);
+    }
     ikView_->setVisible(goal && ikMore_->isChecked()); // folded under «Подробно» unless opened
     if (!goal) return;
     if (lastIkGoal_ != goal->id) { // not dragged yet: a solve from where its servos are sent, on a copy
@@ -434,6 +450,53 @@ void SceneBuilder::toggleGrip() {
     codeAction("assembly_grip", QString("ed.assembly_grip(goal=%1, close=%2)").arg(id).arg(close ? "True" : "False"),
                QJsonObject{{"goal", int(id)}, {"close", close}}, false);
     refreshIkView();
+}
+
+// The selected goal's path as its card says (assembly_path, one undo step): from where the goal stands through `points`,
+// round again, a spline, facing its way. keepTurns: the points' own turns stay (the last one's for a point added);
+// else they go - the goal keeps its own turn, or faces its way.
+void SceneBuilder::setGoalPath(std::vector<Vector3> points, bool keepTurns) {
+    const Entity* goal = entityById(selectedId_);
+    if (!goal || goal->goalOf == 0) return;
+    const uint32_t id = goal->id;
+    const bool face = pathFace_->isChecked() && !points.empty();
+    std::vector<Vector3> turns = keepTurns && !face ? goal->pathTurns : std::vector<Vector3>();
+    if (!turns.empty()) turns.resize(points.size(), turns.back());
+    const auto value = [](const Vector3& v) { Value p = Value::list(); p.push(double(v.x)), p.push(double(v.y)), p.push(double(v.z)); return p; };
+    const auto json = [](const Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
+    const auto py = [](const Vector3& v) { return QString("[%1, %2, %3]").arg(double(v.x), 0, 'g', 5).arg(double(v.y), 0, 'g', 5).arg(double(v.z), 0, 'g', 5); };
+    Value args = Value::map(), answer = Value::map(), pts = Value::list(), tns = Value::list();
+    QJsonObject jargs{{"goal", int(id)}, {"loop", pathLoop_->isChecked()}, {"smooth", pathSmooth_->isChecked()}, {"face_travel", face},
+                      {"start", json(goal->position)}, {"start_turn", json(goal->rotationDeg)}};
+    QJsonArray jpts, jtns;
+    QStringList words;
+    for (const Vector3& p : points) pts.push(value(p)), jpts.append(json(p)), words << py(p);
+    for (const Vector3& t : turns) tns.push(value(t)), jtns.append(json(t));
+    args.set("goal", Real(id)), args.set("points", pts), args.set("loop", pathLoop_->isChecked()), args.set("smooth", pathSmooth_->isChecked());
+    args.set("face_travel", face), args.set("start", value(goal->position)), args.set("start_turn", value(goal->rotationDeg));
+    jargs.insert("points", jpts);
+    if (!turns.empty()) args.set("turns", tns), jargs.insert("turns", jtns);
+    flushCode();
+    std::string error;
+    if (!transact([&](SceneGraph& g, std::string& why) { return findSceneOp("assembly_path")->edit(g, args, answer, why); }, error))
+        return emit statusMessage(QString::fromStdString(error));
+    codeAction("assembly_path", QString("ed.assembly_path(goal=%1, points=[%2], loop=%3, smooth=%4, face_travel=%5)").arg(id).arg(words.join(", "))
+                   .arg(pathLoop_->isChecked() ? "True" : "False").arg(pathSmooth_->isChecked() ? "True" : "False").arg(face ? "True" : "False"),
+               jargs, false);
+    refreshPaths();
+}
+
+void SceneBuilder::addPathPoint(Vector3 at) {
+    const Entity* goal = entityById(selectedId_);
+    if (!goal || goal->goalOf == 0) return;
+    std::vector<Vector3> points = goal->path;
+    points.push_back(Vector3(at.x, goal->position.y, at.z));
+    setGoalPath(std::move(points), true);
+}
+
+void SceneBuilder::setPathClicking(bool on) {
+    const QSignalBlocker quiet(pathClicks_);
+    pathClicks_->setChecked(on);
 }
 
 // The mouse drags an IK goal while the scene plays (Viewport::goalDragged, GoalTool): every step is the core's
@@ -510,14 +573,16 @@ void SceneBuilder::addGoalToSelected() {
         return emit statusMessage(uiText("Kinetica", "Рука идёт к «") + QString::fromStdString(entityById(effector)->name) +
                                   uiText("Kinetica", "»: цель на 10 см над ним. Опустить — F, сомкнуть схват — пробел, поднять — R"));
     }
-    if (!entityById(effector) || ke::ikChain(graph_, effector).empty()) return emit statusMessage(uiText("Kinetica", "Цель IK: выберите последнее звено руки — то, что висит на сочленении"));
+    const bool free = entityById(effector) && ke::ikChain(graph_, effector).empty(); // a drone, a cart: its controller leads it
     flushCode();
     remember();
     const uint32_t goal = coreEdit([effector](SceneGraph& g) { return ke::addGoal(g, effector); });
+    if (!goal) return emit statusMessage(uiText("Kinetica", "Цель: выберите последнее звено руки или подвижное тело"));
     refreshList();
     setSelection({goal}, goal);
     applyEdit(goal);
     codeAction("assembly_goal", codeRefs({effector}) + ".add_goal()", {{"effector", double(effector)}}, false);
-    emit statusMessage(uiText("Kinetica", "Тяните и вращайте цель гизмо — рука идёт за ней (во время игры — моторами)"));
+    emit statusMessage(free ? uiText("Kinetica", "Цель тела: его регулятор (компонент плагина) ведёт тело к кубу; путь — «Путь: точки кликом»")
+                            : uiText("Kinetica", "Тяните и вращайте цель гизмо — рука идёт за ней (во время игры — моторами)"));
 }
 

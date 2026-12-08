@@ -5,6 +5,8 @@
 // (keys, mouse schemes, many objects), MainWindowToolbar.cpp (the top bar) and MainWindowPlay.cpp
 // (the simulation status row, K, Ctrl+K, the white-window check).
 #include "MainWindow.h"
+#include "KeySheet.h"
+#include "CodeEditor.h"
 #include <utility>
 #include "Icons.h"
 
@@ -13,17 +15,20 @@
 #include "EditorOps.h"
 #include "UiLanguage.h"
 
-#include "RoleBar.h"
+#include "Icons.h"
 #include "PlotPanel.h"
 #include "SceneBuilder.h"
 #include "SequencerPanel.h"
 #include "Viewport.h"
+#include "StereoPanel.h"
 
 #include "core/Probe.h"
+#include "LabPanel.h"
+#include "scene/Assembly.h"
 
 #include <QActionGroup>
 #include <QApplication>
-#include <QDateTime>
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QLabel>
@@ -31,14 +36,18 @@
 #include <QHBoxLayout>
 #include <QFrame>
 #include <QMenu>
+#include <QTreeWidget>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
 #include <QProcess>
 #include <QScrollArea>
+#include <QSplitter>
+#include <QSettings>
 #include <QDir>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
@@ -70,10 +79,11 @@ MainWindow::MainWindow() {
     connectSceneBuilder();
     buildOperators();
     buildConsoleDock();
+    buildTerminalDock();
     buildSequencerDock();
     buildPlugins();
     buildLayoutActions();
-    buildLaboratory(); // before the top bar: its button «Лаборатория» sits there
+    buildLaboratory(); // before the tool shelf: its button «Лаборатория» sits at the shelf's foot
     buildMainToolbar();
     buildToolShelf();
     addLayoutButtons(); // after every dock and the shelf: the switches of the panels (MainWindowLayout.cpp)
@@ -157,6 +167,7 @@ void MainWindow::buildRunActions() {
     playAct_->setObjectName("actionPlay");
     pauseAct_ = new QAction(controlIcon(ControlIcon::Pause, 48), uiText("Kinetica", "Пауза"), this);
     pauseAct_->setObjectName("actionPause");
+    pauseAct_->setShortcut(Qt::Key_Space);
     pauseAct_->setToolTip(uiText("Kinetica", "Пауза (пробел)"));
     connect(pauseAct_, &QAction::triggered, this, [this] { builder_->pause(); });
     stopAct_ = new QAction(controlIcon(ControlIcon::Stop, 48), uiText("Kinetica", "Стоп"), this);
@@ -191,9 +202,6 @@ void MainWindow::buildMenus() {
     stopScriptAct->setToolTip(uiText("Kinetica", "Прервать скрипт, который сейчас идёт: всё, что он успел сделать, отменяется"));
     stopScriptAct->setEnabled(false); // lit while a script runs (ScriptRunner::running)
     connect(stopScriptAct, &QAction::triggered, this, [this] { ops_->run("script_stop", {}, [](const QJsonObject&) {}, "ui"); });
-    auto* shotAct = new QAction(uiText("Kinetica", "Скриншот…"), this);
-    shotAct->setShortcut(QKeySequence("Ctrl+P"));
-    connect(shotAct, &QAction::triggered, this, &MainWindow::screenshot);
     auto* csvAct = new QAction(uiText("Kinetica", "Экспорт всех каналов CSV…"), this);
     csvAct->setToolTip(uiText("Kinetica", "Всё, что записано за прогон, по столбцу на канал; только нарисованное — «Сохранить CSV» под графиками"));
     csvAct->setShortcut(QKeySequence("Ctrl+E"));
@@ -206,7 +214,7 @@ void MainWindow::buildMenus() {
     file->addAction(scriptAct);
     file->addAction(stopScriptAct);
     file->addAction(csvAct);
-    file->addAction(shotAct);
+    addScreenshotActions(file);
     file->addSeparator();
     // Kinetica as a tool of an AI assistant of this computer - Claude, ChatGPT and Codex: found and connected here.
     auto* assistants = file->addAction(uiText("Kinetica", "Подключить ИИ-ассистентов…"), this, &MainWindow::openAssistants);
@@ -245,10 +253,26 @@ void MainWindow::buildMenus() {
     };
     addLanguage("ru", "Русский");
     addLanguage("en", "English");
+    auto* codeEditor = settings->addAction(uiText("Kinetica", "Редактор кода…"));
+    codeEditor->setObjectName("actionCodeEditor");
+    connect(codeEditor, &QAction::triggered, this, [this] {
+        if (configureCodeEditor(this)) builder_->refreshCodeEditorShortcuts();
+    });
+    // The orange plate and the console that open while an agent or a script drives the window (showDrivenByApi): a person recording the screen turns them off.
+    auto* plate = settings->addAction(uiText("Kinetica", "Плашка «Агент управляет»"));
+    plate->setObjectName("agentPlate");
+    plate->setCheckable(true);
+    plate->setChecked(QSettings().value("ui/agentPlate", true).toBool());
+    plate->setToolTip(uiText("Kinetica", "Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. "
+                                         "Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже"));
+    connect(plate, &QAction::toggled, this, [](bool on) { QSettings().setValue("ui/agentPlate", on); });
 
     auto* help = menuBar()->addMenu(uiText("Kinetica", "&Справка"));
     help->setObjectName("helpMenu");
     help->addAction(uiText("Kinetica", "Управление и методы"), QKeySequence::HelpContents, this, &MainWindow::showHelp);
+    QAction* keys = help->addAction(uiText("Kinetica", "Клавиши"), this, [this] { showKeySheet(this, view_->controlScheme()); });
+    keys->setObjectName("actionKeys");
+    keys->setShortcuts({QKeySequence(Qt::Key_Question), QKeySequence("Shift+/")}); // ? as in Figma, GitHub, Gmail
     help->addAction(uiText("Kinetica", "О программе"), this, &MainWindow::showAbout);
 }
 
@@ -311,8 +335,11 @@ void MainWindow::buildLayoutActions() {
 void MainWindow::setGraphsVisible(bool on) {
     settingGraphs_ = true;
     if (auto* dock = findChild<QDockWidget*>("resultsDock")) {
+        const bool opening = on && !dock->isVisible();
         dock->setVisible(on);
         if (on) dock->raise(); // shares its place with the Sequencer and the console: asked for, it comes in front
+        // opened, room for a curve: a third of the window at least - a 207 px panel left the plot under 100 px
+        if (opening && dock->height() < height() / 3) resizeDocks({dock}, {height() / 3}, Qt::Vertical);
     }
     graphsAct_->setChecked(on);
     settingGraphs_ = false;
@@ -333,6 +360,11 @@ void MainWindow::onModeChanged() {
     if (edit) view_->clearPlayDrawings(); // Stop: the run's pictures go with it
     playAct_->setEnabled(m != SceneBuilder::Mode::Playing);
     pauseAct_->setEnabled(m == SceneBuilder::Mode::Playing);
+    QAction* next = m == SceneBuilder::Mode::Playing ? pauseAct_ : playAct_;
+    if (playPauseButton_ && playPauseButton_->defaultAction() != next) {
+        playPauseButton_->removeAction(playPauseButton_->defaultAction());
+        playPauseButton_->setDefaultAction(next);
+    }
     stopAct_->setEnabled(!edit);
     syncRecord();
     syncControllers();
@@ -363,6 +395,30 @@ QMenu* MainWindow::buildEditContextMenu() {
     return menu;
 }
 
+QMenu* MainWindow::buildListContextMenu(uint32_t id) {
+    const ke::SceneObject* o = builder_->object(id);
+    if (!o) return nullptr;
+    auto* menu = new QMenu(this);
+    if (o->locked) { // not selectable: only what gives it back
+        menu->addSection(builder_->objectTitle(id));
+        addEyeAndLock(menu, id);
+        return menu;
+    }
+    if (!builder_->isSelected(id)) builder_->select(id);
+    addObjectActions(menu);
+    auto* rename = new QAction(uiText("Kinetica", "Переименовать"), menu); // under its title, as in a file list
+    rename->setShortcut(QKeySequence(Qt::Key_F2));
+    connect(rename, &QAction::triggered, this, [this, id] { builder_->startRename(id); });
+    menu->insertAction(menu->actions().value(1), rename);
+    return menu;
+}
+
+void MainWindow::addEyeAndLock(QMenu* menu, uint32_t id) {
+    const ke::SceneObject* o = builder_->object(id);
+    menu->addAction(o->visible ? uiText("Kinetica", "Скрыть") : uiText("Kinetica", "Показать объект"), QKeySequence(Qt::Key_H), this, [this, id] { builder_->toggleVisible(id); });
+    menu->addAction(o->locked ? uiText("Kinetica", "Разблокировать") : uiText("Kinetica", "Заблокировать"), this, [this, id] { builder_->toggleLocked(id); });
+}
+
 void MainWindow::addObjectActions(QMenu* menu) {
     const uint32_t id = builder_->selectedId();
     const ke::SceneObject* o = builder_->object(id);
@@ -372,8 +428,7 @@ void MainWindow::addObjectActions(QMenu* menu) {
     menu->addAction(uiText("Kinetica", "К выбранному"), QKeySequence(Qt::Key_F), this, [this] { builder_->frameSelected(); }); // «Показать» was also «unhide»
     menu->addAction(uiText("Kinetica", "Дублировать"), duplicateAct_->shortcut(), this, [this] { builder_->duplicateSelected(); });
     menu->addAction(uiText("Kinetica", "Удалить"), deleteAct_->shortcut(), this, [this] { builder_->removeSelected(); });
-    menu->addAction(o->visible ? uiText("Kinetica", "Скрыть") : uiText("Kinetica", "Показать объект"), QKeySequence(Qt::Key_H), this, [this, id] { builder_->toggleVisible(id); });
-    menu->addAction(o->locked ? uiText("Kinetica", "Разблокировать") : uiText("Kinetica", "Заблокировать"), this, [this, id] { builder_->toggleLocked(id); });
+    addEyeAndLock(menu, id);
     addManyActions(menu);
     // The selection helpers and the components stay where they are found once: «Правка» and the inspector (a fourth way to
     // a component, «Роль ▸», did not open for a newcomer three times; the menu was twenty lines).
@@ -457,13 +512,22 @@ void MainWindow::buildToolShelf() {
         ruler->setChecked(op == measure);
         if (op != measure && view_->hasDrawing("editor/ruler")) operators()->run(measure, {}, [](const QJsonObject&) {}, "ui");
     });
+    // A goal's path by clicks (its card's «Путь: точки кликом»): the view's click tool, each click the goal's next point.
+    static const QString pathOp = "assembly_path";
+    connect(builder_, &SceneBuilder::pathClicksToggled, this, [this](bool on) {
+        view_->setPluginTool(on ? pathOp : QString(), uiText("Kinetica", "Путь цели: щелчок — следующая точка на высоте цели"), false);
+    });
+    connect(view_, &Viewport::pluginToolChanged, builder_, [this](const QString& op) { builder_->setPathClicking(op == pathOp); });
+    connect(view_, &Viewport::toolClicked, builder_, [this](const QString& op, ke::Vector3 point, ke::Vector3, uint32_t) {
+        if (op == pathOp) builder_->addPathPoint(point);
+    });
     connect(view_, &Viewport::toolDragged, this, [this](const QString& op, ke::Vector3 from, ke::Vector3, uint32_t, ke::Vector3 to, uint32_t) {
         const auto three = [](const ke::Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
         if (op == measure) operators()->run(measure, {{"point", three(from)}, {"to", three(to)}}, [](const QJsonObject&) {}, "ui");
     });
     // The three eyes (view_show); the scene is untouched: the cards plugins and agents stand
     // in the frame (a film's step cards, titles, a part's glow), their labels in the scene (formulas, leaders, words over
-    // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, the gizmo, outlines, colliders) marked
+    // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, outlines, colliders; the gizmo is not one of them) marked
     // with the axes - all three off, the view is what a camera films.
     tb->addSeparator();
     enum class Eye { Cards, Labels, Marks };
@@ -492,20 +556,38 @@ void MainWindow::buildToolShelf() {
         {Eye::Labels, "toolLabels", "labels", QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи"),
          QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи в сцене: выноски, формулы, подписи над деталями, линии плагинов — показать или скрыть")},
         {Eye::Marks, "toolMarks", "marks", QT_TRANSLATE_NOOP("Kinetica", "Метки редактора"),
-         QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, гизмо, обводка выбранного, каркасы коллайдеров — "
-                                       "показать или скрыть (Shift+Alt+Z); все три глаза закрыты — вид как в кадре камеры")}};
+         QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — "
+                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")}};
     for (const Switch& sw : switches) {
         QAction* a = tb->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
         a->setObjectName(sw.name);
         a->setCheckable(true);
         a->setChecked(true);
         a->setToolTip(uiText("Kinetica", sw.tip));
-        if (sw.kind == Eye::Marks) a->setShortcut(QKeySequence(Qt::SHIFT | Qt::ALT | Qt::Key_Z));
         const Eye kind = sw.kind;
         const QString word = sw.word;
         connect(a, &QAction::toggled, this, [a, eye, kind](bool on) { a->setIcon(eye(on, kind)); });
+        // its state is its eye, open or shut (Blender's overlays): no tool's blue fill - it read as a fourth tool picked
+        if (QWidget* button = tb->widgetForAction(a))
+            button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
+    // What the engine sees, a group of its own under a line: «Лаборатория» (F8), the contact points (its layer, the same box as the
+    // panel's) and the colliders' wireframes - where the eye finds them, not only in «Вид» (a person looked there twice)
+    tb->addSeparator();
+    labAct_->setIcon(panelIcon(PanelIcon::Laboratory, 28));
+    tb->addAction(labAct_);
+    QAction* contacts = tb->addAction(svgIcon("tools/contacts", 28), uiText("Kinetica", "Точки контакта"));
+    contacts->setObjectName("toolContacts");
+    contacts->setCheckable(true);
+    contacts->setToolTip(uiText("Kinetica", "Точки контакта: где тела касаются, пока сцена идёт; щелчок по точке — её карточка в «Лаборатории»"));
+    if (QCheckBox* box = lab_->layerBox(ke::DrawLayer::ContactPoints)) {
+        contacts->setChecked(box->isChecked());
+        connect(contacts, &QAction::triggered, box, &QCheckBox::setChecked);
+        connect(box, &QCheckBox::toggled, contacts, &QAction::setChecked);
+    }
+    collidersAct_->setIcon(roleIcon(RoleIcon::Collider, 28));
+    tb->addAction(collidersAct_);
     setTool(GizmoMode::Translate);
 }
 
@@ -529,9 +611,37 @@ void MainWindow::buildSceneBuilderDock() {
     builder_ = new SceneBuilder(ctrl_.get(), this);
     inspectorTabs_ = new QTabWidget;
     inspectorTabs_->setObjectName("inspectorTabs");
-    inspectorTabs_->addTab(scrolled(builder_->sceneListPanel()), panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
-    inspectorTabs_->addTab(scrolled(builder_->inspectorPanel()), panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));
-    inspectorTabs_->addTab(scrolled(builder_->worldPanel()), panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
+    // «Сцена»: the tree above and the selected object's card under it, a splitter between - the tree and what is picked
+    // in it seen at once (Unity's Hierarchy and Inspector, Godot's Scene and Inspector); «Объект»: the card alone, the
+    // whole height. One card: it moves to the tab shown.
+    auto* card = scrolled(builder_->inspectorPanel());
+    auto* split = new QSplitter(Qt::Vertical);
+    split->setObjectName("sceneSplit");
+    split->setChildrenCollapsible(false);
+    split->addWidget(scrolled(builder_->sceneListPanel()));
+    auto* under = new QWidget, *alone = new QWidget;
+    for (QWidget* holder : {under, alone}) (new QVBoxLayout(holder))->setContentsMargins(0, 0, 0, 0);
+    split->addWidget(under);
+    split->setStretchFactor(0, 1), split->setStretchFactor(1, 2);
+    split->setSizes({300, 600}); // the card two thirds: a tester scrolled it in its 270 px under a 400 px tree
+    under->layout()->addWidget(card);
+    sceneTab_ = split, objectTab_ = alone, worldTab_ = scrolled(builder_->worldPanel());
+    split->setProperty("tabKey", "scene"), alone->setProperty("tabKey", "object"), worldTab_->setProperty("tabKey", "world");
+    inspectorTabs_->addTab(split, panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
+    inspectorTabs_->addTab(alone, panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));
+    connect(inspectorTabs_, &QTabWidget::currentChanged, this, [this, under, alone, card](int tab) {
+        if (QWidget* shown = inspectorTabs_->widget(tab); shown == sceneTab_ || shown == objectTab_) (shown == sceneTab_ ? under : alone)->layout()->addWidget(card);
+    });
+    inspectorTabs_->addTab(worldTab_, panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
+    // The tabs are dragged to the order the person wants (a plugin's panel first, say) and keep it the next time.
+    inspectorTabs_->setMovable(true);
+    connect(inspectorTabs_->tabBar(), &QTabBar::tabMoved, this, [this] {
+        if (orderingTabs_) return;
+        QStringList keys;
+        for (int i = 0; i < inspectorTabs_->count(); ++i) keys << inspectorTabs_->widget(i)->property("tabKey").toString();
+        QSettings().setValue("ui/inspectorTabs", keys);
+    });
+    restoreTabOrder();
     inspectorTabs_->setTabToolTip(0, uiText("Kinetica", "Все объекты сцены"));
     inspectorTabs_->setTabToolTip(2, uiText("Kinetica", "Физика всей сцены: гравитация, шаг, контакты, суставы"));
     inspectorTabs_->setTabToolTip(1, uiText("Kinetica", "Выбранный объект: где стоит, как выглядит и что умеет"));
@@ -540,6 +650,32 @@ void MainWindow::buildSceneBuilderDock() {
     dock->setWidget(inspectorTabs_);
     addDockWidget(Qt::RightDockWidgetArea, dock);
     menuBar()->findChild<QMenu*>("viewMenu")->addAction(dock->toggleViewAction());
+    buildStereoDock(dock);
+}
+
+// «Стерео»: what a stereo camera of the scene sees and the depth found from it (StereoPanel.h), a tab beside the inspector, closed until asked for.
+void MainWindow::buildStereoDock(QDockWidget* inspector) {
+    stereo_ = new StereoPanel(view_, builder_, this);
+    connect(stereo_, &StereoPanel::saveRequested, this, &MainWindow::saveStereoFrame);
+    auto* dock = new QDockWidget(uiText("Kinetica", "Стерео"), this);
+    dock->setObjectName("stereoDock");
+    dock->setWidget(stereo_);
+    addDockWidget(Qt::RightDockWidgetArea, dock);
+    tabifyDockWidget(inspector, dock);
+    inspector->raise();
+    dock->hide();
+    // Not a check box: the window brings back its last layout, where the panel may already be open behind the inspector, and a toggle would then close
+    // it. The entry always shows it and brings it to the front; the dock's own cross closes it.
+    QAction* open = new QAction(uiText("Kinetica", "Стерео"), this);
+    open->setObjectName("actionStereo");
+    open->setToolTip(uiText("Kinetica", "Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой"));
+    const auto bringForward = [dock] {
+        dock->show();
+        QTimer::singleShot(0, dock, [dock] { dock->raise(); }); // after the layout has put it among the tabs
+    };
+    connect(open, &QAction::triggered, this, bringForward);
+    menuBar()->findChild<QMenu*>("viewMenu")->addAction(open);
+    connect(builder_, &SceneBuilder::showStereoRequested, this, bringForward); // a camera just made: what it sees is the point of making it
 }
 
 void MainWindow::connectSceneBuilder() {
@@ -610,6 +746,20 @@ void MainWindow::connectSceneBuilder() {
     connect(view_, &Viewport::cloneDragStarted, builder_, &SceneBuilder::onCloneDragStarted);
     connect(view_, &Viewport::cloneDragFinished, this, &MainWindow::showClonePopover);
     connect(view_, &Viewport::editContextMenu, this, &MainWindow::showEditContextMenu);
+    if (auto* list = findChild<QTreeWidget*>("sceneList")) { // its right click: the row's object (a locked one is never selected)
+        connect(list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* row, int column) { // opens its card
+            const ke::SceneObject* o = builder_->object(row->data(0, Qt::UserRole).toUInt());
+            if (column == 0 && o && !o->locked) inspectorTabs_->setCurrentWidget(objectTab_);
+        });
+        list->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(list, &QWidget::customContextMenuRequested, this, [this, list](const QPoint& at) {
+            const QTreeWidgetItem* row = list->itemAt(at);
+            if (QMenu* menu = row ? buildListContextMenu(row->data(0, Qt::UserRole).toUInt()) : nullptr) {
+                menu->exec(list->viewport()->mapToGlobal(at));
+                menu->deleteLater();
+            }
+        });
+    }
     view_->setObjectPose([this](uint32_t id, ke::Vector3& position, ke::Quaternion& rotation) { return builder_->objectPoseNow(id, position, rotation); });
     // What the mouse ray hits: the authored shapes in edit mode, the simulated bodies on pause.
     view_->setEditPicker([this](const Ray& ray) {
@@ -622,7 +772,10 @@ void MainWindow::connectSceneBuilder() {
         return hits;
     });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
-        if (id != 0) inspectorTabs_->setCurrentIndex(1); // selecting shows the object
+        view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
+        // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
+        // («Сцена» shows the card under the tree: it stays)
+        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_) inspectorTabs_->setCurrentWidget(objectTab_);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);
@@ -663,6 +816,8 @@ void MainWindow::buildSceneMenu() {
         file->insertAction(anchor, sceneActions[i]);
     }
     auto* gallery = new QAction(uiText("Kinetica", "Примеры…"), file);
+    gallery->setObjectName("actionExamples");
+    gallery->setToolTip(uiText("Kinetica", "Все готовые сцены картинками: UR5e, рука-манипулятор, текстуры… Нажмите — откроется"));
     connect(gallery, &QAction::triggered, this, &MainWindow::openGallery);
     file->insertAction(anchor, gallery);
     file->insertSeparator(anchor);
@@ -670,14 +825,18 @@ void MainWindow::buildSceneMenu() {
     const std::pair<const char*, const char*> lists[] = {{"shapesButton", uiText("Kinetica", "Фигура")}, {"lightsButton", uiText("Kinetica", "Свет")},
                                                          {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Датчик на выбранное")},
                                                          {"forcesButton", uiText("Kinetica", "Сила")}};
+    const std::vector<QAction*> instant = shapeAddActions();
     for (const auto& [button, title] : lists)
         if (auto* b = findChild<QToolButton*>(button); b && b->menu()) {
             QMenu* sub = menu->addMenu(b->icon(), title);
             sub->setToolTipsVisible(true);
-            connect(sub, &QMenu::aboutToShow, this, [sub, b] { // the same actions, as the list under the button has them now
+            connect(sub, &QMenu::aboutToShow, this, [sub, b, instant] { // the same actions, as the list under the button has them now
                 emit b->menu()->aboutToShow();
                 sub->clear();
                 sub->addActions(b->menu()->actions());
+                if (b->objectName() != "shapesButton") return;
+                for (size_t k = 0; k < instant.size(); ++k) // a shape from the menu: at once, not drawn (the model from a file stays)
+                    sub->insertAction(sub->actions().at(int(k)), instant[k]), sub->removeAction(sub->actions().at(int(k) + 1));
             });
         }
     QMenu* component = menu->addMenu(uiText("Kinetica", "Компонент выбранного: сочленение, датчик…"));
@@ -814,6 +973,8 @@ void MainWindow::importFile(const QString& path) {
     ops_->run("scene_import", {{"file", path}}, [this](const QJsonObject& r) { // the operation the button is (API = UI): one undo step, a line of the journal
         if (!r.value("ok").toBool())
             return void(QMessageBox::warning(this, uiText("Kinetica", "Модель"), uiText("Kinetica", "Не удалось загрузить модель:\n") + r.value("error").toString()));
+        if (r.contains("scale")) // its size changed on the way in: said, with the way back
+            statusBar()->showMessage(uiText("Kinetica", "Модель больше 50 единиц — прочитана в миллиметрах (×0,001); другой размер — поле «Размер»"), 10000);
         ops_->run("selection_set", {{"ids", QJsonArray{r.value("id")}}}, [this](const QJsonObject&) { builder_->frameSelected(); }, "ui");
     }, "ui");
 }
@@ -829,24 +990,13 @@ void MainWindow::exportCsv() {
     else statusBar()->showMessage(uiText("Kinetica", "Сохранено: ") + path, 4000);
 }
 
-void MainWindow::screenshot() {
-    QImage img = view_->grabFramebuffer();
-    QString def = QString("kinetica_%1.png").arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
-    QString path = QFileDialog::getSaveFileName(this, uiText("Kinetica", "Сохранить скриншот"), def, "PNG (*.png)");
-    if (!path.isEmpty() && img.save(path)) statusBar()->showMessage(uiText("Kinetica", "Сохранено: ") + path, 4000);
-}
-
 void MainWindow::showHelp() {
     QMessageBox box(this);
     box.setWindowTitle(uiText("Kinetica", "Управление и методы"));
     box.setTextFormat(Qt::RichText);
     box.setText(
         uiText("Kinetica", "<h3>Управление</h3>"
-        "<b>Пробел</b> — пуск/пауза (над секвенсором — проиграть и остановить секвенцию, как в видеоредакторе), "
-        "<b>Shift+пробел</b> — стоп, <b>.</b> — шаг, <b>F</b> — показать выбранное, "
-        "<b>Ctrl+K</b> — найти команду.<br>"
-        "Камера: <b>зажатое колесо</b> — вращение, <b>Shift+колесо</b> или ПКМ — сдвиг, прокрутка — масштаб "
-        "(схема — в «Вид → Управление»).<br>"
+        "Все клавиши и мышь — «Справка → Клавиши» (<b>?</b>); <b>Ctrl+K</b> — найти команду по названию.<br>"
         "В правке: <b>щелчок</b> — выбрать (ещё щелчок там же — то, что глубже: датчик, деталь внутри), "
         "<b>тяните тело</b> при инструменте «Перемещение» — едет по полу, стрелки гизмо — по оси.<br>"
         "Добавить в сцену — меню «Сцена»: фигура, свет, камера, датчик, сочленение между двумя выбранными "

@@ -14,6 +14,12 @@ project(KineticaEditor VERSION 0.3.1 LANGUAGES C CXX)
 #   cmake --build build -j && build/ke_tests
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# One result on any compiler: a fused multiply-add rounds a * b + c once where the code rounds twice, and GCC and Clang
+# fuse wherever the target has the instruction (Apple Silicon always) - CI's Linux and macOS builds read every sensor a
+# bit apart from the local one. MSVC does not fuse at its default /fp:precise.
+if(NOT MSVC)
+  add_compile_options(-ffp-contract=off)
+endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -21,15 +27,29 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(KE_TESTS  "Build ke_tests" ON)
-set(KE_MUJOCO_DIR "" CACHE PATH "Folder with include/mujoco and libmujoco.so: builds the MuJoCo engine (plugins/physics/mujoco)")
-set(KE_PHYSX_LIB_DIR "" CACHE PATH "Folder with PhysX's static libraries (extern/physx built by its CMake): builds the PhysX engine (plugins/physics/physx)")
 option(KE_DOUBLE "ke::Real is double in the whole core (default float)" OFF)
+
+# Position-independent everywhere: the core also goes into a shared library (kinetica_c, the C facade), and every static
+# library under it must be fit for one. Executables are PIE by default on today's toolchains, so it costs them nothing new.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Box3D as a subproject builds only its library: its samples, tests and validation are top-level only.
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/box3d/CMakeLists.txt")
   message(FATAL_ERROR "extern/box3d is empty: git submodule update --init")
 endif()
 add_subdirectory(extern/box3d)
+
+# libvterm (extern/libvterm, MIT; the generated encoding tables ship with it): the screen of a program on the editor's
+# «Терминал» from the bytes it writes - colours, cursor, the redraws of a full-screen program.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/libvterm/src/vterm.c")
+  message(FATAL_ERROR "extern/libvterm is empty: git submodule update --init")
+endif()
+add_library(vterm STATIC
+  extern/libvterm/src/encoding.c extern/libvterm/src/keyboard.c extern/libvterm/src/mouse.c extern/libvterm/src/parser.c
+  extern/libvterm/src/pen.c extern/libvterm/src/screen.c extern/libvterm/src/state.c extern/libvterm/src/unicode.c
+  extern/libvterm/src/vterm.c)
+target_include_directories(vterm PUBLIC extern/libvterm/include PRIVATE extern/libvterm/src)
+set_target_properties(vterm PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 
 # kinetica-physics builds only its library, and only its facade sees the engine's headers: they are named as ours
 # (<math/Quaternion.h>), so the facade is a library of its own between the two (plugins/physics/kinetica/KpFacade.h).
@@ -70,7 +90,11 @@ add_library(kecore STATIC
   src/devices/Encoder.h    src/devices/Encoder.cpp
   src/devices/Signal.h     src/devices/Signal.cpp
   src/devices/Imu.h        src/devices/Imu.cpp
+  src/devices/Attitude.h   src/devices/Attitude.cpp
   src/devices/Sonar.h      src/devices/Sonar.cpp
+  src/devices/OpticalFlow.h src/devices/OpticalFlow.cpp
+  src/devices/Barometer.h src/devices/Barometer.cpp
+  src/devices/Gnss.h src/devices/Gnss.cpp
   src/devices/Lidar.h      src/devices/Lidar.cpp
   src/devices/ForceTorque.h src/devices/ForceTorque.cpp
   src/electro/Battery.h    src/electro/Battery.cpp
@@ -88,20 +112,34 @@ add_library(kecore STATIC
   src/scene/Describe.h     src/scene/Describe.cpp
   src/scene/SensorSpec.h   src/scene/SensorSpec.cpp
   src/scene/SceneOps.h     src/scene/SceneOps.cpp src/scene/SceneOpsActions.cpp src/scene/SceneOpsAssembly.cpp
+  src/scene/Suggest.h src/scene/Suggest.cpp
   src/scene/SceneOpsKinematics.cpp src/scene/SceneOpsControllers.cpp src/scene/SceneOpsAnimation.cpp
   src/scene/Animation.h    src/scene/Animation.cpp
   src/scene/PhysicsSettings.h src/physics/PhysicsWorld.h
   plugins/physics/Engines.cpp
+  src/render/RayTracer.h src/render/RayTracer.cpp src/render/SurfacePattern.h src/render/SurfacePattern.cpp
+  src/devices/StereoMatcher.h plugins/vision/StereoMatchers.cpp plugins/vision/neural/NeuralStereo.cpp
+  src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
+  src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
   plugins/physics/kinetica/KineticaWorld.cpp
-  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
+  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
   src/sim/WorldOps.h       src/sim/WorldOps.cpp
+  src/sim/Preview.h        src/sim/Preview.cpp
   src/api/Scene.h          src/api/Scene.cpp
   src/api/Wire.h           src/api/Wire.cpp
+  src/api/kinetica.h       src/api/CApi.cpp
 )
+# ke/Config.h: the options that change the core's types, one header for the library and its programs.
+configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
+target_include_directories(kecore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d ke_kp_facade)
+# The engine lab (dev-physics only, docs/physics-manifest.md): MuJoCo and PhysX, each built when its folder is given.
+set(KE_MUJOCO_DIR "" CACHE PATH "Folder with include/mujoco and libmujoco.so: builds the MuJoCo engine (plugins/physics/mujoco)")
+set(KE_PHYSX_LIB_DIR "" CACHE PATH "Folder with PhysX's static libraries (extern/physx built by its CMake): builds the PhysX engine (plugins/physics/physx)")
 if(KE_MUJOCO_DIR)
   file(GLOB KE_MUJOCO_LIB "${KE_MUJOCO_DIR}/libmujoco.so*" "${KE_MUJOCO_DIR}/libmujoco*.dylib" "${KE_MUJOCO_DIR}/mujoco.lib")
   list(GET KE_MUJOCO_LIB 0 KE_MUJOCO_LIB)
@@ -124,23 +162,64 @@ if(KE_PHYSX_LIB_DIR)
     "${KE_PHYSX_LIB_DIR}/libPhysXCommon_static.a" "${KE_PHYSX_LIB_DIR}/libPhysXFoundation_static.a" -Wl,--end-group ${CMAKE_DL_LIBS})
   list(APPEND CMAKE_BUILD_RPATH "${KE_PHYSX_LIB_DIR}")
 endif()
-# ke/Config.h: the options that change the core's types, one header for the library and its programs.
-configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
-target_include_directories(kecore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d ke_kp_facade)
 get_target_property(KE_CORE_LIBS kecore LINK_LIBRARIES)
 string(REGEX REPLACE "\\$<LINK_ONLY:([^>]*)>" "\\1" KE_CORE_LIBS "${KE_CORE_LIBS}")
 if(NOT KE_MUJOCO_DIR AND NOT KE_PHYSX_LIB_DIR AND NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d;ke_kp_facade")
   message(FATAL_ERROR "kecore must depend on the C++ standard library and the physics engines only, got: ${KE_CORE_LIBS}")
+endif()
+# The stereo matchers (plugins/vision): the table is always built; the matcher on OpenCV joins it when CMake finds OpenCV with the
+# modules it uses (the system's, 4.x: calib3d for StereoSGBM, contrib's ximgproc for the filter).
+option(KE_OPENCV "Build the OpenCV stereo matcher (plugins/vision/opencv) when OpenCV is found" ON)
+if(KE_OPENCV)
+  find_package(OpenCV QUIET COMPONENTS core imgproc calib3d ximgproc)
+endif()
+if(KE_OPENCV AND OpenCV_FOUND)
+  target_sources(kecore PRIVATE plugins/vision/opencv/OpencvStereo.cpp)
+  target_include_directories(kecore PRIVATE ${OpenCV_INCLUDE_DIRS})
+  target_compile_definitions(kecore PRIVATE KE_HAVE_OPENCV)
+  target_link_libraries(kecore PRIVATE ${OpenCV_LIBS})
+  message(STATUS "OpenCV ${OpenCV_VERSION}: the stereo matcher on it is built")
+endif()
+# The inference engines (plugins/infer): the table and the reference engine are always built; TensorRT joins when CMake finds it with a CUDA
+# runtime (KE_TENSORRT_ROOT, else ~/libs/TensorRT-*, else the system's).
+option(KE_TENSORRT "Build the TensorRT inference engine (plugins/infer/tensorrt) when TensorRT and CUDA are found" ON)
+if(KE_TENSORRT)
+  file(GLOB KE_TRT_HINTS "$ENV{HOME}/libs/TensorRT-*")
+  find_path(KE_TRT_INCLUDE NvInfer.h HINTS ${KE_TENSORRT_ROOT}/include ${KE_TRT_HINTS} PATH_SUFFIXES include)
+  find_library(KE_TRT_LIB nvinfer HINTS ${KE_TENSORRT_ROOT}/lib ${KE_TRT_HINTS} PATH_SUFFIXES lib)
+  find_path(KE_CUDA_INCLUDE cuda_runtime_api.h HINTS /usr/local/cuda/include /usr/local/cuda-11.8/include)
+  find_library(KE_CUDART cudart HINTS /usr/local/cuda/lib64 /usr/local/cuda-11.8/lib64)
+endif()
+if(KE_TENSORRT AND KE_TRT_INCLUDE AND KE_TRT_LIB AND KE_CUDA_INCLUDE AND KE_CUDART)
+  target_sources(kecore PRIVATE plugins/infer/tensorrt/TensorrtEngine.cpp)
+  target_include_directories(kecore PRIVATE ${KE_TRT_INCLUDE} ${KE_CUDA_INCLUDE})
+  target_compile_definitions(kecore PRIVATE KE_HAVE_TENSORRT)
+  target_link_libraries(kecore PRIVATE ${KE_TRT_LIB} ${KE_CUDART})
+  get_filename_component(KE_TRT_LIBDIR ${KE_TRT_LIB} DIRECTORY)
+  set_target_properties(kecore PROPERTIES BUILD_RPATH "${KE_TRT_LIBDIR}")
+  message(STATUS "TensorRT (${KE_TRT_LIB}): the inference engine on it is built")
+endif()
+# OpenVINO (Intel): the same, from KE_OPENVINO_ROOT or the pip package's folders (a build tree needs no download); its C API, which does not depend on the standard library the wheel was built with.
+option(KE_OPENVINO "Build the OpenVINO inference engine (plugins/infer/openvino) when OpenVINO is found" ON)
+if(KE_OPENVINO)
+  file(GLOB KE_OV_HINTS "$ENV{HOME}/.local/lib/python3*/site-packages/openvino")
+  find_path(KE_OV_INCLUDE openvino/c/openvino.h HINTS ${KE_OPENVINO_ROOT}/include ${KE_OV_HINTS} PATH_SUFFIXES include runtime/include)
+  find_library(KE_OV_LIB NAMES openvino_c libopenvino_c.so.2460 libopenvino_c.so.2450 HINTS ${KE_OPENVINO_ROOT}/lib ${KE_OPENVINO_ROOT}/runtime/lib/intel64 ${KE_OV_HINTS} PATH_SUFFIXES libs lib)
+endif()
+if(KE_OPENVINO AND KE_OV_INCLUDE AND KE_OV_LIB)
+  target_sources(kecore PRIVATE plugins/infer/openvino/OpenvinoEngine.cpp)
+  target_include_directories(kecore PRIVATE ${KE_OV_INCLUDE})
+  target_compile_definitions(kecore PRIVATE KE_HAVE_OPENVINO)
+  target_link_libraries(kecore PRIVATE ${KE_OV_LIB})
+  get_filename_component(KE_OV_LIBDIR ${KE_OV_LIB} DIRECTORY)
+  set_property(TARGET kecore APPEND PROPERTY BUILD_RPATH "${KE_OV_LIBDIR}")
+  message(STATUS "OpenVINO (${KE_OV_LIB}): the inference engine on it is built")
 endif()
 if(MSVC)
   target_compile_options(kecore PRIVATE /W4 /wd4100 /utf-8)
   target_compile_definitions(kecore PUBLIC _CRT_SECURE_NO_WARNINGS) # std::getenv and std::fopen are standard C++, not "unsafe"
 else()
   target_compile_options(kecore PRIVATE -Wall -Wextra -Wno-unused-parameter)
-  # ke::sin and the others give the same bits in every build: Dekker's exact product inside breaks
-  # under a fused multiply-add.
-  set_source_files_properties(src/math/ElementaryFunctions.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -151,6 +230,15 @@ target_link_libraries(kinetica-core PRIVATE kecore)
 target_compile_definitions(kinetica-core PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" KE_VERSION="${PROJECT_VERSION}")
 add_executable(ke-hello examples/cpp/hello.cpp)
 target_link_libraries(ke-hello PRIVATE kecore)
+# kinetica_c: the core as a shared library behind four C functions (src/api/kinetica.h) - what Rust, C#, Julia, Go or
+# ctypes load; ke-hello-c is the same first rung in plain C, built every time so that the header stays C.
+add_library(kinetica_c SHARED src/api/CApi.cpp)
+target_link_libraries(kinetica_c PRIVATE kecore)
+target_include_directories(kinetica_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/api)
+set_target_properties(kinetica_c PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+add_executable(ke-hello-c examples/c/hello.c)
+target_link_libraries(ke-hello-c PRIVATE kinetica_c)
+set_target_properties(ke-hello-c PROPERTIES C_STANDARD 99)
 if(MSVC)
   target_compile_options(kinetica-core PRIVATE /W4 /wd4100 /utf-8)
   target_compile_options(ke-hello PRIVATE /W4 /wd4100 /utf-8)
@@ -173,20 +261,22 @@ if(Qt6_FOUND)
     editor/main.cpp
     editor/UiLanguage.h editor/UiLanguage.cpp
     editor/MainWindow.h      editor/MainWindow.cpp editor/MainWindowStart.cpp editor/MainWindowControls.cpp
-    editor/MainWindowToolbar.cpp editor/MainWindowLayout.cpp editor/MainWindowPlay.cpp editor/MainWindowApi.cpp
+    editor/MainWindowToolbar.cpp editor/MainWindowLayout.cpp editor/MainWindowPlay.cpp editor/MainWindowApi.cpp editor/MainWindowShots.cpp
     editor/MainWindowPlots.cpp editor/MainWindowLab.cpp
     editor/UiWindowSpace.h   editor/KeyPlace.h editor/RuPlural.h
     editor/EditorRuntime.h   editor/EditorRuntime.cpp editor/EditorOpsRuntime.cpp editor/EditorOpsAssistants.cpp
     editor/AgentInstanceGuard.h editor/AgentInstanceGuard.cpp
     editor/EditorOps.h       editor/EditorOps.cpp editor/EditorOpsCore.cpp editor/EditorOpsAssembly.cpp
-    editor/EditorOpsState.cpp editor/EditorOpsInput.cpp editor/EditorOpsSim.cpp
+    editor/EditorOpsState.cpp editor/EditorOpsInput.cpp editor/EditorOpsSim.cpp editor/EditorOpsRender.cpp
     editor/EditorJournal.cpp editor/EditorJournalRestore.cpp
     editor/EditorServer.h    editor/EditorServer.cpp
     editor/ApiConsole.h      editor/ApiConsole.cpp
+    editor/TerminalPty.h     editor/TerminalView.h     editor/TerminalView.cpp     editor/MainWindowTerminal.cpp
     editor/SceneBuilder.h    editor/SceneBuilder.cpp editor/SceneBuilderPanels.cpp editor/SceneBuilderObjects.cpp
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
     editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp
     editor/ScriptRunner.h editor/ScriptRunner.cpp
+    editor/CodeEditor.h editor/CodeEditor.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
     editor/SequencerViews.h editor/SequencerTimeline.cpp editor/SequencerCurves.cpp
     editor/SceneBuilderSelection.cpp editor/SceneBuilderApi.cpp editor/SceneBuilderCode.cpp
@@ -195,17 +285,21 @@ if(Qt6_FOUND)
     editor/SceneBuilderControllers.cpp
     editor/ObjectInspector.h editor/ObjectInspector.cpp
     editor/InspectorWidgets.h editor/InspectorWidgets.cpp
-    editor/RoleBar.h         editor/RoleBar.cpp
+    editor/NumberField.h editor/NumberField.cpp
+    editor/PhysicsRoleUi.h   editor/PhysicsRoleUi.cpp
     editor/Icons.h           editor/Icons.cpp
     editor/ManyPanels.h      editor/ManyPanels.cpp
     editor/ClonePopover.h    editor/ClonePopover.cpp
     editor/ColliderGuides.h  editor/ColliderGuides.cpp
     editor/WorldPanel.h      editor/WorldPanel.cpp
+    editor/StereoPanel.h     editor/StereoPanel.cpp
+    editor/PostChain.h        editor/PostChain.cpp
     editor/TexturePanel.h    editor/TexturePanel.cpp editor/TextureBumpPanel.cpp
-    editor/MagnetController.h editor/MagnetController.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
+    editor/MagnetController.h editor/MagnetController.cpp editor/SurfaceMagnet.h editor/SurfaceMagnet.cpp editor/NextHint.h editor/NextHint.cpp editor/EditTrace.h editor/EditTrace.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
     editor/PieMenu.h         editor/PieMenu.cpp
     editor/IkSolverView.h    editor/IkSolverView.cpp
     editor/CommandSearch.h   editor/CommandSearch.cpp
+    editor/KeySheet.h   editor/KeySheet.cpp
     editor/CameraPicker.h    editor/CameraPicker.cpp
     editor/FirstStartHint.h  editor/FirstStartHint.cpp
     editor/SimulationBar.h   editor/SimulationBar.cpp
@@ -222,7 +316,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
-    editor/ViewportPlay.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
+    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
     editor/ControlScheme.h   editor/ControlScheme.cpp
@@ -238,7 +332,7 @@ if(Qt6_FOUND)
     editor/SelfTestSequencer.cpp editor/SelfTestPlugins.cpp editor/SelfTestPluginPanels.cpp editor/SelfTestScripts.cpp
     editor/SelfTestShadows.cpp editor/SelfTestTextures.cpp editor/SelfTestBump.cpp editor/SelfTestPlay.cpp
     editor/SelfTestLayout.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
-    editor/SelfTestGoal.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
+    editor/SelfTestGoal.cpp editor/SelfTestTerminal.cpp editor/SelfTestStereo.cpp editor/SelfTestAnimation.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
     editor/SelfTestShaders.cpp editor/SelfTestCreate.cpp
   )
   qt_add_translations(kinetica
@@ -259,18 +353,27 @@ if(Qt6_FOUND)
   endif()
   qt_add_resources(kinetica shaders PREFIX "/shaders" BASE shaders FILES
     shaders/background.vert shaders/background.frag shaders/outline.frag shaders/mesh.vert shaders/mesh.frag
-    shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag shaders/wire.vert shaders/wire.frag)
-  # The application's icon is embedded, so a launch from a terminal has it too; so are the pictures of the four forces and the lidar.
+    shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag
+    shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
+  # Embed the application and toolbar icons so they travel with the executable.
   qt_add_resources(kinetica app_identity PREFIX "/app" BASE resources FILES
     resources/icons/kinetica-16.png resources/icons/kinetica-24.png resources/icons/kinetica-32.png resources/icons/kinetica-48.png
     resources/icons/kinetica-64.png resources/icons/kinetica-128.png resources/icons/kinetica-256.png
     resources/icons/menu-arrow.png resources/icons/menu-arrow@2x.png
     resources/icons/force-push.png
-    resources/icons/lidar.png)
+    resources/icons/lidar.png
+    resources/icons/role-collider.png resources/icons/role-rigid.png resources/icons/collider-box.png
+    resources/icons/body-dynamic.png resources/icons/body-kinematic.png resources/icons/body-static.png)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
   endif()
-  target_link_libraries(kinetica PRIVATE kecore Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
+  # the pseudo-terminal's platform half: one file each, no #ifdef (TerminalPty.h)
+  if(WIN32)
+    target_sources(kinetica PRIVATE editor/TerminalPty_win.cpp)
+  else()
+    target_sources(kinetica PRIVATE editor/TerminalPty_posix.cpp)
+  endif()
+  target_link_libraries(kinetica PRIVATE kecore vterm Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
   # examples/, data/ and clients/python/ of the source tree when the program runs from the build (resourceDir).
   target_compile_definitions(kinetica PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)
@@ -292,7 +395,7 @@ if(KE_TESTS)
     tests/LiveEditTests.cpp
     tests/CoreTests.cpp
     tests/RuntimePolicyTests.cpp
-    tests/DeviceTests.cpp
+    tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp tests/RenderTests.cpp
     tests/ElectroTests.cpp
     tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp

@@ -102,7 +102,7 @@ bool canReachOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
 // drives the effector there (scene_move and scene_turn call reachGoal; a window at each step of its gizmo's drag).
 bool goalOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const uint32_t goal = addGoal(g, uint32_t(a["effector"].number()));
-    if (goal == 0) return e = "effector is a shape that hangs on a joint (an arm's last link)", false;
+    if (goal == 0) return e = "effector is a shape that hangs on a joint (an arm's last link) or a moving body (its own controller leads it)", false;
     return r = selected({goal}, goal), true;
 }
 
@@ -166,6 +166,7 @@ bool pathOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         turns.push_back(eulerDegrees(q.normalized()));
     }
     if (!turns.empty() && turns.size() != points.size()) return e = "one turn a point, or none", false;
+    if (a["face_travel"].truth(false) && !turns.empty()) return e = "face_travel turns the goal along its way: no turns or quaternions with it", false;
     const Real speed = Real(a["speed"].number(double(goal->pathSpeed)));
     if (!(speed > 0)) return e = "speed is metres a second, above zero", false;
     if (!goal->path.empty() && !goal->pathLoop) { // the last path's end, turned so: the new one's start
@@ -174,6 +175,21 @@ bool pathOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     }
     if (!poseArgs(a, "start", "start_turn", "start_quaternion", *goal, e)) return false; // a way re-planned on the walk: from where the goal is (sim_state's goals)
     goal->path = points, goal->pathTurns = turns, goal->pathSpeed = speed, goal->pathLoop = a["loop"].truth(false);
+    if (a["face_travel"].truth(false)) { // its front (+x) along the way, level: each point's heading from its neighbours
+        std::vector<Vector3> way{goal->position};
+        way.insert(way.end(), points.begin(), points.end());
+        const size_t n = way.size();
+        const auto heading = [](const Vector3& d) { return Vector3(0, Real(ke::atan2(double(-d.z), double(d.x)) * 180 / kPi), 0); };
+        const auto at = [&](size_t k) { // the way's direction at its k-th point: from the one before to the one after
+            const Vector3 before = k > 0 ? way[k - 1] : goal->pathLoop ? way[n - 1] : way[0];
+            const Vector3 after = k + 1 < n ? way[k + 1] : goal->pathLoop ? way[0] : way[k];
+            return heading(after - before);
+        };
+        if (n > 1) {
+            goal->rotationDeg = at(0);
+            for (size_t k = 1; k < n; ++k) goal->pathTurns.push_back(at(k));
+        }
+    }
     goal->pathSmooth = a["smooth"].truth(false);
     goal->pathTurnLength = Real(a["turn_length"].number(0.0));
     if (!(goal->pathTurnLength >= 0)) return e = "turn_length is metres a radian, 0 or more", false;
@@ -195,7 +211,8 @@ std::vector<SceneOp> kinematicSceneOps() {
                                    "limited joint's room to its nearest limit, the least of them tightest_room (m or rad)",
              "{effector: int, position: [x,y,z], quaternion?: [w,x,y,z], basis?: [[3],[3],[3]]}", canReachOp, {}},
             {"assembly_goal", "A goal for an effector: a see-through cube around it, at its pose; moving or turning the cube drives the "
-                              "effector there by inverse kinematics, the chain's servos following (a window's gizmo moves it while the scene plays)",
+                              "effector there by inverse kinematics, the chain's servos following (a window's gizmo moves it while the scene plays); "
+                              "on a moving body with no joints (a drone, a cart) the cube is what its own controller - a plugin's component - leads it to",
              "{effector: int}", {}, goalOp},
             {"assembly_goal_pose", "A goal put at a pose at once: a position (world metres) and a turn - Euler degrees, or a quaternion; "
                                    "what is left out stays. While the scene plays the arm leads its effector there in a straight line "
@@ -210,7 +227,8 @@ std::vector<SceneOp> kinematicSceneOps() {
                               "a way re-planned on the walk from where the goal is now (sim_state's goals); no points: the goal stays "
                               "there. Answers its length and how long it takes",
              "{goal: int, points: [[x,y,z], ...], turns?: [[rx,ry,rz] degrees, ...] | quaternions?: [[w,x,y,z], ...], speed?: m/s, loop?: bool, "
-             "smooth?: bool, start?: [x,y,z], start_turn?: [rx,ry,rz] degrees | start_quaternion?: [w,x,y,z], turn_length?: m a radian (a turn walked as so much length)}",
+             "smooth?: bool, start?: [x,y,z], start_turn?: [rx,ry,rz] degrees | start_quaternion?: [w,x,y,z], turn_length?: m a radian (a turn walked as so much length), "
+             "face_travel?: bool (its front, +x, turned level along the way at every point and at the start - a vehicle's heading)}",
              {}, pathOp}};
 }
 

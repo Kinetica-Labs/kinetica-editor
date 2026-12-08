@@ -2,6 +2,7 @@
 // in tooltips and search. Fields bind to the authored WorldSettings, not to the running world (see
 // SceneBuilder.cpp): a change takes effect at the next Play.
 #include "WorldPanel.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 #include "InspectorWidgets.h"
 #include <QCheckBox>
@@ -12,7 +13,6 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
-#include <QSpinBox>
 #include <QVBoxLayout>
 #include <cmath>
 #include <algorithm>
@@ -55,17 +55,17 @@ QWidget* WorldPanel::row(CollapsibleSection* s, const QString& label, QWidget* i
 
 void WorldPanel::count(CollapsibleSection* s, const QString& label, const QString& name, int low, int high,
                        const QString& tip, int PhysicsSettings::* member) {
-    auto* input = new QSpinBox; input->setObjectName(name); input->setRange(low, high); input->setKeyboardTracking(false);
+    auto* input = new NumberField; input->setObjectName(name); input->setRange(low, high); input->setDecimals(0);
     row(s, label, input, tip, name);
     readers_.push_back([input, member](const WorldSettings& w) { input->setValue(w.physics.*member); });
-    writers_.push_back({input, [input, member](WorldSettings& w) { w.physics.*member = input->value(); }});
-    connect(input, &QSpinBox::valueChanged, this, &WorldPanel::changed);
+    writers_.push_back({input, [input, member](WorldSettings& w) { w.physics.*member = int(std::lround(input->value())); }});
+    connect(input, &QDoubleSpinBox::valueChanged, this, &WorldPanel::changed);
 }
 
 void WorldPanel::number(CollapsibleSection* s, const QString& label, const QString& name, double low, double high,
                         double scale, const QString& unit, const QString& tip, Real PhysicsSettings::* member) {
-    auto* input = new QDoubleSpinBox; input->setObjectName(name); input->setRange(low, high);
-    input->setDecimals(3); input->setSingleStep(0.1); input->setSuffix(" " + unit); input->setKeyboardTracking(false);
+    auto* input = new NumberField; input->setObjectName(name); input->setRange(low, high);
+    input->setDecimals(3); input->setSingleStep(0.1); input->setSuffix(" " + unit);
     row(s, label, input, tip, name);
     readers_.push_back([input, member, scale](const WorldSettings& w) { input->setValue(double(w.physics.*member) * scale); });
     writers_.push_back({input, [input, member, scale](WorldSettings& w) { w.physics.*member = Real(input->value() / scale); }});
@@ -98,7 +98,7 @@ void WorldPanel::buildEngine() {
 
 void WorldPanel::buildGravity() {
     auto* s = section(uiText("Kinetica", "Гравитация"), true);
-    auto* g = new QDoubleSpinBox; g->setObjectName("gravityStrength"); g->setRange(0, 1000);
+    auto* g = new NumberField; g->setObjectName("gravityStrength"); g->setRange(0, 1000);
     g->setDecimals(3); g->setSuffix(uiText("Kinetica", " м/с²")); g->setKeyboardTracking(false);
     row(s, uiText("Kinetica", "Ускорение падения"), g, uiText("Kinetica", "Земля: 9,81 м/с². 0 — невесомость. Направление задаётся ниже."), uiText("Kinetica", "gravity гравитация"));
     readers_.push_back([g](const WorldSettings& w) { g->setValue(double(length(w.gravity))); });
@@ -138,7 +138,7 @@ void WorldPanel::buildContacts() {
 }
 
 void WorldPanel::buildJoints() {
-    auto* s = section(uiText("Kinetica", "Суставы"), true);
+    auto* s = section(uiText("Kinetica", "Суставы"), false);
     number(s, uiText("Kinetica", "Жёсткость суставов"), "jointHertz", 1, 10000, 1, uiText("Kinetica", "Гц"),
            uiText("Kinetica", "Частота, с которой движок держит звенья вместе: выше — меньше провисание и перебег предела. "
            "Движок держит не жёстче четверти частоты подшагов."), &PhysicsSettings::jointHertz);

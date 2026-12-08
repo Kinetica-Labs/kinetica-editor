@@ -12,6 +12,9 @@
 - Колесо вручную — цилиндр, повёрнутый вокруг x на 90°: `scene_turn {ids: [колесо], axis: "x", degrees: 90}` — **по одному**:
   несколько ids крутятся вокруг центра последнего и съезжают. Сначала все тела на местах, потом суставы: якорь сустава
   записан в осях тел, и тело, сдвинутое после, сустав тянет к старому месту.
+- Подвеска своей формы: одна ступица и одно колесо, `assembly_connect {ids: [ступица, шасси], type: "shock"}` и
+  `assembly_connect {ids: [колесо, ступица]}`, затем `scene_mirror {ids: [ступица, колесо], normal: [0, 0, 1]}` и для
+  четырёх — `normal: [1, 0, 0]`: копии с суставами, амортизаторы делят вес шасси поровну.
 - Ось колеса — `assembly_joint {a: колесо, b: шасси, type: "hinge", anchor, axis: [0, 0, 1]}`; мотор на ней —
   тема `power`. Колёса крутит мотор, машинку везёт трение: сил к шасси никто не прикладывает.
 - Руль — кулак между колесом и шасси на шарнире с осью y и сервоприводом (`assembly_actuator {a: кулак, b: шасси,
@@ -21,17 +24,17 @@
 ## Пульт
 
 Действия машинки — `drive value` с `target` = id **шасси** (не руля и не мотора): их читает «Мозг» и сам ведёт и руль,
-и моторы. `CHASSIS` ниже — id шасси; блок ставит `scene_put {block}`:
+и моторы. `CHASSIS` ниже — id шасси; пустой пульт и его строки — одним `scene_batch`, строка за строкой, как в карточке:
 
-```text
-controller "Пульт"
-  action steer axis drive value target CHASSIS speed 1.5
-  action throttle axis drive value target CHASSIS speed 2
-  bind steer keys Right Left
-  bind steer gamepad right_x
-  bind throttle keys Up Down
-  bind throttle gamepad left_y
-end
+```json
+{"ops": [
+  {"as": "пульт", "op": "controller_add", "args": {"name": "Пульт"}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "action steer", "values": ["axis", "drive", "value", "target", CHASSIS, "speed", 1.5]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "action throttle", "values": ["axis", "drive", "value", "target", CHASSIS, "speed", 2]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind steer", "key": "keys", "values": ["Right", "Left"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind steer", "key": "gamepad", "values": ["right_x"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind throttle", "key": "keys", "values": ["Up", "Down"]}},
+  {"op": "scene_set", "args": {"id": "$пульт", "line": "bind throttle", "key": "gamepad", "values": ["left_y"]}}]}
 ```
 
 Клавиши — по именам Qt (`Up Down Left Right W Space`), геймпад — `left_y right_x left_trigger …`. Проверка:

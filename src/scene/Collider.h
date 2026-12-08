@@ -7,6 +7,9 @@
 
 namespace ke {
 
+// The stable scene-file word used by scene_set collider kind.
+const char* colliderKindWord(ColliderKind kind);
+
 // Box, sphere, capsule, cylinder are sized by numbers; Авто and a convex hull follow the geometry.
 bool sizedByNumbers(ColliderKind k);
 

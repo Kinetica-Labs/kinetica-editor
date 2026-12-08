@@ -15,22 +15,24 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOM
 cmake --build build -j
 build/ke_tests                                   # ядро; KE_TEST=<подстрока> — выборочно
 build/kinetica --self-test                       # окно: жмёт кнопки, тащит гизмо; KE_EDITOR_TEST=<группа>
-cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_kpkg test_agent_bench test_project_map test_op_algebra test_hosts_agree   # стенд испытателей, SDK, MCP, ke.Scene() - без окна; test_hosts_agree поднимает одно скрытое окно
+cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_collada test_urdf test_kpkg test_agent_bench test_project_map test_op_algebra test_hosts_agree   # стенд испытателей, SDK, MCP, ke.Scene() - без окна; test_hosts_agree поднимает одно скрытое окно
 build/kinetica --agent-eval --api 47801 --scene examples/scenes/ur5e.kscene   # окно без показа; без --agent-eval - человеку; к --api ходят клиент и MCP ke-editor (.mcp.json)
 build/kinetica-core --version; python3 examples/python/01_hello.py          # без окна: ke.Scene()
 python3 tools/ke_editor.py scene_list                                  # одна операция из терминала: <операция> ['<JSON аргументов>']
 python3 tools/project_map.py [--html F]                               # карта проекта: правила порядка (слои src/, бюджеты, у файла есть читатель) и энтропия; навык /order
-python3 tools/op_algebra.py                                            # законы правок в ядре: каждая и каждая пара - отмена обратна, сохранение - изоморфизм, ответ словами; коммутаторы (2 мин); --walk 3 - автомат состояний: проходы покрывают каждую тройку действий, кривая покрытия (1 мин)
+python3 tools/op_algebra.py                                            # законы правок в ядре: каждая и каждая пара - отмена обратна, сохранение - изоморфизм, ответ словами; коммутаторы (2 мин); --walk 3 - автомат состояний: проходы покрывают каждую тройку действий, кривая покрытия (1 мин); --reach - каждая сцена репозитория собирается заново одними операциями, без текста блоков (2 с)
 ```
 
 Остальные ключи запуска (`--script`, `--frames`, `--screenshot`, `--language`…) разбирает `editor/main.cpp`.
 
 Код выхода тестов = число ошибок. Тест ядра: функция в `tests/*Tests.cpp`, строка в `tests/Tests.h`,
 `run(...)` в `tests/main.cpp`. Группы самотеста — `runBuilderSelfTest()` в `editor/SelfTest.cpp`.
-CI проверяет абляцию четырьмя `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
-вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, Box3D только в
-`plugins/physics/box3d/`, заголовки kinetica-physics только в его фасаде `KpFacade.cpp`, в `src/` нет Qt. Закон,
-которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не считается; выполнился - падает. Словарь ищется подстрокой без учёта регистра - и в комментариях,
+CI проверяет абляцию `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
+вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; Box3D, OpenCV,
+TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugins/physics/box3d/`, `plugins/vision/opencv`,
+`plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`; заголовки kinetica-physics - только в
+его фасаде `KpFacade.cpp`. Закон, которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не
+считается; выполнился - падает. Словарь ищется подстрокой без учёта регистра - и в комментариях,
 справке операций, докстрингах: «smoke test», «cloth» роняют CI.
 
 Файлы в `CMakeLists.txt` перечислены поимённо, без glob: новый файл — в список `kecore`, `kinetica` или `ke_tests`,
@@ -40,7 +42,8 @@ CI проверяет абляцию четырьмя `git grep` (задача `
 ## Устройство
 
 - **`src/` — `kecore`**, C++17 без Qt; слои снизу вверх: `math`, `core`, `spatial`, `devices`, `electro`, `scene`,
-  `physics` (контракт движка), `sim`. Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
+  `physics` (контракт движка), `sim`, `render` (снимок «точно» лучами), `api` (`ke::Scene` и провод JSON lines),
+  `host` (`kinetica-core`: тот провод на stdin/stdout). Порядок держит `tools/project_map.py` (`LAYERS`). Box3D (`extern/box3d`, подмодуль) подключает только `plugins/physics/box3d/`.
 - **`editor/` — окно `kinetica`** (Qt 6), клиент API операций; `MainWindow*`, `Viewport*`, `SceneBuilder*` разрезаны
   по темам: метод ищется по теме файла. Симуляция крутится в потоке `SimController`: окно шлёт `post()` и читает
   неизменяемые `Frame`; такт плагинов (`RunHooks`) идёт мимо потока окна - через него не идёт ничего, чего ждёт шаг.
@@ -53,12 +56,19 @@ CI проверяет абляцию четырьмя `git grep` (задача `
 - **API = UI.** Любое действие — операция (ядро `SceneOps`, окно `EditorOps`) с JSON-ответом; кнопка, консоль,
   Python и агент по сети (`--api`, MCP `tools/ke_editor_mcp.py`) зовут одни и те же операции. Правка — шаг
   отмены и строка в журнале JSON lines, который только дописывается (`<app data>/ops-journal.jsonl`, на Linux
-  `~/.local/share/Kinetica/Kinetica/`; другой файл — `KE_JOURNAL`). Новая возможность сначала операция, потом кнопка.
+  `~/.local/share/Kinetica/Kinetica/`; другой файл — `KE_JOURNAL`). Новая возможность сначала операция, потом кнопка. Набор агента (`AGENT` в
+  `tools/ke_editor_mcp.py`) - операции руки: новая операция руки входит в него тем же шагом; операцию из справок агента
+  держит в нём замок `test_editor_mcp`.
 - **Операция.** Ядра — `SceneOp` в `src/scene/SceneOps*.cpp`: видит только граф; выделение, время, отмена и файлы —
   у клиента. Окна — `add`/`addSync` в `editor/EditorOps*.cpp`. Строка `args` — и справка, и схема
   (`src/scene/ArgsSchema.h`): поле, которое код читает, обязано в ней быть, вызов с лишним полем отвергается.
   Имена не переименовываются и не исчезают: реестр, словарь слов и грамматика - `docs/contracts/names.md`, только
-  дополняется; новое имя или слово - сначала его строка (замок `test_names`).
+  дополняется; новое имя или слово - сначала его строка (замок `test_names`). Сменилась строка `args` или справка -
+  `python3 tools/record_window_transcript.py` перезаписывает `tests/data/ops-list.json` и стенограмму окна (иначе
+  падает `ke_tests`; `--check` сверяет).
+- **Элемент окна** - с `objectName` и строкой таблицы `<!-- ui-names -->` в `docs/contracts/ui.md` (имя оттуда, которого
+  нет в окне, роняет группу самотеста `layout`). Строка `uiText(...)` - запись в `translations/kinetica_en.ts` руками:
+  сборка только компилирует его.
 - **Правка и Пуск.** В «Правке» окно рисует граф сцены как он написан (`EditView`) и ничего не считает: роль только
   помечает объект. «Пуск» один раз строит из графа `RobotWorld`, «Стоп» выбрасывает его — сцена снова как до пуска,
   правки в игре не сохраняются.
@@ -85,7 +95,7 @@ CI проверяет абляцию четырьмя `git grep` (задача `
 - Каждый файл начинается с абзаца: что в нём и где остальное.
 - Абляция постоянно: шаг удаляет в том же коммите то, что сделал лишним (прежнюю копию, временный тест, файл без
   читателя), и ничего не добавляет «на будущее». В этот файл и в документы идёт только то, чего не прочесть по коду.
-- Только стандартный C++17 и Qt, без `#ifdef _WIN32`.
+- Только стандартный C++17 и Qt (плюс libvterm для «Терминала»), без `#ifdef _WIN32`: платформенное - отдельным файлом, его выбирает CMake.
 - Один результат на любом компиляторе: `ke::sin` и др. из `math/ElementaryFunctions.h`, не `std::`; случайность —
   `core/Random.h`, не `std::*_distribution`; шаг мира не зависит от настенных часов и порядка обхода `unordered_*`.
   Вещественное ядра — `ke::Real` (float, с `-DKE_DOUBLE=ON` double), литералы `1.5_r`.

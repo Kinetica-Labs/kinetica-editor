@@ -83,10 +83,17 @@ std::string jointWords(const SceneGraph& g, const JointObject& j) {
         if (kind == w[0]) s = w[1];
     const int main = mainFreedom(j);
     const std::string id = " (сочленение #" + std::to_string(j.id) + ")";
+    if (kind == "rope") return "трос не длиннее " + num(j.distance.upper) + " м" + id;
+    if (kind == "spring")
+        return "пружина, в покое " + num(j.distance.drive.target) + " м, жёсткость " + num(j.distance.drive.stiffness, 0) + " Н/м, демпфирование " +
+               num(j.distance.drive.damping) + " Н·с/м" + id;
     if (main < 0) return s + id;
     const JointFreedom& f = j.dof[main];
     s += ", " + axisWords(g, j, main);
     if (f.motion == JointMotion::Limited) s += ", ход " + num(f.lower) + " … " + num(f.upper) + (main >= DofRx ? " рад" : " м");
+    if (f.spring.on())
+        s += ", пружина " + num(f.spring.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м") + ", демпфер " + num(f.spring.damping, 0) +
+             (main >= DofRx ? " Н·м·с/рад" : " Н·с/м") + ", покой " + num(f.spring.rest) + (main >= DofRx ? " рад" : " м");
     if (f.drive.enabled && f.drive.constant > 0) s += ", мотор постоянного тока " + num(f.drive.voltage, 1) + " В";
     else if (f.drive.enabled && f.drive.stiffness > 0)
         s += ", серво к " + num(f.drive.target) + (main >= DofRx ? " рад" : " м") + ", жёсткость " + num(f.drive.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м");
@@ -146,7 +153,7 @@ std::string sensors(const SceneGraph& g) {
         if (s.kind == SensorKind::Stereo) {
             const SceneObject* on = findObject(g, s.parent);
             out += "стереокамера " + std::to_string(s.width) + "×" + std::to_string(s.height) + ", база " + format("%.0f мм", double(s.baseline) * 1000) +
-                   (s.projector ? ", с проектором" : "") + (on ? " на " + quoted(on->name) : std::string(" в мире")) + ", смотрит " +
+                   (s.projector ? ", с проектором" : "") + (s.depth ? "" : ", выход выключен") + (on ? " на " + quoted(on->name) : std::string(" в мире")) + ", смотрит " +
                    direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
             continue;
         }

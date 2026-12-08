@@ -332,6 +332,19 @@ void World::setVelocity(int i, const Vec& v, const Vec& w) {
     b.angularMomentum = b.orientation.rotate(moments.scaled(b.orientation.rotateInverse(kv(w))));
 }
 
+// The momenta scaled with the mass: the velocity and the spin stay.
+void World::setMass(int i, double mass) {
+    if (!in_->moving(i) || !(mass > 0)) return;
+    kp::Body& b = in_->woken(i);
+    kp::MassProperties& m = b.mass;
+    const double k = mass * m.inverseMass; // the new mass over the old
+    if (!(k > 0)) return;
+    m.inverseMass = 1 / mass;
+    m.inverseInertia = times(1 / k, m.inverseInertia);
+    b.linearMomentum = times(k, b.linearMomentum);
+    b.angularMomentum = times(k, b.angularMomentum);
+}
+
 void World::setPose(int i, const Vec& p, const Turn& q) {
     if (!alive(i)) return;
     const Inside::Entry& e = in_->bodies[size_t(i)];

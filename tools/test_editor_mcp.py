@@ -6,6 +6,7 @@ import subprocess
 import json
 import os
 import sys
+import re
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +66,18 @@ class EditorMcp(unittest.TestCase):
         self.assertIn("Only the families scene are tools here", said)
         parts, failed = mcp.call_tool("editor_call", {"op": "sim_play"})  # the rest: one call away
         self.assertFalse(failed)
+
+    def test_what_the_guide_names_is_a_tool(self):
+        """Every operation the instructions and the build topics name is a tool of the agent's profile: a model told to call
+        one it does not see takes it for one that does not exist (api.md, the map, and film, plots reach theirs by editor_call)."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "tests", "data", "ops-list.json"), encoding="utf-8") as f:
+            listed = json.load(f)
+        ops = {o["name"] for o in (listed["ops"] if isinstance(listed, dict) else listed)}
+        for page in ["agent-guide.md"] + [os.path.join("agent", t + ".md") for t in ("engineer", "car", "arm", "power")]:
+            with open(os.path.join(root, "docs", page), encoding="utf-8") as f:
+                named = set(re.findall(r"\b[a-z]+_[a-z_]+\b", f.read())) & ops
+            self.assertEqual(named - mcp.AGENT, set(), page)
 
     def test_the_guide_is_whole_and_its_topics_are_asked_for(self):
         said = mcp.handle({"method": "initialize", "params": {}})["instructions"]

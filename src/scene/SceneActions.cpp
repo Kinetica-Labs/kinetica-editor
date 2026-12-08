@@ -24,8 +24,9 @@ bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.
 
 AABB entityBounds(const SceneGraph& g, const Entity& e) {
     const AABB local = entityLocalMesh(e, g.baseDirectory).bounds();
-    const Matrix3x3 R = entityRotation(e).toMatrix3x3();
     AABB box;
+    if (!local.valid()) return box; // a model whose file is not there: no box (its empty one turned is 0 x inf - NaN)
+    const Matrix3x3 R = entityRotation(e).toMatrix3x3();
     for (int k = 0; k < 8; ++k)
         box.expand(e.position + R * Vector3(k & 1 ? local.hi.x : local.lo.x, k & 2 ? local.hi.y : local.lo.y, k & 4 ? local.hi.z : local.lo.z));
     return box;
@@ -83,6 +84,22 @@ std::vector<uint32_t> ancestry(const SceneGraph& g, uint32_t id) {
 
 bool isInside(const SceneGraph& g, uint32_t id, uint32_t ancestor) { return ancestor != 0 && contains(ancestry(g, id), ancestor); }
 
+uint32_t treeParent(const SceneGraph& g, uint32_t id) {
+    for (const JointObject& j : g.joints)
+        if (j.id == id) return j.a;
+    const SceneObject* o = findObject(g, id);
+    return o ? o->parent : 0;
+}
+
+bool isUnderInTree(const SceneGraph& g, uint32_t id, uint32_t ancestor) {
+    std::vector<uint32_t> seen{id};
+    for (uint32_t up = treeParent(g, id); up && !contains(seen, up); up = treeParent(g, up)) {
+        if (up == ancestor) return true;
+        seen.push_back(up);
+    }
+    return false;
+}
+
 std::vector<uint32_t> childrenOf(const SceneGraph& g, uint32_t id) {
     std::vector<uint32_t> kids;
     auto add = [&](const auto& objects) {
@@ -123,16 +140,22 @@ uint32_t ownerOf(const SceneGraph& g, uint32_t drawnId) {
     return 0;
 }
 
-AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
+AABB shapeBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
     AABB box;
     for (const Entity& w : worldEntities(g))
         if (w.visible && isInside(g, ownerOf(g, w.id), id)) box.expand(entityBox ? entityBox(w) : entityBounds(g, w));
-    auto mark = [&](const SceneObject& o) { // a light, a camera or a force: about the size of its wireframe
+    return box;
+}
+
+AABB objectBounds(const SceneGraph& g, uint32_t id, const std::function<AABB(const Entity&)>& entityBox) {
+    AABB box = shapeBounds(g, id, entityBox);
+    auto mark = [&](const SceneObject& o, Real half = 0.3_r) { // a light, a camera or a force: about the size of its wireframe; a sensor: of its glyph
         Vector3 p;
         Quaternion q;
         worldPose(g, o, p, q);
-        if (effectivelyVisible(g, o) && isInside(g, o.id, id)) box.expand(AABB(p - Vector3(0.3_r), p + Vector3(0.3_r)));
+        if (effectivelyVisible(g, o) && isInside(g, o.id, id)) box.expand(AABB(p - Vector3(half), p + Vector3(half)));
     };
+    for (const SensorObject& s : g.sensors) mark(s, 0.08_r); // so that F on a sensor comes up to it, not back to the whole scene
     for (const Light& l : g.lights) mark(l);
     for (const Camera& c : g.cameras) mark(c);
     for (const Force& f : g.forces) mark(f);
@@ -165,17 +188,17 @@ uint32_t addShape(SceneGraph& g, ShapeKind shape) {
     return e.id;
 }
 
-uint32_t importModel(SceneGraph& g, const std::string& file, std::string& error) {
+uint32_t importModel(SceneGraph& g, const std::string& file, std::string& error, Real* scale) {
     if (file.empty()) return error = "file is empty: give the path of a model (.obj, .stl)", 0;
-    Entity probe;
-    probe.shape = ShapeKind::Mesh, probe.meshFile = file, probe.size = Vector3(1.0_r);
-    const TriMesh m = entityLocalMesh(probe, g.baseDirectory, &error);
-    if (m.triangles.empty()) return error = error.empty() ? "the file " + file + " gives no triangles" : error, 0;
-    const Vector3 extent = m.bounds().extent();
+    const Vector3 extent = modelFileExtent(file, g.baseDirectory, &error); // the file's own units, not fitted to a size
+    if (!(maxComp(extent) > 0)) return error = error.empty() ? "the file " + file + " gives no triangles" : error, 0;
     const uint32_t id = addShape(g, ShapeKind::Mesh); // a free spot, as any new shape
     Entity& e = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     e.meshFile = file;
-    e.size = extent / std::max(maxComp(extent), Real(1e-6)); // its largest side 1 m, proportions kept
+    // Its own size: a tester's Husky wheel of 0.356 m came in a metre wide when every model was set to 1 m at its largest.
+    const Real unit = maxComp(extent) > Real(50) ? Real(0.001) : Real(1); // over 50 units: a CAD file in millimetres
+    e.size = Vector3(std::max(extent.x, Real(1e-4)), std::max(extent.y, Real(1e-4)), std::max(extent.z, Real(1e-4))) * unit;
+    if (scale) *scale = unit;
     const std::string base = file.substr(file.find_last_of("/\\") + 1); // npos + 1: the whole of a bare name
     e.name = base.substr(0, base.find_last_of('.'));                     // its extension off
     e.position.y = 0.5_r * e.size.y; // standing on the floor
@@ -345,7 +368,7 @@ std::string keepComponentsConsistent(Entity& e, Role role) {
 
 } // namespace
 
-std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on) {
+std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role role, bool on, bool independent) {
     std::vector<uint32_t> masters;
     for (uint32_t id : entities)
         if (!contains(masters, masterOf(g, id))) masters.push_back(masterOf(g, id));
@@ -354,7 +377,8 @@ std::string setRoles(SceneGraph& g, const std::vector<uint32_t>& entities, Role 
         for (Entity& e : g.entities) {
             if (e.id != id) continue;
             setRole(e, role, on);
-            const std::string note = on ? keepComponentsConsistent(e, role) : std::string();
+            if ((role == Role::Collider && !on) || (role == Role::Rigid && on && independent)) e.rigid.autoCollider = false;
+            const std::string note = on && !independent ? keepComponentsConsistent(e, role) : std::string();
             if (!note.empty() && notes.find(note) == std::string::npos) notes += (notes.empty() ? "" : "; ") + note;
         }
     return notes;

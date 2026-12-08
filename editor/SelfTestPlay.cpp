@@ -132,7 +132,21 @@ void testPlayBar(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, const
             "no play banner or duplicate transport buttons cover the 3D view");
     const QSize before = w.size();
     const int editHeight = v->height();
-    trigger(w, "actionPlay"); pump(200);
+    auto* top = w.findChild<QToolBar*>("createBar");
+    const auto buttons = [&] {
+        QList<QToolButton*> result;
+        if (top) for (auto* t : top->findChildren<QToolButton*>()) {
+            const QAction* a = t->defaultAction();
+            if (t->isVisible() && a && (a->objectName() == "actionPlay" || a->objectName() == "actionPause")) result.push_back(t);
+        }
+        return result;
+    };
+    const auto editButtons = buttons();
+    std::printf("  ablation toolbar: %lld play/pause buttons\n", static_cast<long long>(editButtons.size()));
+    c.check(editButtons.size() == 1, "one Play or Pause button occupies the toolbar");
+    auto* transport = editButtons.value(0);
+    if (transport) transport->click(); else trigger(w, "actionPlay");
+    pump(200);
     std::printf("  viewport height: edit %d, play %d (charts already visible)\n", editHeight, v->height());
     c.check(b.mode() == SceneBuilder::Mode::Playing && v->playFrame() && keep->isVisible() && keep->isEnabled() &&
             bar->findChild<QLabel*>("simulationMode")->text() == "Пуск" && v->height() == editHeight,
@@ -146,9 +160,17 @@ void testPlayBar(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, const
     }
     w.resize(before); pump(100);
     if (!dir.isEmpty()) windowShot(w).save(dir + "/simulation-bar.png");
-    trigger(w, "actionPause"); pump(150);
+    const auto playingButtons = buttons();
+    const bool pauseHere = transport && playingButtons.size() == 1 && playingButtons.front() == transport &&
+                           transport->defaultAction()->objectName() == "actionPause";
+    c.check(pauseHere, "the same toolbar button now offers Pause");
+    if (pauseHere) transport->click(); else trigger(w, "actionPause");
+    pump(150);
     c.check(b.mode() == SceneBuilder::Mode::Paused && bar->findChild<QLabel*>("simulationMode")->text() == "Пауза",
             "toolbar Pause updates the external status label");
+    if (pauseHere && transport->defaultAction()->objectName() == "actionPlay") transport->click();
+    pump(60);
+    c.check(!pauseHere || b.mode() == SceneBuilder::Mode::Playing, "a third click resumes the same run");
     trigger(w, "actionStop"); pump(150);
     c.check(b.mode() == SceneBuilder::Mode::Edit && !v->playFrame() && !keep->isVisible() && v->height() == editHeight,
             "toolbar Stop restores edit status without changing the viewport height");
@@ -307,6 +329,20 @@ void testCommandSearch(Checker& c, QMainWindow& w, SceneBuilder& b, const QStrin
     search->runSelected();
     pump(100);
     c.check(b.graph().groups.size() == 1 && !search->isVisible(), "Enter runs it: the two cubes are one group");
+    // the bar's lists are searched too: «сустав» finds the tool and its kinds (once nothing), «скорост» a command whose words say it
+    trigger(w, "commandSearch");
+    pump(100);
+    search->setQuery("сустав");
+    pump(100);
+    QStringList joints;
+    for (QAction* a : search->results()) joints << a->text().remove('&');
+    search->setQuery("скорост");
+    pump(100);
+    const size_t speed = search->results().size();
+    std::printf("  «сустав»: %s; «скорост»: %zu\n", qPrintable(joints.join(", ").left(160)), speed);
+    c.check(joints.size() >= 2 && joints.join(' ').contains("Сустав") && speed > 0,
+            "the command search reaches the bar's lists under ▾ and the commands' own words");
+    search->close();
 }
 
 void testPivotAndBlank(Checker& c, MainWindow& w, SceneBuilder& b, Viewport* v) {

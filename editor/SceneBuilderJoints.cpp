@@ -5,6 +5,7 @@
 // servo's target and its motor's torque - read from the running world (ke::RobotWorld: the engine's poses, the
 // privileged loop's truth, not an encoder's count).
 #include "SceneBuilder.h"
+#include "scene/SceneActions.h"
 #include "UiLanguage.h"
 
 #include "Icons.h"
@@ -78,7 +79,7 @@ void SceneBuilder::addJointRows(std::map<uint32_t, QTreeWidgetItem*>& rows, std:
         item->setToolTip(0, uiText("Kinetica", "Сочленение: двигает это тело на «") + (on ? QString::fromStdString(on->name) : QString(uiText("Kinetica", "мире"))) +
                                 uiText("Kinetica", "»; выберите — его привод и пределы"));
         rows[j.id] = item;
-        under[j.id] = j.a;
+        under[j.id] = ke::treeParent(graph_, j.id);
     }
     for (const SensorObject& s : graph_.sensors)
         if (findJoint(graph_, s.parent)) under[s.id] = s.parent;
@@ -100,10 +101,24 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
         return [=] { return mainFreedom(jointDraft_) >= DofRx ? FieldForm::Unit{turn, angle ? kDeg : 1, angle ? 5.0 : 0} : FieldForm::Unit{travel, 1, angle ? 0.01 : 0}; };
     };
     const auto when = [kind](std::vector<int> kinds) { return [=] { return std::count(kinds.begin(), kinds.end(), kind()) > 0; }; };
-    jointFields_ = new FieldForm([this](bool click) { commitDraft(jointById(selectedId_), jointDraft_, click); });
+    jointFields_ = new FieldForm([this](bool click) { commitDraft(jointById(selectedId_), jointDraft_, &SceneGraph::joints, click); });
     // Where the joint is and which way its axis points, in the world: a click that set it in the wrong place is mended
     // here (a newcomer's pendulum turned through its post, with nowhere to move the axis).
     const auto frame = [this](Vector3& at, Vector3& axis) { jointWorldFrame(graph_, jointDraft_, at, axis); };
+    // A rope's or a spring's own: its length - a rope's most, a spring's at rest -, a spring's stiffness and damping.
+    const auto tie = [this] { return jointKind(jointDraft_) == JointType::Distance; };
+    const auto spring = [this] { return jointKind(jointDraft_) == JointType::Distance && jointDraft_.distance.drive.enabled; };
+    const auto length = [this, spring]() -> Real& { return spring() ? jointDraft_.distance.drive.target : jointDraft_.distance.upper; };
+    const auto unit = [](const char* text) { return [=] { return FieldForm::Unit{text}; }; };
+    jointFields_->number(uiText("Kinetica", "Длина"), 0.01, 1000, 0.05, 3, [length] { return double(length()); }, [length](double v) { length() = Real(v); })
+        .unit(unit(uiText("Kinetica", " м"))).shown(tie).name("tetherLength")
+        .tip(uiText("Kinetica", "Трос не пускает точки дальше этой длины, ближе провисает; пружина тянет их к ней в покое"));
+    jointFields_->number(uiText("Kinetica", "Жёсткость"), 0.1, 1e7, 10, 1, [this] { return double(jointDraft_.distance.drive.stiffness); },
+                         [this](double v) { jointDraft_.distance.drive.stiffness = Real(v); })
+        .unit(unit(uiText("Kinetica", " Н/м"))).shown(spring).name("tetherStiffness").tip(uiText("Kinetica", "Сила пружины на метр растяжения: F = k·(L₀ − L)"));
+    jointFields_->number(uiText("Kinetica", "Демпфирование"), 0, 1e6, 1, 2, [this] { return double(jointDraft_.distance.drive.damping); },
+                         [this](double v) { jointDraft_.distance.drive.damping = Real(v); })
+        .unit(unit(uiText("Kinetica", " Н·с/м"))).shown(spring).name("tetherDamping").tip(uiText("Kinetica", "Гасит колебания: сила против скорости растяжения"));
     jointFields_->choice(uiText("Kinetica", "Ось"), {uiText("Kinetica", "X мира"), uiText("Kinetica", "Y мира (вертикаль)"), uiText("Kinetica", "Z мира"), uiText("Kinetica", "своя")}, [=] {
         Vector3 at, axis;
         frame(at, axis);
@@ -137,6 +152,18 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
     for (Real JointFreedom::*end : {&JointFreedom::lower, &JointFreedom::upper})
         jointFields_->number(end == &JointFreedom::lower ? uiText("Kinetica", "От") : uiText("Kinetica", "До"), -1e4, 1e4, 5, 2, [=] { return f().*end; }, [=](double v) { f().*end = Real(v); })
             .unit(per(" °", uiText("Kinetica", " м"))).shown([=] { return free() && f().motion == JointMotion::Limited; });
+    // The freedom's own spring, passive - a shock absorber's: no command, it pulls toward where it is unloaded.
+    const auto sprung = [=] { return free() && f().spring.on(); };
+    jointFields_->toggle(uiText("Kinetica", "Пружина"), [=] { return f().spring.on(); }, [=](double on) {
+        f().spring = on ? JointSpring{2000, 50, 0} : JointSpring{};
+    }).shown(free).name("jointSpring").tip(uiText("Kinetica", "Своя пружина с демпфером по степени свободы, как у амортизатора: тянет к точке покоя без команды"));
+    const auto springField = [&](const char* label, double max, double step, Real JointSpring::*v) -> FieldForm& {
+        return jointFields_->number(label, v == &JointSpring::rest ? -max : 0, max, step, 3, [=] { return f().spring.*v; }, [=](double x) { f().spring.*v = Real(x); });
+    };
+    springField(uiText("Kinetica", "Жёсткость"), 1e7, 100, &JointSpring::stiffness).unit(per(uiText("Kinetica", " Н·м/рад"), uiText("Kinetica", " Н/м"), false)).shown(sprung).name("jointSpringStiffness");
+    springField(uiText("Kinetica", "Демпфирование"), 1e6, 10, &JointSpring::damping).unit(per(uiText("Kinetica", " Н·м·с/рад"), uiText("Kinetica", " Н·с/м"), false)).shown(sprung).name("jointSpringDamping");
+    springField(uiText("Kinetica", "Покой"), 1e4, 0.01, &JointSpring::rest).unit(per(" °", uiText("Kinetica", " м"))).shown(sprung).name("jointSpringRest")
+        .tip(uiText("Kinetica", "Где пружина не нагружена; амортизатор ставит её на провис под весом, чтобы тело стояло, где нарисовано"));
     jointFields_->choice(uiText("Kinetica", "Привод"), {uiText("Kinetica", "нет"), uiText("Kinetica", "серво: к цели"), uiText("Kinetica", "мотор скорости"), uiText("Kinetica", "мотор постоянного тока")}, kind, [=](double k) {
         JointDrive& drive = d(); // a kind picked starts from its usual numbers
         drive.enabled = k != 0;
@@ -158,6 +185,9 @@ void SceneBuilder::buildJointCard(QVBoxLayout* body) {
     field(uiText("Kinetica", "Обмотка"), 1e-4, 1e4, 0.1, 3, &JointDrive::resistance).unit([] { return FieldForm::Unit{uiText("Kinetica", " Ом")}; }).shown(when({3}));
     field(uiText("Kinetica", "Константа K"), 0, 100, 0.01, 4, &JointDrive::constant).shown(when({3}));
     jointCard_->body()->addWidget(jointFields_);
+    jointPower_ = new InlineBanner;
+    jointPower_->setObjectName("jointPower");
+    jointCard_->body()->addWidget(jointPower_);
     jointLive_ = new QLabel;
     jointLive_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     jointLive_->setWordWrap(true);
@@ -183,10 +213,29 @@ void SceneBuilder::fillJointCard() {
     const int dof = std::max(mainFreedom(*j), 0);
     const SceneObject* a = findObject(graph_, j->a);
     const SceneObject* b = findObject(graph_, j->b);
-    jointMount_->setText("«" + QString::fromStdString(j->name) + "» · " + worldAxisWords(graph_, *j, dof) + uiText("Kinetica", " · держит «") + (a ? QString::fromStdString(a->name) : "?") +
-                         uiText("Kinetica", "» на ") + (b ? "«" + QString::fromStdString(b->name) + "»" : QString(uiText("Kinetica", "мире"))) + (mainFreedom(*j) < 0 ? uiText("Kinetica", " · сварено, свободы нет") : ""));
+    const bool tie = jointKind(*j) == JointType::Distance;
+    const QString what = !tie ? worldAxisWords(graph_, *j, dof) : j->distance.drive.enabled ? uiText("Kinetica", "пружина между точками") : uiText("Kinetica", "трос между точками");
+    jointMount_->setText("«" + QString::fromStdString(j->name) + "» · " + what + uiText("Kinetica", " · держит «") + (a ? QString::fromStdString(a->name) : "?") +
+                         uiText("Kinetica", "» на ") + (b ? "«" + QString::fromStdString(b->name) + "»" : QString(uiText("Kinetica", "мире"))) +
+                         (mainFreedom(*j) < 0 && !tie ? uiText("Kinetica", " · сварено, свободы нет") : ""));
     jointFields_->fill();
     jointLive_->setText(editing() ? uiText("Kinetica", "Угол, цель и момент — при пуске сцены") : "…");
+    // A DC motor with nothing to drive it - 0 V of its own and no driver - stands still at ▶ with no word: said here with
+    // the driver from the battery a click away (a tester found «Питание от батареи» only in a body's component menu).
+    if (jointPower_) {
+        const bool motor = std::any_of(std::begin(j->dof), std::end(j->dof), [](const JointFreedom& f) { return f.drive.enabled && f.drive.constant > 0 && f.drive.voltage == 0; });
+        const bool driven = std::any_of(graph_.drivers.begin(), graph_.drivers.end(), [&](const DriverObject& d) { return d.joint == j->id; });
+        if (motor && !driven) {
+            const uint32_t id = j->id;
+            jointPower_->showMessage(uiText("Kinetica", "Мотор без питания (0 В, нет драйвера) — на «Пуске» стоит"), uiText("Kinetica", "Питание от батареи"), [this, id] {
+                uint32_t made = 0;
+                std::string error;
+                transact([&](SceneGraph& g, std::string&) { return (made = powerMotor(g, id)) != 0; }, error);
+                if (made) emit statusMessage(uiText("Kinetica", "Мотор питается от батареи: ШИМ — в карточке драйвера, двигается и на ходу"));
+            });
+        } else
+            jointPower_->clearMessage();
+    }
 }
 
 // What a joint does now, read on the simulation's thread: its coordinate, its servo's target, its drive's effort.
@@ -195,12 +244,66 @@ QString jointLiveText(const Simulation& sim, uint32_t id) {
     const JointObject* j = robot ? robot->jointSpec(id) : nullptr;
     Real x[6];
     if (!j || !robot->jointCoordinates(*sim.physics(), id, x)) return j || (robot && findJoint(robot->graph(), id)) ? uiText("Kinetica", "не построено (нет тел)") : QString();
+    if (jointKind(*j) == JointType::Distance) // its frames' origins apart, and what pulls: the spring, or the rope held taut
+        return QString(j->distance.drive.enabled ? uiText("Kinetica", "длина %1 м\nсила пружины %2 Н") : uiText("Kinetica", "длина %1 м\nнатяжение %2 Н"))
+            .arg(double(length(Vector3(x[0], x[1], x[2]))), 0, 'f', 3).arg(double(robot->jointEffort(*sim.physics(), id)), 0, 'f', 2);
     const int dof = std::max(mainFreedom(*j), 0);
     const bool turn = dof >= DofRx;
     const double unit = turn ? kDeg : 1.0;
     const JointDrive& d = j->dof[dof].drive;
     QString t = QString(turn ? uiText("Kinetica", "угол %1 °") : uiText("Kinetica", "ход %1 м")).arg(double(x[dof]) * unit, 0, 'f', 3);
+    t += QString(turn ? uiText("Kinetica", " · скорость %1 °/с") : uiText("Kinetica", " · скорость %1 м/с")).arg(double(robot->jointSpeed(*sim.physics(), id)) * unit, 0, 'f', 2);
+    if (d.enabled && d.stiffness == 0 && d.constant == 0) // a velocity motor: what it was told beside what it does
+        t += QString(turn ? uiText("Kinetica", " (задана %1 °/с)") : uiText("Kinetica", " (задана %1 м/с)")).arg(double(d.targetVelocity) * unit, 0, 'f', 2);
     if (d.enabled && d.stiffness > 0 && d.constant == 0) t += QString(uiText("Kinetica", " · цель %1")).arg(double(d.target) * unit, 0, 'f', 3);
     if (d.enabled) t += QString(turn ? uiText("Kinetica", "\nмомент мотора %1 Н·м") : uiText("Kinetica", "\nсила мотора %1 Н")).arg(double(robot->jointEffort(*sim.physics(), id)), 0, 'f', 3);
     return t;
+}
+
+// ---------------------------------------------------------------------------
+// The gizmo on a joint: its frame - the point and the axes - as an object's pose
+// ---------------------------------------------------------------------------
+bool SceneBuilder::jointGizmoTarget() {
+    const JointObject* j = jointById(selectedId_);
+    if (!j || !editing()) return false;
+    Vector3 pa, pb;
+    Quaternion qa, qb;
+    jointWorldFrames(graph_, *j, pa, qa, pb, qb); // frame b: where it stands on what holds it (jointWorldFrame)
+    emit gizmoTarget(true, pb, qb);
+    return true;
+}
+
+bool SceneBuilder::beginJointDrag() {
+    const JointObject* j = jointById(selectedId_);
+    if (!j || !editing()) return false;
+    flushCode(); // what the hand did before the drag is said before it
+    jointDrag_ = j->id;
+    jointStart_ = *j;
+    return true;
+}
+
+// Previewed on the graph itself; the edit goes in on release (finishJointDrag), as the card's numbers do.
+void SceneBuilder::moveJoint(const GizmoPose& pose) {
+    JointObject* j = jointById(jointDrag_);
+    if (!j || pose.mode == GizmoMode::Scale || pose.mode == GizmoMode::Select) return;
+    Vector3 pa, pb;
+    Quaternion qa, qb;
+    jointWorldFrames(graph_, jointStart_, pa, qa, pb, qb);
+    if (pose.mode == GizmoMode::Translate) placeJointFrame(graph_, *j, pose.position, qb);
+    else placeJointFrame(graph_, *j, pb, pose.rotation);
+    refreshView();
+}
+
+void SceneBuilder::finishJointDrag(bool cancelled) {
+    JointObject* j = jointById(jointDrag_);
+    jointDrag_ = 0;
+    if (!j) return;
+    const JointObject moved = *j;
+    *j = jointStart_; // the scene as before the drag: the edit below is the one change, one undo step
+    const auto same = [](const Vector3& a, const Vector3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+    const bool changed = !same(moved.anchorA, j->anchorA) || !same(moved.anchorB, j->anchorB) || !same(moved.frameA, j->frameA) || !same(moved.frameB, j->frameB);
+    if (!cancelled && changed) commitDraft(j, moved, &SceneGraph::joints, true);
+    refreshView();
+    updateGizmoTarget();
+    fillInspector();
 }

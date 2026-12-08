@@ -26,6 +26,8 @@ class RobotWorld;
 // encoder's steps, a touch pad's points of contact: count.
 struct SensorValues {
     Vector3 a{0.0_r}, b{0.0_r};
+    Vector3 c{0.0_r};         // an IMU's magnetic field, T, in its axes - when `magnetic`
+    bool magnetic = false;
     Real value = 0;
     int64_t count = 0;
     std::vector<Real> ranges; // a lidar's rays, in their order (devices/Lidar.h)
@@ -36,6 +38,9 @@ struct SensorReading : SensorValues {
     bool saturated = false;  // at its full scale; a sonar with no echo in range reads -1
     bool referenced = true;  // an encoder: its count is a coordinate only with a known zero (SensorObject::encoderReference)
     std::string problem;     // why it reads nothing ("": it reads)
+    bool oriented = false;   // an IMU: its orientation is estimated (after its still start, devices/Attitude.h)
+    Quaternion orientation;  // an IMU: its axes in the level frame of its start, z up
+    Vector3 rate{0.0_r};     // an IMU: its gyroscope less the estimated offset, rad/s
 };
 
 // The physics side: after each substep h of the world, the truth now - false, and why, when there is nothing to read.

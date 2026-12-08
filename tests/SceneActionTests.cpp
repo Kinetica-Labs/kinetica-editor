@@ -36,6 +36,18 @@ const Entity& entity(const SceneGraph& g, uint32_t id) { return *static_cast<con
 
 // A group stands at the centre of its members' boxes and they keep their world poses (to rounding);
 // ungrouped, they stand where they stood.
+// A sensor has bounds - the size of its glyph - so that framing it (F, view_frame) comes up to it instead of back to the whole scene.
+void testSensorBounds() {
+    SceneGraph g;
+    SensorObject s;
+    s.id = nextId(g);
+    s.kind = SensorKind::Stereo;
+    s.position = Vector3(1.0_r, 2.0_r, 3.0_r);
+    g.sensors.push_back(s);
+    const AABB box = objectBounds(g, s.id);
+    CHECK(box.valid() && length(box.center() - s.position) < 1e-5_r && box.extent().x > 0.1_r && box.extent().x < 0.3_r, "a sensor's bounds are a box of its glyph's size about it");
+}
+
 void testActionsGroupKeepsPoses() {
     SceneGraph g;
     const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Sphere);
@@ -53,6 +65,142 @@ void testActionsGroupKeepsPoses() {
     CHECK(freed.size() == 2 && !findObject(g, group) && findObject(g, a)->parent == 0 && gap(worldAt(g, b), pb) < 1e-6_r, "ungroup gives them back");
 }
 
+// An object hung under another (a drag in the Scene list) stays where it stands in the world, turned as it was; a sensor
+// moves onto a body or a joint; nothing goes under its own child, and only a sensor onto a joint or a sensor.
+// A robot walked from its root (scene_list's parent and deep): a chassis, an axle under it, a wheel under the axle -
+// right under the chassis the axle only, anywhere under it both; each row says its parent; deep without a parent and a
+// parent that is not there are refused.
+void testListUnderParent() {
+    SceneGraph g;
+    const uint32_t chassis = addShape(g, ShapeKind::Box), axle = addShape(g, ShapeKind::Cylinder), wheel = addShape(g, ShapeKind::Cylinder);
+    addShape(g, ShapeKind::Sphere); // beside them, under nothing
+    setParent(g, {axle}, chassis), setParent(g, {wheel}, axle);
+    const uint32_t bearing = addJoint(g, JointType::Hinge, wheel, axle, worldAt(g, wheel), Vector3(0, 0, 1)); // under the wheel it turns, as drawn
+    const auto list = [&](std::initializer_list<std::pair<const char*, Value>> fields, std::string& error) {
+        Value args = Value::map(), answer = Value::map();
+        for (const auto& f : fields) args.set(f.first, f.second);
+        if (!findSceneOp("scene_list")->query(g, args, answer, error)) return std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+        std::vector<std::pair<uint32_t, uint32_t>> rows; // id, parent
+        for (const Value& r : answer["objects"].items()) rows.push_back({uint32_t(r["id"].integer()), uint32_t(r["parent"].integer(0))});
+        return rows;
+    };
+    std::string error, noDeep, noParent;
+    const auto right = list({{"parent", Value(double(chassis))}}, error), under = list({{"parent", Value(double(chassis))}, {"deep", Value(true)}}, error);
+    const bool refusedDeep = list({{"deep", Value(true)}}, noDeep) == std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+    const bool refusedParent = list({{"parent", Value(999.0)}}, noParent) == std::vector<std::pair<uint32_t, uint32_t>>{{0, 0}};
+    std::printf("  under the chassis: %zu right under, %zu anywhere; deep alone: %s; parent 999: %s\n", right.size(), under.size(), noDeep.c_str(), noParent.c_str());
+    CHECK(right == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}}) &&
+              under == (std::vector<std::pair<uint32_t, uint32_t>>{{axle, chassis}, {wheel, axle}, {bearing, wheel}}) && refusedDeep && refusedParent,
+          "scene_list under a parent: right under it, or deep anywhere under it - a joint under the link it moves, as the inspector draws it - each row with its parent: %s", error.c_str());
+}
+
+void testActionsSetParentKeepsPoses() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Sphere);
+    for (Entity& e : g.entities)
+        if (e.id == b) e.rotationDeg = Vector3(0, 30, 10), e.position = Vector3(1, 0.5_r, -0.4_r);
+    const uint32_t joint = addJoint(g, JointType::Hinge, a, b, worldAt(g, a), Vector3(0, 0, 1));
+    const uint32_t sonar = attachSensor(g, a, snapToFace(g, a, BoxFace::PlusX, Vector3(0.02_r)), SensorKind::Sonar);
+    const auto pose = [&](uint32_t id) {
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *findObject(g, id), p, q);
+        return std::make_pair(p, q);
+    };
+    const auto same = [](std::pair<Vector3, Quaternion> u, std::pair<Vector3, Quaternion> v) {
+        return gap(u.first, v.first) < 1e-5_r && std::abs(std::abs(dot(u.second, v.second)) - 1) < 1e-5_r;
+    };
+    const auto wasA = pose(a), wasSonar = pose(sonar);
+    CHECK(canHang(g, {a}, b) == Hang::Yes, "a box may hang under a sphere");
+    setParent(g, {a}, b);
+    CHECK(findObject(g, a)->parent == b && same(pose(a), wasA), "under the turned sphere the box stands and turns as before");
+    CHECK(canHang(g, {b}, a) == Hang::UnderItself && canHang(g, {a}, a) == Hang::UnderItself, "nothing under its own child or itself");
+    CHECK(canHang(g, {b}, joint) == Hang::OntoJointOrSensor && canHang(g, {b}, sonar) == Hang::OntoJointOrSensor && canHang(g, {sonar}, sonar) == Hang::SensorOffBody, "a body neither under a joint nor under a sensor");
+    CHECK(canHang(g, {sonar}, joint) == Hang::Yes, "a sensor goes onto a joint");
+    setParent(g, {sonar}, joint);
+    CHECK(findObject(g, sonar)->parent == joint && same(pose(sonar), wasSonar), "the sonar on the joint stays where it was");
+    setParent(g, {a}, 0);
+    CHECK(findObject(g, a)->parent == 0 && same(pose(a), wasA), "back at the root, still in its place");
+}
+
+void testActionsMissingModelHasNoBounds() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) // turned as the arm's base and forearm are
+        e.shape = ShapeKind::Mesh, e.meshFile = "no/such/model.obj", e.rotationDeg = e.id == a ? Vector3(-90, 0, 0) : Vector3(0, -179.99998_r, -90.00001_r);
+    CHECK(!objectBounds(g, a).valid(), "a model whose file is missing has no box (its empty one turned was 0 x inf: NaN)");
+    const uint32_t group = groupObjects(g, {a, b});
+    Vector3 p;
+    Quaternion q;
+    worldPose(g, *findObject(g, group), p, q);
+    CHECK(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z), "two such models grouped: the group stands at a number, the scene reads back");
+    Value made = Value::map();
+    std::string error;
+    Value joint = Value::map();
+    joint.set("a", int64_t(a)), joint.set("b", int64_t(b));
+    CHECK(findSceneOp("assembly_joint")->edit(g, joint, made, error), "a joint between them: %s", error.c_str());
+    const std::string block = getObject(g, uint32_t(made["id"].integer()));
+    CHECK(block.find("nan") == std::string::npos, "it is put where they stand, not at NaN: %s", block.c_str());
+}
+
+// Instruments are not geometry: a sensor or a force on a body leaves where a joint meets it (they once moved it 4-10 cm,
+// op_algebra --axes); a joint holds two different shapes; a collider asked for nothing keeps following its shape.
+void testActionsInstrumentsAreNotGeometry() {
+    SceneGraph g;
+    const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) e.position = Vector3(e.id == a ? 0.0_r : 1.0_r, 0.5_r, 0);
+    const auto anchorOf = [](SceneGraph h, uint32_t x, uint32_t y) {
+        Value args = Value::map(), r = Value::map();
+        std::string error;
+        args.set("a", int64_t(x)), args.set("b", int64_t(y));
+        return findSceneOp("assembly_joint")->edit(h, args, r, error) ? r["anchor"] : Value();
+    };
+    const Value bare = anchorOf(g, a, b);
+    attachSensor(g, a, snapToFace(g, a, BoxFace::MinusX, Vector3(0.02_r)), SensorKind::Imu);
+    Force push;
+    push.id = nextId(g), push.parent = a, push.name = "Толчок 1";
+    g.forces.push_back(push);
+    CHECK(toJson(anchorOf(g, a, b)) == toJson(bare), "a sensor and a force on a body leave the joint where it was: %s, %s",
+          toJson(anchorOf(g, a, b)).c_str(), toJson(bare).c_str());
+    Value self = Value::map(), r = Value::map();
+    std::string error;
+    self.set("a", int64_t(a)), self.set("b", int64_t(a));
+    CHECK(!findSceneOp("assembly_joint")->edit(g, self, r, error) && error.find("same") != std::string::npos, "a joint of a shape with itself is refused: %s", error.c_str());
+    Value collider = Value::map();
+    collider.set("id", int64_t(b));
+    CHECK(findSceneOp("scene_collider")->edit(g, collider, r, error) && entity(g, b).collider.enabled && entity(g, b).collider.fitToGeometry,
+          "a collider asked for nothing is on and still fitted to its shape: %s", error.c_str());
+}
+
+// The joints hold, as an assembly's mates do (op_algebra --axes found every edit of a body leaving its links behind): what
+// hangs on a body moved, turned or grown comes along; a grown body keeps the joint on its face; a link grown alone moves to
+// meet it; a link moved alone takes its joint along. After each, the two frames of the joint meet.
+void testActionsJointsHold() {
+    SceneGraph g;
+    const uint32_t base = addShape(g, ShapeKind::Box);
+    for (Entity& e : g.entities) e.position = Vector3(0, 0.1_r, 0), e.size = Vector3(0.2_r);
+    const Attached link = attachToFace(g, base, BoxFace::PlusX, entity(g, base), JointType::Hinge, 0);
+    const auto run = [&](const char* op, const std::string& args) {
+        Value r = Value::map();
+        std::string error;
+        CHECK(findSceneOp(op)->edit(g, parseJson(args), r, error), "%s %s: %s", op, args.c_str(), error.c_str());
+        Vector3 oa, ob;
+        Quaternion fa, fb;
+        jointWorldFrames(g, *findJoint(g, link.joint), oa, fa, ob, fb);
+        CHECK(length(oa - ob) < 1e-5_r && std::fabs(std::fabs(fa.w * fb.w + fa.x * fb.x + fa.y * fb.y + fa.z * fb.z) - 1) < 1e-5_r, "after %s the joint's frames meet: %g m apart", op, double(length(oa - ob)));
+        return r;
+    };
+    const std::string b = std::to_string(base), l = std::to_string(link.entity);
+    CHECK(run("scene_move", "{\"ids\": [" + b + "], \"by\": [0.5, 0, 0]}")["carried"].items().size() == 1, "a move of the base carries its link");
+    run("scene_turn", "{\"ids\": [" + b + "], \"axis\": \"y\", \"degrees\": 90}");
+    run("scene_set", "{\"id\": " + b + ", \"line\": \"shape\", \"key\": \"size\", \"values\": [0.4, 0.4, 0.4]}");
+    CHECK(std::fabs(length(findJoint(g, link.joint)->anchorB) - 0.2_r) < 1e-5_r, "the base grown twice: the joint still on its face, 0.2 m out");
+    run("scene_set", "{\"id\": " + l + ", \"line\": \"shape\", \"key\": \"size\", \"values\": [0.4, 0.4, 0.4]}");
+    run("scene_move", "{\"ids\": [" + l + "], \"by\": [0, 0.3, 0]}");
+    CHECK(std::fabs(findJoint(g, link.joint)->anchorB.y - 0.3_r) < 1e-5_r, "the link moved up by itself: the point on the base went with it");
+    run("scene_scale", "{\"ids\": [" + b + "], \"by\": 0.5}");
+}
+
 // Deleting a group takes its member, the member's sensor and the joint it held; the other link stays.
 // A duplicate carries the body's sensor and its own thrust; a sensor's own copy stays on its mount.
 void testActionsDeleteAndDuplicate() {
@@ -67,11 +215,16 @@ void testActionsDeleteAndDuplicate() {
     const SceneGraph before = g;
     const std::vector<uint32_t> copies = duplicateObjects(g, {a});
     const Entity& copy = entity(g, copies[0]);
-    CHECK(copy.name == "Куб 1 копия" && worldAt(g, copies[0]).y > worldAt(g, a).y + 0.2_r && g.sensors.size() == 2 && g.sensors[1].parent == copies[0],
+    CHECK(copy.name == "Куб 3" && worldAt(g, copies[0]).y > worldAt(g, a).y + 0.2_r && g.sensors.size() == 2 && g.sensors[1].parent == copies[0],
           "a copy above the original carries its sensor");
-    CHECK(g.forces.size() == 2 && g.forces[1].parent == copies[0] && g.forces[1].strength == 3 && g.forces[0].parent == a, "...and its own thrust");
+    CHECK(g.forces.size() == 2 && g.forces[1].parent == copies[0] && g.forces[1].strength == 3 && g.forces[0].parent == a && g.forces[1].name == "Тяга 2",
+          "...and its own thrust, numbered as any copy («Тяга 2», not «Тяга 1 копия»)");
     const std::vector<uint32_t> sensorCopy = duplicateObjects(g, {sonar});
     CHECK(gap(worldAt(g, sensorCopy[0]), worldAt(g, sonar)) == 0 && findObject(g, sensorCopy[0])->parent == a, "a sensor's copy stays on its mount");
+    const std::vector<uint32_t> thrustCopy = duplicateObjects(g, {thrust.id});
+    CHECK(gap(worldAt(g, thrustCopy[0]), worldAt(g, thrust.id)) == 0 && findObject(g, thrustCopy[0])->parent == a &&
+              findObject(g, thrustCopy[0])->name == "Тяга 3",
+          "a force's copy stays on its mount, named by the next free number");
     const Vector3 none(0, 0, 0), aside(1, 0, 0);
     const uint32_t inPlace = duplicateObjects(g, {a}, &none)[0], moved = duplicateObjects(g, {a}, &aside)[0];
     CHECK(gap(worldAt(g, inPlace), worldAt(g, a)) < 1e-6_r && gap(worldAt(g, moved), worldAt(g, a) + aside) < 1e-6_r,
@@ -399,7 +552,9 @@ void testSceneOpsRegistry() {
               "scene_list of a kind there is not is refused, naming the kinds: %s", error.c_str());
     }
     Value batch = Value::map(), steps = Value::list(), add = Value::map(), role = Value::map(), roleArgs = Value::map();
-    add.set("op", "scene_add"), add.set("args", Value::map());
+    Value addArgs = Value::map();
+    addArgs.set("shape", "box");
+    add.set("op", "scene_add"), add.set("args", addArgs);
     roleArgs.set("ids", idsValue({g.entities[0].id})), roleArgs.set("role", "teapot");
     role.set("op", "scene_role"), role.set("args", roleArgs);
     steps.push(add), steps.push(role), batch.set("ops", steps);
@@ -746,6 +901,28 @@ void testSceneForces() {
           "on a body (%u): «Момент 1», 3 N m, the body's child - %s", box, made ? d.graph.forces.back().name.c_str() : error.c_str());
     SceneGraph back;
     CHECK(back.load(d.graph.save(), error) && back.forces.back().shape == ForceShape::Torque, "its file says shape torque and reads back: %s", error.c_str());
+    // The magnet's call: a push at a point of a face, along the face's inward normal (axis need not be a unit), and a torque about x.
+    const std::string on = R"(, "body": )" + std::to_string(box);
+    const auto pose = [&](Vector3& p) {
+        Quaternion q;
+        worldPose(d.graph, d.graph.forces.back(), p, q);
+        return forceAxis(q);
+    };
+    Vector3 p, p2;
+    const bool pushed = add("directional", "impulse", (on + R"(, "at": [0.05, 0.3, 0], "axis": [0, -2, 0])").c_str()) != 0;
+    const Vector3 down = pose(p);
+    const bool turned = add("torque", "impulse", (on + R"(, "axis": [1, 0, 0])").c_str()) != 0;
+    const Vector3 x = pose(p2);
+    CHECK(pushed && turned && gap(p, Vector3(0.05_r, 0.3_r, 0.0_r)) < 1e-4_r && gap(down, Vector3(0.0_r, -1.0_r, 0.0_r)) < 1e-4_r &&
+              gap(x, Vector3(1.0_r, 0.0_r, 0.0_r)) < 1e-4_r && d.graph.forces.back().parent == box,
+          "axis: a push at (0.05, 0.3, 0) goes down (%f %f %f), a torque turns about x (%f %f %f): %s", double(down.x), double(down.y),
+          double(down.z), double(x.x), double(x.y), double(x.z), error.c_str());
+    CHECK(!go("scene_add_force", R"({"shape": "directional", "mode": "impulse", "axis": [0, 0, 0]})") && error.find("axis") != std::string::npos,
+          "a zero axis is refused: %s", error.c_str());
+    const bool fixed = add("directional", "constant", (on + R"(, "space": "world")").c_str()) != 0;
+    CHECK(fixed && d.graph.forces.back().space == ForceSpace::World && !go("scene_add_force", R"({"shape": "directional", "mode": "impulse", "space": "up"})") &&
+              error.find("space") != std::string::npos,
+          "space world: a body's push keeps the world's way; another word is refused: %s", error.c_str());
 }
 
 // A field keyed besides the pose (Blender's keyframe on any property): a cube's colour keyed red at 0 s and blue at 2 s is

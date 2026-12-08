@@ -3,15 +3,19 @@
 // an edit one component_set, one undo step and one Python line -, «Плагины» in «+ Добавить компонент», and the fields that
 // have a handle, an orange point on the shape: a radius, a length, a point, dragged where they are seen.
 #include "SceneBuilder.h"
+#include "CodeEditor.h"
 #include "UiLanguage.h"
 
 #include "ApiConsole.h"
 #include "EditorOps.h"
 #include "InspectorWidgets.h"
 #include "core/Format.h"
+#include "scene/SceneActions.h"
 #include "scene/SceneOps.h"
 
 #include <QJsonArray>
+#include <QFileInfo>
+#include <QPushButton>
 #include <QLabel>
 #include <QMenu>
 #include <QTimer>
@@ -71,8 +75,15 @@ void SceneBuilder::setPluginComponents(const QString& plugin, const QJsonArray& 
     for (auto it = componentTypes_.begin(); it != componentTypes_.end();)
         it = it->first.startsWith(plugin + ".") ? componentTypes_.erase(it) : std::next(it);
     for (const QJsonValue& t : types) componentTypes_[plugin + "." + t.toObject().value("name").toString()] = t.toObject();
+    refreshList();
     fillInspector();
     emitShapeHandles();
+}
+
+void SceneBuilder::setPluginNote(const QString& plugin, const QString& words) {
+    if (words.isEmpty() ? !pluginNotes_.remove(plugin) : pluginNotes_.value(plugin) == words) return;
+    if (!words.isEmpty()) pluginNotes_[plugin] = words;
+    fillInspector();
 }
 
 QJsonObject SceneBuilder::componentType(const std::string& type) const {
@@ -118,6 +129,14 @@ void SceneBuilder::addPluginComponentsTo(QMenu* menu, const Entity& e) {
             setComponent(selectedId_, type, defaults);
         });
     }
+    // Your own code on it, as a game engine's «New script»: a file named after it, made, put on the object, opened.
+    if (!section) menu->addSection(uiText("Kinetica", "Плагины"));
+    QAction* script = menu->addAction(uiText("Kinetica", "Новый скрипт…"));
+    script->setObjectName("componentNewScript");
+    script->setToolTip(uiText("Kinetica", "Свой код на этом объекте: файл <имя>.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода"));
+    connect(script, &QAction::triggered, this, [this] { // its dialog after the menu has closed, not inside the menu's click
+        QTimer::singleShot(0, this, [this, id = selectedId_] { emit newScriptRequested(id); });
+    });
 }
 
 // A card for each component of the shape: the plugin's fields as the inspector draws any; a component whose plugin is not
@@ -142,11 +161,24 @@ void SceneBuilder::fillPluginCards() {
         if (schema.isEmpty()) {
             QString words;
             for (const auto& [k, w] : c.values) words += QString::fromStdString(k + " " + w + "  ");
-            auto* note = new QLabel(uiText("Kinetica", "Плагин «") + type.section('.', 0, 0) + uiText("Kinetica", "» не запущен: значения сохраняются как есть. ") + words);
+            // A script being built or fallen says so - a tester read «не запущен» while its Rust was compiling.
+            const QString why = pluginNotes_.value(type.section('.', 0, 0));
+            auto* note = new QLabel(why.isEmpty() ? uiText("Kinetica", "Плагин «") + type.section('.', 0, 0) + uiText("Kinetica", "» не запущен: значения сохраняются как есть. ") + words : why);
             note->setWordWrap(true);
             note->setObjectName("roleRowLabel");
             card->body()->addWidget(note);
             continue;
+        }
+        const QString source = schema.value("source_file").toString();
+        if (!source.isEmpty()) {
+            auto* open = new QPushButton(QString(uiText("Kinetica", "Открыть %1")).arg(QFileInfo(source).fileName()));
+            open->setObjectName("componentOpenSource");
+            open->setToolTip(source);
+            connect(open, &QPushButton::clicked, this, [this, source, line = schema.value("source_line").toInt()] {
+                const QString error = openCodeSource(source, line);
+                if (!error.isEmpty()) emit statusMessage(error);
+            });
+            card->body()->addWidget(open);
         }
         auto pending = std::make_shared<QJsonObject>();
         auto* form = new FieldForm([this, id, type, pending](bool) { // one field changed: one component_set, after the form's own signal
@@ -157,6 +189,33 @@ void SceneBuilder::fillPluginCards() {
         const QJsonObject fields = schema.value("fields").toObject();
         QStringList order;
         for (const QJsonValue& n : schema.value("order").toArray()) order << n.toString();
+        QJsonObject found; // the empty object fields the scene answers for sure: an object named as the field, else the one of its kind on this body
+        for (const QString& name : order) {
+            const QJsonObject f = fields.value(name).toObject();
+            if (!f.contains("ref") || valueIn(c, name, f.value("default")).toInt() != 0) continue;
+            Value listed = Value::map(), of = Value::map();
+            std::string why;
+            of.set("kind", f.value("ref").toString().toStdString());
+            findSceneOp("scene_list")->query(graph_, of, listed, why);
+            std::vector<int> named, onBody;
+            for (const Value& o : listed["objects"].items()) {
+                const uint32_t oid = uint32_t(o["id"].integer());
+                if (QString::fromStdString(o["name"].text()) == f.value("label").toString(name)) named.push_back(int(oid));
+                if (oid != id && ke::isInside(graph_, oid, id)) onBody.push_back(int(oid));
+            }
+            if (named.size() == 1) found.insert(name, named[0]);
+            else if (named.empty() && onBody.size() == 1) found.insert(name, onBody[0]);
+        }
+        if (!found.isEmpty()) {
+            auto* fill = new QPushButton(QString(uiText("Kinetica", "Заполнить по именам: %1")).arg(found.size()));
+            fill->setObjectName("componentFillByNames");
+            fill->setToolTip(uiText("Kinetica", "Пустое поле-объект берёт объект с тем же именем, что у поля («Тяга 1»), а нет такого — "
+                                    "единственный объект этого вида на этом теле. Одна правка, один шаг отмены"));
+            connect(fill, &QPushButton::clicked, this, [this, id, type, found] {
+                QTimer::singleShot(0, this, [this, id, type, found] { setComponent(id, type, found); });
+            });
+            card->body()->addWidget(fill);
+        }
         for (const QString& name : order) {
             const QJsonObject f = fields.value(name).toObject();
             const QString label = f.value("label").toString(name) + (f.contains("unit") ? ", " + f.value("unit").toString() : QString());
@@ -204,7 +263,30 @@ void SceneBuilder::fillPluginCards() {
         }
         form->fill();
         card->body()->addWidget(form);
+        for (const QJsonValue& b : schema.value("buttons").toArray()) { // a script's @button: its operation on this object
+            const QString op = b.toObject().value("op").toString();
+            auto* press = new QPushButton(b.toObject().value("label").toString(op));
+            press->setObjectName("componentButton:" + op);
+            press->setToolTip(op + " {object: " + QString::number(id) + "}");
+            connect(press, &QPushButton::clicked, this, [this, op, id] { emit componentButtonPressed(op, id); });
+            card->body()->addWidget(press);
+        }
     }
+}
+
+QStringList SceneBuilder::unsetComponentFields() const {
+    QStringList unset;
+    for (const Entity& e : graph_.entities)
+        for (const PluginComponent& c : e.components) {
+            const QJsonObject schema = componentType(c.type), fields = schema.value("fields").toObject();
+            for (auto it = fields.begin(); it != fields.end(); ++it) {
+                const QJsonObject f = it.value().toObject();
+                if (f.contains("ref") && !f.contains("default") && valueIn(c, it.key(), QJsonValue(0)).toInt() == 0)
+                    unset << QString(uiText("Kinetica", "«%1» на «%2»: «%3»")).arg(schema.value("label").toString(QString::fromStdString(c.type)),
+                                                            QString::fromStdString(e.name), f.value("label").toString(it.key()));
+            }
+        }
+    return unset;
 }
 
 // The orange points of the selected shape's components: each field with a handle - "radius" along the shape's x,

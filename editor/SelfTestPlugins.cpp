@@ -5,6 +5,7 @@
 // few seconds with its new words; a plugin that falls over at its line 3 says so on the status bar - and the editor goes on.
 // A field that is an object of the scene - in a command's form, on a component's card -, and the controller's template.
 // A plugin's panel - its charts, its words, a picture: SelfTestPluginPanels.cpp.
+#include "CodeEditor.h"
 #include "SelfTestSupport.h"
 
 #include "EditorOps.h"
@@ -25,6 +26,7 @@
 #include <QSettings>
 #include <QJsonDocument>
 #include <QApplication>
+#include <QClipboard>
 #include <QKeyEvent>
 #include <QToolBar>
 #include "scene/Assembly.h"
@@ -35,7 +37,12 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QFileInfo>
+#include <QInputDialog>
 #include <QTimer>
+#include <QToolButton>
+#include <QTabWidget>
+#include <QTreeWidget>
 
 using namespace ke;
 using namespace selftest;
@@ -75,6 +82,10 @@ void testRunHooks(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host,
     b.newScene();
     const auto id = [ops](const char* op, QJsonObject args) { return uint32_t(ops->runNow(op, args).value("id").toInt()); };
     const uint32_t cube = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{2.0, 1.5, 0.0}}, {"size", QJsonArray{0.2, 0.2, 0.2}}, {"role", "rigid"}});
+    const uint32_t drop = id("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{-0.8, 0.48, 0.0}},
+                                           {"size", QJsonArray{0.2, 0.2, 0.2}}});
+    const uint32_t platform = id("scene_add", {{"shape", "box"}, {"role", "collider"}, {"position", QJsonArray{-0.8, 0.15, 0.0}},
+                                               {"size", QJsonArray{0.6, 0.3, 0.6}}});
     const uint32_t base = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.0, 0.5, 0.0}}, {"size", QJsonArray{0.2, 0.2, 0.2}},
                                            {"role", "rigid"}, {"fixed", true}});
     const uint32_t arm = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{0.3, 0.5, 0.0}}, {"size", QJsonArray{0.4, 0.05, 0.05}}, {"role", "rigid"}});
@@ -85,7 +96,27 @@ void testRunHooks(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host,
     QDir().mkpath(folder + "/ticker");
     write(file, QString(R"py(import time
 
-from kinetica.plugin import on_play, on_stop, on_tick
+from kinetica.plugin import on_contact_begin, on_contact_stay, on_contact_end, on_play, on_stop, on_tick
+
+phases = []
+lifted = False
+
+
+@on_contact_begin
+@on_contact_stay
+@on_contact_end
+def floor_contact(scene, hit):
+    global lifted
+    if {DROP, PLATFORM} != {hit["a"], hit["b"]}:
+        return
+    phase = hit["phase"]
+    assert scene.is_touching(hit["b"], hit["a"]) == (phase != "end")
+    if not phases or phases[-1] != phase:
+        phases.append(phase)
+        if phase == "stay" and not lifted:
+            lifted = True
+            return {DROP: {"force": [0, 5000, 0]}}
+
 
 ticks = 0
 last = 0  # when the last tick was answered, ms of the wall clock
@@ -94,9 +125,11 @@ frames = []  # the frame each tick's encoder reading is of (the frame the run st
 
 @on_play
 def start(scene):
-    global ticks
+    global ticks, lifted
     ticks = 0
+    lifted = False
     frames.clear()
+    phases.clear()
 
 
 turned = []
@@ -122,11 +155,12 @@ def control(scene, dt, sensors):
 
 @on_stop
 def stop(scene):
+    print("phases", phases, "lifted", lifted)
     print("ticks", ticks)
     print("rotation", all(turned) and len(turned) > 0)
     print("frames", frames[:6], frames == list(range(len(frames))) and len(frames) > 10)
     print("last", last)
-)py").replace("CUBE", QString::number(cube)).replace("JOINT", QString::number(joint)));
+)py").replace("CUBE", QString::number(cube)).replace("DROP", QString::number(drop)).replace("PLATFORM", QString::number(platform)).replace("JOINT", QString::number(joint)));
     QStringList printed;
     const auto heard = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
     host->start(true);
@@ -170,6 +204,9 @@ def stop(scene):
     c.check(printed.filter("rotation").value(0) == "rotation True", "...and sees each body's rotation, to push it along its own axes");
     c.check(std::fabs(angle - 0.5f) < 0.05f && seen.contains("encoder") && seen.endsWith("False"),
             "a controller's on_tick sees its encoder's reading, not the truth, and turns the servo by its command");
+    const QString contactTrace = printed.filter("phases ").value(0);
+    std::printf("  %s\n", qPrintable(contactTrace));
+    c.check(contactTrace.contains("'begin', 'stay', 'end'") && contactTrace.endsWith("True"), "scene contact hooks see begin/stay/end and a returned force lifts the cube");
     c.check(told && counted == "ticks 61", "the lockstep: one tick a frame - the starting one too -, before the next is stepped");
     c.check(frames.endsWith("True"), "sim_step's run: the ticks see the frame it starts from, then each frame once, in order");
     // ▶ as a person presses it: the same - the frame it starts from first, no frame twice, none passed (the lockstep is set
@@ -219,14 +256,81 @@ class Turbine:
     pump(100);
     const Entity* e = findEntity(b.graph(), cube);
     const bool added = add && e && e->components.size() == 1 && e->components[0].type == "turbines.turbine" && b.undoTaken() == steps + 1;
-    auto* card = w.findChild<QWidget*>("pluginComponent:turbines.turbine");
+    auto* tabs = w.findChild<QTabWidget*>("inspectorTabs");
+    b.select(cube);
+    if (tabs) tabs->setCurrentIndex(1);
+    const auto activeCard = [&w]() -> QWidget* {
+        for (auto* candidate : w.findChildren<QWidget*>("pluginComponent:turbines.turbine"))
+            if (!candidate->isHidden()) return candidate;
+        return nullptr;
+    };
     std::vector<ShapeHandle> points = v->shapeHandles();
     int radius = -1;
     for (size_t i = 0; i < points.size(); ++i)
         if (points[i].plugin && points[i].label == "Радиус") radius = int(i);
-    const bool shown = card && card->isVisibleTo(&w) && points.size() == 2 && radius >= 0;
-    c.check(declared && added && shown, "a plugin's component comes in «+ Добавить компонент», is added in one undo step, draws its card "
-                                        "and shows its handled fields as orange points");
+    c.check(declared && added && points.size() == 2 && radius >= 0,
+            "a plugin's component is added from «+ Добавить компонент» in one undo step and shows its handles");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const auto componentRows = tree ? tree->findItems("Ветряк (plugin.py)", Qt::MatchExactly | Qt::MatchRecursive)
+                                    : QList<QTreeWidgetItem*>();
+    c.check(componentRows.size() == 1 && componentRows.front()->parent() &&
+                componentRows.front()->parent()->data(0, Qt::UserRole).toUInt() == cube &&
+
+                !componentRows.front()->data(0, Qt::UserRole).isValid(),
+            "the Scene tree shows the plugin component under its owner, its file at its name, without a scene object id");
+    if (tabs && componentRows.size() == 1) {
+        QSettings settings;
+        const QVariant previous = settings.value("tools/codeEditor");
+        settings.setValue("tools/codeEditor", folder + "/uninstalled-editor");
+        b.refreshCodeEditorShortcuts();
+        QTreeWidgetItem* row = componentRows.front();
+        c.check(row->icon(1).isNull() && !row->icon(0).isNull() && row->toolTip(0).contains("uninstalled-editor"),
+                "the Scene tree's component row has one icon - the file with its editor's mark - and names the configured editor");
+        b.select(0);
+        tabs->setCurrentIndex(0);
+        tree->itemClicked(row, 1); // a missing editor fails without starting a process
+        c.check(tabs->currentIndex() == 0 && b.selectedId() == 0,
+                "the source shortcut leaves the Scene tab and object selection alone");
+        tree->customContextMenuRequested(tree->visualItemRect(row).center());
+        auto* menu = tree->findChild<QMenu*>("componentContextMenu");
+        auto* launch = menu ? menu->findChild<QAction*>("componentContextOpenSource") : nullptr;
+        auto* copy = menu ? menu->findChild<QAction*>("componentContextCopyPath") : nullptr;
+        auto* properties = menu ? menu->findChild<QAction*>("componentContextProperties") : nullptr;
+        c.check(menu && menu->isVisible() && launch && launch->text().contains("uninstalled-editor") &&
+                    copy && properties && tabs->currentIndex() == 0 && b.selectedId() == 0,
+                "a component menu names the editor and leaves the Scene tab and selection alone");
+        if (copy) copy->trigger();
+        c.check(QApplication::clipboard()->text() == folder + "/turbines/plugin.py",
+                "the component menu copies the Python source path");
+        if (properties) properties->trigger();
+        pump(30); // the card moves under the tree of «Сцена» after the press
+        c.check((tabs->currentIndex() == 1 || tabs->currentIndex() == 0) && b.inspectorPanel()->isVisible() && b.selectedId() == cube && activeCard(),
+                "the Properties action opens the owner's component card");
+        auto* card = activeCard();
+        auto* open = card ? card->findChild<QPushButton*>("componentOpenSource") : nullptr;
+        c.check(open && open->toolTip() == folder + "/turbines/plugin.py" &&
+                    b.componentType("turbines.turbine").value("source_line").toInt() > 0,
+                "the component inspector exposes the Python source file and line");
+        if (menu) menu->hide();
+        // «Настройки → Редактор кода…» offers the editors this computer has; a typed path the person set stays shown as typed.
+        QStringList listed;
+        QString shown;
+        QTimer::singleShot(0, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            auto* choice = dialog ? dialog->findChild<QComboBox*>("codeEditorChoice") : nullptr;
+            for (int i = 0; choice && i < choice->count(); ++i) listed << choice->itemData(i).toString();
+            if (choice) shown = choice->currentText();
+            if (dialog) dialog->reject();
+        });
+        const bool changed = configureCodeEditor(&w);
+        c.check(!changed && listed == installedCodeEditors() && shown == folder + "/uninstalled-editor",
+                QString("the code editor dialog lists the %1 editors found (%2) and keeps the typed one; Cancel changes nothing")
+                    .arg(listed.size()).arg(listed.join(", ")).toUtf8().constData());
+        if (previous.isValid()) settings.setValue("tools/codeEditor", previous);
+        else settings.remove("tools/codeEditor");
+        b.refreshCodeEditorShortcuts();
+        b.select(cube);
+    }
     if (radius < 0) return;
     v->setFocusBox(AABB(Vector3(-3, -1, -3), Vector3(3, 2, 3)));
     v->frameScene();
@@ -258,7 +362,7 @@ class Turbine:
     b.select(0), b.select(cube);
     pump(100);
     QString note;
-    if (auto* gone = w.findChild<QWidget*>("pluginComponent:turbines.turbine"))
+    if (auto* gone = activeCard())
         for (QLabel* l : gone->findChildren<QLabel*>()) note += l->text();
     const std::string text = b.graph().save();
     ke::SceneGraph back;
@@ -270,7 +374,10 @@ class Turbine:
     const double written = at == std::string::npos ? 0 : QByteArray::fromStdString(words.substr(at + 8)).split(' ').first().toDouble();
     const bool kept = std::fabs(written - 2.0) < 0.03 && back.load(text, error) && back.save() == text;
     std::printf("  the plugin gone: «%s»; the scene keeps its words %s: «%s»\n", qPrintable(note.left(80)), kept ? "yes" : "no", words.c_str());
-    c.check(note.contains("не запущен") && kept, "its plugin gone, the card says so and the scene keeps the component to the bit");
+    const auto unavailable = tree ? tree->findItems("turbines.turbine", Qt::MatchStartsWith | Qt::MatchRecursive)
+                                  : QList<QTreeWidgetItem*>();
+    c.check(note.contains("не запущен") && kept && unavailable.size() == 1,
+            "its plugin gone, the card and the tree say so and the scene keeps the component to the bit");
 }
 
 // A plugin's tool and its pictures: «@command(tool=True)» is an orange button on the shelf; pressed, a click on the cube's
@@ -419,13 +526,14 @@ Vector3 worldPosition(const SceneGraph& g, uint32_t id) {
     return Vector3(0.0f);
 }
 
-// A robot from URDF (plugins/io_formats, the editor's own plugin; examples/robot-arm.urdf): «Импорт…» lists the format, the
+// A robot from URDF (plugins/io_formats, the editor's own plugin; examples/models/robot-arm/robot-arm.urdf): «Импорт…» lists the format, the
 // import is one undo step - six links in a group, five joints, the root fixed, z up turned to y up (the upper arm's centre
 // 0.4 m over the floor), the shoulder's limit written; Play, and the motors hold the arm up. A mesh found by package://
 // stands where URDF puts its points: a 0.1 m cube from 0 to 0.1 on each axis has its centre at 0.05, 0.05, -0.05.
 void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, PluginHost* host, const QString& folder) {
     QDir().mkpath(folder + "/io_formats");
-    for (const char* file : {"plugin.py", "urdf.py", "gltf.py", "kpkg.py"}) QFile::copy(resourceDir("plugins") + "/io_formats/" + file, folder + "/io_formats/" + file);
+    const QDir formats(resourceDir("plugins") + "/io_formats"); // every format's file: a new one (collada.py) needs no line here
+    for (const QString& file : formats.entryList({"*.py"}, QDir::Files)) QFile::copy(formats.filePath(file), folder + "/io_formats/" + file);
     QDir().mkpath(folder + "/urdf"); // the old name, obsolete: it answers, it is no format and no button
     QFile::copy(resourceDir("plugins") + "/urdf/plugin.py", folder + "/urdf/plugin.py");
     QDir().mkpath(folder + "/kpkg/meshes");
@@ -459,7 +567,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
         waitUntil([&] { return !answer.isEmpty(); }, 20000);
         return answer;
     };
-    const QJsonObject made = load(resourceDir("examples") + "/robot-arm.urdf");
+    const QJsonObject made = load(resourceDir("examples") + "/models/robot-arm/robot-arm.urdf");
     const auto named = [&](const char* n) -> const Entity* {
         for (const Entity& e : b.graph().entities)
             if (e.name == n) return &e;
@@ -505,7 +613,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
     // link (the place of each, its joints and limits); «Экспорт…» lists the format; the scene is not changed by writing.
     {
         b.newScene();
-        load(resourceDir("examples") + "/robot-arm.urdf");
+        load(resourceDir("examples") + "/models/robot-arm/robot-arm.urdf");
         std::map<std::string, Vector3> first;
         for (const Entity& e : b.graph().entities)
             if (e.rigid.enabled) first[e.name] = worldPosition(b.graph(), e.id);
@@ -559,7 +667,7 @@ void testUrdf(Checker& c, QMainWindow& w, SceneBuilder& b, EditorOps* ops, Plugi
     // The old name still answers - forwarded, the same robot -, and it is no menu item.
     b.newScene();
     QJsonObject old;
-    ops->run("urdf_load", {{"path", resourceDir("examples") + "/robot-arm.urdf"}}, [&old](const QJsonObject& r) { old = r; }, "ui");
+    ops->run("urdf_load", {{"path", resourceDir("examples") + "/models/robot-arm/robot-arm.urdf"}}, [&old](const QJsonObject& r) { old = r; }, "ui");
     waitUntil([&] { return !old.isEmpty(); }, 20000);
     std::printf("  the obsolete urdf_load answered: %s\n", QJsonDocument(old).toJson(QJsonDocument::Compact).left(300).constData());
     c.check(old.value("links").toInt() == 6 && !action(w, "plugin:urdf_load"), "the obsolete urdf_load still answers, forwarding to io_formats; no button");
@@ -596,6 +704,7 @@ def whose(scene, joint=field(ref="joint", label="Сустав"), by: float = fie
 @component(label="Следит")
 class Watcher:
     encoder = field(ref="encoder", label="Энкодер")
+    thrust = field(ref="force", label="Тяга 1")
 )py");
     host->start(true);
     const bool came = waitUntil([&] { return action(w, "plugin:picker_whose") != nullptr && !b.componentType("picker.watcher").isEmpty(); }, 10000);
@@ -630,9 +739,37 @@ class Watcher:
             "a field of a scene object: its kind in the tool's schema, a call without it or with another kind refused naming the joints, the command gets the joint itself");
     c.check(offered == jointName + " of 1" && chosen == int(joint), "its form offers the scene's joints by name and sends the chosen one's id");
 
-    // On a component: a list on the card, «—» until one is chosen; the encoder chosen is kept as its id.
+    // On a component: a list on the card, «—» until one is chosen; the encoder chosen is kept as its id. «Заполнить по
+    // именам» offers what the scene answers for sure - the force named as the field «Тяга 1" - not the encoder (on the joint,
+    // not this body, its name not the field's), one undo step.
+    const uint32_t thrust = id("scene_add_force", {{"shape", "directional"}, {"mode", "constant"}, {"body", int(arm)}});
     b.select(arm);
     ops->runNow("component_set", {{"id", int(arm)}, {"type", "picker.watcher"}});
+    auto* view = w.findChild<Viewport*>();
+    const QString refsKey = "status:refs " + QString::number(arm);
+    const bool saidBefore = waitUntil([&] { return view && view->hasDrawing(refsKey); }, 2000); // over the arm, before ▶
+    b.select(arm);
+    pump(100);
+    const QJsonObject played = ops->runNow("sim_play", {}); // Play with the two fields unchosen: it runs, and says what is missing
+    const QJsonArray unset = played.value("unset").toArray();
+    b.stop();
+    b.select(arm);
+    pump(100);
+    std::printf("  Play with nothing chosen: %s\n", qPrintable(QJsonDocument(unset).toJson(QJsonDocument::Compact)));
+    c.check(unset.size() == 2 && unset.at(0).toString().contains("«Энкодер»") && unset.at(1).toString().contains("«Тяга 1»"),
+            "Play says which object fields a component must have chosen and has not (sim_play's unset)");
+    auto* fill = w.findChild<QPushButton*>("componentFillByNames");
+    const QString fillText = fill ? fill->text() : QString("no button");
+    const size_t before = b.undoTaken();
+    if (fill) fill->click();
+    pump(150);
+    const QJsonObject filled = ops->runNow("component_list", {{"type", "picker.watcher"}}).value("components").toArray().at(0).toObject().value("values").toObject();
+    std::printf("  «%s» (the force «%s» %u): thrust %d, encoder %d, %zu undo step(s)\n", qPrintable(fillText),
+                findObject(b.graph(), thrust) ? findObject(b.graph(), thrust)->name.c_str() : "-", thrust, filled.value("thrust").toInt(),
+                filled.value("encoder").toInt(), b.undoTaken() - before);
+    c.check(fill && fillText.endsWith(": 1") && filled.value("thrust").toInt() == int(thrust) && filled.value("encoder").toInt() == 0 &&
+                b.undoTaken() == before + 1,
+            "«Заполнить по именам» fills the object field the scene answers for sure (the force named as it), not a guess, one undo step");
     b.select(arm);
     pump(100);
     auto* card = w.findChild<QWidget*>("pluginComponent:picker.watcher");
@@ -646,6 +783,25 @@ class Watcher:
                 kept.value("encoder").toInt(), encoder, b.undoTaken() - steps);
     c.check(list && list->count() == 2 && list->itemText(0) == "—" && kept.value("encoder").toInt() == int(encoder) && b.undoTaken() == steps + 1,
             "a component's field of a scene object is a list of them on its card; the one chosen is kept as its id, one undo step");
+    const bool goneAfter = waitUntil([&] { return view && !view->hasDrawing(refsKey); }, 2000);
+    c.check(saidBefore && goneAfter, "a component's unchosen object fields are said in red over its object before ▶, and go when chosen");
+    // A moving body with no joints and a controller (a drone): its card offers a goal; the cube made is its goal, at its
+    // place, and the cube's card has the path by clicks.
+    const uint32_t drone = id("scene_add", {{"shape", "box"}, {"position", QJsonArray{1.0, 0.6, 0.0}}, {"size", QJsonArray{0.2, 0.03, 0.2}}, {"role", "rigid"}});
+    ops->runNow("component_set", {{"id", int(drone)}, {"type", "picker.watcher"}});
+    b.select(drone);
+    pump(100);
+    auto* offer = w.findChild<QPushButton*>("addGoal");
+    const bool goalOffered = offer && offer->isVisibleTo(&w) && offer->text().startsWith("Цель — куб");
+    if (offer) offer->click();
+    pump(100);
+    const Entity* cube = entity(b, b.selectedId());
+    auto* pathClicks = w.findChild<QPushButton*>("goalPathClicks");
+    std::printf("  a drone-like body: the goal offered %s; the cube %u leads %u, %.3f m from it; the path by clicks shown %s\n", goalOffered ? "yes" : "no",
+                cube ? cube->id : 0u, cube ? cube->goalOf : 0u, cube && entity(b, drone) ? double(length(cube->position - entity(b, drone)->position)) : -1.0,
+                pathClicks && pathClicks->isVisibleTo(&w) ? "yes" : "no");
+    c.check(goalOffered && cube && cube->goalOf == drone && length(cube->position - entity(b, drone)->position) < 1e-4f && pathClicks && pathClicks->isVisibleTo(&w),
+            "a moving body with a controller and no joints is goalOffered a goal: the cube at its place leads it, its card has the path by clicks");
     QDir(folder + "/picker").removeRecursively();
 
     // The controller's template, as plugin_new writes it: the joint follows 0.3 sin(t) by its encoder.
@@ -666,6 +822,72 @@ class Watcher:
     std::printf("  the controller's template, 3 s: the joint at %.3f rad, its wave at %.3f\n", angle, wave);
     c.check(ticks && std::fabs(angle - wave) < 0.05, "«Контроллер робота» as it is made: a servo with an encoder follows its wave by what the encoder reads");
     QDir(folder + "/wave").removeRecursively();
+    host->start(true);
+
+    // «Скрипт» on the top bar for the arm, as a person makes it: a name; the file kachanie.py with its class,
+    // plugin.py importing it, the component on the arm, its row «Качание (kachanie.py)»; at ▶ its template swings the joint
+    // under the arm 0.5 sin(2π t / 2) - start, tick and stop as a game engine's script.
+    QTimer::singleShot(300, [] {
+        if (auto* d = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) d->setTextValue("Качание"), d->accept();
+    });
+    b.select(arm);
+    pump(60);
+    auto* addScript = w.findChild<QToolButton*>("scriptButton");
+    if (auto* python = w.findChild<QAction*>("script_python")) python->trigger(); // «Скрипт ▾ → Python» on the top bar, in sight whatever tab shows
+    const QString script = host->sceneScripts() + "/kachanie/kachanie.py"; // beside the scene: an unsaved one's folder
+    const bool put = waitUntil([&] {
+        const Entity* e = entity(b, arm);
+        return e && !b.componentType("kachanie.kachanie").isEmpty() &&
+               std::any_of(e->components.begin(), e->components.end(), [](const PluginComponent& k) { return k.type == "kachanie.kachanie"; });
+    }, 15000);
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    const bool row = tree && !tree->findItems("Качание (kachanie.py)", Qt::MatchExactly | Qt::MatchRecursive).isEmpty();
+    std::vector<std::pair<double, double>> track; // (time, the joint's angle) every 5 frames over 5 s
+    for (int k = 0; k < 60; ++k) {
+        QJsonObject swung;
+        ops->run("sim_step", {{"frames", 5}}, [&swung](const QJsonObject& r) { swung = r; }, "ui");
+        waitUntil([&] { return !swung.isEmpty(); }, 20000);
+        for (const QJsonValue& j : swung.value("joints").toArray())
+            if (uint32_t(j.toObject().value("id").toInt()) == joint) track.emplace_back(swung.value("time").toDouble(), j.toObject().value("angle").toDouble());
+    }
+    b.stop();
+    std::vector<double> ups; // the times it crosses zero going up: one period apart
+    double most = 0;
+    for (size_t k = 1; k < track.size(); ++k) {
+        most = std::max(most, std::fabs(track[k].second));
+        if (track[k - 1].second < 0 && track[k].second >= 0)
+            ups.push_back(track[k - 1].first + (track[k].first - track[k - 1].first) * -track[k - 1].second / (track[k].second - track[k - 1].second));
+    }
+    const double period = ups.size() >= 2 ? (ups.back() - ups.front()) / double(ups.size() - 1) : 0;
+    const double at = period, swing = most;
+    std::printf("  «Новый скрипт…»: %s %s, on the arm %s, its row %s; 5 s: the joint swings with a period of %.3f s (the field: 2), up to %.3f rad (0.5)\n",
+                qPrintable(script), QFileInfo::exists(script) ? "made" : "missing", put ? "yes" : "no", row ? "yes" : "no", at, swing);
+    c.check(addScript && addScript->isVisibleTo(&w) && addScript->menu() && QFileInfo::exists(script) && put && row && std::fabs(at - 2.0) < 0.1 && std::fabs(swing - 0.5) < 0.1,
+            "«Скрипт ▾ → Python» on the top bar: kachanie.py made in the run's own folder, the component on the arm and named with its file, its template swings the joint at ▶");
+    // A script's @button: a button on its object's card and an operation - pressed by a hand or a call alike, on the object.
+    b.select(arm);
+    pump(30);
+    auto* press = w.findChild<QPushButton*>("componentButton:kachanie_kachanie_which");
+    QJsonObject pressed;
+    ops->run("kachanie_kachanie_which", {{"object", int(arm)}}, [&pressed](const QJsonObject& r) { pressed = r; }, "ui");
+    waitUntil([&] { return !pressed.isEmpty(); }, 15000);
+    c.check(press && press->text() == "Какой сустав?" && pressed.value("ok").toBool(),
+            QString("a script's @button is a button on its object's card (%1) and an operation: %2")
+                .arg(press ? press->text() : "none", QString::fromUtf8(QJsonDocument(pressed).toJson(QJsonDocument::Compact))).toUtf8().constData());
+    // A script is the scene's, not an extension of the editor: no «Плагины» entry; saved, it goes beside the scene's file
+    // (<scene>.scripts/) and runs from there - the component on the arm keeps its type.
+    QString error;
+    const QString saved = QFileInfo(host->userFolder()).absolutePath() + "/script-scene/Качели.kscene";
+    QDir().mkpath(QFileInfo(saved).absolutePath());
+    const bool listed = w.findChild<QMenu*>("pluginMenu:kachanie") != nullptr;
+    const bool wrote = b.saveFile(saved, error);
+    const QString moved = QFileInfo(saved).absolutePath() + "/Качели.scripts/kachanie/kachanie.py";
+    const bool runs = waitUntil([&] { return !b.componentType("kachanie.kachanie").isEmpty() && host->sceneScripts().endsWith("Качели.scripts"); }, 15000);
+    c.check(!listed && wrote && QFileInfo::exists(moved) && !QFileInfo::exists(script) && runs,
+            QString("a scene's script has no «Плагины» entry (%1); saved, it moves beside the scene - %2 %3 - and runs from there (%4)")
+                .arg(listed ? "listed" : "none", moved, QFileInfo::exists(moved) ? "there" : "missing", runs ? "yes" : "no").toUtf8().constData());
+    b.newScene();
+    QDir(QFileInfo(saved).absolutePath()).removeRecursively();
 }
 
 // A plugin's folder made while the editor runs is not seen by itself: plugin_scan starts it. With a folder - a plugins'
@@ -1091,6 +1313,36 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
     testAssistants(c, w, ops, dir.path());
+    { // A script being built says so in its card's place, not «не запущен»; the words go when it is up
+        b.newScene();
+        const uint32_t cube = uint32_t(ops->runNow("scene_add", {{"shape", "box"}}).value("id").toInt()); // not the bar's «Куб»: a mode left on draws
+        b.select(cube);
+        ops->runNow("component_set", {{"id", int(cube)}, {"type", "building.script"}});
+        b.setPluginNote("building", "Скрипт на Rust собирается");
+        const auto said = [&](const QString& words) {
+            for (const QLabel* l : b.inspectorPanel()->findChildren<QLabel*>())
+                if (l->isVisibleTo(b.inspectorPanel()) && l->text().contains(words)) return true;
+            return false;
+        };
+        // the cards it replaced go at a later turn of the loop: waited for, not a fixed pause (30 ms once was not enough)
+        const bool building = waitUntil([&] { return said("собирается") && !said("» не запущен"); }, 2000);
+        b.setPluginNote("building", {});
+        const bool after = waitUntil([&] { return said("» не запущен") && !said("собирается"); }, 2000);
+        c.check(building && after, "a script's card says it is being built while it is, «не запущен» only after");
+    }
+    { // VS Code opens a script's folder: a Rust one with its library and rust-analyzer, a Python one with the SDK and Pylance
+        QDir(dir.path()).mkpath("ws_rust"), QDir(dir.path()).mkpath("ws_python");
+        QFile(dir.path() + "/ws_rust/Cargo.toml").open(QIODevice::WriteOnly);
+        QFile(dir.path() + "/ws_python/plugin.py").open(QIODevice::WriteOnly);
+        const auto read = [](const QString& folder) {
+            QFile f(workspaceFor(folder));
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        };
+        const QString rust = read(dir.path() + "/ws_rust"), python = read(dir.path() + "/ws_python");
+        c.check(rust.contains("rust-lang.rust-analyzer") && rust.contains("rust/kinetica") && !rust.contains("pylance") &&
+                    python.contains("vscode-pylance") && python.contains("extraPaths"),
+                "a Rust script opens in VS Code with its library and rust-analyzer, a Python one with the SDK and Pylance");
+    }
     qunsetenv("KE_PLUGINS");
     return c.failures;
 }

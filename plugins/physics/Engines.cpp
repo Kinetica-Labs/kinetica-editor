@@ -12,7 +12,6 @@ namespace ke {
 
 std::unique_ptr<PhysicsWorld> makeBox3dWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
 std::unique_ptr<PhysicsWorld> makeKineticaWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
-
 #ifdef KE_HAVE_MUJOCO
 std::unique_ptr<PhysicsWorld> makeMujocoWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
 #endif

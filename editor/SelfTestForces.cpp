@@ -12,6 +12,7 @@
 
 #include <QComboBox>
 #include <algorithm>
+#include <memory>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QJsonArray>
@@ -49,6 +50,7 @@ void testButtonAndDefaults(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport
     auto* button = w.findChild<QToolButton*>("forcesButton");
     bool four = button && button->menu();
     for (int k = 0; k < 5; ++k) four = four && addAction(w, k) && button->menu()->actions().contains(addAction(w, k));
+    for (const char* tie : {"addRope", "addSpring"}) four = four && button->menu()->actions().contains(w.findChild<QAction*>(tie));
     QMenu* sub = nullptr;
     for (QAction* top : w.menuBar()->actions())
         for (QAction* item : top->menu() ? top->menu()->actions() : QList<QAction*>())
@@ -56,7 +58,7 @@ void testButtonAndDefaults(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport
     if (sub) emit sub->aboutToShow();
     const QList<QAction*> subItems = sub ? sub->actions() : QList<QAction*>();
     const auto items = std::count_if(subItems.begin(), subItems.end(), [](QAction* a) { return !a->isSeparator(); });
-    c.check(four && items == 5, "«Сила ▾» holds Толчок, Тяга, Момент, Взрыв and Притяжение, and so does «Сцена» → «Добавить» → «Сила»");
+    c.check(four && items == 7, "«Сила ▾» holds Толчок, Тяга, Момент, Взрыв, Притяжение, Трос and Пружина, and so does «Сцена» → «Добавить» → «Сила»");
 
     struct Expect { ForceShape shape; ForceMode mode; float strength, radius; ForceFalloff falloff; };
     const Expect table[] = {{ForceShape::Directional, ForceMode::Impulse, 3, 1.5f, ForceFalloff::None}, // fields: m/s and m/s^2
@@ -118,6 +120,7 @@ void testPickAndGizmo(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
 void testCard(Checker& c, QMainWindow& w, SceneBuilder& b) {
     EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
     b.newScene();
+    if (auto* tabs = w.findChild<QTabWidget*>("inspectorTabs")) tabs->setCurrentIndex(1); // the card alone: its width is the measure
     pump(100);
     const int panelWidth = b.inspectorPanel()->width();
     const uint32_t push = made(b, addAction(w, 0));
@@ -132,18 +135,22 @@ void testCard(Checker& c, QMainWindow& w, SceneBuilder& b) {
     c.check(b.inspectorPanel()->width() == panelWidth, ("the force's header line does not widen the inspector: " + std::to_string(panelWidth) + " -> " +
                                                          std::to_string(b.inspectorPanel()->width()) + " px").c_str());
 
-    std::vector<std::pair<QString, QJsonObject>> lines; // what the hand says about the edit, in order
-    b.setCodeReporter([&lines](const QString& op, const QJsonObject& args) { lines.push_back({op, args}); });
+    // The card's edit is an operation itself: what it ran, in order (listeners stay, so this one stops recording)
+    auto lines = std::make_shared<std::vector<std::pair<QString, QJsonObject>>>();
+    auto recording = std::make_shared<bool>(true);
     auto* shape = w.findChild<QComboBox*>("forceShape");
     if (!shape || !ops) return c.check(false, "the card has its shape field");
+    ops->addListener([lines, recording](const QString& source, const QString& op, const QJsonObject& args, const QJsonObject&, bool query) {
+        if (*recording && source == "ui" && !query) lines->push_back({op, args});
+    });
     shape->setCurrentIndex(1);
-    pump(700); // the hand's line comes when the edit rests
-    b.setCodeReporter([ops](const QString& op, const QJsonObject& args) { ops->report("ui", op, args); });
+    pump(100);
+    *recording = false;
     const Force* f = forceOf(b, push);
     c.check(f && f->shape == ForceShape::Radial && f->radius == 3, "a switch to radial on a force with no radius puts radius 3 with it");
     // The whole span from the radius to the shape is one scene_set, radius first, so the core reads it as one line.
     QStringList said;
-    for (const auto& [op, a] : lines)
+    for (const auto& [op, a] : *lines)
         if (op == "scene_set" && a.value("line").toString() == "effect") {
             said << a.value("key").toString();
             for (const QJsonValue& x : a.value("values").toArray()) said << (x.isString() ? x.toString() : QString::number(x.toDouble()));
@@ -152,7 +159,7 @@ void testCard(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.undoAction()->trigger();
     pump(100);
     bool accepted = forceOf(b, push) && forceOf(b, push)->shape == ForceShape::Directional && forceOf(b, push)->radius == 0;
-    for (const auto& [op, a] : lines)
+    for (const auto& [op, a] : *lines)
         if (op == "scene_set") accepted = ops->runNow(op, a).value("ok").toBool() && accepted;
     f = forceOf(b, push);
     c.check(accepted && f && f->shape == ForceShape::Radial && f->radius == 3, "those lines, run again as operations on the directional force, are accepted by the core");
@@ -403,6 +410,34 @@ void testTorque(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     c.check(turned > 0.1f && std::fabs(float(q.y)) > 10 * (std::fabs(float(q.x)) + std::fabs(float(q.z)) + 1e-4f), "in play it spins the cube about y");
 }
 
+// A thrust can change on the spot without selection. Its Play arrow follows exactly its force, including zero.
+static void testLiveThrust(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+    b.newScene();
+    auto* ops = dynamic_cast<MainWindow&>(w).operators();
+    const uint32_t body = made(b, b.createActions()[0]);
+    b.editEntity(body, [](Entity& e) { e.rigid.enabled = e.collider.enabled = true; });
+    const QJsonObject created = ops->runNow("scene_add_force", {{"body", int(body)}, {"shape", "directional"}, {"mode", "constant"}});
+    const uint32_t id = uint32_t(created.value("id").toInt());
+    const Force* authored = forceOf(b, id);
+    if (!authored || authored->parent != body) return void(c.check(false, "the running thrust fixture is attached"));
+    const float scale = float(forceUnitPerMetre(b.graph(), *authored));
+    b.select(0);
+    b.play();
+    waitFrames(v, 3, 10000);
+    for (const double n : {0.1, 0.4, 0.0}) {
+        const QJsonObject cmd{{QString::number(id), QJsonObject{{"strength", n}}}};
+        ops->run("robot_command", {{"commands", cmd}}, [](const QJsonObject&) {}, "ui");
+        const bool seen = waitUntil([&] {
+            for (const SceneMarker& m : v->sceneMarkers())
+                if (m.id == id && !m.selected && std::fabs(m.reach - float(n) / scale) < 1e-5f) return true;
+            return false;
+        }, 4000);
+        c.check(seen, "an unselected body's continuous thrust is drawn at its live strength on the same linear scale");
+    }
+    b.stop();
+    pump(120);
+}
+
 int runForceTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&) {
     Checker c;
     testButtonAndDefaults(c, w, b, v);
@@ -412,5 +447,6 @@ int runForceTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&) 
     testCard(c, w, b);
     testFirePlayStop(c, w, b, v);
     testTorque(c, w, b, v);
+    testLiveThrust(c, w, b, v);
     return c.failures;
 }

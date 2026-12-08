@@ -61,6 +61,7 @@
 
 #include "core/Format.h"
 #include "scene/ArgsSchema.h"
+#include "scene/Collider.h"
 #include "scene/SensorSpec.h"
 
 #include <array>
@@ -74,9 +75,7 @@ namespace ke {
 namespace {
 
 const char* kShapeNames[] = {"box", "sphere", "cylinder", "cone", "plane", "mesh"};
-const int kShapeCount = 6;
 const char* kColliderNames[] = {"auto", "box", "sphere", "capsule", "hull", "cylinder", "mesh", "convex_parts"};
-const int kColliderCount = 6;
 // A joint's six freedoms, by JointDof.
 const char* kDofNames[] = {"tx", "ty", "tz", "rx", "ry", "rz"};
 
@@ -169,6 +168,10 @@ bool fail(std::string& bad, const std::string& what) {
 
 } // namespace
 
+const char* colliderKindWord(ColliderKind kind) { return kColliderNames[int(kind)]; }
+
+const char* shapeWord(ShapeKind shape) { return kShapeNames[int(shape)]; }
+
 std::vector<LineWord> lineWords(const std::string& line) {
     std::vector<LineWord> out;
     size_t i = 0;
@@ -209,7 +212,7 @@ static std::string named(const std::string& word) {
 
 // The collider role, a line of its own with every field (written only when the role is on).
 static void saveCollider(std::ostringstream& o, const ColliderRole& c) {
-    o << "  collider kind " << kColliderNames[int(c.kind)] << " fit " << (c.fitToGeometry ? 1 : 0) << " size " << vec(c.size)
+    o << "  collider kind " << colliderKindWord(c.kind) << " fit " << (c.fitToGeometry ? 1 : 0) << " size " << vec(c.size)
       << " offset " << vec(c.offset) << " rotation " << vec(c.rotationDeg) << (c.trigger ? " trigger 1" : "");
     const ColliderRole plain; // the convex parts' numbers written when set: a file without them reads everywhere
     if (c.hulls != plain.hulls) o << " hulls " << c.hulls;
@@ -254,7 +257,8 @@ static void saveObjectHead(std::ostringstream& o, const char* kind, const SceneO
 // A sequence: the object head, its clip line, then each track - its object, then its keys, by time.
 static void saveSequence(std::ostringstream& o, const SequenceObject& q) {
     saveObjectHead(o, "sequence", q);
-    o << "  clip time " << num(q.time) << " loop " << (q.loop ? 1 : 0) << " active " << (q.active ? 1 : 0) << " play " << (q.play ? 1 : 0) << "\n";
+    o << "  clip time " << num(q.time) << " loop " << (q.loop ? 1 : 0) << " active " << (q.active ? 1 : 0) << " play " << (q.play ? 1 : 0)
+      << (q.speed != 1 ? " speed " + num(q.speed) : std::string()) << "\n"; // as keyed: the file as before
     for (const SequenceTrack& t : q.tracks) {
         o << "  track object " << t.object << "\n";
         for (const AnimKey& k : t.keys) {
@@ -305,6 +309,7 @@ static void saveLight(std::ostringstream& o, const Light& l) {
 const char* kForceShapeNames[3] = {"directional", "radial", "torque"};
 const char* kForceModeNames[2] = {"impulse", "constant"};
 static const char* kForceFalloffNames[] = {"none", "linear", "inverse_square"};
+const char* kForceSpaceNames[2] = {"local", "world"};
 
 const char* forceFault(const Force& f) {
     if (!std::isfinite(f.strength) || std::fabs(f.strength) > kForceMaxStrength) return "a force's strength is a finite number, at most 100000 in size";
@@ -312,18 +317,22 @@ const char* forceFault(const Force& f) {
     if (!std::isfinite(f.start) || f.start < 0 || f.start > kForceMaxStart) return "a force's start is from 0 to 3600 s";
     if (!f.tag.empty() && !tagWord(f.tag)) return "a force's tag is one word, without spaces or quotes";
     if (f.shape == ForceShape::Radial && f.radius <= 0) return "a radial force needs a radius above 0";
+    if (!std::isfinite(f.isp) || f.isp < 0 || f.isp > kForceMaxIsp) return "a force's isp is from 0 to 10000 s";
     return nullptr;
 }
 
 // The effect line: the radius comes before the shape, so that a one-key-at-a-time edit of a directional force into a
-// radial one can set the radius first. falloff, start and tag are written only when set.
+// radial one can set the radius first. falloff, space, start and tag are written only when set.
 static void saveForce(std::ostringstream& o, const Force& f) {
     saveObjectHead(o, "force", f);
     o << "  effect radius " << num(f.radius) << " shape " << kForceShapeNames[int(f.shape)] << " mode " << kForceModeNames[int(f.mode)]
       << " strength " << num(f.strength);
     if (f.falloff != ForceFalloff::None) o << " falloff " << kForceFalloffNames[int(f.falloff)];
+    if (f.space != ForceSpace::Local) o << " space " << kForceSpaceNames[int(f.space)];
     if (f.start != 0) o << " start " << num(f.start);
     if (!f.tag.empty()) o << " tag " << named(f.tag);
+    if (f.isp > 0) o << " isp " << num(f.isp);
+    if (f.feed != 0) o << " feed " << f.feed;
     o << "\nend\n";
 }
 
@@ -386,10 +395,12 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
           << num(e.rigid.restitution) << " fixed " << (e.rigid.fixed ? 1 : 0) << " velocity " << vec(e.rigid.velocity)
           << " angular_velocity " << vec(e.rigid.angularVelocity) << (e.rigid.kinematic ? " kinematic 1" : ""); // written when set: a file
                                                                                   // without one reads everywhere - as the next three
+        if (!e.rigid.autoCollider && !e.collider.enabled) o << " auto_collider 0";
         if (e.rigid.mass > 0) o << " mass " << num(e.rigid.mass);
         if (e.rigid.centerGiven) o << " center_of_mass " << vec(e.rigid.centerOfMass);
         if (e.rigid.inertiaGiven) o << " inertia " << vec(e.rigid.inertiaDiagonal) << " " << vec(e.rigid.inertiaProducts);
         if (e.rigid.gravityScale != 1) o << " gravity_scale " << num(e.rigid.gravityScale);
+        if (e.rigid.propellant > 0) o << " propellant " << num(e.rigid.propellant);
         if (e.rigid.linearDamping >= 0) o << " linear_damping " << num(e.rigid.linearDamping);
         if (e.rigid.angularDamping >= 0) o << " angular_damping " << num(e.rigid.angularDamping);
         o << "\n";
@@ -399,19 +410,22 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
     o << "end\n";
 }
 
-// A freedom's lines: its motion when not locked, then its drive when on.
-static void saveFreedom(std::ostringstream& o, int k, const JointFreedom& f) {
-    if (f.motion == JointMotion::Free) o << "  free " << kDofNames[k] << "\n";
+// A freedom's lines: its motion when not as it usually is (a travel or a turn locked, the distance free), then its drive when on.
+static void saveFreedom(std::ostringstream& o, const char* name, const JointFreedom& f, JointMotion usual = JointMotion::Locked) {
+    if (f.motion == JointMotion::Free && usual != JointMotion::Free) o << "  free " << name << "\n";
     if (f.motion == JointMotion::Limited)
-        o << "  limit " << kDofNames[k] << " lower " << num(f.lower) << " upper " << num(f.upper) << "\n";
+        o << "  limit " << name << " lower " << num(f.lower) << " upper " << num(f.upper) << "\n";
+    if (f.spring.on())
+        o << "  spring " << name << " stiffness " << num(f.spring.stiffness) << " damping " << num(f.spring.damping) << " rest "
+          << num(f.spring.rest) << "\n";
     const JointDrive& d = f.drive;
     if (!d.enabled) return;
     if (d.constant > 0) {
-        o << "  dcmotor " << kDofNames[k] << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
+        o << "  dcmotor " << name << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
           << num(d.constant) << "\n";
         return;
     }
-    o << "  drive " << kDofNames[k] << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
+    o << "  drive " << name << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
       << num(d.target) << " velocity " << num(d.targetVelocity);
     if (std::isfinite(d.maxForce)) o << " force " << num(d.maxForce);
     o << "\n";
@@ -428,7 +442,8 @@ static void saveJoint(std::ostringstream& o, const JointObject& j) {
     saveComponents(o, j.components);
     o << "  link a " << j.a << " b " << j.b << " anchor_a " << vec(j.anchorA) << " frame_a " << vec(j.frameA) << " anchor_b "
       << vec(j.anchorB) << " frame_b " << vec(j.frameB) << "\n";
-    for (int k = 0; k < 6; ++k) saveFreedom(o, k, j.dof[k]);
+    for (int k = 0; k < 6; ++k) saveFreedom(o, kDofNames[k], j.dof[k]);
+    saveFreedom(o, "distance", j.distance, JointMotion::Free);
     if (j.collide) o << "  collide\n";
     o << "end\n";
 }
@@ -483,7 +498,8 @@ static void saveSpec(std::ostringstream& o, const SensorObject& s) {
 // A sensor: the object head (its parent and its pose on it), then what it is and reads, then its datasheet.
 static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     saveObjectHead(o, "sensor", s);
-    if (s.kind == SensorKind::Imu || s.kind == SensorKind::Sonar || s.kind == SensorKind::Wrench || s.kind == SensorKind::Lidar) {
+    if (s.kind == SensorKind::Imu || s.kind == SensorKind::Sonar || s.kind == SensorKind::Wrench || s.kind == SensorKind::Lidar || s.kind == SensorKind::OpticalFlow ||
+        s.kind == SensorKind::Barometer || s.kind == SensorKind::Gnss) {
         o << "  " << sensorKindKey(s.kind) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << "\n";
         saveSpec(o, s);
         o << "end\n";
@@ -499,7 +515,9 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     }
     if (s.kind == SensorKind::Stereo) {
         o << "  stereo width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " baseline " << num(s.baseline) << " projector "
-          << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
+          << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << (s.depth ? "" : " depth 0"); // the word only for an output turned off
+        if (s.cx >= 0) o << " cx " << num(s.cx); // the words only for a principal point set off the centre
+        if (s.cy >= 0) o << " cy " << num(s.cy);
         o << "\nend\n";
         return;
     }
@@ -732,6 +750,7 @@ static const Key<SurfaceTexture> kTextureKeys[] = {
     {"repeats", "number above 0, to 10000", "1/m", [](LineReader& r, SurfaceTexture& t, std::string&) { return above(r, t.repeats, 0, 10000); }},
 };
 static const Key<RigidRole> kRigidKeys[] = {
+    {"auto_collider", "flag: use the shape for contacts when no collider was specified", "", flag<RigidRole, &RigidRole::autoCollider>},
     {"density", "number", "kg/m³", number<RigidRole, &RigidRole::density>},
     {"friction", "number", "", number<RigidRole, &RigidRole::friction>},
     {"restitution", "number 0..1", "", number<RigidRole, &RigidRole::restitution>},
@@ -745,6 +764,8 @@ static const Key<RigidRole> kRigidKeys[] = {
          return g.inertiaGiven = r.vector(g.inertiaDiagonal) && r.vector(g.inertiaProducts) && inertiaOk(g);
      }},
     {"gravity_scale", "number -100..100", "", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.gravityScale, -100, 100); }},
+    {"propellant", "number 0 or above: on board besides its mass, burnt by the forces it feeds (a force's isp)", "kg",
+     [](LineReader& r, RigidRole& g, std::string&) { return r.number(g.propellant) && std::isfinite(g.propellant) && g.propellant >= 0 && g.propellant <= 1e7_r; }},
     {"linear_damping", "number 0..100", "1/s", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.linearDamping, 0, 100); }},
     {"angular_damping", "number 0..100", "1/s", [](LineReader& r, RigidRole& g, std::string&) { return within(r, g.angularDamping, 0, 100); }},
 };
@@ -804,6 +825,10 @@ static const Key<Force> kEffectKeys[] = {
     {"shape", "one of: directional radial torque", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceShapeNames, f.shape, why); }},
     {"mode", "one of: impulse constant", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceModeNames, f.mode, why); }},
     {"falloff", "one of: none linear inverse_square", "", [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceFalloffNames, f.falloff, why); }},
+    {"space", "one of: local world - a body's own push turns with the body, or keeps the world's way it had at the play", "",
+     [](LineReader& r, Force& f, std::string& why) { return wordOf(r, kForceSpaceNames, f.space, why); }},
+    {"isp", "number 0..10000: a body's own constant push burns propellant - each N for a second 1 / (isp g0) kg; 0 - none", "s", number<Force, &Force::isp>},
+    {"feed", "id: the body whose propellant it burns; 0 - the body it pushes", "", whole<Force, &Force::feed>},
 };
 static const Key<Camera> kLensKeys[] = {
     {"fov", "number: the vertical field of view", "°", number<Camera, &Camera::fovDeg>},
@@ -831,6 +856,11 @@ static const Key<JointDrive> kDriveKeys[] = {
     {"velocity", "number", "rad/s or m/s", number<JointDrive, &JointDrive::targetVelocity>},
     {"force", "number: the most it gives", "N·m or N", number<JointDrive, &JointDrive::maxForce>},
 };
+static const Key<JointSpring> kJointSpringKeys[] = {
+    {"stiffness", "number", "N/m or N·m/rad", number<JointSpring, &JointSpring::stiffness>},
+    {"damping", "number", "N·s/m or N·m·s/rad", number<JointSpring, &JointSpring::damping>},
+    {"rest", "number: where it is unloaded", "m or rad", number<JointSpring, &JointSpring::rest>},
+};
 static const Key<JointDrive> kMotorKeys[] = {
     {"voltage", "number", "V", number<JointDrive, &JointDrive::voltage>},
     {"resistance", "number", "Ω", number<JointDrive, &JointDrive::resistance>},
@@ -856,9 +886,12 @@ static const Key<SensorObject> kStereoKeys[] = {
     {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
     {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
     {"baseline", "number above 0", "m", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.baseline) && s.baseline > 0; }},
+    {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
+    {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
     {"projector", "flag", "", flag<SensorObject, &SensorObject::projector>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"depth", "flag: its pictures and depth are shown", "", flag<SensorObject, &SensorObject::depth>},
 };
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
@@ -921,6 +954,9 @@ static const Key<SequenceObject> kClipKeys[] = {
     {"loop", "flag", "", flag<SequenceObject, &SequenceObject::loop>},
     {"active", "flag: the Sequencer's", "", flag<SequenceObject, &SequenceObject::active>},
     {"play", "flag: ▶ plays it", "", flag<SequenceObject, &SequenceObject::play>},
+    {"speed", "number > 0: its time against the clock's, 1 as keyed", "", [](LineReader& r, SequenceObject& q, std::string& why) {
+         return r.number(q.speed) && (q.speed > 0 || (why = "speed - a number above 0: 1 plays as keyed, 2 twice as fast", false));
+     }},
 };
 static const Key<AnimKey> kKeyKeys[] = {
     {"time", "number, after the track's last key", "s", number<AnimKey, &AnimKey::time>},
@@ -1038,8 +1074,9 @@ static const Part<Camera> kCameraParts[] = {
      }},
     {"lens", "", [] { return described(kLensKeys); }, [](const std::vector<std::string>& w, Camera& c, std::string& bad) { return keysFrom(w, 1, c, kLensKeys, bad); }},
 };
-// "free|limit|drive|dcmotor <dof> key value...": the freedom named by the second word.
+// "free|limit|spring|drive|dcmotor <dof> key value...": the freedom named by the second word - a travel, a turn or the distance.
 static JointFreedom* freedom(const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    if (w.size() > 1 && w[1] == "distance") return &j.distance;
     int k = -1;
     if (w.size() < 2 || !oneOf(w[1], kDofNames, k)) return fail(bad, w.size() > 1 ? w[1] : w[0]), nullptr;
     return &j.dof[k];
@@ -1049,17 +1086,21 @@ static const Part<JointObject> kJointParts[] = {
      [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return keysFrom(w, 1, j, kJointObjectKeys, bad); }},
     {"link", "", [] { return described(kLinkKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return keysFrom(w, 1, j, kLinkKeys, bad); }},
     {"collide", "nothing: its two bodies collide", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) { return w.size() == 1 ? (j.collide = true) : fail(bad, w[0]); }},
-    {"free", "one of: tx ty tz rx ry rz - a free freedom", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"free", "one of: tx ty tz rx ry rz distance - a free freedom", none, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->motion = JointMotion::Free, w.size() == 2 || fail(bad, w[2]));
      }},
-    {"limit", "one of: tx ty tz rx ry rz - a limited freedom", [] { return described(kLimitKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"limit", "one of: tx ty tz rx ry rz distance - a limited freedom (distance: a rope)", [] { return described(kLimitKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->motion = JointMotion::Limited, keysFrom(w, 2, *f, kLimitKeys, bad));
      }},
-    {"drive", "one of: tx ty tz rx ry rz - the freedom's drive", [] { return described(kDriveKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+    {"drive", "one of: tx ty tz rx ry rz distance - the freedom's drive (distance: a spring)", [] { return described(kDriveKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
          return f && (f->drive.enabled = true, keysFrom(w, 2, f->drive, kDriveKeys, bad));
+     }},
+    {"spring", "one of: tx ty tz rx ry rz - the freedom's own spring, passive (a shock absorber)", [] { return described(kJointSpringKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
+         JointFreedom* f = w.size() > 1 && w[1] == "distance" ? (fail(bad, w[1]), nullptr) : freedom(w, j, bad);
+         return f && keysFrom(w, 2, f->spring, kJointSpringKeys, bad);
      }},
     {"dcmotor", "one of: tx ty tz rx ry rz - the freedom's DC motor", [] { return described(kMotorKeys); }, [](const std::vector<std::string>& w, JointObject& j, std::string& bad) {
          JointFreedom* f = freedom(w, j, bad);
@@ -1085,6 +1126,9 @@ static const Part<SensorObject> kSensorParts[] = { // a sensor's kind is the fir
     {"effort", "", [] { return described(kEffortKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Effort>(w, s, kEffortKeys, bad); }},
     {"stereo", "", [] { return described(kStereoKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Stereo>(w, s, kStereoKeys, bad); }},
     {"lidar", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Lidar>(w, s, kNoisyKeys, bad); }},
+    {"optical_flow", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::OpticalFlow>(w, s, kNoisyKeys, bad); }},
+    {"barometer", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Barometer>(w, s, kNoisyKeys, bad); }},
+    {"gnss", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Gnss>(w, s, kNoisyKeys, bad); }},
     {"model", "text: a row of data/sensors/<kind>.csv", none, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) {
          return w.size() == 2 ? (s.model = w[1], true) : fail(bad, "model");
      }},
@@ -1307,7 +1351,7 @@ static bool readLine(const std::vector<std::string>& w, SceneGraph& g, Block& bl
     if (w[0] == "end") {
         // A file from before colliders were a role of their own: its rigid bodies collide as their
         // geometry - the Auto collider, now written out.
-        if (block == Block::Entity && g.entities.back().rigid.enabled) g.entities.back().collider.enabled = true;
+        if (block == Block::Entity && g.entities.back().rigid.enabled && g.entities.back().rigid.autoCollider) g.entities.back().collider.enabled = true;
         block = Block::None;
         return true;
     }

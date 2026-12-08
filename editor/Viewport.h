@@ -20,10 +20,12 @@
 #include "Gizmo.h"
 #include "NavCube.h"
 #include "OrbitCamera.h"
+#include "PostChain.h"
 #include "SceneMarkers.h"
 #include "ViewportTools.h"
 #include "sim/Frame.h"
 
+#include <QGuiApplication>
 #include <QColor>
 #include <QElapsedTimer>
 
@@ -31,12 +33,14 @@
 #include <QMatrix4x4>
 #include <QOpenGLBuffer>
 #include <QOpenGLExtraFunctions>
+#include <QOpenGLFramebufferObject>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
 #include <QOpenGLWidget>
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QVector3D>
+#include <QVector4D>
 
 #include <functional>
 #include <map>
@@ -47,6 +51,16 @@
 
 class QTimer;
 
+// Lines of one colour over the view: pairs x y z 0 in the world. A tool's picture is a few of them, the main thing first.
+struct LineLayer {
+    std::vector<float> lines;
+    QVector4D colour;
+    float pixels = 1.0f; // wide as a joint's glyph: 2
+};
+// The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
+inline const QVector4D kMirrorPreviewColour{0.45f, 0.78f, 1.0f, 0.95f};
+inline const QVector4D kJointColour{1.0f, 0.82f, 0.3f, 1.0f};
+
 class Viewport : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
 public:
@@ -55,6 +69,34 @@ public:
 
     void setSnapshot(std::shared_ptr<const ke::Frame> s);
     const std::shared_ptr<const ke::Frame>& snapshot() const { return snap_; }
+    // The scene as one eye of a camera sees it, into a picture of its own size (not the widget's), no overlays and no editor marks: what
+    // a camera films. `up` turns the picture, `verticalFovDeg` is the lens's. With `depth` also the distance of every pixel along the
+    // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
+    QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
+                     std::vector<float>* depth = nullptr);
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's.
+    // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
+    // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
+    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr,
+                      int samples = 1);
+    // A stereo camera's lens as a w x h picture sees it: its focal and principal point (Visuals.h) scaled to that width, a pinhole's frustum
+    // whose pixel u, v is where OpenCV's is (u = fx X / Z + cx, the top left pixel's centre 0, 0) - a camera's K, not a field of view about the centre.
+    static QMatrix4x4 stereoLens(const ke::SensorVis& sensor, int w, int h);
+    static constexpr float kEyeNear = 0.05f, kEyeFar = 60.0f; // an eye's depth range, m: the true depth reads 0 beyond it
+    // The pair the live panel's way: asked for here, drawn by the next frame of the window (both eyes into buffers the card fills while the window goes on) and collected by a later one when
+    // the card is through (a whole pair in one call stops the window's thread on the card: each read of a picture waits for every command before it, the window's own frame among them).
+    // It comes by `stereoPair` with the ticket of the request, rows from the top, and the window's thread's time over it, ms; empty pictures when it could not be drawn.
+    // truth: the left eye's true depth is read back with the pair, the same way (takeStereoDepth) - for the one who verifies, never for a robot's input.
+    quint64 requestStereo(const ke::SensorVis& sensor, bool truth = false); // the ticket of the request
+    std::vector<float> takeStereoDepth() { return std::move(livePair_.depth); } // the true depth of the last pair collected, m along the axis, rows from the top, 0: nothing; empty without truth
+    void dropStereoRequest(); // a request not yet drawn is let go
+    // The pair for a network that never leaves the GPU: both eyes drawn at the network's own size (the lens's horizontal field of view as it is), made the
+    // network's input by a shader (grey, then (x * scale - mean) / deviation, three planes one under the other, rows from the picture's top) into two R32F
+    // textures, and `compute` called with them and a third R32F texture for the answer - all with the window's context current, so the texture ids are
+    // good for CUDA and for the panel. Nothing is read back. False and `why` when it could not be drawn or `compute` said no.
+    struct StereoTextures { uint32_t left = 0, right = 0, disparity = 0; };
+    struct StereoInput { int width = 0, height = 0; float scale = 1.0f / 255.0f, mean[3] = {0, 0, 0}, deviation[3] = {1, 1, 1}; };
+    bool renderStereoOnGpu(const ke::SensorVis& sensor, const StereoInput& input, const std::function<bool(const StereoTextures&)>& compute, StereoTextures* kept = nullptr, bool* busy = nullptr, std::vector<float>* disparity = nullptr);
     void frameScene();
     // What "Показать всё" (F) and a new scene frame: the scene builder's objects instead of the whole
     // world box (an invalid box: the world box again).
@@ -106,7 +148,14 @@ public:
     const NavCube& navCube() const { return navCube_; }
     // What the mouse buttons and keys do right now, for the status bar (hintChanged when it changes).
     QString mouseHint() const;
-    void setMagnetLabel(const QString& text) { magnetLabel_ = text; update(); }
+    QString createLabel() const { return createMode_ ? createTool_.label(createWhat_) : QString(); } // the words by the cursor while making a thing
+    // The tool's words by the cursor; `at` (pixels): by that point instead - the mouse not in the view yet.
+    void setMagnetLabel(const QString& text, QPointF at = QPointF(-1, -1)) { magnetLabel_ = text, magnetLabelAt_ = at; update(); }
+    const QString& magnetLabel() const { return magnetLabel_; }
+    // The keys held at the last mouse event of the magnet tools - the event's own, as a hand's or a script's mouse carries them
+    // (the keyboard's state alone missed a Ctrl a script's click held).
+    void setMouseKeys(Qt::KeyboardModifiers keys) { mouseKeys_ = keys; }
+    Qt::KeyboardModifiers mouseKeys() const { return mouseKeys_ | QGuiApplication::keyboardModifiers(); }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
     bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;
@@ -115,6 +164,7 @@ public:
     // The scene builder's feedback (indices into the frame's bodies): the bodies of the selected thing
     // get an outline; in edit mode the body under the mouse a lighter one and geometry without a role a faint one.
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
+    void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
     // Per body (index into the frame's bodies): locked, the mouse passes through it to what is behind.
@@ -221,7 +271,15 @@ public:
     void setOverlayVisible(bool on) { overlayVisible_ = on; update(); }
     // The editor's own marks in the scene - joints and their ties, sensors, lights, cameras, the gizmo, outlines: off, the
     // frame is what a camera would film. What a plugin or an agent drew (view_draw) is the scene's and stays.
+    // How the view is drawn: Quick - the scene as it is, the lightest; Beautiful - the same scene through the chain of passes of PostChain.h (occlusion in the
+    // creases, a glow round highlights, smooth edges), a few milliseconds more on the card. The window's view only: a camera's picture is never touched by it.
+    enum class RenderQuality { Quick, Beautiful, Wire }; // Wire: «Каркас» - every body its edges only, no fill
+    void setRenderQuality(RenderQuality quality) { quality_ = quality, update(); }
+    RenderQuality renderQuality() const { return quality_; }
+    double beautifulMs() const { return post_.passMs(); } // what the chain's passes took on the card last, ms (0: not drawn that way yet)
+    bool beautifulAvailable() const { return post_.ready(); }
     void setMarksVisible(bool on) { marksVisible_ = on; update(); }
+    void setGizmoHidden(bool on) { gizmoHidden_ = on; } // a picture of what a camera would film (view_screenshot marks: false): no gizmo in it either
     bool marksVisible() const { return marksVisible_; }
     // What plugins and agents draw over the view (view_draw), shown or hidden by kind:
     // the cards (what stands in the frame - a step's card, a title - and an object's glow) and the labels (what stands in
@@ -260,14 +318,21 @@ public:
     void setOrbitPivot(const QVector3D& pivot, bool on);
     bool orbitPivotShown() const { return orbiting_; }
     void setEditPicker(std::function<std::vector<PickHit>(const Ray&)> picker) { picker_ = std::move(picker); }
-    // The assembly magnet: its tool takes the left button in edit mode; the ghost of the link about to
-    // be put and its joint's glyph, line pairs x y z 0 (empty: nothing under the mouse).
+    // The view's magnets: their tool takes the left button in edit mode; the ghost of the link about to
+    // be put (white) and its joint's glyph (yellow), line pairs x y z 0 (empty: nothing under the mouse) -
+    // or a picture of its own layers, drawn over everything in their order.
     void setMagnetMode(bool on);
     void setMagnetPreview(std::vector<float> ghost, std::vector<float> joint);
+    void setMagnetLayers(std::vector<LineLayer> layers);
+    const std::vector<LineLayer>& magnetLayers() const { return magnetLayers_; }
     // Making things with the mouse (CreateTool, ViewportTools.h): on, its tool takes the left button in edit
     // mode and makes `what` after `what`, step by step, until Esc or a right click with nothing begun,
     // another tool or the magnet, or play.
     void setCreateMode(bool on, const CreateWhat& what = {});
+    // The magnet «На грань» hands its click or drag over to the drawing: `what` from a place of a face, in the face's frame, as
+    // if the click there had begun it; the rest of the drag and the steps after are the drawing's, and the mode ends with the
+    // shape made or dropped - the magnet has the mouse again.
+    void drawFrom(const CreateWhat& what, const DrawStart& start);
     bool magnetMode() const { return magnetMode_; } // the magnet or «Сустав» has the mouse
     bool createMode() const { return createMode_; }
     const CreateWhat& createWhat() const { return createWhat_; }
@@ -309,6 +374,7 @@ public:
     const std::vector<int>& lightsWithoutShadow() const { return shadowLess_; }
 
 signals:
+    void stereoPair(quint64 ticket, QImage left, QImage right, double ms); // a pair asked for by requestStereo, from a frame of the window: connect it queued
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
     void grabReleased();
@@ -332,6 +398,7 @@ signals:
     void entityToggled(uint32_t id);                  // edit mode: Shift / Ctrl + click on an object
     void boxSelected(QRectF rect, Qt::KeyboardModifiers modifiers); // edit mode: the selection box, released
     void frameSelectedRequested();                    // edit mode: a double click (F)
+    void creationModeChanged();
     void hintChanged(QString hint);                   // what the buttons and keys do now changed
     // Looking through a camera, the view was moved (orbit, pan, zoom, fly, an axis view): the camera goes there.
     void lookThroughMoved(ke::Vector3 eye, ke::Vector3 forward, ke::Vector3 up);
@@ -347,9 +414,9 @@ signals:
     void magnetDragged(QPointF pos);
     void magnetReleased(QPointF pos);
     void magnetKey(int key);
-    // Making things: one is drawn - a shape's centre (standing on the surface) and size; a light's or a
-    // camera's place and the point it looks at.
-    void created(CreateWhat what, ke::Vector3 position, ke::Vector3 size, ke::Vector3 target);
+    // Making things: one is drawn - a shape's centre (standing on the surface), size and its own y (`axis`: up, or the
+    // normal of the face it was drawn on); a light's or a camera's place and the point it looks at.
+    void created(CreateWhat what, ke::Vector3 position, ke::Vector3 size, ke::Vector3 target, ke::Vector3 axis);
     // Edit mode: an image file dropped on an object (ViewportTextureDrop.cpp) - its texture.
     void imageDropped(uint32_t id, QString file);
     void fileDropped(QString file); // a file the window opens (setOpensFile): a model, a robot (URDF)...
@@ -387,8 +454,8 @@ private:
         std::unique_ptr<QOpenGLVertexArrayObject> vao;
         std::unique_ptr<QOpenGLBuffer> vbo;
         int count = 0;
-        float boxCentre[3] = {0, 0, 0}, boxSize[3] = {1, 1, 1}; // the mesh's bounding box, for the wire view
-        bool boxKnown = false;
+        float radius = 0;   // the farthest vertex from the body's origin, m: the sphere that holds it
+        bool slab = false;  // a large flat thing (a floor, a wall): it takes no part in fitting a sun's shadow map to what casts
         // A model with pictures of its own: its triangles in runs, one a material, each with its picture laid by UV
         // (a submesh). Empty: the mesh is drawn whole.
         struct Part { int first = 0, count = 0; ke::SurfaceTexture surface; };
@@ -402,9 +469,44 @@ private:
     void buildShaders();
     void buildMeshShader(const QString& slotKinds);
     void beginFrame();
+    void setFrameState(int pixelsWide, int pixelsHigh);   // the viewport and the GL state a frame is drawn with, nothing cleared
+    void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
+    void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
+    // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
+    QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth);
+    std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
+    std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
+    void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h); // into eyeTarget_; lens: the projection
+    // The GPU-resident pair's targets (renderStereoOnGpu), kept: the network's input planes of each eye and the answer, with the shader that fills them.
+    struct GpuPair {
+        int width = 0, height = 0;
+        GLuint input[2] = {0, 0}, inputFbo[2] = {0, 0}, disparity = 0;
+        std::unique_ptr<QOpenGLShaderProgram> normalise;
+    } gpuPair_;
+    void ensureGpuPair(int w, int h);
+    // The live pair (requestStereo): the sensor asked for, whether it is waiting to be drawn or drawn and waiting for the card, a buffer and a fence each eye.
+    struct LivePair {
+        bool requested = false, waiting = false;
+        int width = 0, height = 0;
+        quint64 ticket = 0, drawn = 0;
+        double ms = 0;
+        ke::SensorVis sensor;
+        GLuint buffer[2] = {0, 0};
+        GLsync fence[2] = {nullptr, nullptr};
+        bool truth = false, drawnTruth = false; // asked for / read with the pair in flight
+        GLuint depthBuffer = 0;                 // the left eye's depth, four bytes a pixel
+        std::vector<float> depth;               // the last collected, till taken
+    } livePair_;
+    static void depthMetres(const float* raw, int w, int h, std::vector<float>& out); // GL's depth (rows from the bottom) to metres along the axis, rows from the top
+    quint64 stereoTickets_ = 0;
+    void stepLivePair();
+    GLuint glVaoForNormalise_ = 0;
+    GLsync gpuFence_ = nullptr; // the last GPU-resident pass's end: the next is not started before it (`busy`)
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
     void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);
+    // Line pairs `pixels` wide: each a band of two triangles facing the eye (a GL line is one pixel), smoothed by multisampling.
+    void drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels);
     GpuMesh& gpuMesh(const std::shared_ptr<const ke::TriMesh>& m, bool smooth);
     void pruneMeshCache(); // needs the GL context current (paintGL)
     void setSurfaceTexture(const ke::SurfaceTexture& texture);
@@ -412,6 +514,7 @@ private:
     void releaseImageTextures();
     void drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj);
     void drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj);
+    void drawWire(const QMatrix4x4& vp);
     void drawOverlays3D(const QMatrix4x4& vp);
     void drawDebugProbe(const QMatrix4x4& vp); // the probe's lines and points
     // Silhouette outlines: selection (orange), hover (faint white), geometry without a role (fainter).
@@ -438,6 +541,7 @@ private:
     void drawShadowCasters(QOpenGLShaderProgram& program);
     void bindShadowMaps(const QMatrix4x4& view); // the maps and their matrices, into the mesh shader
     void releaseShadowMaps();
+    int depthMapSize() const; // a sun's or a spotlight's map, texels a side: fine on a card, coarse on the processor
     void drawEditLabel(class QPainter& p); // the live amount of a drag next to the cursor
     bool modalKey(QKeyEvent* e);
     void dragKey(QKeyEvent* e);        // X / Y / Z during a handle drag
@@ -489,18 +593,17 @@ private:
     std::shared_ptr<const ke::Frame> snap_;
     uint64_t snapSerial_ = 0; // every snapshot gets a new serial: the outline mask is rebuilt once per snapshot
 
-    QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_, wireProg_;
-    Buffer bg_, lines_, wire_;                 // wire_: the unit box's 12 edges; wireInstances_: a matrix and a colour for each body
-    QOpenGLBuffer wireInstances_{QOpenGLBuffer::VertexBuffer};
-    std::vector<float> wireData_;              // the instances of the frame, refilled
-    bool wireMode_ = qEnvironmentVariableIsSet("KE_WIRE"); // bodies drawn as wire boxes, one call: the view of a hundred thousand
-    void drawBodiesWire(const QMatrix4x4& vp);
+    QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_;
+    Buffer bg_, lines_;
     std::map<std::pair<const ke::TriMesh*, bool>, GpuMesh> meshCache_; // by mesh and smooth
+    std::map<const ke::TriMesh*, std::pair<std::shared_ptr<const ke::TriMesh>, std::vector<float>>> wireCache_; // featureEdges, the mesh held so its address is not reused
     std::map<QString, ImageTexture> imageTextures_;
     std::vector<const ke::Frame::Body*> seeThrough_; // reused every frame
 
     QString renderer_;   // OpenGL renderer (GPU name, or llvmpipe on the CPU)
     bool glOk_ = true;   // OpenGL 3.0 or newer available
+    RenderQuality quality_ = RenderQuality::Quick;
+    PostChain post_;
     QString glslHeader_; // "#version 330 core" on 3.3 core contexts, "#version 130" on 3.0
     OrbitCamera camera_;
     OrbitCamera sceneOrbit_, bodyOrbit_;
@@ -521,14 +624,15 @@ private:
     CreateTool createTool_;
     bool magnetMode_ = false, createMode_ = false;
     CreateWhat createWhat_;
-    std::vector<float> magnetGhost_, magnetJoint_;
+    std::vector<LineLayer> magnetLayers_;
     ViewportTool* grabbed_ = nullptr; // tool that received the press, keeps the drag
     bool framedOnce_ = false;
     std::string lastSceneName_;    // the scene is framed again when another one is loaded
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
+    uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
     std::vector<int> hoverBodies_, ghostBodies_;
-    bool overlayVisible_ = true, marksVisible_ = true, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
+    bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
     QColor runFrame_;                   // the frame round the view while the scene runs (invalid: none)
     std::vector<char> unpickable_;          // per body: the mouse passes through
     std::vector<float> colliderGuides_;     // x y z state per point, two points a segment
@@ -578,6 +682,8 @@ private:
     QElapsedTimer flyClock_;
     QString lastHint_;
     QString magnetLabel_; // «Сустав»'s step, by the cursor (drawEditLabel)
+    Qt::KeyboardModifiers mouseKeys_;
+    QPointF magnetLabelAt_{-1, -1};
     bool editMode_ = false, gizmoVisible_ = false;
     Gizmo gizmo_;
     std::vector<GizmoPiece> gizmoPieces_; // reused every frame: drawing the gizmo allocates nothing
@@ -602,6 +708,7 @@ private:
         ke::Vector3 lampAt;               // a lamp's position
         GLuint fbo = 0, depth = 0;        // the depth map
         GLuint cubeFbo = 0, cubeTex = 0, cubeDepth = 0; // the cube of distances and its depth buffer
+            float texelWorld = 0; // a sun's map: one texel in metres; a spotlight's: one texel in metres at a metre from the light (the shader scales it by the distance)
     };
     ShadowMap shadowMaps_[kMaxShadowLights];
     std::vector<int> shadowLess_;              // ticked, but over the budget in the last frame

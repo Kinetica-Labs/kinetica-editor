@@ -35,13 +35,17 @@ enum class ObjectIcon { Group, ArrayLine, ArrayGrid, ArrayCircle, Count };
 QIcon objectIcon(ObjectIcon kind, int size = 28);
 // Lights, a camera and forces of a scene: a sun, a light bulb (a lamp), a spotlight's cone, a camera, «Сила» (any force: the push's
 // picture), and the four forces - on a body or a field round a point, once (a flash) or all the time (chevrons); pictures.
-enum class SceneIcon { Sun, Bulb, Spot, Camera, Force, ForcePush, ForceThrust, ForceBlast, ForcePull, ForceTorque, Count };
+enum class SceneIcon { Sun, Bulb, Spot, Camera, Force, ForcePush, ForceThrust, ForceBlast, ForcePull, ForceTorque, Rope, Spring, Count };
 QIcon sceneIcon(SceneIcon kind, int size = 28);
 
 // The devices of mechatronics: the sensors (in the order of ke::SensorKind), the electrics, and Sensor - any sensor, the
 // toolbar's button that opens their list.
-enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, Battery, Driver, Joint, Controller, Sensor, Count }; // ke::SensorKind first
+enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Battery, Driver, Joint, Controller, Sensor, Count }; // ke::SensorKind first
 QIcon deviceIcon(DeviceIcon kind, int size = 28);
+
+// The render button shows the active viewport quality with a flat or studio-lit cube. A clapper marks output actions.
+enum class RenderIcon { Quick, Beautiful, Output, Wire, Count };
+QIcon renderIcon(RenderIcon kind, int size = 28);
 
 // The layout buttons of the window: the left side bar, the layout menu,
 // the bottom panel, the right side bar. The area is filled while it is open (the icon's On state).

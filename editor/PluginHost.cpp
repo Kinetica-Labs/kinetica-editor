@@ -1,6 +1,10 @@
 // Plugins as processes (see PluginHost.h): the folders scanned, a process a plugin, its commands as the editor's
 // operations and buttons, its calls held for it and answered, a saved file restarting it, a fall said on a banner.
 #include "PluginHost.h"
+
+#include <QApplication>
+#include "CodeEditor.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 
 #include "RunHooks.h"
@@ -21,8 +25,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
-#include <QUrl>
-#include <QDesktopServices>
 #include <QFormLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -33,10 +35,10 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
-#include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
 #include <QFileDialog>
@@ -154,7 +156,7 @@ PluginHost::PluginHost(EditorOps* ops, SceneBuilder* builder, QWidget* window, Q
         QTimer::singleShot(150, this, [this, path] { // an editor writes in steps: the file as it stands a moment later
             if (QFileInfo::exists(path)) watcher_->addPath(path); // a replaced file is a new one to watch
             QString folder = QFileInfo(path).absolutePath(); // plugin.py or a module of it, or its catalog in i18n/
-            if (QFileInfo(folder).fileName() == "i18n") folder = QFileInfo(folder).absolutePath();
+            if (QStringList{"i18n", "src"}.contains(QFileInfo(folder).fileName())) folder = QFileInfo(folder).absolutePath(); // its words, its Rust
             for (auto& p : plugins_) {
                 if (QFileInfo(p->file).absolutePath() != folder) continue;
                 if (!QFileInfo::exists(p->file)) return forget(p->file); // its folder deleted: it was «запускается» for ever
@@ -180,7 +182,10 @@ PluginHost::~PluginHost() {
         if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) p->process->kill(), p->process->waitForFinished(500);
 }
 
-QString PluginHost::userFolder() const { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/plugins"; }
+QString PluginHost::userFolder() const {
+    const QString run = qApp->property("keRunFolder").toString(); // a run nobody watches makes its plugins in its own folder
+    return (run.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : run) + "/plugins";
+}
 
 QStringList PluginHost::names() const {
     QStringList out;
@@ -213,6 +218,48 @@ QStringList PluginHost::lookedThrough() const {
 void PluginHost::start(bool onlyGiven) {
     onlyGiven_ = onlyGiven;
     for (const QString& folder : lookedThrough()) scan(folder);
+    if (sceneScripts_.isEmpty()) setSceneFile({});
+}
+
+static QString scriptsBeside(const QString& sceneFile) {
+    const QFileInfo f(sceneFile);
+    return f.absolutePath() + "/" + f.completeBaseName() + ".scripts";
+}
+
+// A folder's files into another, as they are: a Rust script's build (target/) and Python's cache are made again there.
+static bool copyTree(const QString& from, const QString& to) {
+    if (!QDir().mkpath(to)) return false;
+    bool ok = true;
+    for (const QFileInfo& f : QDir(from).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString there = to + "/" + f.fileName();
+        if (f.isDir()) ok = (f.fileName() == "target" || f.fileName() == "__pycache__" || copyTree(f.absoluteFilePath(), there)) && ok;
+        else ok = (QFile::remove(there), QFile::copy(f.absoluteFilePath(), there)) && ok;
+    }
+    return ok;
+}
+
+void PluginHost::setSceneFile(const QString& sceneFile) {
+    const QString folder = sceneFile.isEmpty() ? QFileInfo(userFolder()).absolutePath() + "/scene-scripts" : scriptsBeside(sceneFile);
+    if (folder == sceneScripts_) return;
+    QStringList gone;
+    for (const auto& p : plugins_)
+        if (p->scene) gone << p->file;
+    for (const QString& file : gone) forget(file);
+    sceneScripts_ = folder;
+    scan(folder, true);
+}
+
+void PluginHost::sceneSaved(const QString& sceneFile) {
+    const QString from = sceneScripts_, to = scriptsBeside(sceneFile);
+    if (from == to || !QFileInfo(from).isDir() || QDir(from).isEmpty()) return setSceneFile(sceneFile);
+    QStringList gone;
+    for (const auto& p : plugins_)
+        if (p->scene) gone << p->file;
+    for (const QString& file : gone) forget(file); // stopped before their files move
+    const bool unsaved = from == QFileInfo(userFolder()).absolutePath() + "/scene-scripts";
+    if (copyTree(from, to) && unsaved) QDir(from).removeRecursively(); // they were the unsaved scene's: now the file's
+    sceneScripts_.clear();
+    setSceneFile(sceneFile);
 }
 
 QStringList PluginHost::folders() const { return QSettings().value("plugins/folders").toStringList(); }
@@ -223,30 +270,62 @@ void PluginHost::addFolder(const QString& folder) {
     scan(folder);
 }
 
-void PluginHost::scan(const QString& folder) {
+void PluginHost::scan(const QString& folder, bool scene) {
     for (const QFileInfo& d : QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-        const QString file = d.absoluteFilePath() + "/plugin.py", name = slug(d.fileName());
+        // plugin.py - Python; Cargo.toml - Rust: any language that speaks the same two wires (docs/contracts/editor-plugin.md)
+        QString file = d.absoluteFilePath() + "/plugin.py";
+        if (!QFileInfo::exists(file)) file = d.absoluteFilePath() + "/Cargo.toml";
+        const QString name = slug(d.fileName());
         if (!QFileInfo::exists(file) || find(name)) continue;
         auto p = std::make_unique<Plugin>();
-        p->name = name, p->file = file;
+        p->name = name, p->file = file, p->scene = scene;
         plugins_.push_back(std::move(p));
         launch(*plugins_.back());
     }
 }
 
-QString PluginHost::create(const QString& name, QString& error, const QString& kind) {
-    const QString folder = userFolder() + "/" + slug(name);
+QString PluginHost::create(const QString& name, QString& error, const QString& kind, const QString& language) {
+    const bool script = kind == "component"; // a script of the scene's objects: beside the scene, not among the plugins
+    const QString home = script ? sceneScripts_ : userFolder();
+    const QString folder = home + "/" + slug(name);
     if (slug(name).isEmpty()) return error = uiText("Kinetica", "имя плагина: буквы и цифры, например «my_tools»"), QString();
     if (QFileInfo::exists(folder)) return error = uiText("Kinetica", "плагин «") + slug(name) + uiText("Kinetica", "» уже есть: ") + folder, QString();
-    if (kind != "command" && kind != "controller" && kind != "world") return error = "kind: command, controller or world", QString();
+    if (kind != "command" && kind != "controller" && kind != "world" && kind != "component") return error = "kind: command, controller, world or component", QString();
+    if (language != "python" && language != "rust") return error = "language: python or rust", QString();
+    if (language == "rust") { // a script of objects: Cargo.toml on the kinetica library, src/main.rs from its template
+        if (kind != "component") return error = "language rust: only kind component", QString();
+        const QString library = QDir(pythonPackage() + "/../rust/kinetica").absolutePath();
+        QFile templ(library + "/template.rs");
+        if (!templ.open(QIODevice::ReadOnly)) return error = uiText("Kinetica", "нет заготовки плагина: ") + templ.fileName(), QString();
+        QString type;
+        for (const QString& part : slug(name).split('_', Qt::SkipEmptyParts)) type += part.left(1).toUpper() + part.mid(1);
+        QDir().mkpath(folder + "/src");
+        QFile manifest(folder + "/Cargo.toml"), code(folder + "/src/main.rs");
+        if (!manifest.open(QIODevice::WriteOnly) || !code.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + folder, QString();
+        manifest.write(QString("[package]\nname = \"%1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nkinetica = { path = \"%2\" }\n")
+                           .arg(slug(name), library).toUtf8());
+        code.write(QString::fromUtf8(templ.readAll()).replace("CLASS_NAME", type).replace("SCRIPT_LABEL", name.trimmed()).toUtf8());
+        manifest.close(), code.close();
+        scan(home, script);
+        return code.fileName();
+    }
     QFile templ(pythonPackage() + "/kinetica/plugin_template" + (kind == "command" ? QString() : "_" + kind) + ".py");
     if (!templ.open(QIODevice::ReadOnly)) return error = uiText("Kinetica", "нет заготовки плагина: ") + templ.fileName(), QString();
     QDir().mkpath(folder);
-    QFile out(folder + "/plugin.py");
+    // A component is its own file named after it, as a script is (`swing.py`, class Swing); plugin.py only imports it.
+    QString className;
+    for (const QString& part : slug(name).split('_', Qt::SkipEmptyParts)) className += part.left(1).toUpper() + part.mid(1);
+    QFile out(folder + "/" + (kind == "component" ? slug(name) + ".py" : QString("plugin.py")));
     if (!out.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + out.fileName(), QString();
-    out.write(QString::fromUtf8(templ.readAll()).replace("PLUGIN_NAME", slug(name)).toUtf8());
+    out.write(QString::fromUtf8(templ.readAll()).replace("PLUGIN_NAME", slug(name)).replace("CLASS_NAME", className).replace("LABEL", name.trimmed()).toUtf8());
     out.close();
-    scan(userFolder());
+    if (kind == "component") {
+        QFile entry(folder + "/plugin.py");
+        if (!entry.open(QIODevice::WriteOnly)) return error = uiText("Kinetica", "не записать ") + entry.fileName(), QString();
+        entry.write(QString("\"\"\"%1 - the plugin of one component; its code is %2.py.\"\"\"\nfrom %2 import %3  # noqa: F401\n")
+                        .arg(name.trimmed(), slug(name), className).toUtf8());
+    }
+    scan(home, script);
     return out.fileName();
 }
 
@@ -281,8 +360,10 @@ static QJsonValue inWords(const QJsonValue& v, const QJsonObject& words) {
 }
 
 void PluginHost::launch(Plugin& p) {
-    for (const QFileInfo& f : QFileInfo(p.file).dir().entryInfoList({"*.py"}, QDir::Files)) // saving any of its modules restarts it;
-        if (!watcher_->files().contains(f.absoluteFilePath())) watcher_->addPath(f.absoluteFilePath()); // a new one: from its next start
+    const QDir own = QFileInfo(p.file).dir();
+    QFileInfoList sources = own.entryInfoList({"*.py", "Cargo.toml"}, QDir::Files) + QDir(own.filePath("src")).entryInfoList({"*.rs"}, QDir::Files);
+    for (const QFileInfo& f : sources) // saving any of its modules restarts it; a new one: from its next start
+        if (!watcher_->files().contains(f.absoluteFilePath())) watcher_->addPath(f.absoluteFilePath());
     if (QFileInfo::exists(catalogOf(p.file)) && !watcher_->files().contains(catalogOf(p.file))) watcher_->addPath(catalogOf(p.file)); // its words too
     const quint16 port = apiPort_();
     if (!port) {
@@ -331,7 +412,7 @@ void PluginHost::launch(Plugin& p) {
     connect(p.process, &QProcess::errorOccurred, this, [this, name](QProcess::ProcessError e) {
         Plugin* q = find(name);
         if (!q || e != QProcess::FailedToStart) return;
-        q->state = "не запустился", q->error = uiText("Kinetica", "нет Python: ") + pythonInterpreter();
+        q->state = "не запустился", q->error = uiText("Kinetica", "нет программы: ") + q->process->program();
         notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "» не запустился: ") + q->error);
         emit changed();
     });
@@ -346,7 +427,13 @@ void PluginHost::launch(Plugin& p) {
     p.stderrTail.clear();
     p.unfinished.clear();
     if (!p.since.isValid()) p.since.start();
-    p.process->start(pythonInterpreter(), {"-u", "-m", "kinetica.plugin", p.file}); // the runner serves the file
+    if (p.file.endsWith("Cargo.toml")) { // built when changed, then run: cargo replaces itself with the plugin, so stopping it stops the plugin
+        builder_->setPluginNote(p.name, uiText("Kinetica", "Скрипт на Rust собирается — в первый раз до минуты; карточка появится сама"));
+        QString cargo = QStandardPaths::findExecutable("cargo");
+        if (cargo.isEmpty()) cargo = QDir::homePath() + "/.cargo/bin/cargo"; // rustup's place; a window started from the desktop lacks it in PATH
+        p.process->start(cargo, {"run", "--release", "--quiet", "--manifest-path", p.file});
+    } else
+        p.process->start(pythonInterpreter(), {"-u", "-m", "kinetica.plugin", p.file}); // the runner serves the file
 }
 
 void PluginHost::forget(const QString& file) {
@@ -382,7 +469,15 @@ void PluginHost::onExit(Plugin& p, int code) {
     hooks_->expect(p.name, {});
     p.state = code == 0 ? "остановлен" : "упал";
     p.error = code == 0 ? QString() : pythonError(p.stderrTail);
-    if (code != 0) notice(p.name, uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + (p.error.isEmpty() ? QString(uiText("Kinetica", "код %1")).arg(code) : p.error));
+    if (code != 0 && p.file.endsWith("Cargo.toml")) // Rust: the compiler's first error and its place, not Python's frames
+        for (int k = 0; k < p.stderrTail.size(); ++k)
+            if (p.stderrTail[k].startsWith("error")) {
+                p.error = p.stderrTail[k] + (k + 1 < p.stderrTail.size() && p.stderrTail[k + 1].contains("-->") ? " " + p.stderrTail[k + 1].trimmed() : QString());
+                break;
+            }
+    const QString fell = p.error.isEmpty() ? QString(uiText("Kinetica", "код %1")).arg(code) : p.error;
+    builder_->setPluginNote(p.name, code == 0 ? QString() : uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + fell);
+    if (code != 0) notice(p.name, uiText("Kinetica", "Плагин «") + p.name + uiText("Kinetica", "» упал: ") + fell);
     emit changed();
 }
 
@@ -532,7 +627,11 @@ void PluginHost::hookFailed(const QString& name, const QString& event, const QSt
     if (!q || !q->hookError.isEmpty()) return; // said once a run, not sixty times a second
     q->hookError = error;
     emit output(name, "on_" + event + ": " + error);
-    notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "»: ошибка в on_") + event + " — " + error);
+    // Components' object fields left unchosen are the likely cause: named first, the traceback after (a tester read only
+    // «plugin.py:101: TypeError: int() argument…» with six empty fields on the card).
+    const QStringList unset = builder_->unsetComponentFields();
+    notice(name, uiText("Kinetica", "Плагин «") + name + uiText("Kinetica", "»: ошибка в on_") + event + " — " +
+                     (unset.isEmpty() ? error : QString(uiText("Kinetica", "не выбрано в карточке: %1. Подробно: %2")).arg(unset.join("; "), error)));
 }
 
 namespace {
@@ -643,18 +742,19 @@ void PluginHost::invoke(const QString& plugin, const Command& c) {
             read.push_back([&args, name, box] { args.insert(name, box->isChecked()); });
             w = box;
         } else if (type == "integer") {
-            auto* box = new QSpinBox;
+            auto* box = new NumberField;
+            box->setDecimals(0);
             box->setRange(f.contains("minimum") ? f.value("minimum").toInt() : -1000000, f.contains("maximum") ? f.value("maximum").toInt() : 1000000);
             box->setValue(start.toInt());
             if (!unit.isEmpty()) box->setSuffix(" " + unit);
-            read.push_back([&args, name, box] { args.insert(name, box->value()); });
+            read.push_back([&args, name, box] { args.insert(name, int(std::lround(box->value()))); });
             w = box;
         } else if (type == "string") {
             auto* line = new QLineEdit(start.toString());
             read.push_back([&args, name, line] { args.insert(name, line->text()); });
             w = line;
         } else {
-            auto* box = new QDoubleSpinBox;
+            auto* box = new NumberField;
             box->setDecimals(3);
             box->setRange(f.contains("minimum") ? f.value("minimum").toDouble() : -1e6, f.contains("maximum") ? f.value("maximum").toDouble() : 1e6);
             box->setSingleStep(std::max(0.001, (box->maximum() - box->minimum()) / 100));
@@ -750,7 +850,43 @@ void PluginHost::addOps() {
         if (QFile f(catalogOf(p->file)); f.open(QIODevice::ReadOnly)) words = QJsonDocument::fromJson(f.readAll()).object();
         const QJsonObject a = words.isEmpty() ? given : inWords(given, words).toObject(); // in the window's language
         unregister(*p);
-        builder_->setPluginComponents(p->name, a.value("components").toArray()); // its components: cards, «+ Добавить компонент», points
+        const QDir pluginDir(QFileInfo(p->file).canonicalPath());
+        QJsonArray components;
+        for (const QJsonValue& value : a.value("components").toArray()) {
+            QJsonObject c = value.toObject();
+            const QFileInfo declared(c.value("source_file").toString());
+            const QString path = declared.canonicalFilePath();
+            const QString relative = pluginDir.relativeFilePath(path);
+            if (!declared.isAbsolute() || !declared.isFile() || (declared.suffix() != "py" && declared.suffix() != "rs") ||
+                relative.startsWith("../") || QDir::isAbsolutePath(relative)) {
+                c["source_file"] = p->file;
+                c.remove("source_line");
+            } else {
+                c["source_file"] = path;
+            }
+            components.append(c);
+        }
+        builder_->setPluginNote(p->name, {});
+        builder_->setPluginComponents(p->name, components);
+        // Its own submenu in «Плагины» only for commands of its own: a format sits in «Файл → Импорт / Экспорт», a component
+        // and its buttons on the object's card, a panel among the panels - a menu of nothing but «Открыть код плагина»
+        // made the list 33 long. Made at its first such command; the code a click away there.
+        const auto ownMenu = [this, p] {
+            if (p->menu || p->scene) return;
+            p->menu = new QMenu(p->name, window_);
+            p->menu->setObjectName("pluginMenu:" + p->name);
+            menu_->insertMenu(commandsEnd_, p->menu);
+            p->menu->addSeparator();
+            const QString code = p->file.endsWith("Cargo.toml") ? QFileInfo(p->file).absolutePath() + "/src/main.rs" : p->file; // Rust: its code, not its manifest
+            QAction* open = p->menu->addAction(uiText("Kinetica", "Открыть код плагина"));
+            open->setObjectName("pluginOpen:" + p->name);
+            open->setToolTip(code);
+            connect(open, &QAction::triggered, this, [this, file = code] {
+                const QString error = openCodeSource(file);
+                if (!error.isEmpty())
+                    if (auto* w = qobject_cast<QMainWindow*>(window_)) w->statusBar()->showMessage(error, 10000);
+            });
+        };
         QJsonArray made;
         for (const QJsonValue& v : a.value("commands").toArray()) {
             const QJsonObject c = v.toObject();
@@ -800,16 +936,9 @@ void PluginHost::addOps() {
                 if (owner.isEmpty()) cmd.action->setShortcut(QKeySequence(cmd.key));
                 else emit output(p->name, uiText("Kinetica", "клавиша ") + cmd.key + uiText("Kinetica", " уже у «") + owner + uiText("Kinetica", "»: у «") + cmd.label + uiText("Kinetica", "» её нет, выберите другую"));
             }
-            if (!p->menu) { // its own submenu: whose command it is, and its file a click away
-                p->menu = new QMenu(p->name, window_);
-                p->menu->setObjectName("pluginMenu:" + p->name);
-                menu_->insertMenu(commandsEnd_, p->menu);
-                p->menu->addSeparator();
-                QAction* open = p->menu->addAction(uiText("Kinetica", "Открыть plugin.py"));
-                open->setToolTip(p->file);
-                connect(open, &QAction::triggered, this, [file = p->file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file)); });
-            }
-            p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator
+            if (cmd.opens.isEmpty() && cmd.saves.isEmpty() && !c.value("button").toBool()) ownMenu();
+            if (p->menu && cmd.opens.isEmpty() && cmd.saves.isEmpty() && !c.value("button").toBool())
+                p->menu->insertAction(p->menu->actions().value(p->menu->actions().size() - 2), cmd.action); // before its separator
             connect(cmd.action, &QAction::triggered, this, [this, plugin, op = cmd.op] {
                 if (Plugin* q = find(plugin))
                     for (const Command& x : q->commands) {
@@ -888,16 +1017,17 @@ void PluginHost::addOps() {
         else answer(EditorOps::ok(a.value("result").toObject()));
         reply(EditorOps::ok());
     });
-    ops_->addOp("plugin_list", "The plugins: name, file, state (работает, запускается, упал, остановлен), last error, commands; folder - "
+    ops_->addOp("plugin_list", "The plugins: name, file, state (работает, запускается, упал, остановлен), last error, commands, scene (a script of the open "
+                               "scene, beside its file: no «Плагины» entry); scripts - the open scene's scripts' folder; folder - "
                                "where plugin_new makes one, folders - where plugins are looked for (plugin_scan looks again)", "{}",
                 [this](const QJsonObject&, const EditorOps::Reply& reply) {
         QJsonArray list;
         for (const auto& p : plugins_) {
             QJsonArray commands;
             for (const Command& c : p->commands) commands.append(QJsonObject{{"op", c.op}, {"label", c.label}, {"key", c.key}});
-            list.append(QJsonObject{{"name", p->name}, {"file", p->file}, {"state", p->state}, {"error", p->error}, {"commands", commands}});
+            list.append(QJsonObject{{"name", p->name}, {"file", p->file}, {"state", p->state}, {"error", p->error}, {"commands", commands}, {"scene", p->scene}});
         }
-        reply(EditorOps::ok({{"plugins", list}, {"folder", userFolder()}, {"folders", QJsonArray::fromStringList(lookedThrough())}}));
+        reply(EditorOps::ok({{"plugins", list}, {"folder", userFolder()}, {"scripts", sceneScripts_}, {"folders", QJsonArray::fromStringList(lookedThrough())}}));
     });
     ops_->addOp("plugin_scan", "The plugins' folders looked through again: a folder with a plugin.py that came since they were is started (a "
                                "saved plugin.py restarts its plugin by itself, a deleted one is forgotten by itself). With folder - that "
@@ -916,11 +1046,18 @@ void PluginHost::addOps() {
     });
     ops_->addOp("plugin_new", "A new plugin from a template in the user's plugins' folder, started: kind command (a command with a field, "
                               "a button in «Плагины»), controller (a robot's on_tick: its sensors in, joint commands out) or world (an "
-                              "extension of the physics: the bodies in, forces out - wind, a magnet, a thruster)",
-                "{name: str, kind?: 'command'|'controller'|'world'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
+                              "extension of the physics: the bodies in, forces out - wind, a magnet, a thruster) or component (a script on objects, "
+                              "made beside the scene - <scene>.scripts/, an unsaved scene's moved there at its save - and no «Плагины» entry: "
+                              "<name>.py with a class whose start, tick and stop run on each object that has it; its type <name>.<name>; plugin.py "
+                              "only imports it; answers file, that <name>.py). language rust (only kind component): <name>/Cargo.toml on the "
+                              "kinetica library for Rust and src/main.rs with a type whose handlers run on each object that has it, built and run "
+                              "by cargo; its type <name>.script. Answers file and type",
+                "{name: str, kind?: 'command'|'controller'|'world'|'component', language?: 'python'|'rust'}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         QString error;
-        const QString file = create(a.value("name").toString(), error, a.value("kind").toString("command"));
-        reply(file.isEmpty() ? EditorOps::error(error) : EditorOps::ok({{"file", file}}));
+        const QString language = a.value("language").toString("python"), kind = a.value("kind").toString("command");
+        const QString file = create(a.value("name").toString(), error, kind, language);
+        const QString module = language == "rust" ? slug(a.value("name").toString()) + ".script" : QFileInfo(file).completeBaseName() + "." + QFileInfo(file).completeBaseName();
+        reply(file.isEmpty() ? EditorOps::error(error) : EditorOps::ok({{"file", file}, {"type", kind == "component" ? module : QString()}}));
     });
     ops_->addOp("plugin_reload", "A plugin started again (as a save of its file does)", "{name: str}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         Plugin* p = find(a.value("name").toString());

@@ -147,7 +147,7 @@ void SceneBuilder::buildLightCards(QVBoxLayout* col) {
     for (int k = 0; k < 3; ++k) kinds.push_back({sceneIcon(lightIcon(LightKind(k)), 32), lightName(LightKind(k))});
     Light* l = &lightDraft_;
     const auto spot = [l] { return l->kind == LightKind::Spot; };
-    lightFields_ = new FieldForm([this](bool click) { commitSelected(lightFields_, lightDraft_, [this](uint32_t id) { return lightById(id); }, click); });
+    lightFields_ = new FieldForm([this](bool click) { commitSelected(lightFields_, lightDraft_, [this](uint32_t id) { return lightById(id); }, &SceneGraph::lights, click); });
     lightFields_->tiles(kinds, 32, l->kind).name("lightKind")
         .number(uiText("Kinetica", "Яркость"), 0, 100, 0.1, 2, l->intensity)
         .number(uiText("Kinetica", "Дальность, м"), 0.1, 1000, 0.5, 2, l->range).shown([l] { return l->kind != LightKind::Sun; })
@@ -163,7 +163,7 @@ void SceneBuilder::buildLightCards(QVBoxLayout* col) {
     cameraCard_ = new ComponentCard(uiText("Kinetica", "Камера"), sceneIcon(SceneIcon::Camera, 22));
     cameraCard_->setObjectName("cameraCard");
     Camera* c = &cameraDraft_;
-    cameraFields_ = new FieldForm([this](bool click) { commitSelected(cameraFields_, cameraDraft_, [this](uint32_t id) { return cameraById(id); }, click); });
+    cameraFields_ = new FieldForm([this](bool click) { commitSelected(cameraFields_, cameraDraft_, [this](uint32_t id) { return cameraById(id); }, &SceneGraph::cameras, click); });
     // Free or target, and what it looks at: its own target (a cube the gizmo moves) or
     // another object. Not the draft's to edit: a target is an object of its own, made or removed - camera_aim does it.
     cameraAimFields_ = new FieldForm([this](bool) { aimSelectedCameras(); });
@@ -236,14 +236,14 @@ void SceneBuilder::refreshLightsAndCameras() {
     emitCameraView();
 }
 
-// Every visible light, camera and force while editing; while playing only the selected ones. The camera the
+// During play the active thrust vectors stay visible on the marks layer alongside the selected objects. The camera the
 // view looks through is not drawn (the view is inside it).
 void SceneBuilder::refreshMarkers() {
     std::vector<SceneMarker> out;
-    auto add = [&](const SceneObject& o, SceneMarker m) {
+    auto add = [&](const SceneObject& o, SceneMarker m, bool showRunning = false) {
         if (o.id == throughId_ || !effectivelyVisible(graph_, o)) return;
         m.selected = drawnSelected(o.id);
-        if (!editing() && !m.selected) return;
+        if (!editing() && !m.selected && !showRunning) return;
         m.id = o.id;
         m.color = o.color;
         worldPose(graph_, o, m.position, m.rotation);
@@ -259,8 +259,15 @@ void SceneBuilder::refreshMarkers() {
     }
     for (const Force& f : graph_.forces) {
         if (!editing() && std::binary_search(firedForces_.begin(), firedForces_.end(), f.id)) continue; // an impulse given: its arrow is gone till Stop
-        add(f, forceMarker(graph_, f));
-        if (const Frame::CameraPose* live = liveCamera(f.id); live && !out.empty() && out.back().id == f.id)
+        SceneMarker m = forceMarker(graph_, f);
+        const Frame::ForcePose* live = liveForce(f.id);
+        if (live) {
+            if (m.kind == SceneMarker::Push) m.reach = float(live->strength / forceUnitPerMetre(graph_, f));
+            else m.reach = live->strength < 0 ? -1.0f : 1.0f;
+            if (m.applied) m.centre = live->centre;
+        }
+        add(f, m, live && m.kind == SceneMarker::Push && m.applied && !m.idle && f.mode == ForceMode::Constant);
+        if (live && !out.empty() && out.back().id == f.id)
             out.back().position = live->position, out.back().rotation = live->rotation;
     }
     for (const Camera& c : graph_.cameras) {
@@ -339,9 +346,15 @@ void SceneBuilder::lookThrough(uint32_t cameraId) {
 // In play, a camera or a force the running world moves: where the last frame has it.
 const Frame::CameraPose* SceneBuilder::liveCamera(uint32_t id) const {
     if (editing()) return nullptr;
-    for (const std::vector<Frame::CameraPose>* list : {&liveCameras_, &liveForces_})
-        for (const Frame::CameraPose& c : *list)
-            if (c.id == id) return &c;
+    for (const Frame::CameraPose& c : liveCameras_)
+        if (c.id == id) return &c;
+    return liveForce(id);
+}
+
+const Frame::ForcePose* SceneBuilder::liveForce(uint32_t id) const {
+    if (editing()) return nullptr;
+    for (const Frame::ForcePose& f : liveForces_)
+        if (f.id == id) return &f;
     return nullptr;
 }
 

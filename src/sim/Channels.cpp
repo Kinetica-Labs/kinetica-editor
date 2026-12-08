@@ -276,6 +276,12 @@ std::vector<Measurement> measureAll(const Simulation& sim, const ChannelRequests
         for (Measurement& m : part) out.push_back(std::move(m));
     };
     if (requests.scene) append(measureScene(sim));
+    if (requests.scene && sim.robot()) // the plots open: every moving joint's coordinate on offer, as a robot's plotter lists every joint
+        for (const JointObject& j : sim.robot()->live().joints) {
+            const bool asked = std::any_of(requests.joints.begin(), requests.joints.end(), [&j](const JointChannelRef& r) { return r.joint == j.id; });
+            const bool moves = std::any_of(std::begin(j.dof), std::end(j.dof), [](const JointFreedom& f) { return f.motion != JointMotion::Locked; });
+            if (!asked && moves) append(measureJoint(sim, {j.id, !j.name.empty() ? j.name : KE_UI_LABEL("Kinetica", "Шарнир ") + std::to_string(j.id)}));
+        }
     for (const ObjectRef& o : requests.objects) append(measureObject(sim, o));
     for (const GroupRef& g : requests.groups) append(measureGroup(sim, g));
     for (const JointChannelRef& j : requests.joints) append(measureJoint(sim, j));

@@ -89,6 +89,16 @@ public:
         refresh();
         writeVelocity(r, v, w);
     }
+    void setMass(int b, Real mass) override { // the inertia scaled with the mass, the centre of mass kept
+        if (!alive(b) || !(mass > 0)) return;
+        Record& r = bodies_[b];
+        if (r.desc.type != BodyDesc::Type::Dynamic) return;
+        r.desc.mass = mass, r.desc.massGiven = true;
+        if (dirty_ || r.id < 0 || !(model_->body_mass[r.id] > 0)) return;
+        const double k = double(mass) / model_->body_mass[r.id];
+        model_->body_mass[r.id] = double(mass);
+        for (int i = 0; i < 3; ++i) model_->body_inertia[3 * r.id + i] *= k;
+    }
     void setPose(int b, const Vector3& position, const Quaternion& rotation) override {
         if (!alive(b)) return;
         Record& r = bodies_[b];

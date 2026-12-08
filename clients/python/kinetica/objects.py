@@ -58,6 +58,35 @@ class SceneObject:
         self.scene._call("scene_tag", f"{self.ref}.tag({_q(word)}{'' if on else ', False'})", ids=[self.id], tag=word, on=bool(on))
 
     @property
+    def parent_object(self):
+        """The object it hangs under in the scene's tree - a wheel's axle -; None at the root (a sensor's parent: its id)."""
+        over = int(self._get("object", "parent") or 0)
+        return self.scene.objects[over] if over else None
+
+    @property
+    def children(self):
+        """What hangs right under it in the scene's tree - an axle under its chassis - as objects (scene_list's parent)."""
+        return [self.scene.objects._wrap(row) for row in self.scene._call("scene_list", parent=self.id)["objects"]]
+
+    def descendants(self, kind=None):
+        """Everything anywhere under it - a chassis's axles and their wheels -, or only that kind of it: ``car.descendants("wheel")``
+        (scene_list's parent and deep)."""
+        args = {"parent": self.id, "deep": True}
+        if kind: args["kind"] = kind
+        return [self.scene.objects._wrap(row) for row in self.scene._call("scene_list", **args)["objects"]]
+
+    def find(self, path):
+        """The object under it by its name, or by the names down the tree joined with "/": ``car.find("Мост/Колесо 1")``;
+        None: no such."""
+        here = self
+        for name in path.split("/"):
+            rows = self.scene._call("scene_list", parent=here.id)["objects"]
+            row = next((r for r in rows if r["name"] == name), None)
+            if row is None: return None
+            here = self.scene.objects._wrap(row)
+        return here
+
+    @property
     def inside(self):
         """What stands inside this zone now (a shape whose collider is a trigger, or a row of such - an array): the
         objects, a row of copies as its array; None when it is no zone or the scene is not running."""
@@ -183,14 +212,14 @@ class Body(SceneObject):
         return self.scene.objects[self.scene._call("controller_add", f"{self.ref}.add_controller()", goal=self.id, preset=preset)["id"]]
 
     def follow(self, points, speed=0.1, loop=False, turns=None, quaternions=None, smooth=False, start=None, start_turn=None,
-               start_quaternion=None, turn_length=None):
+               start_quaternion=None, turn_length=None, face_travel=False):
         """This IK goal walks a path while the scene plays: from where it stands (or where its last path ended) through
         `points` (world metres) at `speed` m/s; each point may have a turn - `turns` in Euler degrees or `quaternions`
         (w, x, y, z) - reached by slerp along the stretch; smooth: a camera's flight, a spline through the points and the
         turns by SQUAD. start, start_turn (Euler degrees): the path from there instead - a way re-planned on the walk,
         from where the goal is now (sim_state's goals), or start_quaternion (w, x, y, z); turn_length: metres a radian of turn
-        counts in the path's length (a hand turned on the spot takes time). The arm follows by inverse kinematics. Returns
-        length and seconds."""
+        counts in the path's length (a hand turned on the spot takes time); face_travel: its front (+x) turned level along
+        the way at every point, a vehicle's heading. The arm follows by inverse kinematics. Returns length and seconds."""
         pts = [[float(v) for v in p] for p in points]
         extra = {}
         if turns is not None: extra["turns"] = [[float(v) for v in t] for t in turns]
@@ -200,8 +229,9 @@ class Body(SceneObject):
         if start_turn is not None: extra["start_turn"] = [float(v) for v in start_turn]
         if start_quaternion is not None: extra["start_quaternion"] = [float(v) for v in start_quaternion]
         if turn_length is not None: extra["turn_length"] = float(turn_length)
+        if face_travel: extra["face_travel"] = True
         shown = f"{self.ref}.follow({[tuple(round(v, 4) for v in p) for p in pts]}, speed={speed}" + (", loop=True" if loop else "") + \
-                (f", turns={extra['turns']}" if "turns" in extra else "") + (f", quaternions={extra['quaternions']}" if "quaternions" in extra else "") + (", smooth=True" if smooth else "") + ")"
+                (f", turns={extra['turns']}" if "turns" in extra else "") + (f", quaternions={extra['quaternions']}" if "quaternions" in extra else "") + (", smooth=True" if smooth else "") + (", face_travel=True" if face_travel else "") + ")"
         return self.scene._call("assembly_path", shown, goal=self.id, points=pts, speed=float(speed), loop=bool(loop), **extra)
 
     def pose(self, position=None, turn=None, quaternion=None):
@@ -271,6 +301,17 @@ class Body(SceneObject):
         +x, left -z) - looking out of it. `model`: a row of data/sensors/sonar.csv ("HC-SR04"); none: the table's first."""
         return self._add_sensor("sonar", face, model)
 
+    def add_barometer(self, model=None):
+        """A barometer on top: the air's pressure of its height, Pa (the standard atmosphere, about -12 Pa a metre near the
+        ground). `model`: a row of data/sensors/barometer.csv ("MS5611", "BMP388", "DPS310"); none: the table's first."""
+        return self._add_sensor("barometer", "+y", model)
+
+    def add_gnss(self, model=None):
+        """A GNSS receiver on top: its fix - the world's position and velocity, and lat, lon, alt of the scene's patch about
+        Kyiv (x north, z east, y = 0 at sea level); none before its time to first fix. `model`: a row of
+        data/sensors/gnss.csv ("NEO-M8N", "NEO-M9N", "ZED-F9P", "ZED-F9P RTK"); none: the table's first."""
+        return self._add_sensor("gnss", "+y", model)
+
     def add_lidar(self, face="+x", model=None):
         """A lidar on a face (as add_sonar names them), its rays out of it - a beam, a ring, a sphere or a narrow grid as
         its datasheet has them. `model`: a row of data/sensors/lidar.csv ("RPLIDAR A1"...); none: the table's first. Its
@@ -325,12 +366,13 @@ class Roles:
     def __repr__(self):
         return f"<Roles {self._words()}>"
 
-    def _switch(self, word, on):
+    def _switch(self, word, on, independent=False):
         b = self.body
-        b.scene._call("scene_role", f"{b.ref}.roles.{'add' if on else 'remove'}({_q(word)})", ids=[b.id], role=word, on=on)
+        extra = ", independent=True" if independent else ""
+        b.scene._call("scene_role", f"{b.ref}.roles.{'add' if on else 'remove'}({_q(word)}{extra})", ids=[b.id], role=word, on=on, **({"independent": True} if independent else {}))
 
-    def add(self, word):
-        self._switch(word, True)
+    def add(self, word, *, independent=False):
+        self._switch(word, True, independent)
 
     def remove(self, word):
         self._switch(word, False)
@@ -472,6 +514,11 @@ class Encoder(Sensor):
 class Imu(Sensor):
     accel = property(lambda self: self._reading("accel"), doc="Specific force in the chip's axes, m/s^2, as its counts say")
     gyro = property(lambda self: self._reading("gyro"), doc="Angular rate in the chip's axes, rad/s, as its counts say")
+    mag = property(lambda self: self._reading("mag"), doc="Magnetic field in the chip's axes, T, as its counts say - a 9-axis chip's (mag_rate_hz); None without one")
+    orientation = property(lambda self: self._reading("orientation"),
+                           doc="Its axes in the level frame of its start, z up, [w, x, y, z] - estimated from its own samples; None during its still start")
+    rate = property(lambda self: self._reading("rate"),
+                    doc="Its angular rate less the gyroscope's estimated offset, rad/s in its axes - what a rate loop holds; None during its still start")
     noise = property(lambda self: self._get("imu", "noise") == 1,
                      lambda self, v: self._set("imu", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 
@@ -480,6 +527,31 @@ class Sonar(Sensor):
     distance = property(lambda self: self._reading("distance"), doc="The echo's distance, m (-1: no echo)")
     noise = property(lambda self: self._get("sonar", "noise") == 1,
                      lambda self, v: self._set("sonar", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
+class OpticalFlow(Sensor):
+    flow = property(lambda self: self._reading("flow"),
+                    doc="How fast the surface slides across its view, rad/s about its y and z - add the gyroscope's turn about them and "
+                        "multiply by the height: the speed (v_y = -h (flow_z + w_z), v_z = h (flow_y + w_y))")
+    quality = property(lambda self: self._reading("quality"), doc="0 ... 255; 0: nothing to follow (too near, too far, too fast) - then no flow")
+    noise = property(lambda self: self._get("optical_flow", "noise") == 1,
+                     lambda self, v: self._set("optical_flow", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
+class Barometer(Sensor):
+    pressure = property(lambda self: self._reading("pressure"), doc="The air's pressure, Pa, as its datasheet reads it")
+    noise = property(lambda self: self._get("barometer", "noise") == 1,
+                     lambda self, v: self._set("barometer", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
+class Gnss(Sensor):
+    position = property(lambda self: self._reading("position"), doc="Its fix in the world's frame, m (None before the first fix)")
+    velocity = property(lambda self: self._reading("velocity"), doc="m/s, the world's frame (None before the first fix)")
+    lat = property(lambda self: self._reading("lat"), doc="Latitude, degrees north (None before the first fix)")
+    lon = property(lambda self: self._reading("lon"), doc="Longitude, degrees east (None before the first fix)")
+    alt = property(lambda self: self._reading("alt"), doc="Height above sea level, m (None before the first fix)")
+    noise = property(lambda self: self._get("gnss", "noise") == 1,
+                     lambda self, v: self._set("gnss", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 
 
 class Lidar(Sensor):

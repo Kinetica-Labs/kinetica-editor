@@ -57,6 +57,7 @@ struct BodyDesc {
     // Who it does not touch, by marks (bits): bodies a and b have no contact when a.ignores has a bit of b.marks, or
     // b.ignores a bit of a.marks. Both zero: it touches everything, as before.
     uint64_t marks = 0, ignores = 0;
+    bool contacts = true;                             // false: shapes supply inertia only, invisible to contacts, zones and rays
     int group = 0;                                    // > 0: the bodies of one group never touch each other (one robot's links)
 };
 
@@ -81,7 +82,9 @@ struct BodyState {
 // A joint between body a and body b (-1: the world), by its frames on them - their origins and turns
 // in each body's frame (the world's for -1), as JointModel.h has them: the coordinates are frame a
 // relative to frame b. Hinge: a turn about the frames' x; Slider: a travel along x; Ball: three turns;
-// Fixed: none. Limits: Hinge [rad], Slider [m]; Ball: a cone of `upper` radians about x. A velocity
+// Fixed: none; Distance: all six free, frame a's origin at most `upper` [m] from frame b's when limited (a rope, slack
+// nearer), else nothing holds it (a spring is our code's force). Limits: Hinge [rad], Slider [m]; Ball: a cone of `upper`
+// radians about x. A velocity
 // motor the engine holds on a Hinge or a Slider: `motorSpeed` with at most `maxMotorForce` (N m or N).
 struct JointDesc {
     JointType type = JointType::Hinge;
@@ -93,6 +96,7 @@ struct JointDesc {
     bool motor = false;
     Real motorSpeed = 0, maxMotorForce = 0;
     bool collide = false;         // the two bodies collide with each other
+    uint8_t free = 0;             // Generic: its free freedoms, bit d for JointDof d (tx ty tz rx ry rz) along the frames' axes
 };
 
 // The mouse's hand: a soft spring of `hertz` and `dampingRatio` from `point` (world, on
@@ -136,6 +140,9 @@ public:
     virtual void setVelocity(int body, const Vector3& velocity, const Vector3& angularVelocity) = 0;
     virtual void setPose(int body, const Vector3& position, const Quaternion& rotation) = 0;
     virtual void wake(int body) = 0;
+    // A dynamic body lighter or heavier on its way - a rocket's propellant burnt: its inertia scaled with the mass, its
+    // centre of mass and its velocity kept (what leaves takes its own momentum: the thrust is a force of its own).
+    virtual void setMass(int body, Real mass) = 0;
     virtual void applyForce(int body, const Vector3& force, const Vector3& point) = 0; // world, at a world point
     virtual void applyTorque(int body, const Vector3& torque) = 0;
     virtual void applyImpulse(int body, const Vector3& impulse, const Vector3& point) = 0;

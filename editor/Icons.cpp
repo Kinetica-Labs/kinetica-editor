@@ -1,5 +1,5 @@
 // The editor's icons (see Icons.h), each painted on a 100 x 100 canvas that is scaled to the
-// requested size (the four forces and the lidar are pictures laid on it). Light comes from the top left: faces turned to it are lighter, the others darker,
+// requested size. Bitmap icons are sampled at the target pixel density. Light comes from the top left: faces turned to it are lighter, the others darker,
 // and a gentle shadow sits under every shape so it reads as a solid thing standing on a floor.
 #include "Icons.h"
 #include <QSvgRenderer>
@@ -35,7 +35,7 @@ QPixmap render(int size, qreal scale, const Draw& draw) {
 
 // An icon of a family (the functions below), painted once and kept: the scene's list asks for the same dozen at every
 // refresh, and painting them anew was a sixth of an API edit's time (7 of 40 samples of scene_move).
-enum class Family { Scene, Device, Object, Shape, Role, Control, Collider, Link };
+enum class Family { Scene, Device, Object, Shape, Role, Control, Collider, Link, Render };
 
 QIcon makeIcon(Family family, int kind, int size, const Draw& draw) {
     static std::map<std::tuple<Family, int, int>, QIcon> kept;
@@ -178,11 +178,6 @@ QColor shapeColor(ke::ShapeKind k) {
     }
     return QColor(180, 180, 180);
 }
-
-// ---------------------------------------------------------------------------
-// Components: the rigid body
-// ---------------------------------------------------------------------------
-void drawRigidBlock(QPainter& p) { drawCube(p, QColor(150, 158, 172)); }
 
 // ---------------------------------------------------------------------------
 // Controls: one light colour on the dark toolbar, green for "run"
@@ -339,18 +334,15 @@ void drawControl(QPainter& p, ControlIcon c) {
         p.drawRoundedRect(QRectF(24, 18, 18, 64), 4, 4);
         p.drawRoundedRect(QRectF(58, 18, 18, 64), 4, 4);
         break;
-    case ControlIcon::Record: // ▶ and ● together: it plays and it records
+    case ControlIcon::Record: // the red dot of every recorder (a camera, OBS, Unreal's Take Recorder): ▶ beside it read as a second «Пуск»
     case ControlIcon::Recording: { // the dot lit and ringed, in turns with Record: a blink
-        p.setBrush(QColor(88, 200, 110));
-        const QPointF tri[] = {{8, 20}, {54, 50}, {8, 80}};
-        p.drawPolygon(tri, 3);
         const bool lit = c == ControlIcon::Recording;
-        if (lit) {
-            p.setBrush(QColor(255, 120, 110, 110));
-            p.drawEllipse(QPointF(72, 50), 27, 27);
-        }
+        p.setBrush(QColor(255, 120, 110, lit ? 110 : 0));
+        p.drawEllipse(QPointF(50, 50), 38, 38);
+        p.setPen(QPen(QColor(120, 30, 30), 4));
         p.setBrush(lit ? QColor(255, 70, 60) : QColor(214, 58, 58));
-        p.drawEllipse(QPointF(72, 50), 19, 19);
+        p.drawEllipse(QPointF(50, 50), 27, 27);
+        p.setPen(Qt::NoPen);
         break;
     }
     case ControlIcon::Stop:
@@ -472,36 +464,23 @@ void drawWireAuto(QPainter& p) {
     p.drawPolygon(star, 8);
 }
 
+// Scale an embedded toolbar image to the physical pixels of the cached icon.
+void drawPicture(QPainter& p, const char* file) {
+    const int pixels = qRound(100 * p.worldTransform().m11() * p.device()->devicePixelRatioF());
+    const QImage picture = QImage(QString(":/app/icons/") + file).scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    p.drawImage(QRectF(0, 0, 100, 100), picture);
+}
+
 Draw colliderDraw(ke::ColliderKind k) {
     switch (k) {
     case ke::ColliderKind::Auto: return drawWireAuto;
-    case ke::ColliderKind::Box: return drawWireCube;
+    case ke::ColliderKind::Box: return [](QPainter& p) { drawPicture(p, "collider-box.png"); };
     case ke::ColliderKind::Sphere: return drawWireSphere;
     case ke::ColliderKind::Capsule: return drawWireCapsule;
     case ke::ColliderKind::ConvexHull: return drawWireHull;
     case ke::ColliderKind::Cylinder: return drawWireCylinder;
     case ke::ColliderKind::Mesh: return drawWireMesh;
     case ke::ColliderKind::ConvexParts: return drawWireParts;
-    }
-    return [](QPainter&) {};
-}
-
-// The collider as a component: a grey block inside a green wire cage.
-void drawColliderRole(QPainter& p) {
-    p.save();
-    p.translate(50, 50);
-    p.scale(0.55, 0.55);
-    p.translate(-50, -50);
-    drawRigidBlock(p);
-    p.restore();
-    guideStroke(p, [&p] { p.drawRoundedRect(QRectF(12, 12, 76, 76), 10, 10); });
-}
-
-Draw roleDraw(RoleIcon r) {
-    switch (r) {
-    case RoleIcon::Rigid: return drawRigidBlock;
-    case RoleIcon::Collider: return drawColliderRole;
-    case RoleIcon::Count: break;
     }
     return [](QPainter&) {};
 }
@@ -647,12 +626,13 @@ void drawCameraIcon(QPainter& p) {
     p.drawEllipse(QPointF(22, 51), 4, 4);
 }
 
-// The four forces are pictures (resources/icons/force-*.png), scaled down once to the pixels they take: a block or a
-// ring round a point (where), an orange flash or chevrons (once or all the time).
-void drawPicture(QPainter& p, const char* file) {
-    const int pixels = qRound(100 * p.worldTransform().m11() * p.device()->devicePixelRatioF());
-    const QImage picture = QImage(QString(":/app/icons/") + file).scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    p.drawImage(QRectF(0, 0, 100, 100), picture);
+Draw roleDraw(RoleIcon role) {
+    switch (role) {
+    case RoleIcon::Rigid: return [](QPainter& p) { drawPicture(p, "role-rigid.png"); };
+    case RoleIcon::Collider: return [](QPainter& p) { drawPicture(p, "role-collider.png"); };
+    case RoleIcon::Count: break;
+    }
+    return [](QPainter&) {};
 }
 
 // A force's line icon (data/icons/forces/<name>.svg) on the 100 x 100 canvas of the scene pictures.
@@ -951,6 +931,100 @@ void drawSensorIcon(QPainter& p) {
     p.drawEllipse(QPointF(47.2, 49.2), 2, 2);
 }
 
+// An optical flow sensor: its board with the lens looking down, its view's cone on the floor, and the floor's
+// stripes sliding by under it - what it measures is that slide.
+void drawOpticalFlowIcon(QPainter& p) {
+    const QColor board(38, 128, 96), window(90, 175, 255), floor(150, 156, 168);
+    QPolygonF cone;
+    cone << QPointF(44, 40) << QPointF(56, 40) << QPointF(80, 78) << QPointF(20, 78);
+    QLinearGradient light(QPointF(50, 40), QPointF(50, 78));
+    light.setColorAt(0, QColor(window.red(), window.green(), window.blue(), 150));
+    light.setColorAt(1, QColor(window.red(), window.green(), window.blue(), 30));
+    p.setPen(Qt::NoPen);
+    p.setBrush(light);
+    p.drawPolygon(cone);
+    p.setPen(QPen(floor, 5, Qt::SolidLine, Qt::RoundCap));
+    for (int k = 0; k < 4; ++k) p.drawLine(QPointF(14 + 20 * k, 84), QPointF(24 + 20 * k, 84)); // the floor's stripes
+    p.setPen(QPen(QColor(255, 196, 70), 4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)); // which way they slide
+    p.drawLine(QPointF(30, 93), QPointF(70, 93));
+    p.drawPolyline(QPolygonF() << QPointF(62, 87) << QPointF(70, 93) << QPointF(62, 99));
+    QLinearGradient g(QPointF(24, 12), QPointF(76, 40));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(24, 12, 52, 30), 6, 6);
+    QRadialGradient glass(QPointF(48, 36), 8);
+    glass.setColorAt(0, shade(window, 160));
+    glass.setColorAt(1, shade(window, 75));
+    p.setPen(Qt::NoPen);
+    p.setBrush(glass);
+    p.drawEllipse(QPointF(50, 38), 7, 7);
+}
+
+// A barometer: its chip, and on it a dial whose needle stands for the air's pressure - with height it falls, the arrow up.
+void drawBarometerIcon(QPainter& p) {
+    const QColor board(38, 128, 96), face(236, 240, 246), needle(255, 120, 60), sky(90, 175, 255);
+    QLinearGradient g(QPointF(16, 54), QPointF(84, 92));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(16, 60, 68, 30), 6, 6);
+    QRadialGradient dial(QPointF(44, 38), 30);
+    dial.setColorAt(0, face);
+    dial.setColorAt(1, shade(face, 80));
+    p.setPen(QPen(QColor(70, 78, 92), 4));
+    p.setBrush(dial);
+    p.drawEllipse(QPointF(46, 42), 28, 28);
+    p.setPen(QPen(QColor(70, 78, 92), 3, Qt::SolidLine, Qt::RoundCap));
+    for (int k = 0; k < 7; ++k) { // the scale's marks over 270 degrees
+        const double a = (225 - 45 * k) * 3.14159265358979 / 180;
+        p.drawLine(QPointF(46 + 21 * std::cos(a), 42 - 21 * std::sin(a)), QPointF(46 + 25 * std::cos(a), 42 - 25 * std::sin(a)));
+    }
+    p.setPen(QPen(needle, 5, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(QPointF(46, 42), QPointF(34, 26));
+    p.setBrush(QColor(70, 78, 92));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(QPointF(46, 42), 4, 4);
+    p.setPen(QPen(sky, 6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)); // height
+    p.drawLine(QPointF(86, 50), QPointF(86, 14));
+    p.drawPolyline(QPolygonF() << QPointF(77, 23) << QPointF(86, 13) << QPointF(95, 23));
+}
+
+// A GNSS receiver: its board with the square ceramic patch antenna, and a satellite above sending its arcs down.
+void drawGnssIcon(QPainter& p) {
+    const QColor board(38, 128, 96), patch(214, 196, 150), sky(90, 175, 255), panel(70, 110, 190);
+    QLinearGradient g(QPointF(10, 58), QPointF(78, 94));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(10, 62, 68, 30), 6, 6);
+    p.setBrush(patch);
+    p.setPen(outline(patch));
+    p.drawRoundedRect(QRectF(26, 50, 36, 22), 4, 4);
+    p.setBrush(QColor(200, 160, 70));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(QPointF(44, 58), 4, 4); // its feed
+    p.setPen(QPen(sky, 4, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(Qt::NoBrush);
+    for (int k = 0; k < 3; ++k) { // the signal's arcs between them
+        const double r = 10 + 9 * k;
+        p.drawArc(QRectF(74 - r, 18 - r, 2 * r, 2 * r), 200 * 16, 50 * 16);
+    }
+    p.save();
+    p.translate(78, 16);
+    p.rotate(-30);
+    p.setPen(outline(panel));
+    p.setBrush(panel);
+    p.drawRect(QRectF(-20, -5, 13, 10)); // its panels and body
+    p.drawRect(QRectF(7, -5, 13, 10));
+    p.setBrush(QColor(220, 224, 232));
+    p.drawRoundedRect(QRectF(-6, -7, 12, 14), 2, 2);
+    p.restore();
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -961,6 +1035,9 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Effort: drawEffortIcon(p); break;
     case DeviceIcon::Stereo: drawStereoIcon(p); break;
     case DeviceIcon::Lidar: drawPicture(p, "lidar.png"); break;
+    case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
+    case DeviceIcon::Barometer: drawBarometerIcon(p); break;
+    case DeviceIcon::Gnss: drawGnssIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;
@@ -982,14 +1059,53 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
     case SceneIcon::ForceBlast: drawForceSvg(p, "blast"); break;
     case SceneIcon::ForcePull: drawForceSvg(p, "pull"); break;
     case SceneIcon::ForceTorque: drawForceSvg(p, "torque"); break;
+    case SceneIcon::Rope: drawForceSvg(p, "rope"); break;
+    case SceneIcon::Spring: drawForceSvg(p, "spring"); break;
     case SceneIcon::Count: break;
     }
 }
 
 } // namespace
 
+// ---------------------------------------------------------------------------
+// The live view's two looks told by one small scene drawn both ways - flat grey and a lightning bolt (quick, light for the
+// card), the sun, shadows, a highlight and a reflection (beautiful) - and a clapper for output.
+// ---------------------------------------------------------------------------
+void drawRenderIcon(QPainter& p, RenderIcon kind) {
+    if (kind == RenderIcon::Wire) return QSvgRenderer(resourceDir("data") + "/icons/render/wireframe.svg").render(&p, QRectF(0, 0, 100, 100));
+    if (kind == RenderIcon::Quick || kind == RenderIcon::Beautiful) {
+        QSvgRenderer(resourceDir("data") + (kind == RenderIcon::Quick ? "/icons/render/quick.svg" : "/icons/render/beautiful.svg"))
+            .render(&p, QRectF(0, 0, 100, 100));
+    } else {
+        const QColor body(98, 108, 124), dark(62, 68, 80);
+        shadow(p, 50, 90, 38);
+        QLinearGradient g(QPointF(0, 40), QPointF(0, 86));
+        g.setColorAt(0, shade(body, 125));
+        g.setColorAt(1, shade(body, 70));
+        p.setPen(outline(body));
+        p.setBrush(g);
+        p.drawRoundedRect(QRectF(12, 38, 76, 48), 6, 6);
+        p.setBrush(dark);
+        p.drawRoundedRect(QRectF(10, 20, 80, 18), 4, 4);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(236, 240, 246));
+        for (int i = 0; i < 4; ++i) { // the diagonal stripes of the clapper's bar
+            const qreal x = 16 + i * 19;
+            const QPointF stripe[] = {{x, 38}, {x + 9, 38}, {x + 15, 20}, {x + 6, 20}};
+            p.drawPolygon(stripe, 4);
+        }
+        const QPointF play[] = {{42, 52}, {42, 74}, {62, 63}};
+        p.setBrush(QColor(96, 165, 250));
+        p.drawPolygon(play, 3);
+    }
+}
+
 QIcon sceneIcon(SceneIcon kind, int size) {
     return makeIcon(Family::Scene, int(kind), size, [kind](QPainter& p) { drawSceneIcon(p, kind); });
+}
+
+QIcon renderIcon(RenderIcon kind, int size) {
+    return makeIcon(Family::Render, int(kind), size, [kind](QPainter& p) { drawRenderIcon(p, kind); });
 }
 
 QIcon deviceIcon(DeviceIcon kind, int size) {

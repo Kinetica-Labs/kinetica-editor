@@ -3,7 +3,7 @@
 // the hands of the test - wait while the window works, press a role button, trigger an action by
 // name, send a mouse event to the viewport, make a shape or a light, read the brightness of the
 // picture at a point of the world, wait for simulated frames.
-#include "RoleBar.h"
+#include "Icons.h"
 #include "SceneBuilder.h"
 #include "Viewport.h"
 
@@ -55,14 +55,12 @@ inline bool waitUntil(const std::function<bool()>& done, int ms) {
     return done();
 }
 
-// Presses the role button with this label (the role bar's own button, as a mouse click would).
-inline void clickRole(QMainWindow& w, RoleIcon role) {
-    for (QToolButton* b : w.findChildren<QToolButton*>("roleButton"))
-        if (b->text() == roleName(role)) b->click();
-}
-
 inline void trigger(QMainWindow& w, const char* action) {
     if (auto* a = w.findChild<QAction*>(action)) a->trigger();
+}
+
+inline void clickRole(QMainWindow& w, RoleIcon role) {
+    trigger(w, role == RoleIcon::Rigid ? "toolRigidBody_dynamic" : "toolCollider_auto");
 }
 
 inline const ke::Entity& last(const SceneBuilder& b) { return b.graph().entities.back(); }
@@ -212,10 +210,13 @@ int runShaderTests(Viewport*);
 int runBumpTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
 // The «Мир» tab: the world's settings through the panel, undo and the scene file (SelfTestWorld.cpp).
 int runWorldTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
+int runStereoTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
+int runAnimationTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
 // The core's JSON text against Qt's, byte for byte and tree for tree (SelfTestHosts.cpp).
 int runWireParityTests();
 
 // The IK goal dragged by its gizmo while the scene plays (SelfTestGoal.cpp).
 int runGoalTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);
+int runTerminalTests(QMainWindow&);
 // The journal as a way back: a session restored to the bit, to a line, a crash found (SelfTestJournal.cpp).
 int runJournalTests(QMainWindow&, SceneBuilder&, Viewport*, const QString&);

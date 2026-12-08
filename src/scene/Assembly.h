@@ -43,9 +43,26 @@ Vector3 snapAxis(const FaceSnap& s, int axis);
 
 // A joint between two entities (b = 0: the world) at a world point along a world direction - written
 // into b's frame (JointObject). Returns its id.
+// A new joint's name: the word and the first number no other joint has with it ("Шарнир 1").
+std::string freeJointName(const SceneGraph& g, const std::string& label);
 uint32_t addJoint(SceneGraph& g, JointType type, uint32_t a, uint32_t b, const Vector3& worldAnchor, const Vector3& worldAxis);
-// A joint put anew at a world point along a world axis, its links where they stand (the card's «Ось» and «Точка оси»).
+// A rope (spring false) or a spring tying world point `pa` of entity a to world point `pb` of b (0: the world): the six
+// freedoms free, the distance between the points held (JointObject::distance) - a rope at most `length` (m) apart, a spring
+// pulled to `length` at rest with `stiffness` N/m and `damping` N s/m (0: a's weight hangs on it at 1.5 Hz, damping ratio 0.1).
+// The two bodies still collide: a weight on a rope knocks against its beam. Returns its id.
+uint32_t addTether(SceneGraph& g, bool spring, uint32_t a, const Vector3& pa, uint32_t b, const Vector3& pb, Real length, Real stiffness = 0,
+                   Real damping = 0);
+// A joint's both frames put at one world pose - its point and its turn (x: what a hinge turns about, a slider slides
+// along) -, its links where they stand: the gizmo on a joint (Unity's anchor and axis, Onshape's mate connector).
+void placeJointFrame(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Quaternion& worldTurn);
+// The same along a world axis, the frame's other two axes any square to it (the card's «Ось» and «Точка оси»).
 void placeJoint(const SceneGraph& g, JointObject& j, const Vector3& worldAnchor, const Vector3& worldAxis);
+// After an edit of poses or sizes (`before`: the scene as it was), the joints hold, as an assembly's mates do: a body that
+// grew keeps its joints on its faces (their points scale with it); a link that only grew moves so its joint meets again; a
+// link moved or turned by itself takes its joint along (the point on what holds it follows); and what hangs on a body that
+// moved, turned or grew - each joint's a on its b, a wheel on its hub on the chassis - goes with it rigidly. Returns the
+// links it carried.
+std::vector<uint32_t> holdJoints(SceneGraph& g, const SceneGraph& before);
 const JointObject* findJoint(const SceneGraph& g, uint32_t id);
 // The joints that hold the entity (as a or b) go, as when the entity is deleted. Returns how many.
 int removeJointsOf(SceneGraph& g, uint32_t entity);
@@ -56,12 +73,42 @@ void jointWorldFrame(const SceneGraph& g, const JointObject& j, Vector3& anchor,
 // The six coordinates at the graph's poses (JointModel.h: travel, then turns of frame a from b).
 void jointCoordinates(const SceneGraph& g, const JointObject& j, Real out[6]);
 // The joint's main freedom - the turn about x when free, else the first free one (-1: a weld) - and
-// its coordinate: a hinge's angle [rad], a slider's travel [m].
+// its coordinate: a hinge's angle [rad], a slider's travel [m]. A rope's or a spring's: none (-1).
 int mainFreedom(const JointObject& j);
 Real jointPosition(const SceneGraph& g, const JointObject& j);
+// A shock absorber: a slider whose own spring (JointSpring) carries a weight as a car's does - 4 Hz, damping ratio 0.5 -
+// set short by its sag g / omega^2 (1.55 cm, the same for any share: k = m omega^2), so under its weight the body stands
+// where it was drawn. The weight it carries (shockCarries): the link that moves when the other holds still (fixed, or the
+// world) - a part hanging on it -, else the heavier of the two - a chassis on its wheels' hubs -, shared by all that body's
+// shocks. shareShocks sets each shock of `body` whose spring is still a share it was given (none yet, or the weight over a
+// whole number: no hand changed it) to the share of all of them now - four made one by one, or mirrored, carry a quarter each.
+constexpr Real kShockOmega = 2 * kPi * 4;
+// The axes a joint of `kind` between a and b at `anchor` may take, the likeliest first: three square to each other - `normal`
+// (the faces' that meet, or the place's axis) and the two along the faces. The place comes from the geometry, as the world's
+// practice has it; the order from the mechanism around it:
+//  - of the two along the faces the upright first, then the one across the world's forward x (an arm's pitch);
+//  - a slider or a shock travels along the weight first (a suspension);
+//  - two revolute joints in a row are never coaxial - the link between them would turn freely: an axis on the line of one that
+//    holds b, or that a holds, goes last (a steering knuckle beside the wheel turns about the upright, a shoulder on its turntable
+//    across it);
+//  - but a round part turns on its own axis first (a wheel).
+// `a` 0: a part not made yet (the magnet's phrase), `round` its own axis if it is round. The joint takes the first; the others are
+// one key away.
+std::vector<Vector3> jointAxes(const SceneGraph& g, uint32_t a, uint32_t b, const Vector3& anchor, const Vector3& normal, const std::string& kind,
+                               const Vector3* round = nullptr);
+// What `part` hangs on at the end: its joints followed from the moving link to what holds it (a to b) while something holds
+// that - a wheel -> its hub -> the chassis; `part` itself when nothing holds it. A mirror of a car's part goes through its centre.
+uint32_t mechanismBase(const SceneGraph& g, uint32_t part);
+// A round part - a cylinder or cone shape, or any shape whose collider is a cylinder (a wheel's model) - and its own axis
+// and centre in the world; false: not round. The joint tool, assembly_joint's axes and assembly_check's wheel_axis ask it.
+bool roundAxis(const SceneGraph& g, uint32_t id, Vector3& centre, Vector3& axis);
+bool isShock(const JointObject& j);
+uint32_t shockCarries(const SceneGraph& g, const JointObject& j);
+void shareShocks(SceneGraph& g, uint32_t body);
 // The kind the freedoms make: Hinge, Slider, Ball, Fixed (Generic: another mix), and the API's words -
 // weld, hinge, slider, ball, cylinder (travel and turn about x), universal (turns about y and z),
-// planar (travel along y and z, turn about x); setting a kind frees its freedoms and locks the rest.
+// planar (travel along y and z, turn about x), rope and spring (Distance: made by addTether); setting a kind frees its
+// freedoms and locks the rest.
 JointType jointKind(const JointObject& j);
 const char* jointKindWord(const JointObject& j);
 bool setJointKind(JointObject& j, const std::string& word);
@@ -87,14 +134,15 @@ Quaternion wheelMeshTurn();
 // A link put against a face (FaceSnap): its prototype (shape, size, components), its turn in its own
 // frame on top of the snap's (a wheel: its axis y turned onto the face's normal), its place on the face
 // - u, v along across[0], across[1] from the anchor [m] - and the joint that holds it: its kind, the
-// axis (snapAxis), the drive and the limits of its main freedom.
+// axis (snapAxis), the spring, the drive and the limits of its main freedom.
 struct LinkSpec {
     Entity prototype;
     Quaternion turn;
     Real u = 0, v = 0;
     JointType joint = JointType::Hinge;
     int axis = 2;
-    JointDrive drive;                   // on the joint's main freedom: a spring, a velocity motor, a DC motor
+    JointSpring spring;                 // on the joint's main freedom: a shock absorber's
+    JointDrive drive;                   // on it too: a servo, a velocity motor, a DC motor
     bool limited = false;
     Real lower = 0, upper = 0;
     bool flip = false;                  // the joint's axis reversed: a motor turns, a limit counts, the other way
@@ -103,6 +151,10 @@ struct LinkSpec {
 // its place, and the joint at that place. A joint needs a body on both sides: an entity made of nothing
 // (geometry only) is made rigid, with its collider. Nothing is added when the snap found nothing.
 struct Attached { uint32_t entity = 0, joint = 0; };
+// A new link shaped as `target` is - its shape, size and model file, its geometry alone (an instance's master's) - and
+// fresh in all else: a body of the default density, friction and collider, no tags or components. What the target is
+// made of stays its own (a material is given, never inherited by the order of clicks: op_algebra --axes).
+Entity linkFrom(const SceneGraph& g, const Entity& target);
 Attached attachLink(SceneGraph& g, uint32_t target, const FaceSnap& at, const LinkSpec& link);
 // The simplest link: a copy of `prototype` centred on the face, joined about snapAxis(axis).
 Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity& prototype, JointType type, int axis);

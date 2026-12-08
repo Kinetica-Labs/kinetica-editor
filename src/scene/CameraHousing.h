@@ -19,10 +19,11 @@ struct CameraHousing {
     Real fovDeg = 65;                // horizontal (SensorObject::fovDeg)
     int width = 320, height = 240;   // the images, pixels
     Vector3 color{0.05_r, 0.05_r, 0.05_r}; // the housing's colour where its model has none
+    bool housed = true;              // false: the eyes alone, no housing - a sensor with a pose, on the shape it stands against or free in the world
 };
 
 struct PlacedCamera {
-    uint32_t housing = 0, sensor = 0, joint = 0; // joint: the weld to a moving shape it was put on (0: none)
+    uint32_t housing = 0 /* 0 without a housing */, sensor = 0, joint = 0; // joint: the weld to a moving shape it was put on (0: none)
     std::string problem;                         // why nothing was put: an unreadable model, no place
 };
 

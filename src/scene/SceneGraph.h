@@ -39,7 +39,7 @@ struct PluginComponent {
 // collide as a capsule. The body is always DRAWN with its geometry; the collider is only for
 // contacts (the editor shows it as a thin wireframe). A collider alone makes a STATIC obstacle (a
 // wall, a floor); with the rigid role it is the collider of a moving body; a rigid role without
-// one falls back to Auto (with a note: the editor adds a collider together with the rigid role).
+// one only collides when the legacy autoCollider flag is set. New editor bodies can have inertia alone.
 // Auto: the geometry itself - a box for a box, a sphere for a sphere, a thin box for a plane, a
 // the convex hull of anything else; offset and rotation are then ignored. The other kinds sit at
 // `offset` / `rotationDeg` in the object's frame: Box, Sphere and Capsule sized by `size` or fitted
@@ -67,6 +67,7 @@ struct ColliderRole {
 };
 struct RigidRole {
     bool enabled = false;
+    bool autoCollider = true; // Legacy bodies with an omitted collider use their shape for contacts.
     Real density = 500;        // kg/m^3
     // Given instead of what the shape and the density make - an imported link's, a part weighed on scales; each by
     // itself, what is not given stays the shape's own:
@@ -78,6 +79,7 @@ struct RigidRole {
     Vector3 inertiaProducts{0.0_r}; //   ixy ixz iyz
     // This body's own, apart from the world's:
     Real gravityScale = 1;      // how much of the world's gravity takes it: 0 - it floats (a balloon, a body held by thrust in a test)
+    Real propellant = 0;        // kg on board besides its own mass, burnt by the forces it feeds (Force::isp): a rocket's tank
     Real linearDamping = -1;    // 1/s; below 0: the world's (physics linear_damping)
     Real angularDamping = -1;   // 1/s; below 0: the world's (physics angular_damping)
     Real friction = 0.5_r;      // kinetic friction coefficient
@@ -135,20 +137,29 @@ struct Light : SceneObject {
 enum class ForceShape { Directional, Radial, Torque };
 enum class ForceMode { Impulse, Constant };
 enum class ForceFalloff { None, Linear, InverseSquare };
+enum class ForceSpace { Local, World };
 extern const char* kForceShapeNames[3]; // the words of the file and the API, by ForceShape
 extern const char* kForceModeNames[2];  // by ForceMode
+extern const char* kForceSpaceNames[2]; // by ForceSpace
 // Single source of the bounds; the reader, scene_add_force and the editor's card use these numbers.
 constexpr Real kForceMaxStrength = 100000_r;  // |strength|, N s or N
 constexpr Real kForceMaxRadius = 1000_r;      // m
 constexpr Real kForceMaxStart = 3600_r;       // s
+constexpr Real kForceMaxIsp = 10000_r;        // s: an ion engine's; a chemical one's 200...460
 struct Force : SceneObject {
     ForceShape shape = ForceShape::Directional;
     ForceMode mode = ForceMode::Impulse;
     Real strength = 1_r;          // N s (impulse) or N (constant); negative: along -axis / inward
     Real radius = 0_r;            // m; radial: > 0 required; directional: 0 = no limit
     ForceFalloff falloff = ForceFalloff::None;
+    ForceSpace space = ForceSpace::Local; // a body's own: its push turns with the body, or keeps the world's way it had at the play
     Real start = 0_r;             // s of world time from play; impulse only, >= 0
     std::string tag;              // tag word; "" = every dynamic body
+    // A body's own constant push that burns propellant - a rocket engine: its specific impulse, s (0: it burns
+    // nothing), each newton for a second taking 1 / (isp g0) kg from the propellant of `feed` (an entity; 0: the body it
+    // pushes). An empty tank: no push.
+    Real isp = 0_r;
+    uint32_t feed = 0;
 };
 // The one validation of a force: null when it is valid, else an English refusal text.
 const char* forceFault(const Force& f);
@@ -219,11 +230,20 @@ struct Entity : SceneObject {
     ColliderRole collider;
 };
 
-// One freedom of a joint (JointModel.h): locked, limited or free, and what drives it - a spring-
-// damper, a velocity motor or an electric DC motor.
+// A joint's own spring along a freedom, passive: it pulls toward rest with stiffness and damps the speed - a shock
+// absorber. Unlike a drive's target, rest is no command: it is where the spring is unloaded, so nothing walks to it.
+struct JointSpring {
+    Real stiffness = 0, damping = 0; // N/m, N s/m (a turn: N m/rad, N m s/rad)
+    Real rest = 0;                   // m or rad
+    bool on() const { return stiffness != 0 || damping != 0 || rest != 0; }
+};
+
+// One freedom of a joint (JointModel.h): locked, limited or free, its own spring, and what drives it - a servo, a
+// velocity motor or an electric DC motor.
 struct JointFreedom {
     JointMotion motion = JointMotion::Locked;
     Real lower = 0, upper = 0;          // m or rad, when limited
+    JointSpring spring;
     JointDrive drive;
 };
 
@@ -244,6 +264,10 @@ struct JointObject {
     Vector3 anchorA{0.0_r}, anchorB{0.0_r}; // the frames' origins in a's / b's frame, m
     Vector3 frameA{0.0_r}, frameB{0.0_r};   // the frames' turns, Euler degrees as SceneObject::rotationDeg
     JointFreedom dof[6];                // travel x, y, z; turn x, y, z (JointDof)
+    // A seventh: the distance between the two frames' origins, m - free (nothing holds it) unless limited, a rope: at most
+    // `upper` apart, slack below; or driven, a spring: `target` its rest length, `stiffness` N/m, `damping` N s/m. With the
+    // six free it is the whole joint, a rope or a spring tying a point of one body to a point of the other (JointType::Distance).
+    JointFreedom distance{JointMotion::Free, 0, 0, {}, {}};
     bool collide = false;
     std::vector<std::string> tags; // the words it is marked with ("target", "keep"): scene_tag puts them, scene_list {tag} finds by them
     std::vector<PluginComponent> components; // the plugins' data on it («component <type> key value…» lines), whatever it is
@@ -372,8 +396,8 @@ struct ControllerObject {
 // A lidar is a pattern of rays sent out of its x at once - a beam, a ring, a sphere, a narrow grid as a flashlight's
 // - by how many rays and how wide a field across each axis (devices/Lidar.h); each reads the distance to the first
 // surface at any angle, a scan `rate_hz` times a second.
-enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar };
-inline constexpr SensorKind kLastSensorKind = SensorKind::Lidar;
+enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss };
+inline constexpr SensorKind kLastSensorKind = SensorKind::Gnss;
 struct SensorObject : SceneObject {
     SensorKind kind = SensorKind::Encoder;
     std::string model;                  // the catalog's model the datasheet was copied from ("": its own numbers)
@@ -388,7 +412,9 @@ struct SensorObject : SceneObject {
     int width = 320, height = 240;      // a stereo camera: its images, pixels
     Real fovDeg = 65;                   // ... its horizontal field of view
     Real baseline = 0.10_r;             // ... the distance between its two cameras, m (a ZED-like rig: 65 degrees, 10 cm)
+    Real cx = -1, cy = -1;              // ... its principal point, px from the centre of the top left pixel as OpenCV counts (below 0: the picture's centre, (w - 1) / 2)
     bool projector = true;              // ... its pattern of dots on
+    bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
 };
 
 // A wheel as a point of its body - the fast model of a wheel module (Assembly.h): no body of
@@ -469,6 +495,7 @@ struct SequenceObject : SceneObject {
     bool loop = false;
     bool active = false;        // the Sequencer's (one at most)
     bool play = true;           // ▶ plays it when it is the active one: its bodies led along their tracks
+    Real speed = 1;             // its time against the clock's, ▶ and the preview alike: 0.5 half as fast, 2 twice (> 0)
     Real length() const;        // the last key's time of any track (0: none)
 };
 
@@ -610,9 +637,13 @@ Quaternion lookTurn(const Vector3& eye, const Vector3& target);
 // ---------------------------------------------------------------------------
 // The entity's orientation: yaw about y, then pitch about x, then roll about z (degrees).
 Quaternion entityRotation(const Entity& e);
+const char* shapeWord(ShapeKind shape); // its word in the scene file and in scene_add: "box", "sphere", ...
+inline bool isRoundedShape(ShapeKind s) { return s == ShapeKind::Cylinder || s == ShapeKind::Cone; } // drawn smooth along its side, edges kept
 // The shape as a closed mesh in the entity's own frame, at its size, centred on the origin. A model
 // file is read once and cached; an unreadable file gives an empty mesh (and `error`, if asked).
 TriMesh entityLocalMesh(const Entity& e, const std::string& baseDirectory = std::string(), std::string* error = nullptr);
+// A model file's own box, in its units (before any size is put on it); zero, and `error`, when it gives no triangles.
+Vector3 modelFileExtent(const std::string& file, const std::string& baseDirectory, std::string* error = nullptr);
 // A word of a scene line and where it stands: spaces and tabs part words, a word in double quotes keeps its spaces (the
 // quotes inside begin..end, not in text; an unclosed quote runs to the line's end). The reader, the editor of a block's
 // lines (SceneEdits) and the renumberer of ids (SceneFiles) all split a line with it.

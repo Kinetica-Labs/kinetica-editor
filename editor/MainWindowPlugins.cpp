@@ -3,6 +3,7 @@
 // plugins' folder, and starting them all again. Plugins start with a person's window (main.cpp); an unattended run -
 // the self-test, pictures - starts none of them, so it does not depend on what a user installed.
 #include "MainWindow.h"
+#include "CodeEditor.h"
 #include "UiLanguage.h"
 
 #include "ApiConsole.h"
@@ -20,11 +21,14 @@
 
 #include <QDockWidget>
 #include <QScrollArea>
+#include <QSettings>
+#include <QTabBar>
 #include <QTabWidget>
 
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QDir>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QRadioButton>
 #include <QPushButton>
@@ -73,12 +77,24 @@ void MainWindow::syncControllers() {
     const bool world = runHooks_->ticking(true); // the bodies' truth gathered only when a physics plugin takes it
     ctrl_->setLockstep([self, hooks, ctrl, live, world](ke::Simulation& s) {
         QJsonObject packet{{"time", double(s.time())}, {"dt", double(s.frameDt)}, {"frame", double(s.frame())}, {"sensors", coreJson(ke::sensorReadings(s))}};
+        if (auto* robot = s.robot()) {
+            const bool contacts = hooks->wantsContacts();
+            robot->watchContacts(contacts); // the initial handover precedes the first physics step
+            if (contacts) packet.insert("contact_events", coreJson(ke::contactEvents(*robot)));
+        }
+        const ke::Value goals = ke::pathSetpoints(s);
+        if (goals.size()) packet.insert("goals", coreJson(goals));
         if (world) packet.insert("bodies", coreJson(ke::bodyStates(s)));
         hooks->send("tick", packet, [self, ctrl, live, frame = s.frame()](QJsonObject commands) { // on the wire's thread
             if (!commands.isEmpty() && live->load())
                 ctrl->post([self, live, commands](ke::Simulation& s) {
                     if (!live->load()) return; // stopped meanwhile: the world is gone
-                    const QString why = QString::fromStdString(ke::applyCommands(s, coreValue(commands)));
+                    std::string fought;
+                    const QString why = QString::fromStdString(ke::applyCommands(s, coreValue(commands), &fought));
+                    if (!fought.empty()) // done, and worth knowing: a joint the panel and the script both drive - once a run
+                        QMetaObject::invokeMethod(self, [self, fought] {
+                            if (self) emit self->plugins_->output(uiText("Kinetica", "такт"), QString::fromStdString(fought));
+                        }, Qt::QueuedConnection);
                     if (!why.isEmpty()) // a command that did nothing is said, once a run - not sixty times a second
                         QMetaObject::invokeMethod(self, [self, why] {
                             if (self && !self->commandWarned_) self->commandWarned_ = true, emit self->plugins_->output(uiText("Kinetica", "такт"), uiText("Kinetica", "команда не выполнена: ") + why);
@@ -87,6 +103,24 @@ void MainWindow::syncControllers() {
             ctrl->release(frame);
         });
     });
+}
+
+// The inspector's tabs in the order the person left them (ui/inspectorTabs: their keys): those named there first, as
+// there, the rest after them as they came. A plugin's tab comes when the plugin starts: placed then.
+void MainWindow::restoreTabOrder() {
+    const QStringList keys = QSettings().value("ui/inspectorTabs").toStringList();
+    if (keys.isEmpty()) return;
+    QWidget* current = inspectorTabs_->currentWidget();
+    orderingTabs_ = true;
+    int place = 0;
+    for (const QString& key : keys)
+        for (int i = place; i < inspectorTabs_->count(); ++i)
+            if (inspectorTabs_->widget(i)->property("tabKey").toString() == key) {
+                inspectorTabs_->tabBar()->moveTab(i, place++);
+                break;
+            }
+    orderingTabs_ = false;
+    inspectorTabs_->setCurrentWidget(current);
 }
 
 void MainWindow::buildPlugins() {
@@ -108,7 +142,19 @@ void MainWindow::buildPlugins() {
                 scroll->deleteLater();
             }
         if (!add) return;
-        inspectorTabs_->addTab(scrolled(panel), panel->title());
+        QWidget* tab = scrolled(panel);
+        tab->setProperty("tabKey", "plugin:" + panel->title());
+        inspectorTabs_->addTab(tab, panel->title());
+        restoreTabOrder();
+    });
+    connect(builder_, &SceneBuilder::sceneFileChanged, plugins_, &PluginHost::setSceneFile); // the scene's scripts follow it
+    connect(builder_, &SceneBuilder::sceneSaved, plugins_, &PluginHost::sceneSaved);
+    connect(builder_, &SceneBuilder::componentButtonPressed, this, [this](const QString& op, uint32_t object) {
+        ops_->run(op, {{"object", int(object)}}, [this](const QJsonObject& r) {
+            // said where it is seen: a tester pressed it and found its print only in the closed console
+            statusBar()->showMessage(r.value("ok").toBool() ? uiText("Kinetica", "Кнопка скрипта сработала; что он напечатал — во вкладке «Консоль API» внизу")
+                                                            : r.value("error").toString(), 10000);
+        }, "ui");
     });
     scripts_ = new ScriptRunner(ops_, builder_, [this] { return apiPort(); }, this);
     if (auto* stop = findChild<QAction*>("actionStopScript")) connect(scripts_, &ScriptRunner::running, stop, &QAction::setEnabled);
@@ -166,7 +212,26 @@ void MainWindow::buildPlugins() {
             if (!r.value("ok").toBool()) return statusBar()->showMessage(r.value("error").toString(), 10000);
             const QString file = r.value("file").toString();
             statusBar()->showMessage(uiText("Kinetica", "Плагин создан: ") + file + uiText("Kinetica", " — его кнопка в «Плагины»; сохраните файл, и он перезапустится"), 15000);
-            if (!auto_.active) QDesktopServices::openUrl(QUrl::fromLocalFile(file)); // a person writes it on
+            if (!auto_.active) {
+                const QString error = openCodeSource(file);
+                if (!error.isEmpty()) statusBar()->showMessage(error, 10000);
+            }
+        }, "ui");
+    });
+    // «Новый скрипт…» on an object: a name, then plugin_new {kind component} and component_set - the file opened.
+    connect(builder_, &SceneBuilder::newScriptRequested, this, [this](uint32_t id, const QString& language) {
+        bool given = false;
+        const QString name = QInputDialog::getText(this, uiText("Kinetica", "Новый скрипт"), uiText("Kinetica", "Имя компонента, например «Качание»"),
+                                                   QLineEdit::Normal, uiText("Kinetica", "Качание"), &given).trimmed();
+        if (!given || name.isEmpty()) return;
+        ops_->run("plugin_new", {{"name", name}, {"kind", "component"}, {"language", language}}, [this, id](const QJsonObject& r) {
+            if (!r.value("ok").toBool()) return statusBar()->showMessage(r.value("error").toString(), 10000);
+            const QString file = r.value("file").toString();
+            ops_->run("component_set", {{"id", int(id)}, {"type", r.value("type").toString()}}, [this, file](const QJsonObject& set) {
+                if (!set.value("ok").toBool()) return statusBar()->showMessage(set.value("error").toString(), 10000);
+                statusBar()->showMessage(uiText("Kinetica", "Скрипт на объекте: ") + file + uiText("Kinetica", " — сохраните файл, и он перезапустится"), 15000);
+                if (const QString error = openCodeSource(file); !error.isEmpty()) statusBar()->showMessage(error, 10000);
+            }, "ui");
         }, "ui");
     });
     QAction* add = menu->addAction(uiText("Kinetica", "Добавить папку плагинов…"));

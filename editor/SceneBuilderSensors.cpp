@@ -9,7 +9,13 @@
 // (assembly_sensor, assembly_encoder) make the same edit. The running world (src/sim) does not model
 // the sensors' readings yet - the devices are in src/devices -, so their card says so instead of a number;
 // a joint's own coordinate and effort are read live (the privileged loop's truth, SceneBuilderJoints.cpp).
+#include "scene/CameraHousing.h"
 #include "SceneBuilder.h"
+
+#include "devices/Attitude.h"
+
+#include <algorithm>
+#include <cmath>
 #include "UiLanguage.h"
 
 #include "InspectorWidgets.h"
@@ -18,6 +24,7 @@
 #include "core/Units.h"
 #include "scene/SensorSpec.h"
 
+#include <QPushButton>
 #include <QBoxLayout>
 #include <QCoreApplication>
 #include <QDir>
@@ -38,8 +45,17 @@ QString powerLiveText(const Simulation& sim, uint32_t id); // SceneBuilderDevice
 namespace {
 
 // SensorKind; a stereo camera of a scene file keeps its name, but none is offered: vision is a later stage.
-const char* kSensorNames[] = {QT_TRANSLATE_NOOP("Kinetica", "Энкодер"), "IMU", QT_TRANSLATE_NOOP("Kinetica", "Сонар"), QT_TRANSLATE_NOOP("Kinetica", "Касание"), QT_TRANSLATE_NOOP("Kinetica", "Сила-момент"), QT_TRANSLATE_NOOP("Kinetica", "Усилие привода"), QT_TRANSLATE_NOOP("Kinetica", "Стереокамера"), QT_TRANSLATE_NOOP("Kinetica", "Лидар")};
-const SensorKind kOffered[] = {SensorKind::Encoder, SensorKind::Imu, SensorKind::Sonar, SensorKind::Touch, SensorKind::Wrench, SensorKind::Effort, SensorKind::Lidar}; // what a person can put
+const char* kSensorNames[] = {QT_TRANSLATE_NOOP("Kinetica", "Энкодер"), "IMU", QT_TRANSLATE_NOOP("Kinetica", "Сонар"), QT_TRANSLATE_NOOP("Kinetica", "Касание"), QT_TRANSLATE_NOOP("Kinetica", "Сила-момент"), QT_TRANSLATE_NOOP("Kinetica", "Усилие привода"), QT_TRANSLATE_NOOP("Kinetica", "Стереокамера"), QT_TRANSLATE_NOOP("Kinetica", "Лидар"),
+                               QT_TRANSLATE_NOOP("Kinetica", "Оптический поток"), QT_TRANSLATE_NOOP("Kinetica", "Барометр"), "GNSS"};
+// What each one answers, before its name, in the menus: a newcomer looks for what to measure, not for a part number.
+const char* kSensorQuestions[] = {QT_TRANSLATE_NOOP("Kinetica", "Угол сустава"), QT_TRANSLATE_NOOP("Kinetica", "Наклон и вращение"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Расстояние до препятствия"), QT_TRANSLATE_NOOP("Kinetica", "Сила нажатия"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Сила и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Усилие мотора"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Картинка и глубина"), QT_TRANSLATE_NOOP("Kinetica", "Что вокруг"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Скорость над полом"), QT_TRANSLATE_NOOP("Kinetica", "Высота по давлению"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Где на Земле")};
+QString sensorMenuText(int k) { return QString(uiText("Kinetica", kSensorQuestions[k])) + " — " + uiText("Kinetica", kSensorNames[k]); }
+const SensorKind kOffered[] = {SensorKind::Encoder, SensorKind::Imu, SensorKind::Sonar, SensorKind::Touch, SensorKind::Wrench, SensorKind::Effort, SensorKind::Stereo, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer, SensorKind::Gnss}; // what a person can put
 bool onJointKind(SensorKind k) { return k == SensorKind::Encoder || k == SensorKind::Wrench || k == SensorKind::Effort; }
 const char* kDofWords[] = {QT_TRANSLATE_NOOP("Kinetica", "ход по x"), QT_TRANSLATE_NOOP("Kinetica", "ход по y"), QT_TRANSLATE_NOOP("Kinetica", "ход по z"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг x"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг y"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг z")};
 
@@ -72,7 +88,16 @@ QString sensorLiveText(const Simulation& s, uint32_t id) {
     const SensorValues& t = x->truth();
     QString text;
     switch (x->spec().kind) {
-    case SensorKind::Imu: text = "a " + vec(r.a) + uiText("Kinetica", " м/с²\nω ") + vec(r.b, 4) + uiText("Kinetica", " рад/с\nистина: a ") + vec(t.a) + ", ω " + vec(t.b, 4); break;
+    case SensorKind::Imu: {
+        text = "a " + vec(r.a) + uiText("Kinetica", " м/с²\nω ") + vec(r.b, 4) + uiText("Kinetica", " рад/с\nистина: a ") + vec(t.a) + ", ω " + vec(t.b, 4);
+        const Quaternion& q = r.orientation; // its axes in its start's level frame, z up: roll about x, pitch about y, heading about z
+        const double deg = 180.0 / double(ke::kPi), roll = std::atan2(2.0 * (q.w * q.x + q.y * q.z), 1.0 - 2.0 * (q.x * q.x + q.y * q.y)) * deg,
+                     pitch = std::asin(std::clamp(2.0 * (q.w * q.y - q.z * q.x), -1.0, 1.0)) * deg,
+                     heading = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)) * deg;
+        text += r.oriented ? QString(uiText("Kinetica", "\nориентация от старта: крен %1°, тангаж %2°, курс %3°")).arg(n(roll, 1), n(pitch, 1), n(heading, 1))
+                           : QString(uiText("Kinetica", "\nориентация: неподвижный старт, %1 с")).arg(n(AttitudeFilter::kStillSeconds, 2));
+        break;
+    }
     case SensorKind::Wrench: text = "F " + vec(r.a, 2) + uiText("Kinetica", " Н\nM ") + vec(r.b) + uiText("Kinetica", " Н·м\nистина: F ") + vec(t.a, 2) + ", M " + vec(t.b); break;
     case SensorKind::Sonar: text = (r.value < 0 ? QString(uiText("Kinetica", "эха нет")) : uiText("Kinetica", "дальность ") + n(r.value, 4) + uiText("Kinetica", " м")) + uiText("Kinetica", " · истина ") + (t.value < 0 ? QString(uiText("Kinetica", "нет эха")) : n(t.value, 4) + uiText("Kinetica", " м")); break;
     case SensorKind::Touch: text = uiText("Kinetica", "сила ") + n(r.value, 2) + uiText("Kinetica", " Н, точек ") + QString::number(r.count); break;
@@ -91,6 +116,20 @@ QString sensorLiveText(const Simulation& s, uint32_t id) {
         const Real seen = nearest(r.ranges), truly = nearest(t.ranges);
         text = uiText("Kinetica", "лучей ") + QString::number(r.ranges.size()) + uiText("Kinetica", " · ближе всего ") + (seen < 0 ? QString("—") : n(seen, 3) + uiText("Kinetica", " м")) +
                uiText("Kinetica", " · истина ") + (truly < 0 ? QString("—") : n(truly, 3) + uiText("Kinetica", " м"));
+        break;
+    }
+    case SensorKind::OpticalFlow:
+        text = r.count == 0 ? QString(uiText("Kinetica", "потока нет: поверхность ближе или дальше, чем видит, или скользит быстрее предела"))
+                            : uiText("Kinetica", "поток ") + n(r.a.y, 3) + ", " + n(r.a.z, 3) + uiText("Kinetica", " рад/с · качество ") + QString::number(r.count);
+        text += uiText("Kinetica", " · истина ") + n(t.a.y, 3) + ", " + n(t.a.z, 3) + uiText("Kinetica", " рад/с");
+        break;
+    case SensorKind::Barometer:
+        text = uiText("Kinetica", "давление ") + n(r.value, 1) + uiText("Kinetica", " Па · истина ") + n(t.value, 1) + uiText("Kinetica", " Па (стандартная атмосфера)");
+        break;
+    case SensorKind::Gnss: {
+        double lat, lon, alt;
+        geodetic(r.a, lat, lon, alt);
+        text = QString(uiText("Kinetica", "фикс %1° с. ш., %2° в. д., %3 м · скорость %4 м/с\nошибка %5 м от истины")).arg(n(lat, 6), n(lon, 6), n(alt, 1), n(length(r.b), 2), n(length(r.a - t.a), 2));
         break;
     }
     case SensorKind::Stereo: break;
@@ -131,18 +170,49 @@ SensorObject* SceneBuilder::sensorById(uint32_t id) {
     return nullptr;
 }
 
-void SceneBuilder::addSensor(SensorKind kind) {
+// The window's cameras are the eyes alone: a sensor with a pose, no body in the scene (assembly_camera {housed: true} makes one as it is bought).
+static CameraHousing bareEyes() {
+    CameraHousing h;
+    h.housed = false;
+    return h;
+}
+
+bool SceneBuilder::sensorPreview(SensorKind kind, Vector3& at, Vector3& look) {
     const Entity* e = selectedEntity();
-    if (!e) return;
-    const Entity target = *e;
+    if (!e) return false;
+    if (onJointKind(kind)) {
+        const JointObject* j = findJoint(graph_, jointOfLink(graph_, e->id));
+        if (j) jointWorldFrame(graph_, *j, at, look);
+        return j != nullptr;
+    }
+    const Vector3 eye = viewEye_ ? viewEye_() : worldPositionOf(e->id) + Vector3(1.0f, 1.0f, 1.0f);
+    const Vector3 toward = kind == SensorKind::Imu || kind == SensorKind::Barometer || kind == SensorKind::Gnss ? Vector3(0.0f, 1.0f, 0.0f) : kind == SensorKind::OpticalFlow ? Vector3(0.0f, -1.0f, 0.0f) : normalize(eye - worldPositionOf(e->id));
+    const FaceSnap snap = snapToFace(graph_, e->id, faceToward(graph_, *e, toward), Vector3(0.0f));
+    at = snap.anchor, look = snap.normal;
+    return snap.found;
+}
+
+void SceneBuilder::addSensor(SensorKind kind) {
+    // A joint's sensor goes on the selected joint itself; nothing to put it on is said, never dropped (a tester's
+    // «Энкодер» on a selected joint answered nothing and made nothing).
+    const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    const uint32_t chosenJoint = onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_) ? selectedId_ : 0;
+    const Entity* e = selectedEntity();
+    if (!e && !chosenJoint) return emit statusMessage(sensorMisfit(kind));
+    const Entity target = e ? *e : Entity();
     const Vector3 eye = viewEye_ ? viewEye_() : worldPositionOf(target.id) + Vector3(1.0f, 1.0f, 1.0f);
     uint32_t made = 0;
     std::string error;
     transact([&](SceneGraph& g, std::string& err) {
-        if (kind == SensorKind::Encoder) made = attachEncoder(g, jointOfLink(g, target.id));
-        else if (kind == SensorKind::Wrench || kind == SensorKind::Effort) made = attachJointSensor(g, jointOfLink(g, target.id), kind);
-        else {
-            const Vector3 toward = kind == SensorKind::Imu ? Vector3(0.0f, 1.0f, 0.0f) : normalize(eye - worldPositionOf(target.id));
+        const uint32_t joint = chosenJoint ? chosenJoint : onJoint ? jointOfLink(g, target.id) : 0;
+        if (kind == SensorKind::Encoder) made = attachEncoder(g, joint);
+        else if (kind == SensorKind::Wrench || kind == SensorKind::Effort) made = attachJointSensor(g, joint, kind);
+        else if (kind == SensorKind::Stereo) { // the eyes on the face that looks at the view: the sensor rides on the body, no housing of its own
+            const PlacedCamera c = mountStereoCamera(g, bareEyes(), target.id, snapToFace(g, target.id, faceToward(g, target, normalize(eye - worldPositionOf(target.id))), Vector3(0.0f)));
+            if (!c.problem.empty()) return err = c.problem, false;
+            made = c.sensor;
+        } else {
+            const Vector3 toward = kind == SensorKind::Imu || kind == SensorKind::Barometer || kind == SensorKind::Gnss ? Vector3(0.0f, 1.0f, 0.0f) : kind == SensorKind::OpticalFlow ? Vector3(0.0f, -1.0f, 0.0f) : normalize(eye - worldPositionOf(target.id));
             made = attachSensor(g, target.id, snapToFace(g, target.id, faceToward(g, target, toward), Vector3(0.0f)), kind);
         }
         if (!made) err = uiText("Kinetica", "некуда поставить датчик");
@@ -150,20 +220,48 @@ void SceneBuilder::addSensor(SensorKind kind) {
     }, error);
     if (!made) return emit statusMessage(QString::fromStdString(error));
     setSelected(made);
+    if (kind == SensorKind::Stereo) emit showStereoRequested();
     const char* said[] = {uiText("Kinetica", "Энкодер сел на сочленение: считает его поворот"), uiText("Kinetica", "IMU лёг на верх тела: в покое покажет +g по z, как микросхема на столе"),
                           uiText("Kinetica", "Сонар смотрит из грани к виду; повернуть — гизмо вращения (E)"),
                           uiText("Kinetica", "Касание легло на грань, обращённую к виду: сила контактов через неё, Н"),
-                          uiText("Kinetica", "Сила-момент сел на сочленение тела: что оно передаёт телу, в его осях"), uiText("Kinetica", "Усилие привода сочленения: сила или момент его мотора"), nullptr,
-                          uiText("Kinetica", "Лидар смотрит из грани к виду: круг лучей лежит ровно; луч, сфера или фонарик — числами его паспорта")};
+                          uiText("Kinetica", "Сила-момент сел на сочленение тела: что оно передаёт телу, в его осях"), uiText("Kinetica", "Усилие привода сочленения: сила или момент его мотора"),
+                          uiText("Kinetica", "Стереокамера встала на грань, обращённую к виду: база и угол — в карточке, кадры и глубина — во вкладке «Стерео»"),
+                          uiText("Kinetica", "Лидар смотрит из грани к виду: круг лучей лежит ровно; луч, сфера или фонарик — числами его паспорта"),
+                          uiText("Kinetica", "Оптический поток смотрит вниз из нижней грани: как быстро бежит пол, рад/с; умножьте на высоту — скорость")};
     if (said[int(kind)]) emit statusMessage(said[int(kind)]);
+}
+
+void SceneBuilder::addStereoCameraHere() {
+    if (selectedEntity()) return addSensor(SensorKind::Stereo);
+    const Vector3 eye = viewEye_ ? viewEye_() : Vector3(0.0f, 1.0f, 0.0f);
+    // It looks at the things of the scene: the middle of the shapes that are not a floor or a wall (none longer than 3 m), else toward the origin.
+    Vector3 middle(0.0f);
+    int counted = 0;
+    for (const Entity& s : graph_.entities)
+        if (maxComp(s.size) < 3.0f) middle = middle + s.position, ++counted;
+    Vector3 ahead = (counted ? middle * (1.0f / float(counted)) : Vector3(0.0f)) - eye;
+    ahead = length(ahead) > 0.1f ? normalize(ahead) : Vector3(1.0f, 0.0f, 0.0f);
+    uint32_t made = 0;
+    std::string error;
+    transact([&](SceneGraph& g, std::string& err) {
+        const PlacedCamera c = addStereoCamera(g, bareEyes(), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
+        if (!c.problem.empty()) return err = c.problem, false;
+        made = c.sensor;
+        return true;
+    }, error);
+    if (!made) return emit statusMessage(QString::fromStdString(error));
+    setSelected(made);
+    emit showStereoRequested();
+    emit statusMessage(uiText("Kinetica", "Стереокамера стоит там, где вид, и смотрит на предметы сцены; кадры и глубина - во вкладке «Стерео»"));
 }
 
 QString SceneBuilder::sensorMisfit(SensorKind kind) const {
     const Entity* e = nullptr;
     for (const Entity& x : graph_.entities)
         if (x.id == selectedId_) e = &x;
-    if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
     const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    if (onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_)) return QString(); // the selected joint itself
+    if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
     if (onJoint && !jointOfLink(graph_, e->id)) return uiText("Kinetica", "У «") + QString::fromStdString(e->name) + uiText("Kinetica", "» нет сочленения: этому датчику нечего мерить");
     return QString();
 }
@@ -172,7 +270,7 @@ const std::vector<QAction*>& SceneBuilder::sensorActions() {
     if (!sensorActions_.empty()) return sensorActions_;
     for (const SensorKind kind : kOffered) {
         const int k = int(kind);
-        auto* a = new QAction(deviceIcon(DeviceIcon(k), 24), uiText("Kinetica", kSensorNames[k]), this);
+        auto* a = new QAction(deviceIcon(DeviceIcon(k), 24), sensorMenuText(k), this);
         a->setObjectName(QString("addSensor%1").arg(k));
         a->setData(k);
         connect(a, &QAction::triggered, this, [this, kind] { addSensor(kind); });
@@ -185,8 +283,11 @@ void SceneBuilder::updateSensorActions() {
     const char* tips[] = {uiText("Kinetica", "Квадратурный энкодер на сочленение тела: фронты A/B/Z и счёт"), uiText("Kinetica", "Акселерометр и гироскоп на верх тела: модель из таблицы data/sensors/imu.csv"),
                           uiText("Kinetica", "Ультразвуковой дальномер из грани, обращённой к виду: модель из таблицы data/sensors/sonar.csv"), uiText("Kinetica", "Подушка касания на грани, обращённой к виду: сила контактов через неё"),
                           uiText("Kinetica", "Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота"),
-                          uiText("Kinetica", "Сила или момент мотора сочленения тела, как датчик тока сервы"), "",
-                          uiText("Kinetica", "Лидар из грани, обращённой к виду: луч, круг, сфера или фонарик — сколько лучей и в каком поле; модель из таблицы data/sensors/lidar.csv")};
+                          uiText("Kinetica", "Сила или момент мотора сочленения тела, как датчик тока сервы"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
+                          uiText("Kinetica", "Лидар из грани, обращённой к виду: луч, круг, сфера или фонарик — сколько лучей и в каком поле; модель из таблицы data/sensors/lidar.csv"),
+                          uiText("Kinetica", "Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv"),
+                          uiText("Kinetica", "Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv"),
+                          uiText("Kinetica", "Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv")};
     for (QAction* a : sensorActions()) {
         const int k = a->data().toInt();
         const QString misfit = sensorMisfit(SensorKind(k));
@@ -222,12 +323,15 @@ void SceneBuilder::fillSensorMenu(const Entity& e, QMenu* menu) {
                           uiText("Kinetica", "Ультразвуковой дальномер из грани, обращённой к виду: луч, дальность и точность — из паспорта модели"),
                           uiText("Kinetica", "Подушка на грани, обращённой к виду: нормальная сила контактов через неё — палец захвата, бампер, весы под ногой"),
                           uiText("Kinetica", "Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота: вес груза, удар, касание стола"),
-                          uiText("Kinetica", "Сила или момент мотора сочленения, как датчик тока сервы: чем тело давит, сколько держит"), "",
-                          uiText("Kinetica", "Лидар из грани, обращённой к виду: лучи по паспорту — луч, круг, сфера или фонарик; дальность каждого луча")};
+                          uiText("Kinetica", "Сила или момент мотора сочленения, как датчик тока сервы: чем тело давит, сколько держит"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
+                          uiText("Kinetica", "Лидар из грани, обращённой к виду: лучи по паспорту — луч, круг, сфера или фонарик; дальность каждого луча"),
+                          uiText("Kinetica", "Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS"),
+                          uiText("Kinetica", "Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр"),
+                          uiText("Kinetica", "Приёмник GNSS на верх тела: где он на Земле и как быстро едет — ошибка в метрах блуждает медленно, первый фикс через полминуты")};
     for (const SensorKind kind : kOffered) { // an encoder, a wrench and an effort need the joint the body hangs on
         const int k = int(kind);
         const bool onJoint = onJointKind(kind);
-        QAction* a = menu->addAction(deviceIcon(DeviceIcon(k), 24), uiText("Kinetica", kSensorNames[k]));
+        QAction* a = menu->addAction(deviceIcon(DeviceIcon(k), 24), sensorMenuText(k));
         a->setToolTip(onJoint && !joint ? uiText("Kinetica", "У тела нет сочленения: датчику нечего мерить") : tips[k]);
         a->setEnabled(!onJoint || joint);
         connect(a, &QAction::triggered, this, [this, kind] { addSensor(kind); });
@@ -241,11 +345,21 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     sensorMount_ = new QLabel;
     sensorMount_->setWordWrap(true);
     sensorCard_->body()->addWidget(sensorMount_);
+    sensorDepth_ = new QPushButton(uiText("Kinetica", "Картинка и глубина…"));
+    sensorDepth_->setObjectName("sensorDepth");
+    sensorDepth_->setToolTip(uiText("Kinetica", "Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает"));
+    connect(sensorDepth_, &QPushButton::clicked, this, [this] { emit showStereoRequested(); });
+    sensorCard_->body()->addWidget(sensorDepth_);
+    auto* find = new QPushButton(uiText("Kinetica", "К датчику"));
+    find->setObjectName("sensorFrame");
+    find->setToolTip(uiText("Kinetica", "Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью"));
+    connect(find, &QPushButton::clicked, this, [this] { frameSelected(); });
+    sensorCard_->body()->addWidget(find);
     SensorObject& s = sensorDraft_;
     const auto is = [&s](std::vector<SensorKind> kinds) { return [&s, kinds] { return std::count(kinds.begin(), kinds.end(), s.kind) > 0; }; };
     const auto encoder = is({SensorKind::Encoder}), noisy = is({SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar}); // a datasheet's
     const auto rotary = [&s] { return s.dof >= DofRx; };
-    sensorFields_ = new FieldForm([this](bool click) { commitDraft(sensorById(selectedId_), sensorDraft_, click); });
+    sensorFields_ = new FieldForm([this](bool click) { commitDraft(sensorById(selectedId_), sensorDraft_, &SceneGraph::sensors, click); });
     FieldForm& f = *sensorFields_;
     f.number(uiText("Kinetica", "Штрихов"), 1, 1e6, 1, 0, [&s] { return s.lines; }, [&s](double v) { s.lines = int(v); }).name("sensorLines").shown(encoder)
         .label([rotary] { return rotary() ? uiText("Kinetica", "Штрихов/оборот (PPR)") : uiText("Kinetica", "Штрихов/метр"); }).tip(uiText("Kinetica", "Штрихов диска на оборот (у линейного — на метр): шагов в 4 раза больше"));
@@ -270,6 +384,10 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     }, [&s] { return s.against; }, [&s](double v) { s.against = uint32_t(v); })
         .name("sensorAgainst").shown([this, &s, encoder] { return encoder() && !findJoint(graph_, s.parent); })
         .tip(uiText("Kinetica", "Относительно чего мерить поворот или ход: другого тела или мира"));
+    // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
+    f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
+        .name("sensorDepthOn").shown(is({SensorKind::Stereo}))
+        .tip(uiText("Kinetica", "Камера выводит в панель «Стерео» свои кадры и найденную по ним глубину, по одному выводу на камеру. Выключите - панель её не считает"));
     // The datasheet: a model of the kind's table, its numbers into the sensor, each to be typed over.
     const auto models = [&s] { return sensorCatalog().models(s.kind); };
     f.choice(uiText("Kinetica", "Модель"), [&s, models] {
@@ -327,6 +445,8 @@ void SceneBuilder::fillSensorCard(const SceneObject& o) {
                      : s->parent == 0 ? QString(uiText("Kinetica", "закреплён в мире")) : QString(uiText("Kinetica", "носитель удалён"));
     sensorMount_->setText(QString(uiText("Kinetica", kSensorNames[int(s->kind)])) + " · " + on + (j ? QString(uiText("Kinetica", " — место задаёт сочленение")) : QString()));
     sensorCard_->setIcon(deviceIcon(DeviceIcon(int(s->kind)), 22));
+    sensorDepth_->setVisible(s->kind == SensorKind::Stereo);
+    sensorDepth_->setEnabled(s->depth); // a camera whose output is off has no row to open it on
     sensorFields_->fill();
     sensorLive_->setText(editing() ? uiText("Kinetica", "Показания — при пуске сцены: что читает робот и истина физики рядом") : "…");
 }

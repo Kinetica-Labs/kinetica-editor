@@ -37,7 +37,7 @@ std::vector<Vector3> Lidar::directions(const LidarSpec& spec) {
 double Lidar::read(double range) {
     if (range < spec_.minM || range > spec_.maxM) return -1; // no surface (< 0) is below any minimum
     double d = range;
-    if (noise_) d += random_.normal() * spec_.accuracyMm * 1e-3 / 3;
+    if (noise_) d += random_.normal() * (spec_.accuracyMm + spec_.accuracyPct * 10 * range) * 1e-3 / 3;
     return std::max(std::round(d * 1000) / 1000, 0.0);
 }
 

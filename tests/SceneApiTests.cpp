@@ -6,6 +6,9 @@
 #include "TestRunner.h"
 
 #include "api/Scene.h"
+#include "scene/Assembly.h"
+#include "api/kinetica.h"
+#include "core/Format.h"
 #include "core/Json.h"
 #include "scene/SceneOps.h"
 
@@ -212,7 +215,7 @@ void testSceneApiOperationsList() {
     const Value sim = call(scene, "ops_list", R"({"families": ["sim"]})");
     std::vector<std::string> names;
     for (const Value& op : sim["ops"].items()) names.push_back(op["name"].text());
-    CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_state", "sim_step", "sim_stop"}), "the sim family is five operations (%zu)", names.size());
+    CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_preview", "sim_state", "sim_step", "sim_stop"}), "the sim family is six operations (%zu)", names.size());
     CHECK(call(scene, "ops_list", R"({"families": ["edit", "scene_x"]})")["ops"].items().size() == 2, "a family is the text before the first underscore: edit_undo, edit_redo");
 }
 
@@ -381,16 +384,30 @@ void testSceneApiHyperOperations() {
     bool found = false;
     for (const Value& a : listed["assemblies"].items()) found = found || a["name"].text() == "Спорткар";
     CHECK(found, "assembly_list names the built-in sports car");
-    // «Файл → Импорт…» as an operation: the model a new shape named after its file, its largest side 1 m, standing on the
-    // floor (whose top is y = 0); a file that is not there refused, nothing put in.
+    // «Файл → Импорт…» as an operation: the model a new shape named after its file, at its own size (a unit a metre),
+    // standing on the floor (whose top is y = 0); a file that is not there refused, nothing put in.
     const size_t entitiesBefore = scene.graph().entities.size();
     const Value imported = scene.call("scene_import", parseJson(std::string("{\"file\": \"") + KE_EXAMPLES + "/models/house.obj\"}"));
     const Entity* house = imported["ok"].truth() ? findEntity(scene.graph(), uint32_t(imported["id"].integer())) : nullptr;
-    CHECK(house && house->name == "house" && std::fabs(maxComp(house->size) - 1) < 1e-5_r && std::fabs(house->position.y - 0.5_r * house->size.y) < 1e-5_r &&
-              house->shape == ShapeKind::Mesh,
-          "scene_import: a model a shape named after its file, 1 m at its largest, standing on the floor: %s", imported["error"].text("").c_str());
+    CHECK(house && house->name == "house" && std::fabs(maxComp(house->size) - 1) < 1e-3_r && std::fabs(house->position.y - 0.5_r * house->size.y) < 1e-5_r &&
+              house->shape == ShapeKind::Mesh && !imported.has("scale"),
+          "scene_import: a model a shape named after its file, at its own size (the house: 1 m), standing on the floor: %s", imported["error"].text("").c_str());
+    const Value huskyWheel = scene.call("scene_import", parseJson(std::string("{\"file\": \"") + KE_EXAMPLES + "/models/husky-a200/wheel.obj\"}"));
+    const Entity* tyre = huskyWheel["ok"].truth() ? findEntity(scene.graph(), uint32_t(huskyWheel["id"].integer())) : nullptr;
+    CHECK(tyre && std::fabs(tyre->size.x - 0.356_r) < 2e-3_r && std::fabs(tyre->size.y - 0.114_r) < 2e-3_r,
+          "scene_import keeps a model's own size: the Husky wheel 0.356 m across, not 1 m: %s", toJson(huskyWheel).c_str());
+    { // a wheel's model with a cylinder collider is round: its own axis is its collider's (a mesh's facet gave 15° off)
+        const uint32_t id = uint32_t(huskyWheel["id"].integer());
+        call(scene, "scene_set", ("{\"id\": " + std::to_string(id) + ", \"line\": \"shape\", \"key\": \"rotation\", \"values\": [90, 0, 0]}").c_str());
+        Vector3 centre, axis;
+        const bool bare = roundAxis(scene.graph(), id, centre, axis);
+        call(scene, "scene_collider", ("{\"id\": " + std::to_string(id) + ", \"kind\": \"cylinder\"}").c_str());
+        const bool round = roundAxis(scene.graph(), id, centre, axis);
+        CHECK(!bare && round && std::fabs(std::fabs(axis.z) - 1) < 1e-3_r, "a model with a cylinder collider is round, about its collider's axis (z here): %g %g %g",
+              double(axis.x), double(axis.y), double(axis.z));
+    }
     const Value missing = call(scene, "scene_import", R"({"file": "no-such-model.obj"})");
-    CHECK(!missing["ok"].truth() && scene.graph().entities.size() == entitiesBefore + 1, "a model's file that is not there is refused, nothing put in");
+    CHECK(!missing["ok"].truth() && scene.graph().entities.size() == entitiesBefore + 2, "a model's file that is not there is refused, nothing put in");
     // The physics engine: world_get lists those built in, the first the default; a scene names one in its physics line -
     // kept in the file -, and a word that is no engine here is refused with the list; a scene naming none writes no word.
     const Value worldNow = call(scene, "world_get", "{}");
@@ -424,12 +441,164 @@ void testSceneApiHyperOperations() {
     const auto wheel = std::find_if(checked.graph().entities.begin(), checked.graph().entities.end(), [](const Entity& e) { return e.name == "Колесо ЗП"; });
     CHECK(wheel != checked.graph().entities.end(), "the sports car has the rear right wheel");
     if (wheel != checked.graph().entities.end()) {
-        const std::string move = "{\"id\": " + std::to_string(wheel->id) + R"(, "line": "shape", "key": "position", "values": [-0.35, 0.5, 0.32]})";
-        call(checked, "scene_set", move.c_str());
+        const uint32_t wheelId = wheel->id;
+        const std::string args = "{\"body\":" + std::to_string(wheelId) +
+                                 R"(, "shape":"directional", "mode":"constant", "at":[-6,1,6]})";
+        const Value field = call(checked, "scene_add_force", args.c_str());
+        CHECK(field["ok"].truth() && call(checked, "assembly_check")["clean"].truth(), "a force glyph on a wheel contributes no collision bounds");
+        const std::string move = "{\"id\": " + std::to_string(wheelId) + R"(, "line": "shape", "key": "position", "values": [-0.35, 0.5, 0.32]})";
+        CHECK(call(checked, "scene_set", move.c_str())["ok"].truth() && call(checked, "assembly_check")["clean"].truth(),
+              "a wheel moved by itself takes its joint along: still clean");
+        const auto joint = std::find_if(checked.graph().joints.begin(), checked.graph().joints.end(), [&](const JointObject& j) { return j.a == wheelId; });
+        const std::string apart = "{\"id\": " + std::to_string(joint->id) + R"(, "line": "link", "key": "anchor_b", "values": [0, 0.5, 0]})";
+        call(checked, "scene_set", apart.c_str());
         const Value off = call(checked, "assembly_check");
         const Value& first = off["problems"].items().empty() ? off : off["problems"].items()[0];
         CHECK(!off["clean"].truth() && first["kind"].text() == "joint_apart" && first["text"].text().find("mm off") != std::string::npos,
-              "a wheel moved after its joint is joint_apart, mm off: %s", toJson(off).c_str());
+              "a joint's point set off its wheel is joint_apart, mm off: %s", toJson(off).c_str());
+    }
+    // A servo too weak for what hangs on it: an arm 0.5 m and 2 kg at its end need M g r = 2.62 kg 9.81 0.44 m = 11.3 N m at
+    // the worst angle; 5 N m is joint_weak with that number (measured: the load falls from 1 m to 0.54 m), 20 N m is clean.
+    for (const double most : {5.0, 20.0}) {
+        Scene weak(KE_DATA);
+        const auto add = [&](const char* json) { return std::to_string(call(weak, "scene_add", json)["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 1, 0], "size": [0.1, 0.1, 0.1], "fixed": true})");
+        const std::string arm = add(R"({"shape": "box", "position": [0.3, 1, 0], "size": [0.5, 0.05, 0.05], "role": "rigid"})");
+        const std::string load = add(R"({"shape": "box", "position": [0.55, 1, 0], "size": [0.1, 0.1, 0.1], "role": "rigid", "density": 2000})");
+        call(weak, "assembly_joint", ("{\"a\": " + load + ", \"b\": " + arm + ", \"type\": \"weld\"}").c_str());
+        const Value servo = call(weak, "assembly_actuator", ("{\"a\": " + arm + ", \"b\": " + base + ", \"axis\": [0, 0, 1], \"anchor\": [0.05, 1, 0]}").c_str());
+        call(weak, "scene_set", ("{\"id\": " + std::to_string(servo["joint"].integer()) + R"(, "line": "drive", "key": "force", "values": [)" + format("%g", most) + "]}").c_str());
+        const Value told = call(weak, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(most < 10 ? p["kind"].text("") == "joint_weak" && std::fabs(p["off"].number(0) - 11.34) < 0.1 && p["dof"].text("") == "rx" : told["clean"].truth(),
+              "a %g N m servo under 11.3 N m of load: %s", most, toJson(told).c_str());
+    }
+    // A double pendulum with a light first link: measured, 12 500:1 swings right (peak 3 m/s), 125 000:1 throws it at 33 m/s;
+    // the check says mass_ratio past 20 000 with the light link and the ratio.
+    for (const double density : {1.0, 0.1}) {
+        Scene chain(KE_DATA);
+        const auto add = [&](const std::string& json) { return std::to_string(call(chain, "scene_add", json.c_str())["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 1.5, 0], "size": [0.1, 0.1, 0.1], "fixed": true})");
+        const std::string light = add(R"({"shape": "box", "position": [0.25, 1.5, 0], "size": [0.3, 0.04, 0.04], "role": "rigid", "density": )" + format("%g", density) + "}");
+        const std::string heavy = add(R"({"shape": "box", "position": [0.55, 1.5, 0], "size": [0.3, 0.1, 0.1], "role": "rigid", "density": 2000})");
+        call(chain, "assembly_joint", ("{\"a\": " + light + ", \"b\": " + base + ", \"type\": \"hinge\"}").c_str());
+        call(chain, "assembly_joint", ("{\"a\": " + heavy + ", \"b\": " + light + ", \"type\": \"hinge\"}").c_str());
+        const Value told = call(chain, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(density > 0.5 ? told["clean"].truth()
+                            : p["kind"].text("") == "mass_ratio" && std::to_string(p["with"].integer()) == light && std::fabs(p["off"].number(0) - 125000) < 100,
+              "a first link of density %g under a 2000 one: %s", density, toJson(told).c_str());
+    }
+    // A free body with no collider falls through everything at Play (a newcomer's ball, -100 m): the check says no_collider;
+    // a collider, or a joint holding it, makes it clean.
+    {
+        Scene loose(KE_DATA);
+        const std::string ball = std::to_string(call(loose, "scene_add", R"({"shape": "sphere", "position": [0, 1, 0], "size": [0.2, 0.2, 0.2]})")["id"].integer());
+        call(loose, "scene_role", ("{\"ids\": [" + ball + "], \"role\": \"rigid\", \"independent\": true}").c_str()); // «Добавить компонент → Твёрдое тело»
+        const Value told = call(loose, "assembly_check");
+        const Value& p = told["problems"].items().empty() ? told : told["problems"].items()[0];
+        CHECK(p["kind"].text("") == "no_collider" && std::to_string(p["id"].integer()) == ball, "a free body with no collider: %s", toJson(told).c_str());
+        call(loose, "scene_role", ("{\"ids\": [" + ball + "], \"role\": \"collider\"}").c_str());
+        CHECK(call(loose, "assembly_check")["clean"].truth(), "the same ball with a collider is clean");
+    }
+    // A wheel hinged about the wrong axis spins like a weathervane (a tester's rear wheels, vertical hinges, «clean»):
+    // the check says wheel_axis at that joint; the same wheel hinged along its own axis is clean.
+    {
+        Scene car(KE_DATA);
+        const std::string body = std::to_string(call(car, "scene_add", R"({"shape": "box", "position": [0, 0.3, 0], "size": [0.8, 0.2, 0.4], "role": "rigid"})")["id"].integer());
+        const std::string wheel = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [0.25, 0.15, 0.25], "size": [0.3, 0.1, 0.3], "rotation": [90, 0, 0], "role": "rigid"})")["id"].integer());
+        const auto hinge = [&](const char* axis) {
+            return call(car, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [0.25, 0.15, 0.25], \"axis\": " + axis + "}").c_str())["id"].integer();
+        };
+        const auto joint = hinge("[0, 1, 0]");
+        const Value told = call(car, "assembly_check");
+        bool said = false;
+        for (const Value& p : told["problems"].items())
+            said = said || (p["kind"].text("") == "wheel_axis" && p["id"].integer() == joint && std::to_string(p["with"].integer()) == wheel);
+        CHECK(said, "a wheel hinged about the vertical: %s", toJson(told).c_str());
+        // a joint named to scene_delete (Del on a selected joint) goes alone; both its links stay
+        const Value deleted = call(car, "scene_delete", ("{\"ids\": [" + std::to_string(joint) + "]}").c_str());
+        CHECK(deleted["ok"].truth() && car.graph().joints.empty() && findEntity(car.graph(), uint32_t(std::stoul(wheel))) &&
+                  findEntity(car.graph(), uint32_t(std::stoul(body))),
+              "scene_delete of a joint takes the joint alone, its links stay: %s", toJson(deleted).c_str());
+        hinge("[0, 0, 1]");
+        const Value again = call(car, "assembly_check");
+        bool still = false; // the wheel touches the box here: an overlap may be said, a wheel_axis may not
+        for (const Value& p : again["problems"].items()) still = still || p["kind"].text("") == "wheel_axis";
+        CHECK(!still, "the same wheel hinged along its own axis has no wheel_axis: %s", toJson(again).c_str());
+        // a round part with another joint is a column, not a wheel: a boom hinged across it is no weathervane
+        const std::string post = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [1, 0.5, 0], "size": [0.1, 0.8, 0.1], "role": "rigid"})")["id"].integer());
+        const std::string boom = std::to_string(call(car, "scene_add", R"({"shape": "box", "position": [1.4, 0.9, 0], "size": [0.8, 0.06, 0.06], "role": "rigid"})")["id"].integer());
+        call(car, "assembly_joint", ("{\"a\": " + post + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [1, 0.1, 0], \"axis\": [0, 1, 0]}").c_str());
+        call(car, "assembly_joint", ("{\"a\": " + boom + ", \"b\": " + post + ", \"type\": \"hinge\", \"anchor\": [1, 0.9, 0], \"axis\": [0, 0, 1]}").c_str());
+        bool column = false;
+        const Value crane = call(car, "assembly_check");
+        for (const Value& p : crane["problems"].items()) column = column || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == post);
+        CHECK(!column, "a boom hinged across a cylinder column is no wheel_axis: %s", toJson(crane).c_str());
+    }
+    // A wheel's velocity motor on a light hub that a slider holds without turning: the hub turns with what holds it, so
+    // the motor gives its torque - a 64 g hub taken alone kept a tester's Husky motors at 1.25 N·m of their 10.
+    {
+        Scene hub(KE_DATA);
+        const auto add = [&](const char* json) { return std::to_string(call(hub, "scene_add", json)["id"].integer()); };
+        const std::string base = add(R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.4, 0.2, 0.4], "fixed": true})");
+        const std::string plate = add(R"({"shape": "box", "position": [0, 0.5, 0.25], "size": [0.1, 0.1, 0.02], "role": "rigid", "density": 300})");
+        const std::string wheel = add(R"({"shape": "cylinder", "position": [0, 0.5, 0.32], "size": [0.36, 0.11, 0.36], "rotation": [90, 0, 0], "role": "rigid"})");
+        call(hub, "assembly_joint", ("{\"a\": " + plate + ", \"b\": " + base + ", \"type\": \"slider\", \"anchor\": [0, 0.5, 0.25], \"axis\": [0, 1, 0]}").c_str());
+        const int64_t axle = call(hub, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + plate + ", \"type\": \"hinge\", \"anchor\": [0, 0.5, 0.3], \"axis\": [0, 0, 1]}").c_str())["id"].integer();
+        std::string text = call(hub, "scene_get", ("{\"id\": " + std::to_string(axle) + "}").c_str())["text"].text("");
+        text.replace(text.find("  free rx\n"), 10, "  free rx\n  drive rx stiffness 0 damping 3 target 0 velocity 10 force 10\n");
+        Value put = Value::map();
+        put.set("block", text);
+        hub.call("scene_put", put);
+        call(hub, "sim_play");
+        call(hub, "sim_step", R"({"frames": 3})");
+        Real effort = 0;
+        const Value state = call(hub, "sim_state"); // kept: the loop reads into it
+        for (const Value& j : state["joints"].items())
+            if (j["id"].integer() == axle) effort = Real(j["effort"].number(0));
+        CHECK(std::fabs(effort) > 9.9_r, "a wheel's motor on a hub a slider holds gives its 10 N·m, not a light hub's share: %f", double(effort));
+    }
+    // One rename for every kind: scene_set line name on a joint, what scene_get then reads (it once took a block's text).
+    {
+        Scene named(KE_DATA);
+        const std::string post = std::to_string(call(named, "scene_add", R"({"shape": "cylinder", "position": [0, 0.5, 0], "role": "rigid"})")["id"].integer());
+        const std::string hinge = std::to_string(call(named, "assembly_joint", ("{\"a\": " + post + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [0, 0, 0]}").c_str())["id"].integer());
+        call(named, "scene_set", ("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"Поворот колонны\"]}").c_str());
+        const Value got = call(named, "scene_get", ("{\"id\": " + hinge + "}").c_str());
+        CHECK(got["name"].text("") == "Поворот колонны", "scene_set line name renames a joint: %s", toJson(got).c_str());
+        // what an operation makes takes its name there: a joint with its motor, a sensor on it, a body's force
+        const std::string arm = std::to_string(call(named, "scene_add", R"({"shape": "box", "position": [0, 1, 0], "role": "rigid"})")["id"].integer());
+        const Value servo = call(named, "assembly_actuator", ("{\"a\": " + arm + ", \"b\": " + post + ", \"anchor\": [0, 1, 0], \"axis\": [0, 0, 1], \"name\": \"Подъём\"}").c_str());
+        const Value encoder = call(named, "assembly_encoder", ("{\"joint\": " + std::to_string(servo["id"].integer()) + ", \"name\": \"Угол подъёма\"}").c_str());
+        const Value push = call(named, "scene_add_force", ("{\"shape\": \"directional\", \"mode\": \"constant\", \"body\": " + arm + ", \"name\": \"Тяга\"}").c_str());
+        const auto nameOf = [&](const Value& made) { return call(named, "scene_get", ("{\"id\": " + std::to_string(made["id"].integer()) + "}").c_str())["name"].text(""); };
+        CHECK(nameOf(servo) == "Подъём" && nameOf(encoder) == "Угол подъёма" && nameOf(push) == "Тяга",
+              "a joint, a sensor and a force take their name where they are made: %s %s %s", toJson(servo).c_str(), toJson(encoder).c_str(), toJson(push).c_str());
+        Value e = named.call("scene_set", parseJson(("{\"id\": " + hinge + ", \"line\": \"name\", \"values\": [\"a\", \"b\"]}").c_str()));
+        CHECK(!e["error"].text("").empty(), "line name takes one value: %s", toJson(e).c_str());
+    }
+    // A wheel mirrored left to right, then the pair front to back: four hinges whose axes point one way - one command turns
+    // them alike (a tester's rear wheels rolled backwards on the command that drove the front).
+    {
+        Scene four(KE_DATA);
+        const std::string body = std::to_string(call(four, "scene_add", R"({"shape": "box", "position": [0, 0.3, 0], "size": [0.8, 0.1, 0.4], "role": "rigid"})")["id"].integer());
+        const std::string wheel = std::to_string(call(four, "scene_add", R"({"shape": "cylinder", "position": [0.25, 0.15, 0.25], "size": [0.3, 0.1, 0.3], "rotation": [90, 0, 0], "role": "rigid"})")["id"].integer());
+        call(four, "assembly_joint", ("{\"a\": " + wheel + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [0.25, 0.15, 0.25], \"axis\": [0, 0, 1]}").c_str());
+        call(four, "scene_mirror", ("{\"ids\": [" + wheel + "], \"normal\": [0, 0, 1]}").c_str());
+        std::string wheels;
+        for (const Entity& e : four.graph().entities)
+            if (e.shape == ShapeKind::Cylinder) wheels += (wheels.empty() ? "" : ", ") + std::to_string(e.id);
+        call(four, "scene_mirror", ("{\"ids\": [" + wheels + "], \"normal\": [1, 0, 0]}").c_str());
+        std::string axes;
+        bool alike = four.graph().joints.size() == 4;
+        for (const JointObject& j : four.graph().joints) {
+            Vector3 at, axis;
+            jointWorldFrame(four.graph(), j, at, axis);
+            axes += format(" (%.2f %.2f %.2f)", double(axis.x), double(axis.y), double(axis.z));
+            alike = alike && axis.z > 0.99_r;
+        }
+        CHECK(alike, "four mirrored wheel hinges point one way (+z):%s", axes.c_str());
     }
     Scene unsaved(KE_DATA); // a scene of no folder yet: an assembly's models keep their whole paths
     const Value arm = call(unsaved, "assembly_add", R"({"name": "Рука UR5e"})");
@@ -448,4 +617,60 @@ void testSceneApiHyperOperations() {
     call(scene, "sim_step", R"({"frames": 1})");
     const Value measured = scene.call("sim_measure", parseJson("{\"objects\": [" + std::to_string(crate["id"].integer()) + "]}"));
     CHECK(measured["names"][std::to_string(crate["id"].integer())].text() == "Ящик", "sim_measure names the bodies it measures");
+}
+
+// sim_preview: a box in the air, made a body on a copy, falls in the first second onto the floor (its centre at half its
+// height, 21 places from time 0 every 1/20 s); the scene stays as authored - not a body, not built; asked without ids, the
+// paths of the bodies that move - none, the box being no body; a time of none, a call that reads, an id not there: refused.
+void testSceneApiPreview() {
+    Scene scene(KE_DATA);
+    const Value box = call(scene, "scene_add", R"({"shape": "box", "position": [0, 1, 0]})");
+    const std::string id = std::to_string(box["id"].integer());
+    const std::string ask = "{\"ops\": [{\"op\": \"scene_role\", \"args\": {\"ids\": [" + id + "], \"role\": \"rigid\", \"on\": true}}], \"ids\": [" + id + "]}";
+    const Value seen = call(scene, "sim_preview", ask.c_str());
+    const Value& path = seen["paths"][id];
+    const auto y = [&](size_t k) { return path.items()[k].items()[1].number(); };
+    CHECK(seen["ok"].truth() && path.size() == 21 && std::fabs(y(0) - 1.0) < 1e-6 && std::fabs(y(20) - 0.1) < 0.01 && y(5) < 0.99,
+          "a box in the air made a body on a copy: it falls onto the floor in the first second (%zu places)", path.size());
+    const Entity* still = findEntity(scene.graph(), uint32_t(box["id"].integer()));
+    CHECK(still && !still->rigid.enabled && !scene.simulation() && scene.mode() == PlayMode::Edit, "the scene stays as authored: no body, no world built");
+    CHECK(call(scene, "sim_preview")["paths"].size() == 0, "without ids: the bodies that move - none here");
+    CHECK(!call(scene, "sim_preview", R"({"time": 0})")["ok"].truth() && !call(scene, "sim_preview", R"({"ops": [{"op": "scene_get", "args": {}}]})")["ok"].truth() &&
+              !call(scene, "sim_preview", R"({"ids": [999]})")["ok"].truth(),
+          "no time, a call that only reads, an object not there: refused");
+}
+
+// The C facade (api/kinetica.h) is the host itself behind four functions: the same calls give the same JSON, byte for byte,
+// and every mistake - text that is not JSON, an unknown operation, no scene - is an answer, never a throw or an exit.
+void testSceneApiCFacade() {
+    Scene direct("");
+    ke_scene* c = ke_open("");
+    CHECK(c != nullptr, "ke_open(\"\") gives a scene");
+    const auto both = [&](const char* op, const char* args) {
+        char* raw = ke_call(c, op, args);
+        const std::string viaC = raw;
+        ke_free(raw);
+        return std::make_pair(viaC, toJson(call(direct, op, args)));
+    };
+    for (const auto& [op, args] : std::vector<std::pair<const char*, const char*>>{
+             {"scene_add", R"({"shape":"box","role":"rigid","position":[0,1,0]})"},
+             {"scene_add", R"({"shape":"sphere","role":"rigid","position":[0.5,2,0]})"},
+             {"sim_step", R"({"frames":60,"state":false})"},
+             {"sim_measure", R"({"objects":[1,2]})"},
+             {"scene_list", "{}"},
+             {"no_such_op", "{}"},
+             {"scene_add", R"({"shape":"bx"})"}}) {
+        const auto [viaC, viaCpp] = both(op, args);
+        const bool timed = std::string(op) == "sim_step"; // its step_ms is the machine's clock, not a result
+        CHECK(timed ? viaC.find("\"ok\":true") != std::string::npos : viaC == viaCpp, "%s: C %s, C++ %s", op, viaC.c_str(), viaCpp.c_str());
+    }
+    CHECK(std::string(ke_error(c)).find("bx") != std::string::npos, "ke_error: %s", ke_error(c)); // the last call's refusal, in its words
+    char* broken = ke_call(c, "scene_add", "{shape:");
+    CHECK(std::string(broken).find("\"ok\":false") != std::string::npos && std::string(ke_error(c)).find("JSON") != std::string::npos, "not JSON: %s", broken);
+    ke_free(broken);
+    char* none = ke_call(nullptr, "scene_list", nullptr);
+    CHECK(std::string(none).find("\"ok\":false") != std::string::npos, "no scene: %s", none);
+    ke_free(none);
+    ke_close(c);
+    CHECK(ke_open("/no/such/folder") == nullptr && *ke_error(nullptr) != 0, "a missing folder: null and «%s»", ke_error(nullptr));
 }

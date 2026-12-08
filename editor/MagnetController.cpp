@@ -164,12 +164,11 @@ void MagnetController::showPreview(const ToolPlace& p, int preset) {
         std::string error;
         if (!ke::putObject(one, blocks[k].toString().toStdString(), error) || one.entities.empty()) continue;
         const ke::JointVis v = jointVisFromJson(joints[k].toObject());
-        JointGizmoLines lines; // the preview in one colour: every freedom's glyph together
-        appendJointGizmo(lines, v, float(v.size));
-        for (const auto* part : {&lines.axis[0], &lines.axis[1], &lines.axis[2], &lines.dim}) glyphs_.insert(glyphs_.end(), part->begin(), part->end());
+        JointGlyphLines lines; // the preview in the joints' colour: the glyph the joint will have
+        appendJointGlyph(lines, v, float(v.size));
+        for (const auto* part : {&lines.shape, &lines.limit}) glyphs_.insert(glyphs_.end(), part->begin(), part->end());
         const ke::Entity& e = one.entities[0];
-        ghost_.push_back({ghostEdges(one, e), v.anchorA, ke::normalize(v.axis), v.reference, int(v.type),
-                          e.shape == ke::ShapeKind::Cylinder, v.limited ? float(v.upper) : 0.5f * ke::maxComp(e.size)});
+        ghost_.push_back({ghostEdges(one, e), v, e.shape == ke::ShapeKind::Cylinder, 0.5f * float(ke::maxComp(e.size))});
     }
     if (ghost_.empty()) animation_->stop(), view_->setMagnetPreview({}, {});
     else if (!animation_->isActive()) animation_->start(), animate();

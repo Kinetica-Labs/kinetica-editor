@@ -332,9 +332,9 @@ def first(s):
 # button by sight. No words on them: one set for both languages. Centres in the window's pixels.
 # The toolbar's buttons by their names: where each stands is asked of the window (ui_actions), so a new order of the bar
 # does not cut one icon under another's name.
-BAR_ICONS = {"shape": "shapesButton", "light": "lightsButton", "camera": "camerasButton", "magnet": "magnetTool",
-             "sensor": "sensorsButton", "force": "forcesButton", "play": "actionPlay", "record": "actionRecord",
-             "undo": "actionUndo", "redo": "actionRedo"}
+BAR_ICONS = {"shape": "shapesButton", "light": "lightsButton", "camera": "camerasButton",
+             "sensor": "sensorsButton", "force": "forcesButton", "play": "actionPlay", "record": "actionRecord"}
+# undo.png and redo.png stay as they were cut: the bar has them no more (Правка, Ctrl+Z / Ctrl+Y)
 RUN_ICONS = {"pause": "actionPause", "stop": "actionStop"}  # these two are alive only while the scene plays
 TOOL_ICONS = {"select": 132, "move": 177, "rotate": 222, "scale": 267}
 ROLE_ICONS = {"rigid": 1321, "collider": 1491}
@@ -508,7 +508,7 @@ def forces(s):
     """«Сила»: its menu; a blast beside a barrel before ▶ and half a second after; a push applied to a cube with its
     orange point, and its card."""
     s.new([5.2, 4.0, 7.2], [0.1, 0.5, 0.5])
-    barrel = s.add("cylinder", "barrel", position=[0.9, 0.56, 0.9], size=[0.87, 1.08, 0.87], role="rigid")
+    s.add("cylinder", "barrel", position=[0.9, 0.56, 0.9], size=[0.87, 1.08, 0.87], role="rigid")
     cube = s.add("box", "cube", position=[-1.1, 0.52, 0.9], size=[1.0, 1.0, 1.0], role="rigid")
     s.add("box", "brick", position=[0.2, 0.17, -0.6], size=[0.3, 0.3, 0.3], role="rigid")
     s.ed.selection_set(ids=[])

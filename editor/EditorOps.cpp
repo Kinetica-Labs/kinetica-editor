@@ -14,6 +14,7 @@
 #include "scene/Assembly.h"
 #include "scene/SceneFiles.h"
 #include "scene/SceneOps.h"
+#include "sim/Preview.h"
 
 #include <QFileInfo>
 #include <QJsonArray>
@@ -30,6 +31,7 @@ EditorOps::EditorOps(SceneBuilder* builder, Viewport* view, SimController* ctrl,
     addRuntimeOps(); // before the operations that ask it whether the session is stopping
     addSimOps();
     addViewOps();
+    addRenderOps();
     addNoteOp();
     addInputOps();
     addJournalOps();
@@ -164,6 +166,12 @@ void EditorOps::addSceneOps() {
                 return error(QString::fromStdString(why));
             return ok(coreJson(answer).toObject());
         });
+    addHostSync("sim_preview", [this](const QJsonObject& a) { // a world of its own from a copy of the scene: the running one untouched
+        ke::Value answer = ke::Value::map();
+        std::string why;
+        if (!ke::previewPlay(builder_->graph(), coreValue(a), answer, why)) return error(QString::fromStdString(why));
+        return ok(coreJson(answer).toObject());
+    });
     addHostSync("scene_new", [this](const QJsonObject&) {
         builder_->newScene();
         return ok();

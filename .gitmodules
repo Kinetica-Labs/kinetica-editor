@@ -4,6 +4,9 @@
 [submodule "extern/kinetica-physics"]
 	path = extern/kinetica-physics
 	url = https://github.com/Kinetica-Labs/kinetica-physics
+[submodule "extern/libvterm"]
+	path = extern/libvterm
+	url = https://github.com/neovim/libvterm
 [submodule "extern/physx"]
 	path = extern/physx
 	url = https://github.com/NVIDIA-Omniverse/PhysX

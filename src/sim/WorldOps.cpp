@@ -107,6 +107,7 @@ Value jointState(const Simulation& s, const JointObject& j) {
     const int main = mainFreedom(j);
     if (main < 0) return r;
     r.set(main >= DofRx ? "angle" : "travel", double(x[main]));
+    r.set("speed", double(robot.jointSpeed(*s.physics(), j.id))); // rad/s or m/s of that freedom, what the angle alone cannot say
     const JointDrive& d = j.dof[main].drive;
     if (!d.enabled) return r;
     const double effort = double(robot.jointEffort(*s.physics(), j.id));
@@ -121,14 +122,18 @@ Value jointState(const Simulation& s, const JointObject& j) {
     return r;
 }
 
-// A sensor's quantities by its kind's words (what Python's kinetica.Sensor reads): an IMU's accel and gyro, a wrench's
+// A sensor's quantities by its kind's words (what Python's kinetica.Sensor reads): an IMU's accel and gyro (and mag, T,
+// with a magnetometer; its truth always has it), a wrench's
 // force and torque, a sonar's distance, a touch pad's force and points, an effort's effort, an encoder's count and the
 // coordinate it means (`reading`: with a known zero only), a lidar's ranges - its rays in their order, -1 where nothing
 // is in range. The truth has the quantities of the probe: no counts.
 Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool truth) {
     Value r = Value::map();
     switch (kind) {
-    case SensorKind::Imu: r.set("accel", listOf(v.a)), r.set("gyro", listOf(v.b)); break;
+    case SensorKind::Imu:
+        r.set("accel", listOf(v.a)), r.set("gyro", listOf(v.b));
+        if (v.magnetic) r.set("mag", listOf(v.c));
+        break;
     case SensorKind::Wrench: r.set("force", listOf(v.a)), r.set("torque", listOf(v.b)); break;
     case SensorKind::Sonar: r.set("distance", double(v.value)); break;
     case SensorKind::Touch:
@@ -146,6 +151,24 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         r.set("ranges", ranges);
         break;
     }
+    case SensorKind::OpticalFlow: // the slide of the surface across its view, rad/s about its y and z; quality 0: nothing to follow
+    {
+        Value flow = Value::list();
+        flow.push(double(v.a.y)), flow.push(double(v.a.z));
+        r.set("flow", flow);
+        if (!truth) r.set("quality", double(v.count));
+        break;
+    }
+    case SensorKind::Barometer: r.set("pressure", double(v.value)); break; // Pa
+    case SensorKind::Gnss: // its fix (none before the first: null): the world's place and velocity, and the place's degrees
+        if (v.count > 0) {
+            double lat, lon, alt;
+            geodetic(v.a, lat, lon, alt);
+            r.set("position", listOf(v.a)), r.set("velocity", listOf(v.b)), r.set("lat", lat), r.set("lon", lon), r.set("alt", alt);
+        } else {
+            for (const char* key : {"position", "velocity", "lat", "lon", "alt"}) r.set(key, Value());
+        }
+        break;
     case SensorKind::Stereo: break;
     }
     return r;
@@ -160,6 +183,14 @@ Value sensorReading(const LiveSensor& x) {
     if (!x.spec().model.empty()) out.set("model", x.spec().model);
     out.set("sample_ns", double(r.sampleNs));
     if (r.saturated) out.set("saturated", true);
+    if (r.oriented) { // an IMU after its still start: its estimate, [w, x, y, z]
+        Value q = Value::list();
+        for (const Real v : {r.orientation.w, r.orientation.x, r.orientation.y, r.orientation.z}) q.push(double(v));
+        out.set("orientation", q);
+        Value rate = Value::list();
+        for (const Real v : {r.rate.x, r.rate.y, r.rate.z}) rate.push(double(v));
+        out.set("rate", rate); // the gyroscope less its estimated offset: what a rate loop holds
+    }
     out.set("problem", r.problem);
     return out;
 }
@@ -238,7 +269,9 @@ bool sensorRead(Simulation* world, uint32_t, const Value& a, Value& answer, std:
 bool robotCommand(Simulation* world, uint32_t, const Value& a, Value& answer, std::string& error) {
     if (!world) return fail(error, "the scene is not running: ▶ or sim_step first - commands drive a running world");
     if (qtKeys(a["commands"]).empty()) return fail(error, "commands: {id: {target | velocity | duty | strength: number}}");
-    error = applyCommands(*world, a["commands"]);
+    std::string note;
+    error = applyCommands(*world, a["commands"], &note);
+    if (!note.empty()) answer.set("note", note);
     return error.empty();
 }
 
@@ -381,6 +414,22 @@ Value sensorReadings(const Simulation& s) {
     return out;
 }
 
+Value pathSetpoints(const Simulation& s) {
+    Value out = Value::map();
+    if (!s.robot()) return out;
+    const SceneGraph& live = s.robot()->live();
+    for (const Entity& entity : live.entities) {
+        if (!entity.goalOf || entity.path.empty()) continue;
+        Vector3 position;
+        Quaternion rotation;
+        worldPose(live, entity, position, rotation);
+        Value pose = Value::map();
+        pose.set("position", listOf(position)), pose.set("rotation", listOf(eulerDegrees(rotation)));
+        out.set(std::to_string(entity.id), pose);
+    }
+    return out;
+}
+
 Value bodyStates(const Simulation& s) {
     Value out = Value::map();
     const RobotWorld* robot = s.robot();
@@ -404,6 +453,23 @@ Value bodyStates(const Simulation& s) {
 // The live state on the simulation's thread: the time, every body's pose and velocity, every joint's
 // coordinates and drive, every sensor's reading (and its truth), which entities touch, and what the world could
 // not build.
+Value contactEvents(const RobotWorld& world) {
+    Value events = Value::list();
+    for (const auto& e : world.contactEvents()) {
+        Value row = Value::map();
+        using Phase = ContactEvent::Phase;
+        row.set("phase", e.phase == Phase::Begin ? "begin" : e.phase == Phase::Stay ? "stay" : "end");
+        row.set("a", e.pair.first), row.set("b", e.pair.second), row.set("time", double(e.timeNs) * 1e-9);
+        row.set("points", e.sample.points), row.set("impulse", e.sample.impulse), row.set("depth", e.sample.depth);
+        if (e.sample.points) {
+            row.set("point", listOf(e.sample.point));
+            row.set("normal", listOf(e.sample.normal));
+        }
+        events.push(row);
+    }
+    return events;
+}
+
 Value liveState(const Simulation& s, const Value& ids) {
     Value out = Value::map();
     out.set("time", double(s.time())), out.set("frame", double(s.frame()));
@@ -431,24 +497,17 @@ Value liveState(const Simulation& s, const Value& ids) {
     // The contact points of the last substep by the pair of entities they join (0: the floor), their normal
     // force (the impulse over that substep) and the deepest overlap.
     const double h = double(s.frameDt) / robot->engineSteps(robot->graph().world.physics.substeps);
-    struct Touch { int points = 0; double force = 0, depth = 0; };
-    std::map<std::pair<uint32_t, uint32_t>, Touch> touches;
-    for (const ContactPoint& c : physics->contacts()) {
-        uint32_t a = robot->objectIdOfBody(c.a), b = robot->objectIdOfBody(c.b);
-        if (a > b) std::swap(a, b);
-        Touch& t = touches[{a, b}];
-        ++t.points;
-        t.force += double(c.normalImpulse) / h;
-        t.depth = std::max(t.depth, double(c.depth));
-    }
-    for (const auto& [pair, t] : touches) {
+    for (const auto& [pair, hit] : robot->contactPairs(*physics)) {
         Value c = Value::map();
-        c.set("a", pair.first), c.set("b", pair.second), c.set("points", t.points), c.set("count", t.points), c.set("force", t.force), c.set("depth", t.depth);
+        c.set("a", pair.first), c.set("b", pair.second), c.set("points", hit.points), c.set("count", hit.points);
+        c.set("force", hit.impulse / h), c.set("depth", hit.depth);
         contacts.push(c);
     }
     for (const std::string& n : robot->notes()) notes.push(n);
     out.set("shapes", shapes);
     out.set("joints", joints);
+    Value goals = pathSetpoints(s);
+    if (goals.size()) out.set("goals", std::move(goals));
     Value grips = Value::list(); // did the hand take it: each goal's gripper as the gripper reports it
     for (const Frame::GripInfo& g : robot->grips(*physics)) {
         static const char* words[] = {"open", "closing", "holding", "empty"};
@@ -486,7 +545,7 @@ Value stepAnswer(const Simulation& s, int requested, int completed, bool state) 
     return out;
 }
 
-std::string applyCommands(Simulation& s, const Value& commands) {
+std::string applyCommands(Simulation& s, const Value& commands, std::string* note) {
     if (!s.robot() || !s.physics()) return "the scene is not built";
     std::string wrong;
     const auto say = [&wrong](const std::string& why) { wrong += (wrong.empty() ? "" : "; ") + why; };
@@ -503,6 +562,13 @@ std::string applyCommands(Simulation& s, const Value& commands) {
             std::string why;
             if (!s.robot()->command(*s.physics(), qtKeyId(key), word, Real(what[word].number()), why)) say(why);
         }
+    }
+    for (const uint32_t joint : s.robot()->takeFoughtJoints()) { // said once: from here on the author knows
+        const JointObject* j = findJoint(s.robot()->live(), joint);
+        const std::string words = "joint " + std::to_string(joint) + (j ? " «" + j->name + "»" : std::string()) +
+                                  " has two masters - the controller and a command drive it in one frame, the last one wins and it jerks; keep one";
+        if (note) *note += (note->empty() ? "" : "; ") + words;
+        else say(words);
     }
     return wrong;
 }

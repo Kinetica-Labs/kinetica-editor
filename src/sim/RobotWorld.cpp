@@ -135,10 +135,19 @@ void RobotWorld::describeCameras(Frame& out) const {
         out.cameras.push_back(pose);
     }
     for (const Force& f : live_.forces) {
-        if (!led(f.id)) continue;
-        Frame::CameraPose pose;
+        Frame::ForcePose pose;
         pose.id = f.id;
+        pose.strength = f.strength;
         worldPose(live_, f, pose.position, pose.rotation);
+        if (const Entity* owner = forceBody(live_, f)) {
+            Quaternion turn;
+            worldPose(live_, *owner, pose.centre, turn);
+            if (owner->rigid.centerGiven) pose.centre += turn.rotate(owner->rigid.centerOfMass);
+            if (f.space == ForceSpace::World) {
+                Vector3 unused;
+                worldPose(graph_, f, unused, pose.rotation); // same fixed direction as actForce
+            }
+        }
         out.forces.push_back(pose);
     }
     out.firedForces = firedIds_;
@@ -195,6 +204,7 @@ void RobotWorld::build(PhysicsWorld& physics) {
     for (const Entity& e : flat_) {
         if (!e.visible || entityIsGeometryOnly(e)) continue;
         BodyDesc d;
+        d.contacts = e.collider.enabled || e.rigid.autoCollider;
         d.marks = bits(e.tags);
         if (e.collider.enabled) d.ignores = bits(e.collider.ignores);
         d.type = animated.count(e.id) ? BodyDesc::Type::Kinematic // the sequence's: led along its track, it pushes what it meets
@@ -226,6 +236,11 @@ void RobotWorld::build(PhysicsWorld& physics) {
         bodyOfEntity_[e.id] = b;
         if (size_t(b) >= stands_.size()) stands_.resize(size_t(b) + 1, 1);
         stands_[size_t(b)] = d.type == BodyDesc::Type::Static;
+        if (e.rigid.propellant > 0 && d.type == BodyDesc::Type::Dynamic) { // the tank full at the play: it weighs with the body
+            if (size_t(b) >= propellant_.size()) propellant_.resize(size_t(b) + 1, 0), dry_.resize(size_t(b) + 1, 0);
+            propellant_[size_t(b)] = double(e.rigid.propellant), dry_[size_t(b)] = double(physics.state(b).mass);
+            physics.setMass(b, Real(dry_[size_t(b)] + propellant_[size_t(b)]));
+        }
         if (e.collider.enabled && e.collider.trigger) zones_.push_back({e.id, b});
         if (animated.count(e.id)) animated_.push_back({e.id, b});
         else if (d.type != BodyDesc::Type::Static && !isArrayCopyId(e.id)) free_.push_back(e.id); // a take records it: a robot's link, a body led by its own velocity
@@ -277,7 +292,12 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
     d.anchorA = j.anchorA, d.anchorB = j.anchorB;
     d.frameA = eulerTurn(j.frameA), d.frameB = eulerTurn(j.frameB);
     d.collide = j.collide;
-    if (live.dof >= 0) {
+    for (int k = 0; k < 6; ++k)
+        if (d.type == JointType::Generic && j.dof[k].motion != JointMotion::Locked) d.free |= uint8_t(1 << k);
+    if (d.type == JointType::Distance) { // the engine holds a rope's length, our code pulls a spring
+        d.limited = j.distance.motion == JointMotion::Limited, d.lower = 0, d.upper = j.distance.upper;
+        live.ownDrive = j.distance.drive.enabled;
+    } else if (live.dof >= 0) {
         const JointFreedom& f = j.dof[live.dof];
         d.limited = f.motion == JointMotion::Limited;
         d.lower = f.lower, d.upper = f.upper;
@@ -286,7 +306,7 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
         d.motor = velocityMotor;
         d.motorSpeed = v.targetVelocity;
         d.maxMotorForce = std::min(v.maxForce, Real(1e9));
-        live.ownDrive = v.enabled && !velocityMotor;
+        live.ownDrive = f.spring.on() || (v.enabled && !velocityMotor);
     }
     std::string error;
     live.joint = physics.addJoint(d, error);
@@ -298,11 +318,11 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
 // velocity motor set or cleared.
 void RobotWorld::setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObject& j) {
     live.spec = j;
-    live.ownDrive = false;
+    live.ownDrive = jointKind(j) == JointType::Distance && j.distance.drive.enabled;
     if (live.dof < 0) return;
     const JointDrive& v = j.dof[live.dof].drive;
     const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0;
-    live.ownDrive = v.enabled && !velocityMotor;
+    live.ownDrive = j.dof[live.dof].spring.on() || (v.enabled && !velocityMotor);
     if (physics.jointAlive(live.joint)) physics.setMotor(live.joint, velocityMotor, v.targetVelocity, std::min(v.maxForce, Real(1e9)));
 }
 
@@ -314,7 +334,7 @@ bool sameBuild(const JointObject& x, const JointObject& y) {
     if (!same(x.anchorA, y.anchorA) || !same(x.anchorB, y.anchorB) || !same(x.frameA, y.frameA) || !same(x.frameB, y.frameB)) return false;
     for (int k = 0; k < 6; ++k)
         if (x.dof[k].motion != y.dof[k].motion || x.dof[k].lower != y.dof[k].lower || x.dof[k].upper != y.dof[k].upper) return false;
-    return true;
+    return x.distance.motion == y.distance.motion && x.distance.upper == y.distance.upper;
 }
 } // namespace
 
@@ -392,7 +412,13 @@ bool RobotWorld::jointCoordinates(const PhysicsWorld& physics, uint32_t joint, R
 
 Real RobotWorld::jointEffort(const PhysicsWorld& physics, uint32_t joint) const {
     for (const LiveJoint& j : joints_) {
-        if (j.spec.id != joint || j.dof < 0 || !j.spec.dof[j.dof].drive.enabled) continue;
+        if (j.spec.id == joint && jointKind(j.spec) == JointType::Distance) { // a spring's pull, else what holds the rope taut
+            Vector3 force, torque;
+            if (j.ownDrive) return j.effort;
+            if (physics.jointAlive(j.joint)) physics.reaction(j.joint, force, torque);
+            return length(force);
+        }
+        if (j.spec.id != joint || j.dof < 0 || !(j.spec.dof[j.dof].drive.enabled || j.spec.dof[j.dof].spring.on())) continue;
         return j.ownDrive ? j.effort : physics.motorForce(j.joint);
     }
     return 0;
@@ -429,8 +455,28 @@ RobotWorld::JointAxis RobotWorld::axisOf(const PhysicsWorld& physics, const Live
     return x;
 }
 
+// A spring between a point of each body: f = k (L0 - d) + c (0 - d') along the line from b's point to a's, +f on a there and -f on
+// b at its own, at most maxForce; the damper implicit as a servo's, with the two bodies' reduced mass along the line.
+void RobotWorld::pullSpring(PhysicsWorld& physics, const LiveJoint& j, Real h) const {
+    const BodyState A = physics.state(j.a), B = j.b >= 0 ? physics.state(j.b) : BodyState();
+    const Vector3 pa = A.position + A.rotation.rotate(j.spec.anchorA), pb = B.position + B.rotation.rotate(j.spec.anchorB);
+    const Vector3 gap = pa - pb;
+    const Real d = length(gap);
+    if (d < 1e-6_r) return;
+    const Vector3 u = gap / d;
+    const auto at = [](const BodyState& s, const Vector3& p) { return s.velocity + cross(s.angularVelocity, p - s.centre); };
+    const Real v = dot(at(A, pa) - at(B, pb), u), inverse = (A.mass > 0 ? 1 / A.mass : 0) + (B.mass > 0 ? 1 / B.mass : 0);
+    const JointDrive& s = j.spec.distance.drive;
+    const Real damper = inverse > 0 ? -s.damping * v / (1 + s.damping * h * inverse) : 0;
+    const Real f = std::clamp(s.stiffness * (s.target - d) + damper, -s.maxForce, s.maxForce);
+    j.effort = f;
+    physics.applyForce(j.a, u * f, pa);
+    if (j.b >= 0 && B.mass > 0) physics.applyForce(j.b, u * -f, pb);
+}
+
 void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const {
     if (!j.ownDrive || !physics.jointAlive(j.joint)) return;
+    if (jointKind(j.spec) == JointType::Distance) return pullSpring(physics, j, h);
     const JointAxis x = axisOf(physics, j);
     const BodyState &A = x.A, &B = x.B;
     const Vector3 oA = x.at, axis = x.axis;
@@ -440,27 +486,49 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
     coordinates(physics, j, c);
     const int k = j.dof;
     const JointDrive& d = j.spec.dof[k].drive;
-    // How readily the two links turn (or slide) against each other along the axis: 1 / I = a's + b's.
-    auto mobility = [&](const BodyState& s) {
+    // How readily the two links turn (or slide) against each other along the axis: 1 / I = a's + b's. A link that another
+    // joint holds without that motion (a wheel's hub on its slider: no turn) moves with what holds it - their inertias add:
+    // a 64 g hub taken alone kept a wheel's velocity motor at 1.25 N·m of its 10, and a tester's Husky never moved.
+    auto own = [&](const BodyState& s) {
         if (s.mass <= 0) return Real(0);
         return turn ? dot(axis, s.inertia.inverse() * axis) : 1 / s.mass;
     };
-    const Real m = mobility(A) + mobility(B);
-    const Real damping = m > 0 ? d.damping / (1 + d.damping * h * m) : d.damping;
-    Real f;
-    if (d.constant > 0 && j.driver >= 0) f = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
-    else if (d.constant > 0) f = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
-    else {
-        Real& at = j.setpoint;
-        if (!std::isfinite(at)) at = c[k];
-        const Real gap = d.target - at, speed = std::min(turn ? kServoTurnSpeed : kServoTravelSpeed, std::fabs(gap) / kServoSettle);
-        const Real walk = std::copysign(std::min(speed * h, std::fabs(gap)), gap);
-        at += walk;
-        const Real reach = d.stiffness > 0 ? d.maxForce / d.stiffness : std::numeric_limits<Real>::infinity();
-        at = std::clamp(at, c[k] - reach, c[k] + reach);
-        f = d.stiffness * (at - c[k]) + damping * (d.targetVelocity + walk / h - v);
+    auto mobility = [&](int body, const BodyState& s) {
+        Real most = own(s);
+        if (most <= 0) return most;
+        for (const LiveJoint& held : joints_) {
+            if (&held == &j || (held.a != body && held.b != body)) continue;
+            const int from = turn ? DofRx : DofTx; // that motion, locked in all three directions by this joint
+            if (jointKind(held.spec) == JointType::Distance ||
+                std::any_of(held.spec.dof + from, held.spec.dof + from + 3, [](const JointFreedom& f) { return f.motion != JointMotion::Locked; }))
+                continue;
+            const int other = held.a == body ? held.b : held.a;
+            const BodyState o = other >= 0 ? physics.state(other) : BodyState();
+            if (other < 0 || o.mass <= 0) return Real(0); // held to the world: it does not give way at all
+            most = std::min(most, 1 / (1 / most + 1 / std::max(own(o), Real(1e-9))));
+        }
+        return most;
+    };
+    const Real m = mobility(j.a, A) + (j.b >= 0 ? mobility(j.b, B) : Real(0));
+    const auto implicit = [&](Real damper) { return m > 0 ? damper / (1 + damper * h * m) : damper; }; // cannot overshoot a step
+    const JointSpring& s = j.spec.dof[k].spring; // passive: toward rest, which is no command - nothing walks to it
+    Real f = s.stiffness * (s.rest - c[k]) - implicit(s.damping) * v;
+    if (d.enabled && (d.stiffness != 0 || d.damping != 0 || d.constant != 0)) { // a drive of ours (a velocity motor is the engine's)
+        Real pull;
+        if (d.constant > 0 && j.driver >= 0) pull = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
+        else if (d.constant > 0) pull = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
+        else {
+            Real& at = j.setpoint;
+            if (!std::isfinite(at)) at = c[k];
+            const Real gap = d.target - at, speed = std::min(turn ? kServoTurnSpeed : kServoTravelSpeed, std::fabs(gap) / kServoSettle);
+            const Real walk = std::copysign(std::min(speed * h, std::fabs(gap)), gap);
+            at += walk;
+            const Real reach = d.stiffness > 0 ? d.maxForce / d.stiffness : std::numeric_limits<Real>::infinity();
+            at = std::clamp(at, c[k] - reach, c[k] + reach);
+            pull = d.stiffness * (at - c[k]) + implicit(d.damping) * (d.targetVelocity + walk / h - v);
+        }
+        f += std::clamp(pull, -d.maxForce, d.maxForce);
     }
-    f = std::clamp(f, -d.maxForce, d.maxForce);
     j.effort = f;
     if (turn) {
         physics.applyTorque(j.a, axis * f);
@@ -562,11 +630,12 @@ std::unordered_set<uint32_t> RobotWorld::animatedEntities(const SceneGraph& g) {
     return out;
 }
 
-// Every animated body led over the next h to where the active sequence has it at `time` (posed_: the graph there).
+// Every animated body led over the next h to where the active sequence has it at the clock's `time` - its own time that
+// times its speed (posed_: the graph there).
 void RobotWorld::leadAnimation(PhysicsWorld& physics, Real time, Real h) {
     SequenceObject* sequence = playingSequence(posed_);
     if (!sequence) return;
-    seekSequence(posed_, *sequence, time);
+    seekSequence(posed_, *sequence, time * sequence->speed);
     for (const auto& [id, body] : animated_) {
         const SceneObject* o = findObject(posed_, id);
         Vector3 p;
@@ -583,7 +652,7 @@ void RobotWorld::leadAnimation(PhysicsWorld& physics, Real time, Real h) {
 void RobotWorld::playFields(PhysicsWorld& physics) {
     const SequenceObject* q = playingSequence(graph_);
     if (!q || q->fields.empty()) return;
-    const Real time = Real(double(clockNs_) * 1e-9), length = q->length();
+    const Real time = Real(double(clockNs_) * 1e-9) * q->speed, length = q->length();
     std::vector<Real> values;
     std::string ignored;
     for (const FieldTrack& t : q->fields) {
@@ -595,7 +664,9 @@ void RobotWorld::playFields(PhysicsWorld& physics) {
 }
 
 void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
+    contactEvents_.clear();
     contactsKnown_ = false;
+    ++frame_;
     playFields(physics);
     if (!controls_.empty()) driveControllers(physics, dt);
     leadGoals(physics, dt);
@@ -613,7 +684,7 @@ void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
                 physics.applyTorque(body, ft.second);
             }
             for (const Force& f : graph_.forces) {
-                if (f.mode == ForceMode::Constant) actForce(physics, f);
+                if (f.mode == ForceMode::Constant) actForce(physics, f, dt / Real(n));
                 else if (!fired(f.id) && clockNs_ >= forceDueNs(f)) actForce(physics, f), markFired(f.id);
             }
             if (!animated_.empty()) leadAnimation(physics, Real(double(clockNs_) * 1e-9) + dt / Real(n), dt / Real(n)); // the clock moves on per substep
@@ -623,6 +694,8 @@ void RobotWorld::step(PhysicsWorld& physics, Real dt, int substeps) {
             physics.step(dt / Real(n), inner);
         }
         clockNs_ += std::llround(double(dt) / n * 1e9);
+        contactsKnown_ = false;
+        if (watchingContacts_) sampleContactEvents(physics);
         Probe::Timer timer("physics/sensors ms");
         for (const auto& x : sensors_) x->step(physics, *this, dt / Real(n), clockNs_);
     }
@@ -643,14 +716,30 @@ void RobotWorld::markFired(uint32_t id) {
 // field acts on each rigid body of its reach alike, light or heavy, at the centre of mass (no torque): its strength
 // is the velocity (m/s) or the acceleration (m/s^2) it gives, times the falloff's weight, along the axis or away from
 // the force's origin; its poses are the end of the last frame's.
-void RobotWorld::actForce(PhysicsWorld& physics, const Force& f) {
+void RobotWorld::actForce(PhysicsWorld& physics, const Force& f, Real h) {
     if (!effectivelyVisible(live_, f)) return;
     if (forceBody(live_, f)) {
         const int own = bodyOf(f.parent);
         if (own < 0 || !physics.alive(own)) return;
         const BodyState s = physics.state(own);
         if (s.mass <= 0) return; // fixed or led: nothing pushes it
-        const Vector3 at = s.position + s.rotation.rotate(f.position), push = forceAxis(s.rotation * objectRotation(f)) * f.strength;
+        Vector3 p;
+        Quaternion q;
+        worldPose(graph_, f, p, q); // its body as the scene has it (live_ follows the physics): a push of the world's keeps that way
+        const Vector3 at = s.position + s.rotation.rotate(f.position);
+        Vector3 push = forceAxis(f.space == ForceSpace::World ? q : s.rotation * objectRotation(f)) * f.strength;
+        if (f.isp > 0 && f.mode == ForceMode::Constant && f.shape == ForceShape::Directional) { // a rocket: what it burns over h
+            const int tank = f.feed ? bodyOf(f.feed) : own;
+            const double need = std::fabs(double(f.strength)) / (double(f.isp) * 9.80665) * double(h);
+            if (need > 0) {
+                double* left = tank >= 0 && size_t(tank) < propellant_.size() ? &propellant_[size_t(tank)] : nullptr;
+                if (!left || *left <= 0) return; // dry: no push
+                const double share = std::min(1.0, *left / need); // the last drops push their share
+                *left = share < 1 ? 0 : *left - need;
+                physics.setMass(tank, Real(dry_[size_t(tank)] + *left));
+                push = push * Real(share);
+            }
+        }
         if (f.shape == ForceShape::Torque) { // about its own +y, wherever on the body it stands
             if (f.mode == ForceMode::Constant) physics.applyTorque(own, push);
             else physics.applyAngularImpulse(own, push);
@@ -692,6 +781,14 @@ bool RobotWorld::fireForce(PhysicsWorld& physics, uint32_t id, std::string& erro
     actForce(physics, *f);
     if (!fired(id)) markFired(id);
     return true;
+}
+
+void RobotWorld::setColours(const std::vector<Entity>& entities) {
+    for (SceneGraph* g : {&graph_, &live_})
+        for (const Entity& e : entities)
+            for (Entity& own : g->entities)
+                if (own.id == e.id) own.color = e.color;
+    drawnKnown_ = false;
 }
 
 void RobotWorld::setForces(const std::vector<Force>& forces) {
@@ -793,7 +890,7 @@ SequenceObject RobotWorld::takeRecording(const std::string& name) {
 }
 
 void RobotWorld::readPoses(const PhysicsWorld& physics) {
-    if (SequenceObject* q = playingSequence(live_)) seekSequence(live_, *q, Real(double(clockNs_) * 1e-9)); // lights, cameras, shapes it moves
+    if (SequenceObject* q = playingSequence(live_)) seekSequence(live_, *q, Real(double(clockNs_) * 1e-9) * q->speed); // lights, cameras, shapes it moves
     for (Entity& e : live_.entities) {
         const int b = bodyOf(e.id);
         if (b < 0 || !physics.alive(b)) continue;
@@ -863,6 +960,9 @@ void RobotWorld::fill(const PhysicsWorld& physics, Frame& out, bool contacts) co
             out.goals.push_back({e.id, w.position, entityRotation(w)});
         }
     out.joints = jointVisuals(live_);
+    for (JointVis& v : out.joints) // a joint the engine could not build is not there: its links go free
+        for (const LiveJoint& live : joints_)
+            if (live.spec.id == v.id) v.held = live.joint >= 0;
     out.sensors = sensorVisuals(live_);
     for (SensorVis& v : out.sensors) { // the glyph shows what the robot reads: a sonar's distance, an encoder's coordinate, a lidar's scan
         const LiveSensor* x = sensor(v.id);
@@ -900,6 +1000,7 @@ void RobotWorld::findDrawn() const {
         b.robot = robotOf_.count(source.id) > 0;
         b.opacity = source.goalOf ? 0.1_r : source.targetOf ? 0.35_r : source.opacity;
         b.smooth = source.shape == ShapeKind::Sphere;
+        b.rounded = isRoundedShape(source.shape);
         b.pos = source.position, b.rot = entityRotation(source);
         b.movable = false;
         if (k < live_.entities.size()) d.entity = k; // worldEntities: the graph's entities in their order, then the arrays' copies
@@ -915,6 +1016,12 @@ std::vector<Frame::GripInfo> RobotWorld::grips(const PhysicsWorld& physics) cons
     std::vector<Frame::GripInfo> out;
     for (const Entity& goal : live_.entities) {
         if (!goal.goalOf) continue;
+        // a gripper is a goal a panel's «grip» drives: a car's goal over its suspension's driven sliders once said
+        // «Схват: открыт (пробел — сомкнуть)» where there was no hand and no key for it
+        const bool gripped = std::any_of(live_.controllers.begin(), live_.controllers.end(), [&](const ControllerObject& c) {
+            return std::any_of(c.actions.begin(), c.actions.end(), [&](const ControllerAction& a) { return a.drive == ControlDrive::Grip && a.target == goal.id; });
+        });
+        if (!gripped) continue;
         Frame::GripInfo grip{goal.id};
         bool fingers = false, closing = false, moving = false, reached = true;
         for (const LiveJoint& j : joints_) {

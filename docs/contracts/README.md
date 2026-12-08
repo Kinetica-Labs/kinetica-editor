@@ -11,7 +11,7 @@
 | [drives](drives.md) — приводы суставов | `src/scene/JointModel.h` (`JointDrive`) | считаются ядром (`src/sim/RobotWorld.cpp`) поверх physics | `tests/SimTests.cpp` |
 | [sensors](sensors.md) — датчики робота | `src/devices/*.h`, `SensorObject` в `src/scene/SceneGraph.h` | модели устройств ядра | `tests/DeviceTests.cpp` |
 | [editor-plugin](editor-plugin.md) — плагин окна: каждая кнопка есть команда, видна строкой Python | `clients/python/kinetica/plugin.py`, операции `plugin_*` (`editor/PluginHost.h`) | все части окна и сторонние плагины | самотест `KE_EDITOR_TEST=plugin`, `tools/test_plugin_sdk.py`; обхода «каждая кнопка — операция» пока нет (конституция, статья 5) |
-| [ui](ui.md) — первый уровень окна: его панели у человека, плагин публикует на второй уровень | `editor/MainWindowPlugins.cpp`, `editor/PluginPanel.h` | все плагины окна | самотест `KE_EDITOR_TEST=plugin` |
+| [ui](ui.md) — первый уровень окна: его панели у человека, плагин публикует на второй уровень; путь для руки: у каждого умения свой элемент окна с именем | `editor/MainWindowPlugins.cpp`, `editor/PluginPanel.h`, `editor/MainWindowShots.cpp` | все плагины окна | самотесты `KE_EDITOR_TEST=plugin` и `layout` (таблица имён) |
 | [names](names.md) — имена API: соглашения, грамматика, ступени, словарь, реестр операций; только дополняется | `tests/data/ops-list.json` (ответ `ops_list`) | все операции ядра и окна | `tools/test_names.py` |
 | [operations](operations.md) — API редактора; хозяева операций: окно и сцена без окна | `src/scene/SceneOps.h`, `src/api/Scene.h` | реестр операций ядра; окно и сцена без окна — хозяева | `tests/SceneActionTests.cpp`, `tests/AssemblyTests.cpp`, `tests/SceneApiTests.cpp` |
 

@@ -10,7 +10,7 @@
 #include "scene/SceneActions.h"
 #include "scene/Assembly.h"
 
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 
 #include <QString>
 

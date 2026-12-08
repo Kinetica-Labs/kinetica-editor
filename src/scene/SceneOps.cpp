@@ -5,7 +5,9 @@
 
 #include "core/Format.h"
 #include "scene/Assembly.h"
+#include "scene/ArgsSchema.h"
 #include "scene/Describe.h"
+#include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
 #include "scene/SensorSpec.h"
 
@@ -47,7 +49,8 @@ Value tagsValue(const SceneGraph& g, uint32_t id) {
     return list;
 }
 
-bool objectList(const SceneGraph& g, const std::string& word, const std::string& tag, Value& out, std::string& error) {
+// parent: only those right under it (deep: anywhere under it), as a script walks a robot - a car's wheels under its chassis.
+bool objectList(const SceneGraph& g, const std::string& word, const std::string& tag, uint32_t parent, bool deep, Value& out, std::string& error) {
     out = Value::list();
     bool known = word.empty() || std::any_of(std::begin(kListKinds), std::end(kListKinds), [&](const char* k) { return word == k; });
     for (int k = 0; k <= int(kLastSensorKind) && !known; ++k) known = word == sensorKindKey(SensorKind(k));
@@ -61,8 +64,11 @@ bool objectList(const SceneGraph& g, const std::string& word, const std::string&
         for (const auto& o : objects) {
             if (!word.empty() && !isOfKind(g, o.id, word)) continue;
             if (!tag.empty() && std::find(o.tags.begin(), o.tags.end(), tag) == o.tags.end()) continue;
+            const uint32_t over = treeParent(g, o.id);
+            if (parent && !(deep ? isUnderInTree(g, o.id, parent) : over == parent)) continue;
             Value row = Value::map();
             row.set("id", o.id), row.set("kind", kindOf(g, o.id)), row.set("name", o.name);
+            if (over) row.set("parent", over);
             if (!o.tags.empty()) row.set("tags", tagsValue(g, o.id));
             out.push(row);
         }
@@ -163,10 +169,14 @@ std::vector<SceneOp> readOps() {
         query("scene_list", "The objects of the scene: id, kind, name. With kind - only those: a row's kind (entity, group, array, light, "
               "camera, joint, battery, driver, sensor, force, wheel, controller, sequence), a sensor's own (encoder, imu, sonar, touch, wrench, effort, "
               "stereo), or body - an entity with the rigid role. With tag - only those marked with it (scene_tag); a row says its "
-              "tags when it has any. What a plugin's field of a scene object chooses from",
-              "{kind?: str, tag?: str}", [](const SceneGraph& g, const Value& a, Value& r, std::string& e) {
+              "tags when it has any, and its parent when it hangs under one. With parent - only those right under that object (deep: "
+              "anywhere under it - a chassis's wheels, their tyres): a robot walked from its root. What a plugin's field of a scene object chooses from",
+              "{kind?: str, tag?: str, parent?: int, deep?: bool}", [](const SceneGraph& g, const Value& a, Value& r, std::string& e) {
             Value objects;
-            if (!objectList(g, a["kind"].text(""), a["tag"].text(""), objects, e)) return false;
+            const uint32_t parent = uint32_t(a["parent"].integer(0));
+            if (a.has("parent") && !findObject(g, parent)) return e = "no object " + std::to_string(parent) + " to list under", false;
+            if (a.has("deep") && !a.has("parent")) return e = "deep lists what is under a parent: give parent", false;
+            if (!objectList(g, a["kind"].text(""), a["tag"].text(""), parent, a["deep"].truth(false), objects, e)) return false;
             return r.set("objects", objects), true;
         }),
         query("scene_get", "One object's block of the scene file: text, and the same read - kind, name, tags, lines (each line as its words, a "
@@ -269,8 +279,9 @@ bool batch(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (!op || !op->edit || name == "scene_batch") return e = "'" + name + "' is no edit a batch can hold", false;
         Value answer = Value::map();
         std::string unresolved; // its own: the caller's error may hold words of before
-        const Value args = referred(step["args"], results, named, unresolved);
+        const Value args = step.has("args") ? referred(step["args"], results, named, unresolved) : Value::map();
         if (!unresolved.empty()) return e = name + ": " + unresolved, false;
+        if (const std::string why = argsProblem(args, argsSchema(op->args)); !why.empty()) return e = name + ": " + why, false;
         if (!op->edit(g, args, answer, e)) return e = name + ": " + e, false;
         if (const std::string as = step["as"].text(""); !as.empty()) {
             if (named.count(as) || std::all_of(as.begin(), as.end(), [](char c) { return c >= '0' && c <= '9'; }))
@@ -299,11 +310,23 @@ std::vector<SceneOp> coreSceneOps() {
         for (const Value& v : a["values"].items()) values.push_back(fileWord(v));
         return setWorldField(g, a["line"].text(""), a["key"].text(""), values, e);
     }));
-    ops.push_back(edit("scene_set", "One 'line key values' of an object's block, as in the scene file (a missing role line is added)",
+    ops.push_back(edit("scene_set", "One 'line key values' of an object's block, as in the scene file (a missing role line is added); "
+                       "the joints hold: what hangs on a body moved, turned or resized comes along (carried names it). line 'name' "
+                       "with one value renames an object of any kind - a shape, a joint, a sensor, a driver -, the name scene_get reads",
                        "{id: int, line: str, key?: str, values?: [number|str]}", [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         std::vector<std::string> values;
         for (const Value& v : a["values"].items()) values.push_back(fileWord(v));
+        if (a["line"].text("") == "name") { // what scene_get reads as name, written back: a joint once was renamed only by a block's text
+            const uint32_t id = uint32_t(a["id"].integer());
+            const std::string name = values.size() == 1 ? a["values"].items()[0].text("") : std::string();
+            if (name.empty()) return e = "line name takes one value: the new name", false;
+            return renameObject(g, id, name) ? (r.set("id", id), true) : (e = "no object " + std::to_string(id), false);
+        }
+        const SceneGraph before = g;
         const uint32_t id = setField(g, uint32_t(a["id"].integer()), a["line"].text(""), a["key"].text(""), values, e);
+        Value carried = Value::list();
+        for (uint32_t moved : id ? holdJoints(g, before) : std::vector<uint32_t>{}) carried.push(int64_t(moved));
+        if (!carried.items().empty()) r.set("carried", carried);
         return r.set("id", id), id != 0;
     }));
     ops.push_back(edit("scene_remove", "One object out, with its joints; its children keep their place in the world (scene_delete: with everything under it)", "{id: int}",
@@ -323,6 +346,20 @@ const std::vector<SceneOp>& sceneOps() {
         std::vector<SceneOp> ops = coreSceneOps();
         for (std::vector<SceneOp> part : {actionSceneOps(), assemblySceneOps(), kinematicSceneOps(), controllerSceneOps(), animationSceneOps()})
             ops.insert(ops.end(), part.begin(), part.end());
+        // What an operation makes takes its name there, as scene_add's shape does: a joint, a sensor, a force once came named by
+        // their order («Шарнир 2») and a retold scene lost which was which.
+        for (SceneOp& op : ops)
+            if (op.edit && op.args.find("name?") == std::string::npos &&
+                (op.name == "assembly_joint" || op.name == "assembly_actuator" || op.name == "assembly_sensor" ||
+                 op.name == "assembly_encoder" || op.name == "scene_add_force" || op.name == "scene_import")) {
+                op.args.insert(op.args.rfind('}'), ", name?: str");
+                op.edit = [made = op.edit](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+                    if (!made(g, a, r, e)) return false;
+                    if (a.has("name") && !renameObject(g, uint32_t(r["id"].integer()), a["name"].text("")))
+                        return e = "it made no one object to name", false;
+                    return true;
+                };
+            }
         return ops;
     }();
     return all;

@@ -38,6 +38,7 @@ struct Frame {
         SurfaceTexture texture{};
         Real opacity = 1;                    // < 1: see-through, drawn blended over the rest
         bool smooth = false;                 // drawn with smooth normals (a sphere), else faceted
+        bool rounded = false;                // a cylinder or cone: the viewer smooths its side and keeps the cap edges (the ray tracer keeps facets)
         bool sleeping = false;
         bool movable = true;                 // a dynamic body the mouse may grab
         bool marker = false;                 // an editor's mark (an IK goal: intent), not matter: no sensor sees it
@@ -72,7 +73,11 @@ struct Frame {
         Quaternion rotation; // its world turn: a target camera's already looks at its target
     };
     std::vector<CameraPose> cameras;
-    std::vector<CameraPose> forces; // the same for the forces: a body's own force rides on it
+    struct ForcePose : CameraPose {
+        Real strength = 0;       // the value used by the simulation, including live controller commands
+        Vector3 centre{0.0_r};   // the owning body's centre of mass, in the same frame as the application point
+    };
+    std::vector<ForcePose> forces;
     std::vector<uint32_t> firedForces; // the impulse forces that have fired in this run, by id, ascending: spent, no longer drawn
 
     // A gripper on an IK goal's effector as the gripper itself reports it (Robotiq's gOBJ: from its fingers' own

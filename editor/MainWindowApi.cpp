@@ -9,6 +9,9 @@
 #include "EditorServer.h"
 #include "JointTool.h"
 #include "MagnetController.h"
+#include "EditTrace.h"
+#include "NextHint.h"
+#include "SurfaceMagnet.h"
 #include "SceneBuilder.h"
 #include "SequencerPanel.h"
 #include "Viewport.h"
@@ -23,6 +26,7 @@
 
 void MainWindow::buildOperators() {
     ops_ = new EditorOps(builder_, view_, ctrl_.get(), this);
+    builder_->setOperators(ops_);
     ops_->onRecordingChanged([this] { // ■ Stop ends a take too, and the run's end: both record buttons go out with it
         syncRecord();
         if (sequencer_) sequencer_->sync();
@@ -36,17 +40,34 @@ void MainWindow::buildOperators() {
     });
     magnet_ = new MagnetController(ops_, builder_, view_, this);
     joint_ = new JointTool(ops_, builder_, view_, this);
+    surface_ = new SurfaceMagnet(ops_, builder_, view_, this);
+    new NextHint(ops_, builder_, view_, this); // the guess of the next step over a new shape: Tab does it
+    new EditTrace(ops_, builder_, view_, this); // what an edit changed beyond what it named glows a moment, a refusal's words stay
     connect(builder_, &SceneBuilder::pickJointRequested, joint_, &JointTool::pickJoint);
-    connect(magnet_, &MagnetController::started, joint_, [this] { joint_->setActive(false); }); // one of the view's two tools at a time
+    connect(magnet_, &MagnetController::started, joint_, [this] { joint_->setActive(false); }); // one of the view's three tools at a time
     connect(joint_, &JointTool::started, magnet_, [this] { magnet_->setActive(false); });
+    connect(surface_, &SurfaceMagnet::started, this, [this] { magnet_->setActive(false), joint_->setActive(false); });
+    connect(magnet_, &MagnetController::started, surface_, [this] { surface_->setActive(false); });
+    connect(joint_, &JointTool::started, surface_, [this] { surface_->setActive(false); });
+    // A phrase: with «На грань» putting a shape, «Сустав» (or a kind of its menu) is held as its word, not started; else let go.
+    joint_->setHoldFor([this] { return surface_->takesWords(); });
+    connect(joint_, &JointTool::heldChanged, surface_, &SurfaceMagnet::setJoint);
+    connect(surface_, &SurfaceMagnet::wordsChanged, joint_, [this](bool takes) { // a force or a rope takes no joint: «Сустав» greys
+        joint_->action()->setEnabled(takes || !surface_->active());
+        for (const char* verb : {"joint_connect", "joint_chain"}) // verbs of their own, not words of the phrase
+            if (auto* a = joint_->action()->menu()->findChild<QAction*>(verb)) a->setEnabled(!surface_->active());
+        if (!takes) joint_->letGo();
+    });
     const auto status = [this](const QString& text) {
         if (text.isEmpty()) statusBar()->clearMessage();
         else statusBar()->showMessage(text); // stays while the tool is on: it says what a click does here
     };
     connect(magnet_, &MagnetController::statusMessage, this, status);
     connect(joint_, &JointTool::statusMessage, this, status);
+    connect(surface_, &SurfaceMagnet::statusMessage, this, status);
     // An operation that waits for the simulation answers after the window took its newest frame, so a
     // screenshot right after sim_step shows that frame, not the one before.
+    ops_->setWatchers([this](int id) { return watchBodyNamed(id); }, [this](int id) { return watchJointNamed(id); });
     ops_->setRefresh([this] {
         if (auto s = ctrl_->snapshot()) onSnapshot(s);
         view_->update();
@@ -82,6 +103,9 @@ void MainWindow::buildConsoleDock() {
 // person's tab or comes back after they closed it - a person scrubbing the Sequencer while an agent works
 // had the console thrown over it at every call.
 void MainWindow::showDrivenByApi() {
+    // A recording of the bare view: no plate, no console, no changed title - the switch of «Настройки» or, for a script that launches the editor, KE_NO_AGENT_BANNER.
+    const QAction* plateSwitch = findChild<QAction*>("agentPlate");
+    if (qEnvironmentVariableIsSet("KE_NO_AGENT_BANNER") || (plateSwitch && !plateSwitch->isChecked())) return;
     static bool opened = false;
     if (auto* console = findChild<QDockWidget*>("consoleDock"); console && !opened) {
         opened = true;

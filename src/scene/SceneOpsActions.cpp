@@ -5,9 +5,12 @@
 #include "scene/SceneOps.h"
 
 #include "core/Format.h"
+#include "scene/Assembly.h"
 #include "scene/Collider.h"
+#include "scene/FaceFrame.h"
 #include "scene/Kinematics.h"
 #include "scene/SceneActions.h"
+#include "scene/Suggest.h"
 #include "spatial/ConvexParts.h"
 
 #include <algorithm>
@@ -34,9 +37,9 @@ bool device(const SceneGraph& g, uint32_t id) {
 }
 
 // The objects named, all of them known: why not ("" - they are).
-std::string unknown(const SceneGraph& g, const std::vector<uint32_t>& ids) {
+std::string unknown(const SceneGraph& g, const std::vector<uint32_t>& ids, bool joints = false) {
     for (uint32_t id : ids)
-        if (!findObject(g, id) && !device(g, id)) return "no object " + std::to_string(id);
+        if (!findObject(g, id) && !device(g, id) && !(joints && findJoint(g, id))) return "no object " + std::to_string(id);
     return ids.empty() ? "no objects to act on: pass ids" : "";
 }
 
@@ -56,15 +59,24 @@ void merge(Value& into, const Value& from) {
 bool addShapeOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const int shape = wordIndex(a["shape"].text("box"), kShapes);
     if (shape < 0) return e = "shape is box, sphere, cylinder, cone or plane", false;
-    Vector3 position, size;
-    bool at = false, sized = false;
-    if (!optionalVector(a, "position", position, at, e) || !optionalVector(a, "size", size, sized, e)) return false;
+    Vector3 position, size, rotation, anchor, axis;
+    bool at = false, sized = false, turned = false, anchored = false, aligned = false;
+    if (!optionalVector(a, "position", position, at, e) || !optionalVector(a, "size", size, sized, e) || !optionalVector(a, "rotation", rotation, turned, e) ||
+        !optionalVector(a, "anchor", anchor, anchored, e) || !optionalVector(a, "axis", axis, aligned, e))
+        return false;
     if (sized && !(size.x > 0 && size.y > 0 && size.z > 0)) return e = "size is [x, y, z], each above 0 m", false;
+    if (at && anchored) return e = "position (the centre) or anchor (the point it stands on), not both", false;
+    if (turned && aligned) return e = "rotation (Euler degrees) or axis (where its own y looks), not both", false;
+    if (aligned && !(length2(axis) > 0)) return e = "axis is [x, y, z], a direction: not zero", false;
     const uint32_t id = addShape(g, ShapeKind(shape));
     Entity& x = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     if (sized && !at) x.position.y += 0.5_r * (size.y - x.size.y); // still standing as high over the floor
     if (sized) x.size = size;
     if (at) x.position = position;
+    if (turned) x.rotationDeg = rotation;
+    const FaceFrame frame(aligned ? axis : Vector3(0.0_r, 1.0_r, 0.0_r));
+    if (aligned) x.rotationDeg = frame.degrees();
+    if (anchored) x.position = frame.standing(anchor, x.size.y);
     if (a.has("name")) x.name = a["name"].text("");
     Role role = Role::Rigid;
     const bool fixed = a["fixed"].truth(false), kinematic = a["kinematic"].truth(false);
@@ -82,17 +94,41 @@ bool addShapeOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return true;
 }
 
-// «Файл → Импорт…» of a model: its file a new shape, standing on the floor, its largest side 1 m; position puts it.
+// The likeliest next steps after a shape (Suggest.h), each a ready call.
+bool suggestOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const int count = int(a["count"].integer(3));
+    if (count < 1 || count > 10) return e = "count is 1 to 10 guesses", false;
+    const uint32_t after = uint32_t(a["id"].integer(0));
+    if (after && !findEntity(g, after)) return e = "id: no shape " + std::to_string(after), false;
+    Value ops = Value::list();
+    for (const Suggestion& s : suggestNext(g, after, count)) {
+        Value op = Value::map();
+        op.set("op", s.op), op.set("args", s.args), op.set("note", s.why), op.set("share", double(s.share));
+        ops.push(op);
+    }
+    r.set("ops", ops);
+    return true;
+}
+
+// «Файл → Импорт…» of a model: its file a new shape at its own size, standing on the floor; position puts it.
 bool importOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     Vector3 position;
     bool at = false;
     if (!optionalVector(a, "position", position, at, e)) return false;
-    const uint32_t id = importModel(g, a["file"].text(""), e);
+    Real scale = 1;
+    const uint32_t id = importModel(g, a["file"].text(""), e, &scale);
     if (!id) return false;
+    if (scale != 1) r.set("scale", double(scale)); // read as millimetres: said, not done silently
     Entity& x = *std::find_if(g.entities.begin(), g.entities.end(), [id](const Entity& o) { return o.id == id; });
     if (at) x.position = position;
     merge(r, answerOf({id}));
     return r.set("size", vectorValue(x.size)), true;
+}
+
+// The name a new object is given, else the one the scene gave it (Лампа 2, Камера 1): the answer with its id.
+bool named(SceneGraph& g, uint32_t id, const Value& a, Value& r) {
+    if (a.has("name")) const_cast<SceneObject*>(findObject(g, id))->name = a["name"].text("");
+    return merge(r, answerOf({id})), true;
 }
 
 bool addLightOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
@@ -107,7 +143,7 @@ bool addLightOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     bool placed = false, aimed = false;
     if (!optionalVector(a, "position", position, placed, e) || !optionalVector(a, "target", target, aimed, e)) return false;
     if (!aimed) target = at;
-    return merge(r, answerOf({placed ? placeLight(g, LightKind(kind), position, target) : addLight(g, LightKind(kind), at)})), true;
+    return named(g, placed ? placeLight(g, LightKind(kind), position, target) : addLight(g, LightKind(kind), at), a, r);
 }
 
 bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
@@ -115,9 +151,10 @@ bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (shape < 0 || mode < 0) return e = "shape is directional, radial or torque, mode is impulse or constant", false;
     if (ForceShape(shape) == ForceShape::Torque && !a.has("body")) return e = "a torque turns the body it stands on: body is the id of a shape", false;
     const AABB box = sceneBounds(g);
-    Vector3 at = box.valid() ? box.center() : Vector3(0.0_r), given;
-    bool there = false;
-    if (!optionalVector(a, "at", given, there, e)) return false;
+    Vector3 at = box.valid() ? box.center() : Vector3(0.0_r), given, axis;
+    bool there = false, aimed = false;
+    if (!optionalVector(a, "at", given, there, e) || !optionalVector(a, "axis", axis, aimed, e)) return false;
+    if (aimed && length2(axis) < 1e-12_r) return e = "axis is a direction: it is not zero", false;
     if (there) at = given;
     const uint32_t id = addForce(g, ForceShape(shape), ForceMode(mode), at);
     Force& made = g.forces.back();
@@ -126,15 +163,20 @@ bool addForceOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         if (!body || isHandle(*body) || ForceShape(shape) == ForceShape::Radial)
             return g.forces.pop_back(), e = "body is the id of a shape, and only a directional force or a torque is applied to one body", false;
         applyForceTo(g, made, *body);
-        if (there) {
-            Vector3 p;
-            Quaternion q;
-            worldPose(g, made, p, q);
-            setWorldPose(g, made, given, q);
-        }
+    }
+    if (there || aimed) { // its own +y the axis given, in the world: as scene_add stands a shape on an anchor and an axis
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, made, p, q);
+        setWorldPose(g, made, there ? given : p, aimed ? FaceFrame(axis).turn() : q);
     }
     if (a.has("strength")) made.strength = Real(a["strength"].number(0));
     if (a.has("radius")) made.radius = Real(a["radius"].number(0));
+    if (a.has("space")) {
+        const int space = wordIndex(a["space"].text(""), kForceSpaceNames);
+        if (space < 0) return g.forces.pop_back(), e = "space is local or world", false;
+        made.space = ForceSpace(space);
+    }
     if (const char* fault = forceFault(made)) return g.forces.pop_back(), e = fault, false;
     return merge(r, answerOf({id})), true;
 }
@@ -160,7 +202,7 @@ bool addCameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     }
     const uint32_t id = addCamera(g, eye, target);
     if (kind == "target" || at) aimCamera(g, id, at, &target);
-    return merge(r, answerOf({id})), true;
+    return named(g, id, a, r);
 }
 
 // camera_aim: a target camera at an object or a point, or a free camera again.
@@ -179,9 +221,9 @@ bool aimCameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 
 // Delete, duplicate, group, ungroup, make an array: on the topmost of `ids` (a member goes with its group).
 SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
-    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    return {name, std::string(help) + "; the joints hold: what hangs on them comes along (carried names it)", args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
-        if (!(e = unknown(g, named)).empty()) return false;
+        if (!(e = unknown(g, named, op == "scene_delete")).empty()) return false; // a joint is deleted as Del does, not copied or grouped
         Vector3 step, by;
         bool stepped = false, shifted = false;
         const int count = a["count"].integer(5);
@@ -190,11 +232,13 @@ SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
         std::vector<uint32_t> made;
         if (op == "scene_delete") {
             std::vector<uint32_t> gone = roots;
-            for (uint32_t id : named) if (device(g, id)) gone.push_back(id); // a battery or a driver: no root
+            for (uint32_t id : named) if (device(g, id) || findJoint(g, id)) gone.push_back(id); // a battery, a driver, a joint: no root
             std::set<uint32_t> was;
             eachObjectList(g, [&](const auto& list) { for (const auto& o : list) was.insert(o.id); });
+            for (const JointObject& j : g.joints) was.insert(j.id);
             deleteObjects(g, gone);
             eachObjectList(g, [&](const auto& list) { for (const auto& o : list) was.erase(o.id); });
+            for (const JointObject& j : g.joints) was.erase(j.id);
             Value deleted = Value::list(); // all that went: the named, what was under them, the joints and sensors they held
             for (uint32_t id : was) deleted.push(int64_t(id));
             r.set("deleted", deleted);
@@ -214,6 +258,44 @@ SceneOp treeOp(const char* name, const char* help, const char* args = "{ids}") {
         }
         return merge(r, answerOf(made)), true;
     }, true};
+}
+
+// scene_mirror: the objects' mirror images, copies with their joints, in the plane across `normal` through `point` - none
+// given, through the centre of what they hang on at the end (mechanismBase of the first link their joints hold to that is
+// not among them: a car's chassis for its hub, and for a wheel on that hub), else the world's origin.
+bool mirrorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
+    if (!(e = unknown(g, named)).empty()) return false;
+    if (roots.empty()) return e = "nothing to mirror (locked?)", false;
+    Vector3 normal, point(0.0_r);
+    bool given = false;
+    if (!vectorArg(a, "normal", normal) || length(normal) < 1e-6_r) return e = "normal is the mirror plane's normal [x, y, z], not zero", false;
+    if (!optionalVector(a, "point", point, given, e)) return false;
+    const auto among = [&](uint32_t id) { // one of the roots or under one
+        for (const SceneObject* o = findObject(g, id); o; o = o->parent ? findObject(g, o->parent) : nullptr)
+            if (std::find(roots.begin(), roots.end(), o->id) != roots.end()) return true;
+        return false;
+    };
+    for (const JointObject& j : g.joints) {
+        if (given) break;
+        const uint32_t other = among(j.a) && j.b && !among(j.b) ? j.b : among(j.b) && !among(j.a) ? j.a : 0;
+        if (const AABB box = other ? shapeBounds(g, mechanismBase(g, other)) : AABB(); box.valid()) point = box.center(), given = true;
+    }
+    const std::vector<uint32_t> made = mirrorObjects(g, roots, {point, normalize(normal)});
+    r.set("note", format("в плоскости через (%.3f, %.3f, %.3f)", double(point.x), double(point.y), double(point.z)));
+    return merge(r, answerOf(made)), true;
+}
+
+// scene_set_parent: the objects (topmost) hung under another, kept where they stand in the world.
+bool parentOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const std::vector<uint32_t> named = idsArg(a), roots = topmost(g, named);
+    if (!(e = unknown(g, named)).empty()) return false;
+    if (roots.empty()) return e = "nothing to hang (locked?)", false;
+    const uint32_t parent = uint32_t(a["parent"].integer(0));
+    if (const Hang h = canHang(g, roots, parent); h != Hang::Yes)
+        return e = h == Hang::Missing ? "no object " + std::to_string(parent) : hangWords(h), false;
+    setParent(g, roots, parent);
+    return merge(r, answerOf(roots)), true;
 }
 
 // A tag put on the objects or taken off them - of any kind: a shape, a joint, a sensor, a battery, a sequence.
@@ -254,7 +336,12 @@ bool roleOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     for (uint32_t id : entities)
         for (const Entity& x : g.entities)
             if (on && x.id == id && isHandle(x)) return e = "«" + x.name + "» - цель: намерение, а не тело, ролей у неё нет", false;
-    const std::string note = setRoles(g, entities, role, on);
+    // A joint holds bodies: one it holds keeps its body until the joint goes, as an editor keeps a component another needs.
+    for (uint32_t id : entities)
+        for (const JointObject& j : g.joints)
+            if (!on && role == Role::Rigid && id != 0 && (j.a == id || j.b == id))
+                return e = "«" + findObject(g, id)->name + "» держит сустав «" + j.name + "»: тело не снять, пока он есть - сначала удалите сустав", false;
+    const std::string note = setRoles(g, entities, role, on, a["independent"].truth());
     merge(r, answerOf(named));
     if (!note.empty()) r.set("note", note);
     return true;
@@ -305,8 +392,7 @@ bool colliderOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
         o.hulls = hulls, o.concavity = concavity;
         return r.set("hulls_made", int(convexParts(entityLocalMesh(*body, g.baseDirectory), o).size())), true;
     }
-    const bool touch = a.has("trigger") || a.has("ignores");
-    if (touch && !a.has("kind") && !a.has("size") && !a.has("diameter") && !a.has("height") && !a.has("offset") && !a.has("rotation")) {
+    if (!a.has("kind") && !a.has("size") && !a.has("diameter") && !a.has("height") && !a.has("offset") && !a.has("rotation")) {
         ColliderRole& now = body->collider; // what it touches alone: its form stays as it is, a fitted one fitted
         now.enabled = true;
         if (a.has("trigger")) now.trigger = a["trigger"].truth();
@@ -457,7 +543,19 @@ void followGoals(SceneGraph& g, const std::vector<uint32_t>& ids) {
 }
 
 // Move, turn, scale: from the poses before, on the topmost of `ids`.
-bool transformOp(const std::string& op, SceneGraph& g, const Value& a, std::string& e) {
+bool transformOnce(const std::string& op, SceneGraph& g, const Value& a, std::string& e);
+
+// Move, turn, scale - and the joints hold (holdJoints): what hangs on the objects comes along; the answer's carried names it.
+bool transformOp(const std::string& op, SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const SceneGraph before = g;
+    if (!transformOnce(op, g, a, e)) return false;
+    Value carried = Value::list();
+    for (uint32_t id : holdJoints(g, before)) carried.push(int64_t(id));
+    if (!carried.items().empty()) r.set("carried", carried);
+    return true;
+}
+
+bool transformOnce(const std::string& op, SceneGraph& g, const Value& a, std::string& e) {
     const std::vector<uint32_t> ids = topmost(g, idsArg(a));
     if (!(e = unknown(g, idsArg(a))).empty()) return false;
     if (ids.empty()) return e = "nothing to act on (locked?)", false;
@@ -480,7 +578,7 @@ bool transformOp(const std::string& op, SceneGraph& g, const Value& a, std::stri
 }
 
 SceneOp transform(const char* name, const char* help, const char* args) {
-    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value&, std::string& e) { return transformOp(op, g, a, e); }, true};
+    return {name, help, args, {}, [op = std::string(name)](SceneGraph& g, const Value& a, Value& r, std::string& e) { return transformOp(op, g, a, r, e); }, true};
 }
 
 } // namespace
@@ -490,39 +588,63 @@ std::vector<SceneOp> actionSceneOps() {
         {"scene_add", "A shape as the toolbar's button adds it: in the air over a free spot, named after its shape; role: a moving body "
                       "(rigid, with its collider) or a static obstacle (collider), as scene_role gives it; fixed: a rigid body held still in the world; "
                       "kinematic: one that moves as its velocity and spin say and pushes what it meets, itself pushed by nothing; density: a rigid "
-                      "body's kg/m³ (500 unless given; a light crate 150). A cylinder's axis is its own y",
-         "{shape: box|sphere|cylinder|cone|plane, name?: str, position?: [x,y,z], size?: [x,y,z], role?: rigid|collider, fixed?: bool, kinematic?: bool, density?: number}",
+                      "body's kg/m³ (500 unless given; a light crate 150). A cylinder's axis is its own y; rotation: Euler degrees. anchor: the point it stands "
+                      "on - its centre half its height above it; axis: where its own y looks (up unless given) - a face's point and normal stand "
+                      "it on that face, as the window's magnet «На грань» does, and a joint there takes the same anchor and axis. Position or "
+                      "anchor, rotation or axis",
+         "{shape: box|sphere|cylinder|cone|plane, name?: str, position?: [x,y,z], anchor?: [x,y,z], axis?: [x,y,z], size?: [x,y,z], rotation?: [x,y,z], "
+         "role?: rigid|collider, fixed?: bool, kinematic?: bool, density?: number}",
          {}, addShapeOp},
-        {"scene_import", "A model's file (OBJ, STL) as a new shape, as «Файл → Импорт…» brings it: named after the file, its largest "
-                         "side 1 m with its proportions kept (scene_set shape size, or scene_scale, to change it), standing on the floor "
+        {"scene_suggest", "What a person most likely does next after a shape (id; none: the newest), the likeliest first - each a ready "
+                          "call {op, args} with a note of its rule: body (a shape that does not move yet made a rigid body - half the "
+                          "shapes in the journal became one), then the next shape: step (the last two alike a step apart, the next one on), "
+                          "mirror x|z|xz (through the body it stands on: one leg of a table gives the other three, one wheel the others; a "
+                          "place taken or in the air left out). share: how often the rule's guess, shown first, was the step made on the "
+                          "edit journal. The window shows the first over the new shape with sim_preview's forecast: Tab does it",
+         "{id?: int, count?: int}", suggestOp, {}},
+        {"scene_import", "A model's file (OBJ, STL) as a new shape, as «Файл → Импорт…» brings it: named after the file, at its own "
+                         "size - a unit of the file is a metre; a file over 50 units at its largest is read as millimetres and answers scale 0.001 "
+                         "(scene_set shape size, or scene_scale, to change it) -, standing on the floor "
                          "over a free spot; position puts its centre. A geometry only: its role (scene_role) and collider "
                          "(scene_collider - convex_parts for any shape that moves) come after. A relative path is from where the "
                          "program started",
          "{file: str, position?: [x,y,z]}", {}, importOp},
         {"scene_add_light", "A light as the menu adds it: the sun high at a slant, a lamp or a spot over `at` (else the scene's centre); "
                             "with `position` it stands there shining at `target` (else at `at`)",
-         "{kind: sun|point|spot, at?: [x,y,z], position?: [x,y,z], target?: [x,y,z]}", {}, addLightOp},
+         "{kind: sun|point|spot, name?: str, at?: [x,y,z], position?: [x,y,z], target?: [x,y,z]}", {}, addLightOp},
         {"scene_add_force", "A force as the menu adds it: a push along its own +Y axis or a radial burst or pull, once (impulse) or all the time "
-                            "(constant). A force with no body is a field: it acts on the bodies whose centres are within its radius (a new directional one: 1.5 m; 0: every body) alike, whatever they weigh - strength: m/s of velocity for an impulse, m/s^2 of acceleration for a constant one; a new one stands at 'at' or in the scene centre. body: a directional force made that shape's own - its child at its centre of mass (or at 'at'), acting on it alone at the force's own point, so off the centre it turns the body; its strength is N s or N and, unless given, is sized by the body's mass (an impulse: 3 m/s of velocity; a constant one: 12 m/s^2)",
-         "{shape: 'directional'|'radial'|'torque', mode: 'impulse'|'constant', at?: [x,y,z], strength?: number, radius?: m, body?: int}", {}, addForceOp},
+                            "(constant). A force with no body is a field: it acts on the bodies whose centres are within its radius (a new directional one: 1.5 m; 0: every body) alike, whatever they weigh - strength: m/s of velocity for an impulse, m/s^2 of acceleration for a constant one; a new one stands at 'at' or in the scene centre. body: a directional force made that shape's own - its child at its centre of mass (or at 'at'), acting on it alone at the force's own point, so off the centre it turns the body; its strength is N s or N and, unless given, is sized by the body's mass (an impulse: 3 m/s of velocity; a constant one: 12 m/s^2). axis: its own +Y in the world - the way a push goes, "
+                            "the axis a torque turns about (else up; a face's point and its inward normal: a push into the face). space: a body's "
+                            "own force turns with the body (local, as a thruster on it), or keeps the world's way it had at the play (world, as a wind)",
+         "{shape: 'directional'|'radial'|'torque', mode: 'impulse'|'constant', at?: [x,y,z], axis?: [x,y,z], strength?: number, radius?: m, body?: int, "
+         "space?: 'local'|'world'}", {}, addForceOp},
         {"scene_add_camera", "A camera at `eye`, looking at `target` (else the scene's centre); kind target: a target camera that always "
-                             "looks there - at object `at` (wherever it goes) or the point", "{eye?: [x,y,z], target?: [x,y,z], kind?: 'free'|'target', at?: int}",
+                             "looks there - at object `at` (wherever it goes) or the point", "{eye?: [x,y,z], target?: [x,y,z], kind?: 'free'|'target', at?: int, name?: str}",
          {}, addCameraOp},
         {"camera_aim", "A target camera: it always looks at object `at` (wherever the running world takes it) or "
                        "at `point`, or (neither) at where it looks now; free: true - a free camera again, looking where it looked",
          "{camera: int, at?: int, point?: [x,y,z], free?: bool}", {}, aimCameraOp},
-        treeOp("scene_delete", "Objects deleted as Del does: with everything under them, the joints and sensors they hold (scene_remove: one object, its children kept)"),
+        treeOp("scene_delete", "Objects deleted as Del does: with everything under them, the joints and sensors they hold (scene_remove: one object, its children kept); a joint named goes alone, its links stay"),
         treeOp("scene_duplicate", "Copies a little above the originals (Ctrl+D), or each `by` metres from its original in the world "
                "([0,0,0]: in its place); the copies are the answer", "{ids, by?: [x,y,z]}"),
+        {"scene_mirror", "Mirror images of the objects - copies, a symmetric shape turned to stand as its image - in the plane across `normal` "
+                         "through `point` (none: through the centre of what their joints hang them on at the end - a car's chassis -, else the origin), with their joints seen "
+                         "in the mirror, those to links not copied too: one hub with its shock and wheel makes the other side's. The copies are the answer",
+         "{ids, normal: [x,y,z], point?: [x,y,z]}", {}, mirrorOp, true},
         treeOp("scene_group", "A group at the centre of the objects, their poses kept in the world (Ctrl+G)"),
         treeOp("scene_ungroup", "The groups dissolved, their members kept where they stand (Ctrl+Shift+G)"),
+        {"scene_set_parent", "Objects hung under `parent` - 0: the scene's root -, each kept where it stands in the world, as a drag of their "
+                             "rows in the Scene list does: a member of a group, a lamp on a body, a sensor moved to another body or joint. A "
+                             "sensor goes onto a body or a joint, the rest onto an object that is no sensor; nothing under itself or its own child",
+         "{ids, parent: int}", {}, parentOp, true},
         treeOp("scene_array", "Each shape becomes the hidden template of a row of copies: count of them (5), a step apart (its width and a gap, along "
                "x). The row is an object of its own - its pattern line holds the rest (a grid, a circle, a turn a copy: scene_set)",
                "{ids, count?: int, step?: [x,y,z]}"),
         {"scene_show_all", "Every hidden object shown again (Alt+H), not the templates of arrays", "{}", {},
          [](SceneGraph& g, const Value&, Value&, std::string&) { return showAll(g), true; }},
-        {"scene_role", "A role given to the shapes or taken from them, as the role bar does; no `on`: switched as a click",
-         "{ids, role: rigid|collider, on?: bool}", {}, roleOp, true},
+        {"scene_role", "A role given to the shapes or taken from them, as the role bar does; no `on`: switched as a click. "
+                       "A body a joint holds keeps its body: taking it is refused while the joint is there",
+         "{ids, role: rigid|collider, on?: bool, independent?: bool}", {}, roleOp, true},
         {"scene_tag", "A tag - one word, 'target', 'keep' - put on objects of any kind or taken off them; no `on`: switched. scene_list "
                       "{tag} finds by it, scene_get says an object's tags. For a plugin or a script to find what it is to act on",
          "{ids, tag: str, on?: bool}", {}, tagOp, true},
@@ -537,7 +659,7 @@ std::vector<SceneOp> actionSceneOps() {
                            "capsule's or a cylinder's diameter and height; its centre (offset) and turn (rotation) on the shape, in the shape's "
                            "frame. What is not given stays as the collider is now (a fitted one's numbers from the geometry); fitting is off after. "
                            "What it touches: trigger - a zone that touches nothing and tells what is inside it (sim_state triggers); ignores - the "
-                           "tags (scene_tag) of what it has no contact with. These two alone leave the collider's form as it is. kind "
+                           "tags (scene_tag) of what it has no contact with. No form given (id alone, trigger, ignores) leaves the collider's form as it is, a fitted one fitted. kind "
                            "convex_parts - the geometry cut into convex parts, a body that moves or stands (a convex decomposition); "
                            "mesh - the geometry's own triangles on a body that stands, hollows and all, convex parts on one that moves: "
                            "hulls - at most so many parts (1..64, 32), concavity - how far a part may stand out into the air, a share of "

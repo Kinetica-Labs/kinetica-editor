@@ -12,9 +12,6 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QKeySequence>
-#include <QLineEdit>
-#include <QPlainTextEdit>
-#include <QTextEdit>
 
 namespace {
 
@@ -25,7 +22,9 @@ std::string keyName(const QKeyEvent* e) {
 
 bool typing() {
     QWidget* w = QApplication::focusWidget();
-    return qobject_cast<QLineEdit*>(w) || qobject_cast<QTextEdit*>(w) || qobject_cast<QPlainTextEdit*>(w) || qobject_cast<QAbstractSpinBox*>(w);
+    // A widget taking text says so (Qt::WA_InputMethodEnabled: fields, editors, the terminal); a spin box through its field.
+    // The terminal once lost its «t» to the pult's T.
+    return w && (w->testAttribute(Qt::WA_InputMethodEnabled) || qobject_cast<QAbstractSpinBox*>(w));
 }
 
 const char* doing(ke::ControlDrive d) {

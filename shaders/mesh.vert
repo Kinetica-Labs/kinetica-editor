@@ -11,6 +11,7 @@ in vec3 aPos;      // in the body's own frame, metres
 in vec3 aNormal;
 in vec3 aColor;    // a model's own colour a triangle (TriMesh::triangleColors), used where uVertexColor is 1
 in vec2 aUV;       // a model's own texture coordinate a corner (TriMesh::uvs), used where uUvMap is 1
+in float aGloss;   // how mirror-like the surface is, 0..1 (an MTL's Ns / 1000): 0 where the mesh has none
 uniform mat4 uModel, uView, uProj;
 uniform mat3 uTextureFrame;
 uniform vec3 uTextureOffset;
@@ -19,12 +20,14 @@ out vec3 vN;
 out vec3 vPosV;
 out vec3 vColor;
 out vec2 vUV;
+out float vGloss;
 void main() {
     vec4 vp = uView * uModel * vec4(aPos, 1.0);
     vPosV = vp.xyz;
     vN = mat3(uView) * mat3(uModel) * aNormal;
     vColor = aColor;
     vUV = aUV;
+    vGloss = aGloss;
     vMaterialPos = uTextureFrame * aPos + uTextureOffset;
     vMaterialNormal = uTextureFrame * aNormal;
     gl_Position = uProj * vp;

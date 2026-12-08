@@ -76,7 +76,7 @@ void SceneBuilder::buildDeviceCards(QVBoxLayout* col) {
     batteryCard_->setObjectName("batteryCard");
     batteryCard_->setToolTip(uiText("Kinetica", "Сборка ячеек 18650: схема Тевенина, заряд кончается, напряжение под нагрузкой просаживается"));
     BatteryObject& pack = batteryDraft_;
-    batteryFields_ = new FieldForm([this](bool click) { commitDraft(batteryIn(graph_, selectedId_), batteryDraft_, click); });
+    batteryFields_ = new FieldForm([this](bool click) { commitDraft(batteryIn(graph_, selectedId_), batteryDraft_, &SceneGraph::batteries, click); });
     batteryFields_->number(uiText("Kinetica", "Последовательно"), 1, 1000, 1, 0, [&pack] { return pack.series; }, [&pack](double v) { pack.series = int(v); }).name("batterySeries")
         .number(uiText("Kinetica", "Параллельно"), 1, 1000, 1, 0, [&pack] { return pack.parallel; }, [&pack](double v) { pack.parallel = int(v); }).name("batteryParallel")
         .number(uiText("Kinetica", "Ёмкость ячейки"), 0.0001, 1000, 0.1, 4, [&pack] { return pack.capacityAh; }, [&pack](double v) { pack.capacityAh = Real(v); })
@@ -99,7 +99,7 @@ void SceneBuilder::buildDeviceCards(QVBoxLayout* col) {
     driverMount_->setWordWrap(true);
     driverCard_->body()->addWidget(driverMount_);
     DriverObject& d = driverDraft_;
-    driverFields_ = new FieldForm([this](bool click) { commitDraft(driverIn(graph_, selectedId_), driverDraft_, click); });
+    driverFields_ = new FieldForm([this](bool click) { commitDraft(driverIn(graph_, selectedId_), driverDraft_, &SceneGraph::drivers, click); });
     driverFields_->slider(uiText("Kinetica", "ШИМ"), -100, 100, [&d] { return d.duty; }, [&d](double v) { d.duty = Real(v); }, 3).unit(" %", 100).name("driverDuty")
         .tip(uiText("Kinetica", "ШИМ: −100 % — полный назад, 0 — стоп, 100 % — полный вперёд"))
         .choice(uiText("Kinetica", "Батарея"), [this] {

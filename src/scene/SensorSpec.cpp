@@ -31,6 +31,13 @@ const std::vector<Field> kImu = {
     num("accel_offset_mg", "m[g]", 0, 1000, 5, 1, 50, KE_UI_LABEL("Kinetica", "Смещение нуля акселерометра, ±")),
     num("gyro_offset_dps", "deg/s", 0, 100, 0.5, 2, 20, KE_UI_LABEL("Kinetica", "Смещение нуля гироскопа, ±")),
     num("scale_error_pct", "%", 0, 50, 0.5, 2, 3, KE_UI_LABEL("Kinetica", "Ошибка чувствительности, ±")),
+    num("cross_axis_pct", "%", 0, 50, 0.5, 2, 0, KE_UI_LABEL("Kinetica", "Перекрёстная чувствительность, ±")),
+    num("latency_ms", "ms", 0, 1000, 1, 2, 0, KE_UI_LABEL("Kinetica", "Задержка")),
+    num("mag_rate_hz", "Hz", 0, 1e4, 10, 1, 0, KE_UI_LABEL("Kinetica", "Магнитометр: частота (0 - нет)")),
+    num("mag_range_ut", "uT", 0, 1e5, 100, 0, 0, KE_UI_LABEL("Kinetica", "Магнитометр: диапазон, ±")),
+    num("mag_bits", "bit", 2, 32, 1, 0, 16, KE_UI_LABEL("Kinetica", "Магнитометр: разрядность")),
+    num("mag_noise_ut", "uT", 0, 1000, 0.1, 3, 0, KE_UI_LABEL("Kinetica", "Магнитометр: шум (1σ)")),
+    num("mag_offset_ut", "uT", 0, 1e4, 1, 2, 0, KE_UI_LABEL("Kinetica", "Магнитометр: смещение нуля, ±")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kSonar = {
     num("min_m", "m", 0, 100, 0.01, 3, 0.02, KE_UI_LABEL("Kinetica", "Ближе не видит")),
@@ -48,6 +55,7 @@ const std::vector<Field> kWrench = {
     num("torque_precision_n_m", "N.m", 0, 1e3, 0.01, 4, 0.2, KE_UI_LABEL("Kinetica", "Шум момента (3σ)")),
     num("force_accuracy_n", "N", 0, 1e4, 0.1, 3, 4, KE_UI_LABEL("Kinetica", "Смещение силы (3σ)")),
     num("torque_accuracy_n_m", "N.m", 0, 1e3, 0.01, 4, 0.3, KE_UI_LABEL("Kinetica", "Смещение момента (3σ)")),
+    num("latency_ms", "ms", 0, 1000, 1, 2, 0, KE_UI_LABEL("Kinetica", "Задержка")),
     num("mass_kg", "kg", 0, 100, 0.01, 3, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 // A lidar's pattern is its numbers: a beam 1 x 1, a ring 360 rays over 360 degrees in one layer, a sphere layers over
 // 180 degrees, a flashlight a grid in a narrow field.
@@ -59,11 +67,34 @@ const std::vector<Field> kLidar = {
     num("min_m", "m", 0, 100, 0.01, 3, 0.05, KE_UI_LABEL("Kinetica", "Ближе не видит")),
     num("max_m", "m", 0.01, 1000, 1, 2, 12, KE_UI_LABEL("Kinetica", "Дальше не видит")),
     num("accuracy_mm", "mm", 0, 1000, 1, 1, 30, KE_UI_LABEL("Kinetica", "Точность (3σ)")),
+    num("accuracy_pct", "%", 0, 100, 0.1, 2, 0, KE_UI_LABEL("Kinetica", "И от дальности (3σ)")),
     num("rate_hz", "Hz", 0.1, 1000, 1, 1, 10, KE_UI_LABEL("Kinetica", "Сканов в секунду")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kOpticalFlow = {
+    num("min_m", "m", 0, 100, 0.01, 3, 0.08, KE_UI_LABEL("Kinetica", "Ближе не видит")),
+    num("max_m", "m", 0.1, 1000, 1, 1, 30, KE_UI_LABEL("Kinetica", "Дальше не видит")),
+    num("max_rad_s", "rad/s", 0.1, 100, 0.5, 2, 7.4, KE_UI_LABEL("Kinetica", "Быстрее не успевает")),
+    num("rate_hz", "Hz", 1, 1e4, 10, 1, 100, KE_UI_LABEL("Kinetica", "Кадров в секунду")),
+    num("noise_rad_s", "rad/s", 0, 10, 0.01, 3, 0.02, KE_UI_LABEL("Kinetica", "Шум потока (1σ)")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kBarometer = {
+    num("rate_hz", "Hz", 0.1, 1e4, 10, 1, 50, KE_UI_LABEL("Kinetica", "Частота")),
+    num("min_pa", "Pa", 0, 2e5, 1000, 0, 30000, KE_UI_LABEL("Kinetica", "Диапазон: от")),
+    num("max_pa", "Pa", 1, 2e5, 1000, 0, 110000, KE_UI_LABEL("Kinetica", "Диапазон: до")),
+    num("noise_pa", "Pa", 0, 1e4, 0.1, 3, 1.2, KE_UI_LABEL("Kinetica", "Шум (1σ)")),
+    num("offset_pa", "Pa", 0, 1e5, 1, 1, 50, KE_UI_LABEL("Kinetica", "Абсолютная точность, ± (3σ)")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kGnss = {
+    num("rate_hz", "Hz", 0.1, 100, 1, 1, 5, KE_UI_LABEL("Kinetica", "Частота")),
+    num("h_acc_m", "m", 0, 100, 0.1, 3, 2.5, KE_UI_LABEL("Kinetica", "Точность в плане (CEP 50%)")),
+    num("v_acc_m", "m", 0, 200, 0.1, 3, 5, KE_UI_LABEL("Kinetica", "Точность по высоте (50%)")),
+    num("vel_acc_m_s", "m/s", 0, 10, 0.01, 3, 0.05, KE_UI_LABEL("Kinetica", "Точность скорости (50%)")),
+    num("corr_s", "s", 0, 3600, 1, 1, 60, KE_UI_LABEL("Kinetica", "Время корреляции ошибки")),
+    num("ttff_s", "s", 0, 600, 1, 1, 26, KE_UI_LABEL("Kinetica", "Первый фикс (холодный старт)")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kNone;
 
-const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar"}; // SensorKind
+const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow", "barometer", "gnss"}; // SensorKind
 
 std::string trimmed(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
@@ -94,7 +125,7 @@ const Field* fieldOf(SensorKind kind, const std::string& key) {
 } // namespace
 
 const std::vector<Field>& specFields(SensorKind kind) {
-    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kNone;
+    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kind == SensorKind::Barometer ? kBarometer : kind == SensorKind::Gnss ? kGnss : kNone;
 }
 
 const char* sensorKindKey(SensorKind kind) { return kKindKeys[std::clamp(int(kind), 0, int(kLastSensorKind))]; }
@@ -109,7 +140,8 @@ Real specValue(const SensorObject& s, const std::string& key) {
 ImuSpec imuSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {v("rate_hz"), v("bandwidth_hz"), v("accel_range_g"), v("gyro_range_dps"), int(v("bits")), v("accel_noise_ug_rthz"),
-            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct")};
+            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct"), v("cross_axis_pct"), v("latency_ms"), v("mag_rate_hz"), v("mag_range_ut"),
+            int(v("mag_bits")), v("mag_noise_ut"), v("mag_offset_ut")};
 }
 
 SonarSpec sonarSpec(const SensorObject& s) {
@@ -119,13 +151,28 @@ SonarSpec sonarSpec(const SensorObject& s) {
 
 LidarSpec lidarSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
-    return {int(v("rays_h")), int(v("rays_v")), v("fov_h_deg"), v("fov_v_deg"), v("min_m"), v("max_m"), v("accuracy_mm"), v("rate_hz")};
+    return {int(v("rays_h")), int(v("rays_v")), v("fov_h_deg"), v("fov_v_deg"), v("min_m"), v("max_m"), v("accuracy_mm"), v("accuracy_pct"), v("rate_hz")};
+}
+
+BarometerSpec barometerSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("rate_hz"), v("min_pa"), v("max_pa"), v("noise_pa"), v("offset_pa")};
+}
+
+GnssSpec gnssSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("rate_hz"), v("h_acc_m"), v("v_acc_m"), v("vel_acc_m_s"), v("corr_s"), v("ttff_s")};
+}
+
+OpticalFlowSpec opticalFlowSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("min_m"), v("max_m"), v("max_rad_s"), v("rate_hz"), v("noise_rad_s")};
 }
 
 ForceTorqueSpec wrenchSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {v("rate_hz"), v("force_range_n"), v("torque_range_n_m"), v("force_precision_n"), v("torque_precision_n_m"), v("force_accuracy_n"),
-            v("torque_accuracy_n_m")};
+            v("torque_accuracy_n_m"), v("latency_ms")};
 }
 
 Real sensorMass(const SensorObject& s) { return fieldOf(s.kind, "mass_kg") ? specValue(s, "mass_kg") : 0.0_r; }

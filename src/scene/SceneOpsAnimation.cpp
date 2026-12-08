@@ -63,7 +63,7 @@ Value describe(const SceneGraph& g, const SequenceObject& q) {
         tracks.push(track);
     }
     s.set("id", int(q.id)), s.set("name", q.name), s.set("active", q.active), s.set("play", q.play), s.set("time", double(q.time));
-    s.set("length", double(q.length())), s.set("loop", q.loop), s.set("tracks", tracks);
+    s.set("length", double(q.length())), s.set("loop", q.loop), s.set("speed", double(q.speed)), s.set("tracks", tracks);
     return s;
 }
 
@@ -168,11 +168,14 @@ std::vector<SceneOp> animationSceneOps() {
         seekSequence(g, *q, t);
         return r.set("time", double(t)), true;
     }});
-    ops.push_back({"sequence_set", "The sequence's name, its loop (past its last key it starts over), whether it is the Sequencer's (active), and "
-                                   "whether ▶ plays it when active (play: its bodies led along their tracks; off: shown only, the physics its own)",
-                   "{sequence?: int, name?: str, loop?: bool, active?: bool, play?: bool}", {}, [](SceneGraph& g, const Value& a, Value&, std::string& e) {
+    ops.push_back({"sequence_set", "The sequence's name, its loop (past its last key it starts over), whether it is the Sequencer's (active), "
+                                   "whether ▶ plays it when active (play: its bodies led along their tracks; off: shown only, the physics its own), "
+                                   "and its speed (its time against the clock's in ▶ and the preview: 0.5 half as fast, 2 twice; 1 as keyed)",
+                   "{sequence?: int, name?: str, loop?: bool, active?: bool, play?: bool, speed?: number}", {}, [](SceneGraph& g, const Value& a, Value&, std::string& e) {
         SequenceObject* q = sequenceArg(g, a, e);
         if (!q) return false;
+        if (a.has("speed") && !(a["speed"].number() > 0)) return e = "speed: a number above 0 - 1 plays as keyed, 0.5 half as fast, 2 twice", false;
+        q->speed = Real(a["speed"].number(double(q->speed)));
         q->name = a["name"].text(q->name);
         q->loop = a["loop"].truth(q->loop);
         q->play = a["play"].truth(q->play);

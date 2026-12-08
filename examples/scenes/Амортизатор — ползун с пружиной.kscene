@@ -17,5 +17,5 @@ joint "Ползун"
   object id 3
   link a 2 b 1 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.185 0.12 0 frame_b 0 0 90
   limit tx lower -0.12 upper 0.12
-  drive tx stiffness 200 damping 6 target 0 velocity 0
+  spring tx stiffness 200 damping 6 rest 0
 end

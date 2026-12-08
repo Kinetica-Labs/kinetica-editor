@@ -76,6 +76,17 @@ for (const Value& shape : state["shapes"].items())
     if (shape["id"].integer() == added["id"].integer()) std::printf("%.3f m\n", shape["position"].items()[1].number());
 ```
 
+Из любого языка с C FFI (Rust, C#, Julia, Go, ctypes) — та же сцена в своём процессе через библиотеку `kinetica_c`
+(`libkinetica_c.so`, `kinetica_c.dll`) и четыре функции заголовка `src/api/kinetica.h`; пример на чистом C —
+`examples/c/hello.c`, цель `ke-hello-c`:
+
+```c
+ke_scene* scene = ke_open("data");                                  /* null: папки нет, ke_error(NULL) скажет почему */
+char* answer = ke_call(scene, "scene_add", "{\"shape\":\"box\",\"role\":\"rigid\",\"position\":[0,1,0]}");
+ke_free(answer);                                                    /* ответ — тот же JSON, что идёт по проводу */
+ke_close(scene);
+```
+
 Дальше — скрипт в окне.
 
 ## Написать

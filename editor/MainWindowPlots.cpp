@@ -136,6 +136,27 @@ void MainWindow::watchBody(int object) {
     ctrl_->post([ref](ke::Simulation& sim) { sim.channels.objects.push_back(ref); });
 }
 
+// The API's way to watch a body or a joint without selecting it (plots_watch): the name its channels go under, empty for no such object.
+QString MainWindow::watchBodyNamed(int object) {
+    const uint32_t id = uint32_t(object);
+    const ke::SceneGraph& g = builder_->graph();
+    if (!ke::findObject(g, id) && !(ke::isArrayCopyId(id) && ke::findObject(g, ke::arrayOfCopyId(id)))) return QString();
+    watchBody(object);
+    return watchLabel(object);
+}
+
+QString MainWindow::watchJointNamed(int joint) {
+    const ke::JointObject* j = ke::findJoint(builder_->graph(), uint32_t(joint));
+    if (!j || builder_->editing()) return QString();
+    const std::string label = !j->name.empty() ? j->name : uiText("Kinetica", "Шарнир ") + std::to_string(joint);
+    for (const ke::JointChannelRef& w : watchedJoints_)
+        if (w.joint == j->id) return QString::fromStdString(w.label);
+    const ke::JointChannelRef ref{j->id, label};
+    watchedJoints_.push_back(ref);
+    ctrl_->post([ref](ke::Simulation& sim) { sim.channels.joints.push_back(ref); });
+    return QString::fromStdString(label);
+}
+
 // The object selected in the scene: its charts in the plots («Объект: Куб 1»: height, speed), and,
 // while the scene runs, its channels measured. Nothing selected: no object charts. Editing again
 // forgets the watched bodies (the next run builds the bodies anew); the charts keep the last run.
@@ -147,13 +168,14 @@ void MainWindow::watchSelected() {
 }
 
 void MainWindow::forgetWatched() {
-    if (watched_.empty() && !armWatched_) return;
+    if (watched_.empty() && watchedJoints_.empty() && !armWatched_) return;
     watched_.clear();
+    watchedJoints_.clear();
     armWatched_ = false;
     ctrl_->post([](ke::Simulation& sim) { sim.channels.objects.clear(), sim.channels.joints.clear(), sim.channels.goals.clear(); });
 }
 
-// An IK goal selected while the scene runs: its arm in the plots, «Рука: Цель «Схват»» - for each joint of the
+// An arm's IK goal selected while the scene runs: its arm in the plots, «Рука: Цель «Схват»» - for each joint of the
 // chain its angle with its servo's target, the motors' torques together, and the goal's miss (its turn's too
 // when the chain can take a turn: six freedoms or more). False: no goal selected.
 bool MainWindow::watchArm() {
@@ -162,12 +184,13 @@ bool MainWindow::watchArm() {
     for (const ke::Entity& e : g.entities)
         if (e.id == builder_->selectedId() && e.goalOf != 0) goal = &e;
     if (!goal || builder_->editing()) return false;
+    const std::vector<ke::IkLink> chain = ke::ikChain(g, goal->goalOf);
+    if (chain.empty()) return false; // a drone's or a car's goal: no arm's joints to plot, the body's own charts instead
     const char* dofs[] = {"tx", "ty", "tz", "rx", "ry", "rz"};
     ke::ChannelRequests asked;
     std::vector<PlotPanel::Chart> charts;
     std::vector<std::string> prefixes;
     PlotPanel::Chart torques{uiText("Kinetica", "Моторы руки: момент"), {}, {}, true};
-    const std::vector<ke::IkLink> chain = ke::ikChain(g, goal->goalOf);
     for (const ke::IkLink& l : chain) {
         const ke::JointObject* j = ke::findJoint(g, l.joint);
         const std::string label = j && !j->name.empty() ? j->name : uiText("Kinetica", "Шарнир ") + std::to_string(l.joint), id = label + "/" + dofs[l.dof];

@@ -95,6 +95,65 @@ class SceneCore(unittest.TestCase):
             scene.step(12)
             self.assertEqual(len(lidar.ranges), 4)
 
+    def test_a_9_axis_imu_reads_the_earths_field(self):
+        """An ICM-20948 flat on a box (its z up): its magnetometer reads the field 46 µT down along its z, 20 µT across;
+        the box turned 90 degrees about up, the 20 µT turn 90 degrees in its x-y and the down part stays. A 6-axis
+        MPU-6050 reads no field at all."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(0, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider")
+            imu = box.add_imu(model="ICM-20948")
+            six = box.add_imu(face="+x", model="MPU-6050")
+            imu.noise = False
+            scene.step(12)
+            before = imu.mag
+            self.assertIsNone(six.mag)
+            box.rotation = (0, 90, 0)
+            scene.step(12)
+            after = imu.mag
+        step = 0.15e-6
+        for m in (before, after):
+            self.assertAlmostEqual(m[2], -46e-6, delta=step)
+            self.assertAlmostEqual((m[0] ** 2 + m[1] ** 2) ** 0.5, 20e-6, delta=step)
+        cross = before[0] * after[1] - before[1] * after[0]  # sin of the turn times 20 µT squared
+        dot = before[0] * after[0] + before[1] * after[1]
+        self.assertAlmostEqual(abs(cross), 400e-12, delta=10e-12)
+        self.assertAlmostEqual(dot, 0, delta=10e-12)
+
+    def test_a_barometer_reads_its_height(self):
+        """An ideal MS5611 on a box: at 0.1 m it reads the standard atmosphere, 101324 Pa; the box lifted 10 m, about 120 Pa less
+        (ISA: -12.0 Pa a metre near the ground)."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(0, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider")
+            baro = box.add_barometer(model="MS5611")
+            self.assertIsInstance(baro, ke.Barometer)
+            baro.noise = False
+            scene.step(12)
+            low = baro.pressure
+            box.position = (0, 10.1, 0)
+            scene.step(12)
+            high = baro.pressure
+        self.assertAlmostEqual(low, 101325 - 12.01 * 0.2, delta=0.1)  # the barometer on top of the box, at 0.2 m
+        self.assertAlmostEqual(low - high, 120.0, delta=0.5)
+
+    def test_a_gnss_fix_comes_after_its_first_fix_time(self):
+        """An ideal ZED-F9P on a box 1 km north: no fix for its 0.5 s, then the box top's place and the patch's latitude -
+        1000 m north of 50.4501 N is 1000 / 111237.7 of a degree more."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(1000, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider", fixed=True)
+            gnss = box.add_gnss(model="ZED-F9P")
+            self.assertIsInstance(gnss, ke.Gnss)
+            gnss.noise = False
+            gnss.set_spec(ttff_s=0.5)
+            scene.step(12)
+            self.assertIsNone(gnss.position)
+            self.assertIn("no fix yet", gnss.problem)
+            scene.step(30)
+            self.assertEqual(gnss.problem, "")
+            self.assertAlmostEqual(gnss.position[0], 1000, delta=0.01)
+            self.assertAlmostEqual(gnss.alt, 0.2, delta=0.01)
+            self.assertAlmostEqual(gnss.lat, 50.4501 + 1000 / 111237.7, delta=2e-7)
+            self.assertAlmostEqual(gnss.lon, 30.5234, delta=1e-9)
+
     def test_a_quiet_step(self):
         """sim_step state false: the time, the frame and the frames stepped - none of the live state."""
         with ke.Scene() as scene:
@@ -321,7 +380,7 @@ class SceneCore(unittest.TestCase):
                                    ("scene_add", {"shap": "box"}, "нет поля «shap» (может, «shape»?); поля: "),
                                    ("scene_add", {"shape": "boxx"}, "«boxx» не из списка (может, «box»?): box, sphere"),
                                    ("scene_set", {"id": box.id, "line": "rigid", "key": "mas", "values": [1]},
-                                    "cannot read 'mas' - did you mean 'mass'? the keys here: density, friction")]:
+                                    "cannot read 'mas' - did you mean 'mass'? the keys here: auto_collider, density, friction")]:
                 with self.assertRaises(ke.OperationError) as caught:
                     getattr(scene.ed, op)(**args)
                 self.assertIn(said, str(caught.exception))

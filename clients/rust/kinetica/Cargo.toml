@@ -1,0 +1,8 @@
+# The Kinetica script library for Rust (src/lib.rs): a script of an object is a type with the handlers it needs.
+[package]
+name = "kinetica"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"

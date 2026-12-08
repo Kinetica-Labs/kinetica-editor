@@ -11,6 +11,55 @@ import op_algebra  # noqa: E402
 
 
 class OpAlgebra(unittest.TestCase):
+    def test_invalid_batch_field_matches_direct_refusal_and_rolls_back(self):
+        with op_algebra.ke.Scene() as scene:
+            ed = scene.ed
+            before = ed.scene_get()["text"]
+            invalid = {"shape": "box", "raduis": 0.5}
+            with self.assertRaisesRegex(op_algebra.ke.OperationError, "raduis"):
+                ed.scene_add(**invalid)
+            with self.assertRaisesRegex(op_algebra.ke.OperationError, "raduis"):
+                ed.scene_batch(ops=[{"op": "scene_add", "args": {"shape": "box"}},
+                                    {"op": "scene_add", "args": invalid}])
+            self.assertEqual(ed.scene_get()["text"], before)
+
+    def test_pendulum_limit_and_undo(self):
+        with op_algebra.ke.Scene() as scene:
+            ed = scene.ed
+            support = ed.scene_add(shape="box", size=[0.1, 0.1, 0.1], position=[0, 2, 0], role="rigid", fixed=True)["id"]
+            beam = ed.scene_add(shape="box", size=[0.9, 0.08, 0.08], position=[0.45, 2, 0], role="rigid")["id"]
+            joint = ed.assembly_joint(a=beam, b=support, type="hinge", anchor=[0, 2, 0], axis=[0, 0, 1])["id"]
+            original = ed.scene_get(id=joint)["text"]
+            self.assertTrue(ed.assembly_check()["clean"])
+
+            def swing():
+                peak = 0.0
+                for _ in range(60):
+                    ed.sim_step(frames=1, state=False)
+                    channels = ed.sim_measure(joints=[joint])["channels"]
+                    angle = next(c["value"] for c in channels if c["id"] == f"{joint}/rx coordinate")
+                    peak = max(peak, abs(angle))
+                ed.sim_stop()
+                return peak
+
+            ed.scene_set(id=joint, line="limit rx", values=["lower", -0.25, "upper", 0.25])
+            limited = ed.scene_get(id=joint)["text"]
+            peak = swing()
+            self.assertGreater(peak, 0.24)
+            self.assertLess(peak, 0.26)
+            ed.scene_set(id=joint, line="free rx", values=[])
+            self.assertEqual(ed.scene_get(id=joint)["text"], original)
+            ed.edit_undo()
+            self.assertEqual(ed.scene_get(id=joint)["text"], limited)
+            ed.edit_redo()
+            self.assertGreater(swing(), 1.0)
+
+    def test_every_scene_is_built_again_by_operations(self):
+        # Each authored object must be reconstructed by commands from an empty graph.
+        r = op_algebra.reach()
+        self.assertEqual(r["holes"], {})
+        self.assertEqual(r["same"], r["blocks"])
+
     def test_every_edit_runs_and_the_laws_hold(self):
         r = op_algebra.run(sample=40)
         refused = {n: s["error"] for n, s in r["singles"].items() if not s["ok"]}

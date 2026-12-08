@@ -36,16 +36,26 @@ struct SceneMarker {
     bool idle = false;   // a force that pushes nothing as the scene stands (its shape is no moving body): drawn pale
     bool aimed = false;  // a target camera: a faint line to its target
     ke::Vector3 aim{0.0f};
+    bool applied = false;     // a body's own push: it acts at `position`, the body's centre of mass at `centre`
+    ke::Vector3 centre{0.0f};
 };
 
 // A force's marker, not yet posed: its kind by its shape, `range` its radius, `reach` +1 or -1 by its strength's sign.
 SceneMarker forceMarker(const ke::SceneGraph& g, const ke::Force& f);
 float forceArrow(const ke::SceneGraph& g, const ke::Force& f); // the signed length of a directional force's arrow, m (never under 0.15)
+// A directional force's arrow, tail to tip, posed. A body's own push aimed into the body (towards its centre of mass) ends at its
+// point from outside, as a push is drawn on a free-body diagram; any other starts at its point. True: it ends there - its free end,
+// the one a handle drags, is then the tail.
+bool pushArrow(const SceneMarker& m, ke::Vector3& tail, ke::Vector3& tip);
 // The graph's visible lights, cameras and forces as markers, posed in the world.
 std::vector<SceneMarker> markersOf(const ke::SceneGraph& g);
 // The marker's wireframe: solid lines, and the faint ones (a range, a soft edge) apart. `aspect` is
 // the width / height of the view a camera's frame is drawn with.
 void markerLines(const SceneMarker& m, float aspect, std::vector<float>& solid, std::vector<float>& faint);
+// Where a body's own push acts and its lever: a cross in a ring at the point, square to the push, and dashes to it from a small
+// cross at the body's centre of mass - off the centre the push turns the body too. Drawn over the bodies in the joints' yellow
+// (a debug mark, not a part of the scene). Nothing for any other marker.
+void applicationLines(const SceneMarker& m, std::vector<float>& out);
 // Where the ray meets the ball around the marker (t along the ray); false: it misses, or it starts
 // inside the ball (a camera just made where the view stands must not catch every click).
 bool markerHit(const SceneMarker& m, const Ray& ray, float& t);

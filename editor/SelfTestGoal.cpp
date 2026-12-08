@@ -15,6 +15,7 @@
 #include "PlotSeries.h"
 #include "scene/Kinematics.h"
 
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QMenu>
@@ -100,6 +101,21 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     const bool open = std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
     c.check(shapes && shapes->menu() && shapes->menu()->actions().size() == 7 && sensors && sensors->menu() && greyed && open,
             "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Датчик ▾», greyed until a body is selected");
+    // Before the click, the place: the IMU's item under the cursor shows a dot on the hand's top face and a ray up from it.
+    QAction* imuItem = nullptr;
+    for (QAction* a : sensors ? sensors->menu()->actions() : QList<QAction*>())
+        if (a->text().endsWith("IMU")) imuItem = a;
+    if (imuItem) emit sensors->menu()->hovered(imuItem);
+    const Viewport::Drawing* shown = v->drawing("ghost:sensor dot");
+    const bool rayShown = v->drawing("ghost:sensor ray") != nullptr;
+    const ke::Vector3 dot = shown && !shown->points.empty() ? shown->points[0] : ke::Vector3(-1.0f); // a copy: closing clears it
+    ke::Vector3 top, look;
+    const bool placed = b.sensorPreview(ke::SensorKind::Imu, top, look);
+    std::printf("  «%s» hovered: a dot at (%.3f, %.3f, %.3f), looking (%.2f, %.2f, %.2f)\n", imuItem ? qPrintable(imuItem->text()) : "-",
+                dot.x, dot.y, dot.z, look.x, look.y, look.z);
+    if (sensors) emit sensors->menu()->aboutToHide();
+    c.check(imuItem && rayShown && placed && ke::length(dot - top) < 1e-5f && look.y > 0.99f && !v->drawing("ghost:sensor dot"),
+            "«Наклон и вращение — IMU»: hovered, the view shows where it will sit - a dot on the top face and its ray - gone when the menu closes");
     b.play();
     waitFrames(v, 30, 10000);
     if (auto* add = w.findChild<QPushButton*>("addGoal")) add->click();
@@ -311,11 +327,64 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     key(QEvent::KeyPress, Qt::Key_T, "t");
     key(QEvent::KeyRelease, Qt::Key_T, "t");
     pump(100);
+    // The terminal takes text as a field does: its «t» is its own, not the pult's T (it once lost it while a scene played).
+    if (auto* terminal = w.findChild<QWidget*>("terminalView"))
+        c.check(terminal->testAttribute(Qt::WA_InputMethodEnabled), "the terminal says it takes text: the window's letter keys leave it its keys");
     std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x; Space - still playing %s\n",
                 note.left(60).toUtf8().constData(), moved, stillPlaying ? "yes" : "no");
     c.check(!note.isEmpty() && moved > 0.1 && moved < 0.2 && stillPlaying, "▶ gives the panel the keys: D moves the arm, Space grips, not pauses");
     b.stop();
     pump(100);
+}
+
+// A goal's path by clicks (its card's «Путь: точки кликом»): the button takes the view; two clicks on the floor make the
+// goal's two points at its height over where they were; «Курс по ходу» turns the goal along its way (the first point's
+// heading the way from the goal's start to the next point); one undo takes the heading back off; Esc ends the clicks and lights the button off.
+void testGoalPathClicks(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+    QString error;
+    if (!b.openFile(MainWindow::scenesDir() + "/ur5e.kscene", error)) return void(c.check(false, "examples/scenes/ur5e.kscene opens"));
+    const uint32_t goal = 52;
+    b.select(goal);
+    pump(100);
+    auto* clicks = w.findChild<QPushButton*>("goalPathClicks");
+    auto* face = w.findChild<QCheckBox*>("goalPathFace");
+    if (!entity(b, goal) || !entity(b, goal)->goalOf || !clicks || !face || !clicks->isVisibleTo(&w))
+        return void(c.check(false, "a goal's card has «Путь: точки кликом» and «Курс по ходу»"));
+    const float height = entity(b, goal)->position.y;
+    v->camera().lookAt(QVector3D(0.0f, 2.2f, 2.4f), QVector3D(0.0f, 0.0f, 0.0f));
+    clicks->click();
+    pump(50);
+    const bool taken = v->pluginTool() == "assembly_path" && clicks->isChecked();
+    const Vector3 p1(0.6f, 0.0f, 0.5f), p2(-0.6f, 0.0f, 0.5f);
+    for (const Vector3& p : {p1, p2}) {
+        const QPointF at = v->pixelOf(p);
+        sendMouse(v, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton);
+        sendMouse(v, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
+        pump(50);
+    }
+    const Entity* g = entity(b, goal);
+    const bool two = g && g->path.size() == 2 && length(g->path[0] - Vector3(p1.x, height, p1.z)) < 0.02f &&
+                     length(g->path[1] - Vector3(p2.x, height, p2.z)) < 0.02f && g->pathTurns.empty();
+    std::printf("  two clicks on the floor: %zu points, the first (%.3f, %.3f, %.3f), the goal's height %.3f\n", g ? g->path.size() : 0,
+                g && !g->path.empty() ? double(g->path[0].x) : 0.0, g && !g->path.empty() ? double(g->path[0].y) : 0.0,
+                g && !g->path.empty() ? double(g->path[0].z) : 0.0, double(height));
+    face->click();
+    pump(50);
+    g = entity(b, goal);
+    const Vector3 way = g && g->path.size() == 2 ? g->path[1] - g->position : Vector3(1.0f, 0.0f, 0.0f); // its neighbours: the start, the next
+    const float expected = std::atan2(-way.z, way.x) * 180.0f / 3.14159265f;
+    const bool faces = g && g->pathTurns.size() == 2 && std::fabs(g->pathTurns[0].y - expected) < 0.1f;
+    std::printf("  «Курс по ходу»: the first point's heading %.1f degrees, the way %.1f\n", g && !g->pathTurns.empty() ? double(g->pathTurns[0].y) : -999.0,
+                double(expected));
+    b.undoStep();
+    pump(50);
+    g = entity(b, goal);
+    const bool undone = g && g->path.size() == 2 && g->pathTurns.empty();
+    QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QCoreApplication::sendEvent(v, &esc);
+    pump(50);
+    c.check(taken && two && faces && undone && v->pluginTool().isEmpty() && !clicks->isChecked(),
+            "a goal's path by clicks: two points at its height, «Курс по ходу» turns it along the way, one undo takes the heading off, Esc ends");
 }
 
 int runGoalTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
@@ -324,5 +393,6 @@ int runGoalTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& sh
     testGripButton(c, w, b, v);
     testGoalDragInPlay(c, w, b, v);
     testPanelKeys(c, w, b, v);
+    testGoalPathClicks(c, w, b, v);
     return c.failures;
 }

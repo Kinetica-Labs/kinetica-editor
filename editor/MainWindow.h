@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <map>
+#include <QJsonObject>
 #include <QMainWindow>
 #include <QStringList>
 
@@ -22,6 +23,8 @@ class PlotPanel;
 class SceneBuilder;
 class Viewport;
 struct CreateWhat;
+enum class RoleIcon;
+class QToolButton;
 class QAction;
 class QComboBox;
 class QGroupBox;
@@ -67,10 +70,14 @@ public:
     // The right-click menu of the edit mode: the tools, the coordinate system, and what can be done
     // to the selected object. Shares its state with the toolbar and the keys. The caller owns it.
     class QMenu* buildEditContextMenu();
+    class QMenu* buildListContextMenu(uint32_t id); // a row of the scene list: a locked object's lock and eye, else the view's
     // The API (MainWindowApi.cpp): the operations every button, the magnet and a script share, and
     // the server agents reach them through (--api [port], 127.0.0.1 only). False: the port is taken.
     class EditorOps* operators() const { return ops_; }
+    class StereoPanel* stereoPanel() const { return stereo_; }
     bool startApi(quint16 port);
+    QString terminalFolder() const;     // where the terminal opens: where the editor was started from, else the scene's folder, else home
+    QStringList terminalEnvironment(); // what the terminal adds to its shell's environment: this window's port, the Python package
     quint16 apiPort(); // the API's port, the server started on a free one when it is not serving (the console's Python)
     // A frame that came back all one colour: nothing was drawn (MainWindowPlay.cpp).
     static bool looksBlank(const QImage& frame);
@@ -95,17 +102,26 @@ private:
     // The big "Создать" bar (MainWindowToolbar.cpp): shapes, lights, camera, run / pause / stop / step,
     // undo / redo, the examples; on a narrow window it drops captions and shrinks icons, never cuts words.
     void buildMainToolbar();
+    void addPhysicsButtons(class QToolBar* tb);
+    void refreshPhysicsButtons();
+    bool choosingShapePhysics() const;
+    void choosePhysics(RoleIcon role, const QString& choice);
+    QToolButton* rigidButton_ = nullptr;
+    QToolButton* colliderButton_ = nullptr;
+    QString drawRigid_, drawCollider_; // empty means no component on the next shape
     void addShapeButton(class QToolBar* tb, const std::vector<QAction*>& shapes); // "Фигура ▾": the primitives and a model
     // The primitives of «Фигура ▾»: each draws its shape with the mouse in the view (CreateTool,
     // ViewportTools.h) until Esc; a drawn shape is one call of scene_add.
     std::vector<QAction*> shapeCreateActions();
+    std::vector<QAction*> shapeAddActions(); // the menu's primitives: each one made at once, as a menu does
     QAction* createAction(const CreateWhat& what, const QIcon& icon, const QString& text, const QString& tip, const QString& name);
     void startCreating(const CreateWhat& what);
-    void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target);
+    void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis);
     void addLightButtons(class QToolBar* tb); // "Свет ▾" (Солнце, Лампа, Прожектор) and "Камера"
     void addSensorButton(class QToolBar* tb); // "Датчик ▾": the six kinds on the selected shape or its joint
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
-    void addCompactButtons(class QToolBar* tb);
+    void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
+    void addWorldPhysicsAction();
     void setToolbarLevel(int level);
     void fitMainToolbar();
     void buildToolShelf();        // the small bar at the left: select, move, rotate, scale, world / own axes
@@ -114,6 +130,7 @@ private:
     void onModeChanged();         // edit / playing / paused: the buttons, the viewport, the status line
     void showEditContextMenu(const QPointF& pos);
     void addObjectActions(class QMenu* menu);
+    void addEyeAndLock(class QMenu* menu, uint32_t id);
     // Many objects at once (MainWindowControls.cpp): group, array, instance, and the selection
     // helpers - in the context menu and in "Правка"; the popover after a Shift + gizmo drag.
     void addManyActions(class QMenu* menu);
@@ -121,6 +138,7 @@ private:
     void showClonePopover(const QPointF& pos);
     // A beginner sees the builder and the 3D view; "Графики" brings the readings and plots at the bottom.
     void buildLayoutActions();
+    void addRenderButton(class QToolBar* tb); // «Рендер ▾»: how the view is drawn (quick, beautiful), and the pictures made for output
     void setGraphsVisible(bool on);
     // The layout buttons at the right end of the menu line
     // (MainWindowLayout.cpp): the left, bottom and right dock areas close and open with what was
@@ -147,7 +165,12 @@ private:
     void importFile(const QString& path); // ... that file: by its extension
     void runScript();                     // «Выполнить скрипт…»: a Python file that builds or changes the scene, once
     void exportCsv();
-    void screenshot();
+    // The pictures a person asks for (MainWindowShots.cpp): File ▸ Скриншот, «Снимок «точно»…», the «Стерео» panel's saved pair; each calls the operation of its kind.
+    void addScreenshotActions(class QMenu* file);
+    void screenshot(QJsonObject how, const QString& title);
+    void tracedPicture();
+    void animationRender();
+    void saveStereoFrame(int sensor);
     void showHelp();
     void showAbout();
     QImage windowImage(); // the window with the 3D view's overlay, for screenshots
@@ -206,6 +229,9 @@ private:
     void updateChannelRequests();             // the scene's channels while the plots or the Laboratory are open
     QString watchLabel(int object) const;     // the name a body's channels go under (by its entity id)
     void watchBody(int object);               // this body's channels measured from the next frame on
+    QString watchBodyNamed(int object);       // the same, for the API: the name its channels go under, empty when no such object
+    QString watchJointNamed(int joint);       // a joint's: each freedom's coordinate, target and effort, measured from the next frame on
+    std::vector<ke::JointChannelRef> watchedJoints_; // the joints asked for by plots_watch
     void updatePlotObjects(const ke::Frame& snapshot);
     void watchSelected();                     // the selected object's body, while the scene runs
     bool watchArm();                          // an IK goal selected: its arm's motors and miss in the plots
@@ -224,7 +250,13 @@ private:
 
     QAction* graphsAct_ = nullptr;
     QAction* collidersAct_ = nullptr; // every object's collider as a green wireframe, not only the selected one's
-    class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект"
+    class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект" | "Мир" | the plugins' panels - the person orders them
+    QWidget* sceneTab_ = nullptr;               // the inspector's own tabs, found by themselves, not by their place
+    QWidget* objectTab_ = nullptr;
+    QWidget* worldTab_ = nullptr;
+    bool orderingTabs_ = false;                 // restoreTabOrder at work: its moves are not the person's
+    void restoreTabOrder();                     // the inspector's tabs in the order the person dragged them to (QSettings)
+    class QToolButton* playPauseButton_ = nullptr;
     QAction* playAct_ = nullptr;
     QAction* recordAct_ = nullptr; // ▶ with a take: sim_record (MainWindowPlay.cpp)
     class ControllerKeys* controllerKeys_ = nullptr; // a person's keys to the scene's panels while it plays
@@ -250,12 +282,16 @@ private:
     SceneBuilder* builder_ = nullptr;
     void buildOperators(); // the API's operations and the magnet, before the top bar
     void buildConsoleDock(); // the API console: every call as a Python line, and a line to type calls
+    void buildTerminalDock(); // the shell beside it, knowing this window (MainWindowTerminal.cpp)
     void buildSequencerDock(); // the Sequencer: a tab of the bottom panel (MainWindowPlots.cpp)
+    void buildStereoDock(class QDockWidget* inspector); // «Стерео»: a tab beside the inspector
+    class StereoPanel* stereo_ = nullptr;
     class SequencerPanel* sequencer_ = nullptr;
     class EditorOps* ops_ = nullptr;
     class EditorServer* apiServer_ = nullptr; // the API, once started (apiPort)
     class MagnetController* magnet_ = nullptr;
     class JointTool* joint_ = nullptr;
+    class SurfaceMagnet* surface_ = nullptr;
     void showDrivenByApi();             // the plate "an agent drives the editor" while requests come in
     class QLabel* apiBanner_ = nullptr;
     class QTimer* apiIdle_ = nullptr;
@@ -263,7 +299,7 @@ private:
     QString restartFile_;
     class QToolBar* createBar_ = nullptr;
     std::vector<class QToolButton*> createButtons_; // shapes, model, lights, camera: first to lose captions
-    std::vector<class QToolButton*> runButtons_;    // run / pause / stop / step, undo / redo
+    std::vector<class QToolButton*> runButtons_;    // run / pause / record / stop
     class FirstStartHint* hint_ = nullptr;
     QAction* deleteAct_ = nullptr;
     QAction* duplicateAct_ = nullptr;

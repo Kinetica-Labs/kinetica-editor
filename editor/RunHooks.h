@@ -36,6 +36,7 @@ public:
     // A plugin's process was started with this token: the hello of that name is taken with it only. Empty: the plugin
     // is gone, its wire closed. From any thread.
     void expect(const QString& plugin, const QString& token);
+    bool wantsContacts() const { return contacts_ > 0; }
     bool ticking(bool world = false) const; // a plugin on the wire has an on_tick (world: one that extends the physics)
     // An event to every plugin on the wire with a hook for it - "play", "tick" {time, dt, frame, sensors, bodies?},
     // "stop" - and `done`, on this object's thread, once all of them answered or went, with their commands merged
@@ -83,5 +84,5 @@ private:
     int nextCall_ = 0;
     mutable std::mutex mtx_;
     std::map<QString, QString> tokens_; // under mtx_
-    std::atomic<int> tickers_{0}, worlds_{0};
+    std::atomic<int> tickers_{0}, worlds_{0}, contacts_{0};
 };

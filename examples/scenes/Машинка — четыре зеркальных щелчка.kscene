@@ -1,0 +1,171 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 24 5 18 duration 30
+entity "Пол"
+  object id 2 visible 1 locked 1
+  shape plane size 24 0.02 18 position 0 -0.011 0 rotation 0 0 0 color 0.47 0.5 0.55
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Шасси"
+  object id 3 visible 1 locked 0
+  shape box size 1.35 0.24 0.56 position 0 0.42 0 rotation 0 0 0 color 0.38 0.64 0.69
+  rigid density 650 friction 0.8 restitution 0.05 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 12
+  collider kind auto fit 1 size 1.35 0.24 0.56 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица передняя правая"
+  object id 4 visible 1 locked 0
+  shape box size 0.2 0.2 0.2 position 0.45 0.36 0.38 rotation 90 0 0 color 0.88 0.48 0.17
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица передняя левая"
+  object id 6 visible 1 locked 0
+  shape box size 0.2 0.2 0.2 position 0.45 0.36 -0.38 rotation -90 0 0 color 0.88 0.48 0.17
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица задняя правая"
+  object id 8 visible 1 locked 0
+  shape box size 0.2 0.2 0.2 position -0.449 0.36 0.38 rotation 90 0 0 color 0.88 0.48 0.17
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица задняя левая"
+  object id 10 visible 1 locked 0
+  shape box size 0.2 0.2 0.2 position -0.449 0.36 -0.38 rotation -90 0 0 color 0.88 0.48 0.17
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — переднее правое"
+  object id 12 visible 1 locked 0
+  shape cylinder size 0.46 0.2 0.46 position 0.45 0.36 0.58 rotation 90 0 0 color 0.23 0.285 0.34
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — переднее левое"
+  object id 14 visible 1 locked 0
+  shape cylinder size 0.46 0.2 0.46 position 0.45 0.36 -0.58 rotation -90 0 0 color 0.23 0.285 0.34
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — заднее правое"
+  object id 16 visible 1 locked 0
+  shape cylinder size 0.46 0.2 0.46 position -0.449 0.36 0.58 rotation 90 0 0 color 0.23 0.285 0.34
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — заднее левое"
+  object id 18 visible 1 locked 0
+  shape cylinder size 0.46 0.2 0.46 position -0.449 0.36 -0.58 rotation -90 0 0 color 0.23 0.285 0.34
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+joint "Подвеска передняя правая"
+  object id 5
+  link a 4 b 3 anchor_a 0 -0.09999978 -5.9604517e-09 frame_a 0 -90.00001 180 anchor_b 0.45 -0.059999973 0.2800002 frame_b 0 -90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 2200 damping 115 target 0 velocity 0
+end
+joint "Подвеска передняя левая"
+  object id 7
+  link a 6 b 3 anchor_a 0 -0.09999978 5.9604517e-09 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b 0.45 -0.059999973 -0.2800002 frame_b 0 90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 2200 damping 115 target 0 velocity 0
+end
+joint "Подвеска задняя правая"
+  object id 9
+  link a 8 b 3 anchor_a 0 -0.10000002 -5.960466e-09 frame_a 0 -90.00001 180 anchor_b -0.449 -0.059999973 0.27999997 frame_b 0 -90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 2200 damping 115 target 0 velocity 0
+end
+joint "Подвеска задняя левая"
+  object id 11
+  link a 10 b 3 anchor_a 0 -0.10000002 5.960466e-09 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b -0.449 -0.059999973 -0.27999997 frame_b 0 90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 2200 damping 115 target 0 velocity 0
+end
+joint "Ось передняя правая"
+  object id 13
+  link a 12 b 4 anchor_a 0 -0.09999999 -5.960464e-09 frame_a 0 -90 90 anchor_b 0 0.09999999 5.960464e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось передняя левая"
+  object id 15
+  link a 14 b 6 anchor_a 0 -0.09999999 5.960464e-09 frame_a -1.0245283e-05 -90.00001 -89.99999 anchor_b 0 0.09999996 -5.9604623e-09 frame_b 0 -90 -90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось задняя правая"
+  object id 17
+  link a 16 b 8 anchor_a 0 -0.09999999 -5.960464e-09 frame_a 0 -90 90 anchor_b 0 0.09999999 5.960464e-09 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось задняя левая"
+  object id 19
+  link a 18 b 10 anchor_a 0 -0.09999999 5.960464e-09 frame_a -1.0245283e-05 -90.00001 -89.99999 anchor_b 0 0.09999996 -5.9604623e-09 frame_b 0 -90 -90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+battery "Батарея 1"
+  object id 20
+  cells series 3 parallel 1 capacity 2.5 r0 0.03 r1 0.015 c1 2000 cutoff 3 soc 1
+end
+driver "Драйвер 1"
+  object id 21
+  bridge joint 13 dof rx battery 20 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 2"
+  object id 23
+  bridge joint 15 dof rx battery 20 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 3"
+  object id 25
+  bridge joint 17 dof rx battery 20 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 4"
+  object id 27
+  bridge joint 19 dof rx battery 20 duty 0 switches 0.1 limit 9 stop brake
+end
+sensor "Энкодер 1"
+  object id 22 visible 1 locked 0 parent 13
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 2"
+  object id 24 visible 1 locked 0 parent 15
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 3"
+  object id 26 visible 1 locked 0 parent 17
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 4"
+  object id 28 visible 1 locked 0 parent 19
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU 1"
+  object id 29 visible 1 locked 0 parent 3
+  pose position 0 0.119999975 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 mass_kg 0
+end
+controller "Пульт машинки"
+  object id 30
+  action front_right axis drive duty target 21 speed -0.7
+  action front_left axis drive duty target 23 speed -0.7
+  action rear_right axis drive duty target 25 speed -0.7
+  action rear_left axis drive duty target 27 speed -0.7
+  bind front_right keys Up Down
+  bind front_right keys Left Right
+  bind front_left keys Up Down
+  bind front_left keys Right Left
+  bind rear_right keys Up Down
+  bind rear_right keys Left Right
+  bind rear_left keys Up Down
+  bind rear_left keys Right Left
+end

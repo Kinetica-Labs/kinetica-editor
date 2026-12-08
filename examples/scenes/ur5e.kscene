@@ -1,4 +1,4 @@
-# Kinetica scene
+# Kinetica scene (Kinetica 0.3.1)
 world gravity 0 -9.81 0 size 4 3 4
 entity "Пол"
   object id 2 visible 1 locked 1
@@ -181,6 +181,36 @@ sensor "Сила-момент 1"
   wrench noise 1 seed 0
   model "UR5e tool flange"
   spec rate_hz 500 force_range_n 50 torque_range_n_m 10 force_precision_n 3.5 torque_precision_n_m 0.2 force_accuracy_n 4 torque_accuracy_n_m 0.3 mass_kg 0
+end
+sensor "Энкодер 5"
+  object id 55 visible 1 locked 0 parent 5
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
+end
+sensor "Энкодер 7"
+  object id 56 visible 1 locked 0 parent 7
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
+end
+sensor "Энкодер 9"
+  object id 57 visible 1 locked 0 parent 9
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
+end
+sensor "Энкодер 11"
+  object id 58 visible 1 locked 0 parent 11
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
+end
+sensor "Энкодер 13"
+  object id 59 visible 1 locked 0 parent 13
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
+end
+sensor "Энкодер 15"
+  object id 60 visible 1 locked 0 parent 15
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 16384 dof rx reference 0
 end
 controller "Пульт «Схват»"
   object id 53

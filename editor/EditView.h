@@ -20,6 +20,7 @@
 #include "sim/Simulation.h"
 #include "spatial/BVH.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
@@ -32,7 +33,8 @@ struct PickHit {
     float t = 0;
     ke::Vector3 point;
     std::string name;
-    ke::Vector3 normal{0.0f}; // of the polygon hit, in the world, facing the ray (zero: not a mesh)
+    ke::Vector3 normal{0.0f};              // of the polygon hit, in the world, facing the ray (zero: not a mesh)
+    std::array<ke::Vector3, 3> polygon{}; // that polygon's corners in the world: the triangle of the mesh the ray crossed
 };
 
 class EditView {

@@ -1,4 +1,5 @@
 // The list of tests, in the order they run. KE_TEST=<substring> runs only the matching ones.
+#include "devices/StereoMatcher.h"
 #include "TestRunner.h"
 #include "Tests.h"
 
@@ -25,17 +26,21 @@ int main() {
     run("document: the history keeps 100 steps, forgets and counts the oldest, and has its edges", testHistoryLimitAndEdges);
     run("document: a failed change restores the graph to the bit, a good one is a step", testDocumentTransact);
     run("document: an id is never given twice - not after a new scene, a load or an undo", testDocumentIds);
+    run("document: a shape made on a face stands by its normal; scene_add turns it", testFaceFrame);
+    run("document: the next shape guessed - the mirrors of a table's leg, the step of a row; scene_suggest", testSuggestNext);
     run("document: a load and a new scene are one step each", testDocumentLoadAndNewScene);
     run("document: the floor is the text the window gave", testFloorSceneIsTheWindowsFloor);
     run("document: the answer of an undo against the recorded ones", testHistoryAnswers);
     run("document: Play remembers the scene, Stop brings it back and cuts the steps, a kept edit stays", testDocumentPlayBookkeeping);
     run("live edit: what a built world takes and what it needs a new world for", testLiveEditClassifier);
     run("scene api: the window's recorded answers, line by line, through a Scene with no window", testSceneApiTranscript);
+    run("scene api: the C facade (kinetica.h) answers as the host does, byte for byte; a mistake is an answer", testSceneApiCFacade);
     run("scene api: ops_list is the window's entries for its own operations and no others", testSceneApiOperationsList);
     run("scene api: hyper-operations - a batch building a robot by references, an assembly in one call", testSceneApiHyperOperations);
     run("scene api: a built world takes a light on the way and is stopped by a body; Stop gives the scene back", testSceneApiBuiltWorld);
     run("scene api: the words of this host's refusals", testSceneApiRefusals);
     run("scene api: files - a save, an open in another host, the errors in words", testSceneApiFiles);
+    run("scene api: sim_preview - Play's first second on a copy, the scene untouched", testSceneApiPreview);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);
@@ -51,7 +56,23 @@ int main() {
     run("devices: a quadrature encoder counts floor(theta 4N / 2 pi), its edges timed to the nanosecond", testEncoderQuadrature);
     run("devices: an IMU's rate, full scale, counts and filter from its datasheet", testImuSpec);
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
+    run("devices: the signal chain to the bit - an IMU and a force-torque sensor with their errors, as the one-class chain gave", testSignalChainBits);
+    run("devices: the chain's latency and drift against their laws", testSignalChainStages);
+    run("devices: a lidar's noise grows with the range - millimetres plus a share of it", testLidarNoiseOfRange);
+    run("devices: an IMU's cross-axis sensitivity - each axis a drawn share of the others", testImuCrossAxis);
+    run("devices: a 9-axis IMU's magnetometer - its own clock, range and word; a 6-axis one has none", testImuMagnetometer);
+    run("devices: a barometer - the standard atmosphere's pressure of its height, its datasheet's noise and offset", testBarometer);
+    run("devices: a GNSS receiver - its time to first fix, its accuracy's CEP, its error's correlation time, the patch's degrees", testGnss);
+    run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
+    run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);
+    for (const std::string& matcher : ke::stereoMatchers()) { // the contract, on every matcher built in that needs no model file
+        if (ke::stereoMatcherNeedsModel(matcher)) continue;
+        stereoTestsOn(matcher);
+        run(("stereo (" + matcher + "): a textured pair with a known disparity - found, within a pixel, the box told from the wall").c_str(), testStereoMatchesKnownPair);
+    }
+    run("inference: a network's recipe is read from JSON, what it leaves out is the identity, a wrong one is refused", testModelRecipe);
+    run("inference: a model file opens by its extension, named tensors in and out, wrong inputs refused", testInferenceReference);
     run("devices: a lidar's rays where its pattern puts them, a ray's range, millimetres and noise", testLidarPattern);
     run("devices: a sensor's datasheet from its model's table row, kept in the scene file, set by the API", testSensorDatasheet);
     // The laws an engine does not hold yet, by its word: run and said, not counted (docs/physics-manifest.md, «Результаты»).
@@ -80,6 +101,7 @@ int main() {
         const auto run = [&](const std::string& name, const std::function<void()>& law) { ::run(name.c_str(), law, gaps.count({engine, name.substr(on.size())}) > 0); };
         run((on + "the world is the named engine's; a scene naming none runs on the first").c_str(), testPhysicsEngineNamed);
         run((on + "a falling ball's speed is g t, its height on the parabola within the integrator's error").c_str(), testPhysicsFreeFall);
+        run((on + "a body's pose - what a picture reads - is its state's place, turn and sleep").c_str(), testPhysicsPose);
         run((on + "a torque spins a box at tau t / I - computed from its volume, and given").c_str(), testPhysicsTorque);
         run((on + "an impulse is momentum at once and wakes a body, a force acts over one step and adds up").c_str(), testPhysicsImpulseAndForce);
         run((on + "a pendulum's period is the compound pendulum's").c_str(), testPhysicsPendulum);
@@ -103,11 +125,15 @@ int main() {
     run("metamorphic: the scene mirrored, the run mirrored", testMetamorphicMirrored);
     run("metamorphic: the objects made in the other order, the same run to the bit", testMetamorphicOrder);
     run("world: a force acts on rigid bodies by the formulas, once or all the time, and takes live edits", testSimForces);
+    run("world: a rocket burns its propellant by its isp - its mass and its velocity against Tsiolkovsky, in each engine", testRocketBurn);
     run("world: a body's own force acts on it alone at its own point - momentum, and spin off the centre", testSimForceOnBody);
     run("world: the frame is the live scene flattened - a body, a child without one, a goal moved while it runs", testSimFrameFollowsTheLiveScene);
     run("world: a body fallen out of the world leaves the engine; the frame's contacts only when they are read", testSimLostBodiesLeaveTheWorld);
-    run("sim: a shock absorber carries its body's weight - the sag of a 4 Hz spring", testSimShockCarriesItsWeight);
-    run("sim: shocks made one by one under a chassis share its weight - the same 1.55 cm sag", testSimShocksShareTheChassis);
+    run("sim: a shock absorber carries its body's weight where it was made - a 4 Hz spring set short by its sag", testSimShockCarriesItsWeight);
+    run("sim: shocks made one by one under a chassis share its weight - it stands where it was made", testSimShocksShareTheChassis);
+    run("sim: a car of one hub and wheel mirrored twice - a quarter on each shock, stands where made, runs straight", testSimMirroredCarStandsAndRunsStraight);
+    run("sim: the eight joint kinds under weight - a hinge, a cylinder's, a weld and a shock keep the cube, a ball and a universal swing it from the point, a slider and a planar let it slide", testSimEightJointKindsUnderWeight);
+    run("sim: a rope holds its weight at most its length, a spring sags m g / k and bobs at 2 pi sqrt(m / k)", testSimRopeAndSpring);
     run("world: bodies alone are one step of the engine a frame, a servo's world a step a substep", testSimBodiesAloneAreOneEngineStep);
     run("world: a servo reaches its target and droops by m g d / k under gravity", testSimServoHoldsAndDroops);
     run("sim: a kinematic body goes as its velocity says and pushes what it meets", testSimKinematicBodyLeads);
@@ -127,10 +153,12 @@ int main() {
     run("world: a mesh's own collider takes its extremes along 120 directions, not its every point", testSimMeshColliderThinned);
     run("world: assembly_goal_pose puts the UR5e's goal at a pose at once - the arm gets there and settles", testSimGoalPoseSettles);
     run("world: the sensors read the physics through their probes and datasheets - 1 g at rest, none falling, a weight, a wall, a turn past pi", testSimSensors);
+    run("sim: an optical flow sensor reads the floor sliding by - v / h, its own turn, nothing under its 8 cm", testOpticalFlow);
     run("world: a lidar reads a wall at 45 degrees a sonar does not hear, a ring all round, a scan at its rate, not a car its body ignores", testSimLidar);
     run("world: a mesh collider keeps its hollows - a ball rests in a channel standing or moving (convex parts), on the top of its hull", testSimMeshCollider);
     run("physics: a solid mesh cut into convex parts - an L's hulls hold its volume, its inner corner free; a box is one part", testConvexParts);
     run("sim: the active sequence - a kinematic pusher on its track pushes a box ahead of it", testSimSequence);
+    run("sim: a sequence's speed - at 2 its keys come twice as soon; into the file and back, 1 not written", testSimSequenceSpeed);
     run("sim: a take - a run recorded, thinned to keys within 0.5 mm, replayed as the active sequence", testSimRecording);
     run("sim: a take records a robot's link its joint moves, and replays it kinematic", testSimRecordingArm);
     run("sim: a keyed camera is in the frame where its keys have it, and its track comes along in the take", testSimKeyedCamera);
@@ -138,6 +166,7 @@ int main() {
     run("scene graph: a robot's file comes back to the bit", testSceneGraphRoundTrip);
     run("scene format: the sample of every line and key still loads, nothing lost", testSceneFormatOnlyGrows);
     run("scene format: a shape's opacity is kept when it is see-through", testSceneOpacity);
+    run("scene format: a stereo camera's depth output is on unless the file turns it off", testStereoDepthOutput);
     run("scene graph: the physics line - left out at the defaults, kept when set, refused out of range", testScenePhysicsLine);
     run("ablation: a role of other physics is refused with its line and word", testSceneRefusesOtherPhysics);
     run("scene graph: the file does not depend on the locale (decimal comma)", testSceneGraphLocale);
@@ -146,7 +175,12 @@ int main() {
     run("scene graph: groups, instances and arrays round trip; a child of a turned group", testHierarchyInstancesRoundTrip);
     run("array: line, grid and circle copies where the pattern puts them, seeded jitter", testExpandArrayPatterns);
     run("actions: a group keeps its members' world poses, ungroup gives them back", testActionsGroupKeepsPoses);
+    run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
+    run("actions: a model whose file is missing has no bounds; grouped, nothing turns NaN", testActionsMissingModelHasNoBounds);
+    run("actions: instruments are not geometry - a sensor or a force leaves a joint where it was; no joint of a shape with itself; a bare collider call keeps fitting", testActionsInstrumentsAreNotGeometry);
+    run("actions: the joints hold - a body moved, turned or grown carries its links, the joint stays on its face; a link moved alone takes its joint", testActionsJointsHold);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);
+    run("actions: scene_list under a parent - right under it, or deep anywhere under it", testListUnderParent);
     run("actions: a copy of a robot has its joints, the encoders on them, its hold on the world", testActionsDuplicateJoints);
     run("actions: the gizmo's move, turn and scale; an array of a shape", testActionsTransforms);
     run("actions: the core's operations by name - questions, edits, answers, a batch", testSceneOpsRegistry);
@@ -167,22 +201,34 @@ int main() {
     run("assembly: posing a joint turns the chain that hangs on it, within its limits", testPoseJoint);
     run("assembly: the world through the edits core, a joint's label follows its kind", testWorldAndKindEdits);
     run("assembly: a stereo camera with its housing looks where it is told, its eyes before its front, welded to what moves", testStereoCameraHousing);
+    run("render: the reference render's picture is not a thing of the threads, a shadow is darker than the open", testRayTracerShadowsAndThreads);
+    run("render: a polished sphere takes the studio's highlights, a matte one does not", testRayTracerPolish);
+    run("render: the surface patterns are the shader's - a checker alternates, a granite is stable", testSurfacePatterns);
+    run("scene: a sensor has bounds the size of its glyph, so that framing it comes up to it", testSensorBounds);
+    run("assembly: a stereo camera without a housing is a sensor with a pose, in the world or on a body", testStereoCameraBare);
     run("assembly: the scene in words - the tree of joints, axes in the carrier's frame, drivers, sensors", testDescribeScene);
     run("assembly: inverse kinematics - a planar 2R by the law of cosines, a 3R's point and turn, a point out of reach", testInverseKinematics);
     run("assembly: an IK goal moved by the operations drives the servos", testIkGoal);
     run("assembly: can the arm reach - asked without moving it; two fingers driven in one command", testCanReachAndDrives);
     run("assembly: a way re-planned on the walk starts where the goal is, not at the last path's end", testGoalPathStart);
+    run("assembly: a goal facing its way turns its front along the path at every point", testGoalPathFaceTravel);
     run("assembly: a turn on the spot walked as length takes its time and is kept in the file", testGoalPathTurnLength);
     run("assembly: a camera's flight - a spline through the points at constant speed, the turns by SQUAD", testSmoothPath);
     run("assembly: assembly_attach by name - a link on a face, its joint at the face's centre", testAssemblyAttachOp);
+    run("assembly: a joint fixes only a new mechanism's base - a wheel added to a car stays free; shocks named apart", testAssemblyJointFixesOnlyANewBase);
+    run("assembly: connect joins the touching pairs - the part in a mechanism holds; a chain in order on a fixed base", testAssemblyConnectTouchingAndChain);
+    run("assembly: the axes a joint takes by the mechanism - a hub slides along the weight, a knuckle turns upright, a shoulder across", testAssemblyJointAxesByTheMechanism);
     run("assembly: a joint's drive by its fields - a servo's target changed keeps its stiffness, a line with a key twice refused", testAssemblyDrive);
     run("world ops: each has its own word when the scene is not built", testWorldOpsNeedAWorld);
     run("world ops: sim_step's frames as the window's Qt conversions read them", testWorldOpsFramesArg);
     run("world ops: robot_command - a servo, a force, bad entries in the order of their keys, keys read as toUInt reads them", testWorldOpsRobotCommand);
+    run("world ops: a joint the panel and a command drive in one frame is named once in the note; the command goes", testWorldOpsTwoMasters);
+    run("world ops: the plots open - every moving joint's angle is measured, none asked for", testWorldOpsEveryJointOnThePlots);
     run("world ops: sim_impulse - the order of its checks, v = J / m, a static body refused", testWorldOpsImpulse);
     run("world ops: force_fire - the order of its checks, a constant force refused, a field's velocity given", testWorldOpsForceFire);
     run("world ops: sensor_read and controller_input", testWorldOpsSensorsAndControllers);
     run("world ops: sim_measure against the engine's own channels", testWorldOpsMeasure);
+    run("world ops: contact events begin, persist while asleep, end, and reset", testWorldContactEvents);
     run("world ops: the live state against the Simulation, the flags of a static, a kinematic and a sleeping body", testWorldOpsLiveState);
     std::printf(g_failures ? "\n%d FAILURE(S)\n" : "\nALL PASSED\n", g_failures);
     return g_failures;

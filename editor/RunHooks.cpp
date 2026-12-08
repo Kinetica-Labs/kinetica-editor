@@ -116,9 +116,13 @@ void RunHooks::hello(Wire& w, const QJsonObject& said) {
 }
 
 void RunHooks::count() {
-    int tickers = 0, worlds = 0;
-    for (const Wire& w : wires_) tickers += w.hooks.contains("tick"), worlds += w.hooks.contains("tick:world");
-    tickers_ = tickers, worlds_ = worlds;
+    int tickers = 0, worlds = 0, contacts = 0;
+    for (const Wire& w : wires_) {
+        tickers += w.hooks.contains("tick");
+        worlds += w.hooks.contains("tick:world");
+        contacts += w.hooks.contains("tick:contacts");
+    }
+    tickers_ = tickers, worlds_ = worlds, contacts_ = contacts;
 }
 
 void RunHooks::tell(const QString& event, const QJsonObject& args, std::function<void(QJsonObject)> done) {
@@ -128,6 +132,7 @@ void RunHooks::tell(const QString& event, const QJsonObject& args, std::function
         if (!w.hooks.contains(event) || w.owed.size() >= kOwedMost) continue;
         QJsonObject given = args; // the truth of the bodies only to a physics plugin; a controller sees its sensors
         if (!w.hooks.contains("tick:world")) given.remove("bodies");
+        if (!w.hooks.contains("tick:contacts")) given.remove("contact_events");
         say(w.socket, {{"call", call}, {"event", event}, {"args", given}});
         w.owed.push_back(call);
         ++round.waiting;

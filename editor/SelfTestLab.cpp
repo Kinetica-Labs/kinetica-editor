@@ -23,6 +23,7 @@
 #include <QCheckBox>
 #include <QDockWidget>
 #include <QPushButton>
+#include <QToolBar>
 
 #include <cmath>
 
@@ -66,12 +67,26 @@ void droppedCube(QMainWindow& w, SceneBuilder& b) {
     b.createActions()[0]->trigger(); // Куб
     b.editEntity(last(b).id, [](Entity& e) { e.position = Vector3(0.0f, 0.4f, 0.0f); e.rotationDeg = Vector3(0, 30, 0); });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     b.frameSelected(); // the camera close to the cube: its corners on the floor are what the pictures show
     pump(200);
 }
 
 void testOpens(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, const Lab& lab) {
     droppedCube(w, b);
+    // the engine's group on the tool shelf, under a line after the eyes: «Лаборатория», the contact points, the colliders - in this order
+    auto* shelf = w.findChild<QToolBar*>("toolShelf");
+    const QList<QAction*> on = shelf ? shelf->actions() : QList<QAction*>();
+    const int at = int(on.indexOf(w.findChild<QAction*>("actionLaboratory")));
+    QAction* contacts = w.findChild<QAction*>("toolContacts");
+    c.check(at > 0 && on[at - 1]->isSeparator() && at + 2 < int(on.size()) && on[at + 1] == contacts && on[at + 2] == w.findChild<QAction*>("actionColliders"),
+            "the tool shelf has «Лаборатория», «Точки контакта» and the colliders as a group under a line");
+    if (contacts) {
+        contacts->trigger();
+        const bool layer = ke::Probe::layerOn(ke::DrawLayer::ContactPoints) && lab.panel->layerBox(ke::DrawLayer::ContactPoints)->isChecked();
+        contacts->trigger();
+        c.check(layer && !ke::Probe::layerOn(ke::DrawLayer::ContactPoints) && !contacts->isChecked(), "«Точки контакта» on the shelf turns the laboratory's layer on and off");
+    }
     trigger(w, "actionLaboratory");
     pump(200);
     const bool open = lab.dock->isVisible() && v->labInspect();

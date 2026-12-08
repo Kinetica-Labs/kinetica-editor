@@ -8,6 +8,8 @@
 
 #include "core/Json.h"
 #include "scene/Document.h"
+#include "scene/FaceFrame.h"
+#include "scene/Suggest.h"
 #include "scene/SceneEdits.h"
 #include "scene/SceneOps.h"
 
@@ -233,4 +235,78 @@ void testDocumentPlayBookkeeping() {
 
     CHECK(std::string(modeWord(PlayMode::Edit)) == "edit" && std::string(modeWord(PlayMode::Playing)) == "playing" &&
               std::string(modeWord(PlayMode::Paused)) == "paused", "the three words of a mode");
+}
+
+// A shape made on a face: the frame of its normal (up = the normal, x laid flat on the face), and scene_add's `rotation` that gives a shape that turn.
+void testFaceFrame() {
+    const FaceFrame floor{Vector3(0.0_r, 1.0_r, 0.0_r)}, none{Vector3(0.0_r)};
+    CHECK(floor.flat() && none.flat() && length(floor.degrees()) == 0.0_r && length(none.degrees()) == 0.0_r, "a face looking up, or no face, leaves the shape unturned");
+    for (const Vector3& n : {Vector3(1.0_r, 0.0_r, 0.0_r), Vector3(0.0_r, -1.0_r, 0.0_r), Vector3(0.3_r, 0.5_r, -0.8_r), Vector3(0.0_r, 0.0_r, 1.0_r), Vector3(0.0_r, 0.99_r, 0.1_r)}) {
+        const FaceFrame f{n};
+        const Vector3 want = normalize(n);
+        const Vector3 turned = f.turn().rotate(Vector3(0.0_r, 1.0_r, 0.0_r)), across = f.turn().rotate(Vector3(1.0_r, 0.0_r, 0.0_r));
+        CHECK(length(turned - want) < 1e-4_r && length(across - f.x) < 1e-4_r && std::fabs(dot(f.x, f.up)) < 1e-5_r && length(f.world(f.local(want)) - want) < 1e-4_r,
+              "a shape turned by the frame of (%.2f, %.2f, %.2f) has its y along the normal and its x flat on the face", double(n.x), double(n.y), double(n.z));
+    }
+    Document d = withFloor();
+    Value answer;
+    const Vector3 deg = FaceFrame{Vector3(1.0_r, 0.0_r, 0.0_r)}.degrees();
+    const std::string args = "{\"shape\": \"box\", \"position\": [0.2, 0.5, 0], \"size\": [0.1, 0.2, 0.3], \"rotation\": [" + std::to_string(double(deg.x)) + ", " +
+                             std::to_string(double(deg.y)) + ", " + std::to_string(double(deg.z)) + "]}";
+    CHECK(run(d, "scene_add", args.c_str(), &answer), "scene_add takes a rotation");
+    const Entity& made = d.graph.entities.back();
+    CHECK(length(made.rotationDeg - deg) < 1e-3_r && length(made.position - Vector3(0.2_r, 0.5_r, 0.0_r)) < 1e-6_r, "the shape stands turned as given (%.1f, %.1f, %.1f)", double(made.rotationDeg.x),
+          double(made.rotationDeg.y), double(made.rotationDeg.z));
+    CHECK(!run(d, "scene_add", R"({"shape": "box", "rotation": [1, 2]})"), "a rotation of two numbers is refused");
+    CHECK(run(d, "scene_add", R"({"shape": "cylinder", "anchor": [0.1, 0.4, 0], "axis": [0.6, 0.8, 0], "size": [0.2, 0.3, 0.2]})"),
+          "scene_add takes an anchor and an axis");
+    const Entity& stood = d.graph.entities.back();
+    const Vector3 n(0.6_r, 0.8_r, 0.0_r), up = objectRotation(stood).rotate(Vector3(0.0_r, 1.0_r, 0.0_r));
+    CHECK(length(up - n) < 1e-4_r && length(stood.position - (Vector3(0.1_r, 0.4_r, 0.0_r) + n * 0.15_r)) < 1e-4_r,
+          "the cylinder stands on the anchor along the axis: its centre half its height up the axis");
+    CHECK(run(d, "scene_add", R"({"shape": "box", "anchor": [0, 0, 0], "size": [0.2, 0.4, 0.2]})") && length(d.graph.entities.back().position - Vector3(0.0_r, 0.2_r, 0.0_r)) < 1e-6_r &&
+              length(d.graph.entities.back().rotationDeg) == 0.0_r,
+          "an anchor with no axis stands the shape upright on it");
+    CHECK(!run(d, "scene_add", R"({"shape": "box", "anchor": [0, 0, 0], "position": [0, 1, 0]})") && !run(d, "scene_add", R"({"shape": "box", "axis": [1, 0, 0], "rotation": [0, 0, 9]})") &&
+              !run(d, "scene_add", R"({"shape": "box", "axis": [0, 0, 0]})"),
+          "position and anchor, rotation and axis, a zero axis are refused");
+}
+
+// The guess of the next step: a shape that does not move yet is first made a body; then one leg on a table's top gives
+// the other three (mirrors through the top's planes), the second leg made leaves the two left; two balls a step apart
+// along a bar give the third the same step on, the one past the bar's end (in the air) left out; scene_suggest answers
+// ready calls and changes nothing.
+void testSuggestNext() {
+    Document d = withFloor();
+    run(d, "scene_add", R"({"shape": "box", "position": [0, 0.5, 0], "size": [1, 0.2, 1]})");
+    run(d, "scene_add", R"({"shape": "box", "position": [0.4, 0.3, 0.4], "size": [0.1, 0.2, 0.1]})");
+    auto at = [](const Suggestion& s) { Vector3 p; return vectorArg(s.args, "position", p) ? p : Vector3(1e9_r); };
+    auto near = [&](const std::vector<Suggestion>& s, size_t k, const Vector3& p) { return k < s.size() && length(at(s[k]) - p) < 1e-4_r; };
+    std::vector<Suggestion> s = suggestNext(d.graph, 0, 4);
+    CHECK(s.size() == 4 && s[0].op == "scene_role" && s[0].why == "body" && s[0].args["role"].text("") == "rigid" && s[0].args["on"].truth() && !s[0].args.has("independent"),
+          "a shape that does not move yet: first made a body that collides (%zu)", s.size());
+    CHECK(near(s, 1, Vector3(-0.4_r, 0.3_r, 0.4_r)) && near(s, 2, Vector3(0.4_r, 0.3_r, -0.4_r)) && near(s, 3, Vector3(-0.4_r, 0.3_r, -0.4_r)) &&
+              s[1].why == "mirror x" && s[3].why == "mirror xz" && s[1].args["shape"].text("") == "box",
+          "one leg under a table's corner gives the other three: mirror x, z, xz");
+    run(d, "scene_add", R"({"shape": "box", "position": [-0.4, 0.3, 0.4], "size": [0.1, 0.2, 0.1], "role": "rigid"})");
+    s = suggestNext(d.graph, 0, 3);
+    CHECK(s.size() == 2 && near(s, 0, Vector3(-0.4_r, 0.3_r, -0.4_r)) && near(s, 1, Vector3(0.4_r, 0.3_r, -0.4_r)),
+          "a body already: no body; the second leg made: the two left, the step past the edge (in the air) and the taken corner left out");
+    Document row = withFloor();
+    run(row, "scene_add", R"({"shape": "box", "position": [0, 0.1, 0], "size": [1, 0.2, 0.4]})");
+    run(row, "scene_add", R"({"shape": "sphere", "position": [0, 0.25, 0], "size": [0.1, 0.1, 0.1], "role": "rigid"})");
+    run(row, "scene_add", R"({"shape": "sphere", "position": [0.15, 0.25, 0], "size": [0.1, 0.1, 0.1], "role": "rigid"})");
+    s = suggestNext(row.graph, 0, 3);
+    CHECK(!s.empty() && s[0].why == "step" && near(s, 0, Vector3(0.3_r, 0.25_r, 0.0_r)) && s[0].args["shape"].text("") == "sphere", "two balls a step apart: the third the same step on");
+    const SceneOp* op = findSceneOp("scene_suggest");
+    auto ask = [&](const char* args, Value& answer) {
+        std::string error;
+        answer = Value::map();
+        return op && op->query && op->query(row.graph, parseJson(args), answer, error);
+    };
+    Value answer, refused;
+    CHECK(ask(R"({"count": 2})", answer) && answer["ops"].size() == 2 && answer["ops"].at(0)["op"].text("") == "scene_add" &&
+              answer["ops"].at(0)["args"]["shape"].text("") == "sphere" && answer["ops"].at(0)["note"].text("") == "step",
+          "scene_suggest is a question that answers ready calls");
+    CHECK(!ask(R"({"count": 0})", refused) && !ask(R"({"id": 999})", refused), "a count of none, a shape that is not there: refused");
 }

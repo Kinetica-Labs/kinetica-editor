@@ -7,6 +7,7 @@
 
 #include "scene/Assembly.h"
 #include "scene/CameraHousing.h"
+#include "scene/Collider.h"
 #include "scene/SceneActions.h"
 #include "scene/SensorSpec.h"
 #include "core/Format.h"
@@ -49,47 +50,23 @@ bool kindOk(const Value& v) {
     return v.isNull() || v.text("") == "shock" || setJointKind(probe, v.text(""));
 }
 
-// A shock absorber: a slider whose spring carries a weight as a car's does (AssemblyPresets.cpp, shock) - 4 Hz, a sag of
-// 1.6 cm, damping ratio 0.5 - limited to three sags or a quarter of a's size either way, whichever is more. The weight it
-// carries: the one that moves when the other holds still (fixed, or the world) - a part hanging on it -, else the heavier
-// of the two - a chassis on its wheels' hubs -, shared by all that body's shocks. Each shock of that body whose spring is
-// still the share it was given (no hand changed it) is set to the new share, so four made one by one carry a quarter each.
-constexpr Real kShockOmega = 2 * kPi * 4;
-
-bool isShock(const JointObject& j) {
-    const int d = mainFreedom(j);
-    return d >= 0 && d < DofRx && j.dof[d].drive.enabled && j.dof[d].drive.stiffness > 0 && j.name.rfind("Амортизатор", 0) == 0;
-}
-
-void springFor(JointFreedom& f, Real carried) {
-    f.drive.enabled = true, f.drive.stiffness = carried * kShockOmega * kShockOmega;
-    f.drive.damping = 2 * 0.5_r * std::sqrt(f.drive.stiffness * carried);
-}
-
-void makeShock(SceneGraph& g, uint32_t joint, uint32_t a, uint32_t b) {
+// A shock (assembly_joint type shock): a slider limited to three sags or a quarter of a's size either way, whichever is
+// more, its spring set by shareShocks (Assembly.h).
+void makeShock(SceneGraph& g, uint32_t joint, uint32_t a) {
     const Entity* ea = findEntity(g, a);
-    const Entity* eb = b ? findEntity(g, b) : nullptr;
-    if (!ea) return;
-    const Entity& heavy = !eb || !eb->rigid.dynamic() ? *ea : !ea->rigid.dynamic() ? *eb : bodyMass(*ea) >= bodyMass(*eb) ? *ea : *eb;
-    int shocks = 1; // this one, and the carried body's others
-    for (const JointObject& o : g.joints)
-        if (o.id != joint && isShock(o) && (o.a == heavy.id || o.b == heavy.id)) ++shocks;
-    const Real m = bodyMass(heavy), share = m / Real(shocks), before = m / Real(std::max(shocks - 1, 1));
-    for (JointObject& j : g.joints) {
-        if (j.id == joint) {
-            setJointKind(j, std::string("slider"));
-            const int d = mainFreedom(j);
-            if (d < 0) return;
-            const Real travel = std::max(3 * 9.81_r / (kShockOmega * kShockOmega), 0.25_r * maxComp(ea->size));
-            JointFreedom& f = j.dof[d];
-            f.motion = JointMotion::Limited, f.lower = -travel, f.upper = travel;
-            springFor(f, share);
-            j.name = "Амортизатор " + j.name.substr(j.name.find_last_of(' ') + 1);
-        } else if (isShock(j) && (j.a == heavy.id || j.b == heavy.id)) {
-            JointFreedom& f = j.dof[mainFreedom(j)];
-            if (std::fabs(f.drive.stiffness - before * kShockOmega * kShockOmega) < 0.01_r * f.drive.stiffness) springFor(f, share);
-        }
-    }
+    const auto at = std::find_if(g.joints.begin(), g.joints.end(), [joint](const JointObject& o) { return o.id == joint; });
+    if (!ea || at == g.joints.end()) return;
+    JointObject* j = &*at;
+    setJointKind(*j, std::string("slider"));
+    const int d = mainFreedom(*j);
+    if (d < 0) return;
+    const Real travel = std::max(3 * 9.81_r / (kShockOmega * kShockOmega), 0.25_r * maxComp(ea->size));
+    JointFreedom& f = j->dof[d];
+    f.motion = JointMotion::Limited, f.lower = -travel, f.upper = travel;
+    const Entity* carried = findEntity(g, shockCarries(g, *j));
+    f.spring.stiffness = (carried ? bodyMass(resolveInstance(g, *carried)) : 1) * kShockOmega * kShockOmega; // alone; shareShocks shares it
+    j->name = freeJointName(g, "Амортизатор");
+    shareShocks(g, shockCarries(g, *j));
 }
 
 void setKind(SceneGraph& g, uint32_t joint, const Value& v) {
@@ -106,14 +83,11 @@ PresetOptions presetOptions(const Value& a) {
     return o;
 }
 
-// The new link: the target's shape, size and components (its own size if asked), moving even when the
-// target is fixed, at rest, named "Звено N", in the next colour of a small palette.
+// The new link: shaped as the target (linkFrom; its own size if asked), named "Звено N", in the next colour of a small palette.
 Entity linkLike(const SceneGraph& g, const Entity& target, const Value& a) {
     static const Vector3 palette[] = {{0.85_r, 0.55_r, 0.25_r}, {0.3_r, 0.6_r, 0.9_r}, {0.45_r, 0.8_r, 0.45_r}, {0.85_r, 0.4_r, 0.55_r}, {0.75_r, 0.75_r, 0.3_r}};
-    Entity e = resolveInstance(g, target);
-    if (vectorArg(a, "size", e.size)) e.rigid.mass = 0, e.rigid.centerGiven = e.rigid.inertiaGiven = false; // another size, another body: the target's kilograms are not its
-    e.rigid.fixed = e.rigid.kinematic = false; // whatever kind of body the target is, a link is moved by its joint
-    e.rigid.velocity = e.rigid.angularVelocity = Vector3(0.0_r);
+    Entity e = linkFrom(g, target);
+    vectorArg(a, "size", e.size);
     const auto links = std::count_if(g.entities.begin(), g.entities.end(), [](const Entity& o) { return o.name.rfind("Звено", 0) == 0; });
     e.name = a.has("name") ? a["name"].text("") : "Звено " + std::to_string(links + 1);
     e.color = palette[links % 5];
@@ -273,17 +247,45 @@ bool driveOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     return true;
 }
 
-// A joint holds bodies: a shape that is geometry only becomes one - a, the moving link, rigid; b, what it hangs on,
-// rigid and fixed. The words for the answer's note (empty: both were bodies already).
-std::string bodiesForJoint(SceneGraph& g, uint32_t a, uint32_t b) {
+// A joint holds bodies: a shape that is geometry only becomes one - a, the moving link, rigid; b, what it hangs on, rigid
+// and fixed when the joint starts a mechanism (neither part joined to anything yet: a pendulum's beam, an arm's base), free
+// when it extends one (a wheel on a car's hub: fixed, the car would hang on it). Called before the joint is added. The
+// words for the answer's note (empty: both were bodies already).
+std::string bodiesForJoint(SceneGraph& g, uint32_t a, uint32_t b, bool independent = false) {
+    const bool extends = std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) {
+        return j.a == a || j.b == a || (b != 0 && (j.a == b || j.b == b));
+    });
     std::string made;
     for (Entity& x : g.entities) {
         if ((x.id != a && x.id != b) || x.id == 0 || x.rigid.enabled) continue;
-        x.rigid.enabled = x.collider.enabled = true;
-        x.rigid.fixed = x.id == b;
+        x.rigid.enabled = true;
+        if (independent) x.rigid.autoCollider = false;
+        else x.collider.enabled = true;
+        x.rigid.fixed = x.id == b && !extends;
         made += std::string(made.empty() ? "" : ", ") + "«" + x.name + "» " + (x.rigid.fixed ? "твёрдое и закреплено" : "твёрдое");
     }
     return made.empty() ? made : "Сочленению нужны тела: " + made;
+}
+
+// A rope or a spring (addTether) from `anchor` on a to `to` on b (0: the world), world points; the shapes made bodies as any
+// joint's are. Its length, else as far apart as the points are.
+bool tetherOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
+    Vector3 pa, pb;
+    if (!findEntity(g, ea) || (eb != 0 && !findEntity(g, eb)) || ea == eb || !vectorArg(a, "anchor", pa) || !vectorArg(a, "to", pb))
+        return e = "a rope or a spring ties point anchor of shape a to point to of shape b (0: the world) - two shapes, two world points", false;
+    const Real length = a.has("length") ? Real(a["length"].number(0)) : ke::length(pa - pb);
+    const Real stiffness = Real(a["stiffness"].number(0)), damping = Real(a["damping"].number(0));
+    if (!(length >= 0.01_r && length <= 1000)) return e = "length is from 0.01 to 1000 m (the points are as near as that)", false;
+    if (!(stiffness >= 0 && stiffness <= 1e7 && damping >= 0 && damping <= 1e6)) return e = "stiffness is 0..1e7 N/m, damping 0..1e6 N s/m", false;
+    const std::string note = bodiesForJoint(g, ea, eb, a["independent"].truth());
+    const bool spring = a["type"].text("") == "spring";
+    const uint32_t id = addTether(g, spring, ea, pa, eb, pb, length, stiffness, damping);
+    const JointObject* j = findJoint(g, id);
+    r.set("id", id), r.set("joint", id), r.set("anchor", vectorValue(pa)), r.set("to", vectorValue(pb)), r.set("length", length);
+    if (spring) r.set("stiffness", j->distance.drive.stiffness), r.set("damping", j->distance.drive.damping);
+    if (!note.empty()) r.set("note", note);
+    return true;
 }
 
 // A servo tuned to what its joint carries: it holds the pose it is told and droops under gravity a degree at most (a turn:
@@ -300,7 +302,7 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
     Vector3 e(0.0_r);
     e[dof % 3] = 1;
     const Vector3 axis = frameB.rotate(e);
-    const AABB box = objectBounds(g, j.a);
+    const AABB box = shapeBounds(g, j.a);
     Vector3 centre = box.valid() ? box.center() : anchor, at;
     Quaternion turn;
     if (link) worldPose(g, *link, at, turn);
@@ -322,8 +324,48 @@ void tuneServo(const SceneGraph& g, const JointObject& j, int dof, JointDrive& d
     }
 }
 
+// Where two objects meet: per axis the middle of their boxes' overlap - or of the gap, where they stand apart (the middle of
+// the face they touch by); and the normal of that face - the axis the boxes overlap least along (or stand furthest apart
+// along), pointing from b to a. A round part meeting by its round face's centre - a ball, a cylinder or a cone by its end -
+// is met on its axis: a wheel's bearing at the wheel's centre, never where the hub's smaller face happens to be.
+Vector3 meeting(const SceneGraph& g, uint32_t a, uint32_t b, Vector3& normal) {
+    const auto boxOf = [&](uint32_t id) { // one with no box (a model whose file is not there): the point it stands at
+        AABB box = shapeBounds(g, id);
+        Vector3 p;
+        Quaternion q;
+        if (!box.valid() && findObject(g, id)) worldPose(g, *findObject(g, id), p, q), box.expand(p);
+        return box;
+    };
+    const AABB boxA = boxOf(a), boxB = boxOf(b);
+    Vector3 at;
+    for (int d = 0; d < 3; ++d) at[d] = (std::max(boxA.lo[d], boxB.lo[d]) + std::min(boxA.hi[d], boxB.hi[d])) * 0.5_r;
+    int k = 1;
+    Real most = -1e30_r;
+    for (int d = 0; d < 3; ++d) {
+        const Real gap = std::max(boxA.lo[d] - boxB.hi[d], boxB.lo[d] - boxA.hi[d]);
+        if (gap > most) most = gap, k = d;
+    }
+    normal = Vector3(0.0_r);
+    normal[k] = boxA.center()[k] >= boxB.center()[k] ? 1.0_r : -1.0_r;
+    for (uint32_t id : {a, b}) {
+        const Entity* e = findEntity(g, id);
+        if (!e) continue;
+        const ShapeKind shape = resolveInstance(g, *e).shape;
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *e, p, q);
+        const bool round = shape == ShapeKind::Sphere ||
+                           ((shape == ShapeKind::Cylinder || shape == ShapeKind::Cone) && std::fabs(q.rotate(Vector3(0, 1, 0))[k]) > 0.99_r);
+        if (!round) continue;
+        for (int d = 0; d < 3; ++d)
+            if (d != k) at[d] = p[d]; // on its axis, in the plane of the faces
+        break;
+    }
+    return at;
+}
+
 // assembly_actuator: a hinge or a slider with a servo tuned to what it carries, put where the two meet - what a person
-// means by "join these two with a motor". The anchor: given, else between the two boxes' nearest points (the link's
+// means by "join these two with a motor". The anchor: given, else where the two meet (meeting; the link's
 // centre on the world). The servo (tuneServo) holds the pose it is made in, target 0.
 bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::string kind = a["kind"].text("rotary");
@@ -335,15 +377,12 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (a.has("axis") && !vectorArg(a, "axis", axis)) return e = "axis is a direction [x, y, z]", false;
     if (!(length(axis) > 0)) return e = "axis is a direction [x, y, z], not zero", false;
     axis = normalize(axis);
-    const AABB boxA = objectBounds(g, ea);
+    const AABB boxA = shapeBounds(g, ea);
     if (a.has("anchor")) {
         if (!vectorArg(a, "anchor", anchor)) return e = "anchor is a world point [x, y, z]", false;
-    } else if (eb != 0 && boxA.valid() && objectBounds(g, eb).valid()) {
-        const AABB boxB = objectBounds(g, eb);
-        auto nearest = [](const AABB& box, const Vector3& p) {
-            return Vector3(std::clamp(p.x, box.lo.x, box.hi.x), std::clamp(p.y, box.lo.y, box.hi.y), std::clamp(p.z, box.lo.z, box.hi.z));
-        };
-        anchor = (nearest(boxA, boxB.center()) + nearest(boxB, boxA.center())) * 0.5_r;
+    } else if (eb != 0 && boxA.valid() && shapeBounds(g, eb).valid()) {
+        Vector3 normal;
+        anchor = meeting(g, ea, eb, normal);
     } else {
         anchor = boxA.valid() ? boxA.center() : link->position;
     }
@@ -490,12 +529,13 @@ static bool placeSensor(SceneGraph& g, const Value& a, Value& r, std::string& e)
         return r.set("id", id), id != 0 || (e = "no joint " + std::to_string(a["joint"].integer()), false);
     }
     const Entity* t = entityOf(g, a);
-    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar"))
-        return e = "needs a shape's id and kind imu, sonar, touch, stereo or lidar - or a joint's id and kind wrench or effort", false;
-    const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar : SensorKind::Stereo;
-    const bool placed = a.has("face") || a.has("point");
-    if (!placed && k != SensorKind::Imu) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
-    const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU: flat on top
+    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar" && kind != "optical_flow" && kind != "barometer" && kind != "gnss"))
+        return e = "needs a shape's id and kind imu, sonar, touch, stereo, lidar, optical_flow, barometer or gnss - or a joint's id and kind wrench or effort", false;
+    const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar
+                       : kind == "optical_flow" ? SensorKind::OpticalFlow : kind == "barometer" ? SensorKind::Barometer : kind == "gnss" ? SensorKind::Gnss : SensorKind::Stereo;
+    const bool placed = a.has("face") || a.has("point"), onTop = k == SensorKind::Imu || k == SensorKind::Barometer || k == SensorKind::Gnss;
+    if (!placed && !onTop) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
+    const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU, a barometer, a GNSS antenna: flat on top
     const uint32_t id = attachSensor(g, t->id, at, k);
     return r.set("id", id), id != 0 || (e = "no place on the shape: face '+x'..'-z', or point on its surface", false);
 }
@@ -508,6 +548,7 @@ static bool cameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     h.baseline = Real(a["baseline"].number(double(h.baseline)));
     h.fovDeg = Real(a["fov"].number(double(h.fovDeg)));
     h.width = int(a["width"].integer(h.width)), h.height = int(a["height"].integer(h.height));
+    h.housed = a["housed"].truth(true);
     if (!(h.baseline > 0 && h.baseline < 2 && h.fovDeg > 1 && h.fovDeg < 170 && h.width >= 16 && h.height >= 16 && h.width <= 4096 && h.height <= 4096))
         return e = "baseline 0..2 m, fov 1..170 degrees, width and height 16..4096 pixels", false;
     Vector3 position, lookAt;
@@ -546,19 +587,45 @@ static SceneOp encoderSceneOp() {
 // together with a blow), a joint with a link gone, and two bodies of a mechanism whose boxes cross. Joined links are
 // left out of the second: a joint's links do not collide. The boxes are the shapes' world bounds, so a turned shape
 // may report a crossing that its true shape does not have.
-constexpr Real kApartM = 0.002_r, kApartRad = 0.02_r, kCrossM = 0.005_r;
+constexpr Real kApartM = 0.002_r, kApartRad = 0.02_r, kCrossM = 0.005_r, kRatio = 20000;
+
+// Bounds for one body's collision geometry. Child objects, including actuator glyphs, have their own identity.
+AABB collisionBounds(const SceneGraph& g, const Entity& e) {
+    if (!e.visible || !(e.collider.enabled || e.rigid.autoCollider)) return {};
+    const TriMesh mesh = entityLocalMesh(e, g.baseDirectory);
+    Entity physical = e;
+    if (!e.collider.enabled) physical.collider.kind = ColliderKind::Auto;
+    const ColliderRole c = heldCollider(physical, mesh);
+    const Quaternion body = entityRotation(e);
+    AABB world;
+    if (!sizedByNumbers(c.kind)) {
+        for (const Vector3& p : mesh.positions) world.expand(e.position + body.rotate(p));
+        return world;
+    }
+    const Vector3 centre = e.position + body.rotate(c.offset);
+    const Vector3 half = c.size * 0.5_r;
+    if (c.kind == ColliderKind::Sphere) return AABB(centre - half, centre + half);
+    const Quaternion q = body * colliderTurn(c);
+    for (int i = 0; i < 8; ++i)
+        world.expand(centre + q.rotate(Vector3(i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z)));
+    return world;
+}
 
 SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap), id, with (the other body), text",
+                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider, held by no other joint - a wheel, not a column) more than 10° off that link's own axis - with (the wheel), off (rad)",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
-        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text) {
+        const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
             Value p = Value::map();
             p.set("kind", kind), p.set("id", id);
             if (with) p.set("with", with);
+            if (dof >= 0) p.set("dof", std::string(1, "tr"[dof / 3]) + "xyz"[dof % 3]);
+            if (dof >= 0 || off != 0) p.set("off", double(off));
+            if (most > 0) p.set("most", double(most));
             p.set("text", text);
             problems.push(p);
         };
@@ -577,24 +644,114 @@ SceneOp checkOp() {
             for (int k = 0; k < 6; ++k) {
                 if (j.dof[k].motion != JointMotion::Locked || std::fabs(x[k]) <= (k < 3 ? kApartM : kApartRad)) continue;
                 report("joint_apart", j.id, 0, "joint " + std::to_string(j.id) + " is " + (k < 3 ? format("%.1f mm", double(x[k]) * 1000) : format("%.1f°", double(x[k]) * 180 / double(kPi))) +
-                       " off on a locked " + (k < 3 ? "travel" : "turn") + " (" + (k < 3 ? "xyz"[k] : "xyz"[k - 3]) + "): its link was moved after it was made - put the joint again");
+                       " off on a locked " + (k < 3 ? "travel" : "turn") + " (" + (k < 3 ? "xyz"[k] : "xyz"[k - 3]) + "): its two frames do not meet - put the joint again",
+                       k, x[k]);
             }
+        }
+        // A wheel turned about the wrong axis: a hinge whose one round link (a cylinder: its shape, or its collider) does
+        // not turn about its own axis - it spins like a weathervane and the car does not roll. Both halves of such a joint
+        // agree, so joint_apart is silent; a tester's rear wheels got vertical hinges and the check said clean.
+        for (const JointObject& j : g.joints) {
+            if (j.dof[3].motion == JointMotion::Locked) continue;
+            Vector3 oA, oB;
+            Quaternion qA, qB;
+            jointWorldFrames(g, j, oA, qA, oB, qB);
+            const Vector3 turn = qB.rotate(Vector3(1, 0, 0));
+            Vector3 axisA, axisB, centre;
+            const bool roundA = roundAxis(g, j.a, centre, axisA), roundB = roundAxis(g, j.b, centre, axisB);
+            if (roundA == roundB) continue; // a body and its wheel: two rounds (gears) or none are not this case
+            const uint32_t wheel = roundA ? j.a : j.b;
+            // A wheel hangs on its axle alone; a round part with other joints is a column, a post - its joints say how it
+            // turns (a crane's boom on its cylinder column was taken for a wheel).
+            if (std::count_if(g.joints.begin(), g.joints.end(), [&](const JointObject& o) { return o.a == wheel || o.b == wheel; }) > 1) continue;
+            const Real off = std::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
+            if (off <= Real(10) * kPi / 180) continue;
+            const Entity* e = findEntity(g, wheel);
+            report("wheel_axis", j.id, wheel, "joint " + std::to_string(j.id) + " turns " + e->name + " " + format("%.0f°", double(off) * 180 / double(kPi)) +
+                   " off its own axis: it spins like a weathervane, it does not roll - put the joint's axis along the wheel's", 3, off);
+        }
+        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K U / R)
+        // below the weight of everything past it at its worst lever, M |g⊥| |c⊥| about the axis - the motor that «does
+        // nothing» with no word why.
+        for (const JointObject& j : g.joints)
+            for (int k = 3; k < 6; ++k) {
+                const JointDrive& d = j.dof[k].drive;
+                const Real most = d.constant > 0 ? d.constant * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
+                if (j.dof[k].motion == JointMotion::Locked || !(most > 0) || !std::isfinite(most)) continue;
+                Vector3 oA, oB;
+                Quaternion qA, qB;
+                jointWorldFrames(g, j, oA, qA, oB, qB);
+                const Vector3 axis = qB.rotate(Vector3(k == 3, k == 4, k == 5));
+                Real mass = 0;
+                bool known = true; // a model's mass is its collider's, counted by the engine at ▶: then this says nothing
+                Vector3 moment(0.0_r);
+                std::vector<uint32_t> load{j.a}, seen;
+                while (!load.empty()) { // the link and all past it: the links its joints hold, the shapes under them
+                    const uint32_t id = load.back();
+                    load.pop_back();
+                    if (std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
+                    seen.push_back(id);
+                    if (const Entity* e = findEntity(g, id); e && e->rigid.dynamic()) {
+                        known = known && (e->rigid.mass > 0 || e->shape != ShapeKind::Mesh);
+                        Vector3 at;
+                        Quaternion turn;
+                        worldPose(g, *e, at, turn);
+                        mass += bodyMass(*e), moment = moment + at * bodyMass(*e);
+                    }
+                    for (const JointObject& next : g.joints)
+                        if (next.b == id && next.id != j.id) load.push_back(next.a);
+                    for (const Entity& child : g.entities)
+                        if (child.parent == id) load.push_back(child.id);
+                }
+                if (!known || !(mass > 0)) continue;
+                const Vector3 lever = moment * (1 / mass) - oB, g0 = g.world.gravity;
+                const Real need = mass * length(g0 - axis * dot(g0, axis)) * length(lever - axis * dot(lever, axis));
+                if (need > most)
+                    report("joint_weak", j.id, 0, "joint " + std::to_string(j.id) + " holds " + format("%.2f kg", double(mass)) + ": its weight at the worst angle needs " +
+                           format("%.2f N m", double(need)) + ", the drive gives at most " + format("%.2f N m", double(most)) + " - it will not lift it",
+                           k, need, most);
+            }
+        // Two links of a joint whose masses differ by more than kRatio: measured on a double pendulum (peak 3 m/s as it
+        // should be), 12 500:1 swings right, 41 667:1 reaches 8 m/s, 1 250 000:1 - 73 m/s: the light one is thrown about.
+        for (const JointObject& j : g.joints) {
+            const Entity *a = findEntity(g, j.a), *b = findEntity(g, j.b);
+            if (!a || !b || !a->rigid.dynamic() || !b->rigid.dynamic()) continue;
+            if ((a->shape == ShapeKind::Mesh && !(a->rigid.mass > 0)) || (b->shape == ShapeKind::Mesh && !(b->rigid.mass > 0))) continue;
+            const Real ma = bodyMass(*a), mb = bodyMass(*b);
+            if (!(ma > 0) || !(mb > 0)) continue;
+            const Real ratio = std::max(ma, mb) / std::min(ma, mb);
+            const Entity& light = ma < mb ? *a : *b;
+            const Entity& heavy = ma < mb ? *b : *a;
+            if (ratio > kRatio)
+                report("mass_ratio", j.id, light.id, light.name + " (" + format("%.3g kg", double(bodyMass(light))) + ") is " + format("%.0f", double(ratio)) +
+                       " times lighter than " + heavy.name + " on joint " + std::to_string(j.id) + ": from about 40 000 the light one is thrown about - make it heavier",
+                       -1, ratio);
         }
         std::sort(held.begin(), held.end());
-        for (size_t i = 0; i < g.entities.size(); ++i) {
-            const Entity& p = g.entities[i];
-            if (!p.rigid.dynamic() || !std::binary_search(held.begin(), held.end(), p.id)) continue;
-            const AABB pa = objectBounds(g, p.id);
-            for (size_t k = i + 1; k < g.entities.size(); ++k) {
-                const Entity& q = g.entities[k];
-                if (!q.rigid.dynamic() || !std::binary_search(held.begin(), held.end(), q.id) || joined(p.id, q.id)) continue;
-                const AABB qa = objectBounds(g, q.id);
-                if (!pa.valid() || !qa.valid()) continue;
+        const std::vector<Entity> entities = worldEntities(g);
+        std::vector<AABB> bounds(entities.size());
+        for (size_t i = 0; i < entities.size(); ++i) {
+            const Entity& e = entities[i];
+            if (e.rigid.dynamic() && std::binary_search(held.begin(), held.end(), e.id)) bounds[i] = collisionBounds(g, e);
+        }
+        for (size_t i = 0; i < entities.size(); ++i) {
+            const Entity& p = entities[i];
+            const AABB& pa = bounds[i];
+            if (!pa.valid()) continue;
+            for (size_t k = i + 1; k < entities.size(); ++k) {
+                const Entity& q = entities[k];
+                const AABB& qa = bounds[k];
+                if (!qa.valid() || joined(p.id, q.id)) continue;
                 const Vector3 depth = vmin(pa.hi, qa.hi) - vmax(pa.lo, qa.lo);
                 const Real least = std::min({depth.x, depth.y, depth.z});
-                if (least > kCrossM) report("overlap", p.id, q.id, p.name + " and " + q.name + ": bounding boxes cross by " + format("%.1f mm", double(least) * 1000));
+                if (least > kCrossM) report("overlap", p.id, q.id, p.name + " and " + q.name + ": bounding boxes cross by " + format("%.1f mm", double(least) * 1000), -1, least);
             }
         }
+        // A free body nothing can touch: no collider, no joint holding it - at Play it falls through the floor and everything,
+        // and a newcomer learnt why only from the height plot (-100 m). A link of a mechanism may go without one: its joints hold it.
+        for (const Entity& e : entities)
+            if (e.visible && e.rigid.dynamic() && !e.collider.enabled && !e.rigid.autoCollider && !std::binary_search(held.begin(), held.end(), e.id))
+                report("no_collider", e.id, 0, e.name + " is a body with no collider and no joint: at Play it falls through everything - add a collider");
         return r.set("clean", problems.items().empty()), r.set("problems", problems), true;
     }, {}};
 }
@@ -612,7 +769,8 @@ std::vector<SceneOp> assemblySceneOps() {
         for (size_t k = 0; k < v.keys().size(); ++k) r.set(v.keys()[k], v.at(k));
         return true;
     }, {}});
-    ops.push_back({"assembly_attach", "A new link against a face of the target, joined to it at the face's centre (the magnet's click). "
+    ops.push_back({"assembly_attach", "A new link against a face of the target, joined to it at the face's centre (the magnet's click): shaped as the target, "
+                   "a body of its own - default density, friction and collider, nothing of what the target is made of. "
                    "axis: 0 and 1 across the face, 2 along its normal (a wheel); the answer gives the joint's axis in the world. Answers id (the new "
                    "link, as entity) and joint",
                    "{target: int, face: '+x'..'-z', joint?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar', axis?: 0|1|2, size?: [x,y,z], name?: str}",
@@ -628,27 +786,101 @@ std::vector<SceneOp> assemblySceneOps() {
         for (int k = 0; k < 3; ++k) along.push(axis[k]);
         return r.set("id", done.entity), r.set("entity", done.entity), r.set("joint", done.joint), r.set("axis", along), true;
     }});
-    ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction (a shock: a slider "
-                                     "whose spring and damper carry a weight at 4 Hz, damping ratio 0.5 - a's when b is fixed or the world, "
-                                     "else the heavier one's shared by its shocks, the earlier ones set to the new share unless changed by hand). A shape that "
-                                     "is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid and fixed - "
-                                     "since a joint holds bodies; the answer's note says which",
-                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', anchor: [x,y,z], axis?: [x,y,z]}",
+    ops.push_back({"assembly_connect", "Joints among the shapes at once, one step: each pair that touches (pattern touching) or each to the "
+                                       "next in the order given (chain: the first is the base, each hangs on the one before) - each as assembly_joint "
+                                       "makes it with no place given: where the two meet, of `type` (hinge). Pairs joined already are left. The joints "
+                                       "are the answer",
+                   "{ids, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock', pattern?: 'touching'|'chain', independent?: bool}", {},
+                   [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+        const std::vector<uint32_t> ids = idsArg(a);
+        const std::string pattern = a["pattern"].text("touching");
+        if (pattern != "touching" && pattern != "chain") return e = "pattern is touching or chain", false;
+        if (ids.size() < 2) return e = "connect needs two shapes or more in ids", false;
+        for (uint32_t id : ids)
+            if (!findEntity(g, id)) return e = "no shape " + std::to_string(id), false;
+        if (a.has("type") && (a["type"].text("") == "rope" || a["type"].text("") == "spring" || !kindOk(a["type"])))
+            return e = "type is a joint's kind (a rope or a spring ties two points: assembly_joint)", false;
+        std::vector<std::pair<uint32_t, uint32_t>> pairs; // (a: moves, b: it hangs on)
+        if (pattern == "chain") {
+            for (size_t k = 1; k < ids.size(); ++k) pairs.push_back({ids[k], ids[k - 1]});
+        } else {
+            // what it hangs on: the part already in a mechanism (joined, or fixed) - a wheel on its hub that rides a shock -, else the bigger
+            const auto base = [&](uint32_t id) {
+                const Entity* e = findEntity(g, id);
+                return (e && e->rigid.enabled && e->rigid.fixed) || std::any_of(g.joints.begin(), g.joints.end(), [id](const JointObject& j) { return j.a == id || j.b == id; });
+            };
+            const auto volume = [&](uint32_t id) { const AABB b = shapeBounds(g, id); return b.valid() ? b.extent().x * b.extent().y * b.extent().z : 0; };
+            for (size_t i = 0; i < ids.size(); ++i)
+                for (size_t k = i + 1; k < ids.size(); ++k) {
+                    const AABB one = shapeBounds(g, ids[i]), two = shapeBounds(g, ids[k]);
+                    if (!one.valid() || !two.valid() || maxComp(vmax(two.lo - one.hi, one.lo - two.hi)) > 0.005_r) continue; // 5 mm apart at most
+                    const bool kHolds = base(ids[i]) != base(ids[k]) ? base(ids[k]) : volume(ids[k]) >= volume(ids[i]);
+                    pairs.push_back(kHolds ? std::make_pair(ids[i], ids[k]) : std::make_pair(ids[k], ids[i]));
+                }
+        }
+        const SceneOp* joint = findSceneOp("assembly_joint");
+        Value made = Value::list();
+        std::string notes;
+        for (const auto& [ma, mb] : pairs) {
+            if (std::any_of(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return (j.a == ma && j.b == mb) || (j.a == mb && j.b == ma); })) continue;
+            Value args = Value::map(), answer = Value::map();
+            args.set("a", int64_t(ma)), args.set("b", int64_t(mb));
+            if (a.has("independent")) args.set("independent", a["independent"]);
+            if (a.has("type")) args.set("type", a["type"].text(""));
+            if (!joint->edit(g, args, answer, e)) return false;
+            made.push(answer["joint"].integer());
+            const std::string note = answer["note"].text("");
+            if (!note.empty() && notes.find(note) == std::string::npos) notes += (notes.empty() ? "" : "; ") + note;
+        }
+        if (pairs.empty()) return e = "no two of the shapes touch (5 mm apart at most) - pattern chain joins them in order", false;
+        if (made.size() == 0) return e = "the shapes are joined already", false;
+        r.set("joints", made);
+        r.set("note", "Суставов: " + std::to_string(made.size()) + (notes.empty() ? "" : "; " + notes));
+        return true;
+    }, true});
+    ops.push_back({"assembly_joint", "A joint between two shapes (b 0: the world) at a world point along a world direction - none given, "
+                                     "where the two meet, about the likeliest of three axes (jointAxes: the faces' normal and the two along them; a slider or a shock along the weight, a round part on its own axis, never coaxial with a hinge next in the chain) - the answer's axes lists them, the likeliest first; the answer says both (a shock: a slider "
+                                     "whose own spring (its line spring: stiffness, damping, rest - no servo) carries a weight at 4 Hz, damping ratio 0.5, its rest set short by its sag so the weight stands where it was made from Play on - a's "
+                                     "when b is fixed or the world, else the heavier one's shared by its shocks, the earlier ones set to the new share unless "
+                                     "changed by hand). A shape that is geometry only becomes a body - a, the moving link, rigid; b, what it hangs on, rigid, "
+                                     "and fixed when the joint starts a mechanism (neither joined yet), free when it adds to one - since a joint holds "
+                                     "bodies; the answer's note says which. A rope or a spring ties point anchor of a to point to of b "
+                                     "instead, turning freely at both: a rope holds them at most length apart (none: as far as they are), slack nearer; a "
+                                     "spring pulls them to length at rest with stiffness N/m and damping N s/m (none: a's weight hangs on it at 1.5 Hz, "
+                                     "damping ratio 0.1)",
+                   "{a: int, b: int, type?: 'hinge'|'weld'|'slider'|'ball'|'cylinder'|'universal'|'planar'|'shock'|'rope'|'spring', anchor?: [x,y,z], "
+                   "axis?: [x,y,z], to?: [x,y,z], length?: number (m), stiffness?: number (N/m), damping?: number (N s/m), independent?: bool}",
                    {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
-        Vector3 anchor, axis(0, 1, 0);
+        if (a["type"].text("") == "rope" || a["type"].text("") == "spring") return tetherOp(g, a, r, e);
+        if (a.has("to") || a.has("length") || a.has("stiffness") || a.has("damping"))
+            return e = "to, length, stiffness and damping are a rope's or a spring's (type rope or spring)", false;
+        Vector3 anchor, axis(0, 1, 0), normal(0, 1, 0);
         const uint32_t ea = uint32_t(a["a"].integer()), eb = uint32_t(a["b"].integer());
-        if (!kindOk(a["type"]) || !vectorArg(a, "anchor", anchor) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)))
-            return e = "needs two shapes (b 0: the world), a known kind and an anchor", false;
-        vectorArg(a, "axis", axis);
+        if (!kindOk(a["type"]) || !findObject(g, ea) || (eb != 0 && !findObject(g, eb)) || (a.has("anchor") ? !vectorArg(a, "anchor", anchor) : eb == 0))
+            return e = "needs two shapes (b 0: the world, and then an anchor) and a known kind", false;
+        if (ea == eb) return e = "a joint holds two different shapes: a and b are the same one", false;
+        if (eb != 0) { // the faces that meet give the normal - and the anchor, unless one is given
+            const Vector3 met = meeting(g, ea, eb, normal);
+            if (!a.has("anchor")) anchor = met;
+        }
+        if (a["type"].text("") == "shock") normal = normalize(g.world.gravity) * -1.0_r; // it carries weight
+        const std::vector<Vector3> axes = jointAxes(g, ea, eb, anchor, normal, a["type"].text("hinge"));
+        if (!vectorArg(a, "axis", axis)) axis = axes[0];
+        const std::string note = bodiesForJoint(g, ea, eb, a["independent"].truth()); // geometry alone is never built - and a shock's spring weighs the body
         const uint32_t joint = addJoint(g, JointType::Hinge, ea, eb, anchor, axis);
-        const std::string note = bodiesForJoint(g, ea, eb); // geometry alone is never built - and a shock's spring weighs the body
-        if (a["type"].text("") == "shock") makeShock(g, joint, ea, eb);
+        if (a["type"].text("") == "shock") makeShock(g, joint, ea);
         else setKind(g, joint, a["type"]);
         if (!note.empty()) r.set("note", note);
-        return r.set("id", joint), r.set("joint", joint), true;
+        if (const JointObject* j = findJoint(g, joint)) jointWorldFrame(g, *j, anchor, axis);
+        if (!a.has("axis")) { // the others it might have taken, likeliest first: an axis given picks one
+            Value others = Value::list();
+            for (const Vector3& x : axes) others.push(vectorValue(x));
+            r.set("axes", others);
+        }
+        return r.set("id", joint), r.set("joint", joint), r.set("anchor", vectorValue(anchor)), r.set("axis", vectorValue(axis)), true;
     }});
     ops.push_back({"assembly_actuator", "Join two shapes with a motor in one step: a hinge (rotary) or a slider (linear) along a world "
-                                        "axis, put where they meet (anchor: else between their nearest points), with a servo tuned to "
+                                        "axis, put where they meet (anchor: else the middle of the face they touch by), with a servo tuned to "
                                         "what it carries - it holds the pose it is made in, drooping a degree at most, critically damped. "
                                         "Then assembly_drive target turns or slides it. Geometry alone becomes a body (the note says)",
                    "{kind?: rotary|linear, a: int, b?: int, axis?: [x,y,z], anchor?: [x,y,z]}", {}, actuatorOp});
@@ -656,14 +888,16 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo "
                                       "camera looks out of it (its two lenses across the face; sensor_capture takes its frame), a lidar "
                                       "sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, "
-                                      "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face); on a joint "
+                                      "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "
+                                      "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its "
+                                      "height, a gnss its fix - position, velocity, lat, lon, alt (both with no face: on top); on a joint "
                                       "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom",
-                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
-                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench or a lidar model?: str (a row of "
+                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar'|'optical_flow'|'barometer'|'gnss', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
+                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow, a barometer or a gnss model?: str (a row of "
                    "its table, sensor_models; none: the table's first), spec?: {key: number} over it", {}, sensorOp});
     ops.push_back({"sensor_models", "The tables of sensor models (data/sensors/<kind>.csv, a row per model as its datasheet states it) "
                                     "and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one",
-                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
+                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'|'gnss'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
         Value kinds = Value::list();
         for (SensorKind k : kTableKinds) {
             if (a.has("kind") && a["kind"].text("") != sensorKindKey(k)) continue;
@@ -683,7 +917,7 @@ std::vector<SceneOp> assemblySceneOps() {
             kind.set("kind", sensorKindKey(k)), kind.set("fields", fields), kind.set("models", models);
             kinds.push(kind);
         }
-        if (kinds.size() == 0) return e = "kind is imu, sonar or wrench", false;
+        if (kinds.size() == 0) return e = "kind is imu, sonar, wrench, lidar, optical_flow, barometer or gnss", false;
         Value files = Value::list();
         for (const std::string& f : sensorCatalog().files()) files.push(f);
         return r.set("kinds", kinds), r.set("files", files), true;
@@ -701,9 +935,9 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "the mount's frame - +x out of the lenses, +y along the baseline, lenses on its mid-line, metres; none: a "
                                       "box about the lenses) and the stereo sensor its child on the lenses' axis, 1 mm before its front. On a "
                                       "face of a shape: its back on the face, looking out, welded to the shape when that moves. Free: fixed at "
-                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids",
+                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids. housed false: the eyes alone - a sensor with a pose, free in the world or the child of the shape, no housing and no weld (housing 0)",
                    "{target?: int, face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z], position?: [x,y,z], look_at?: [x,y,z], model?: str, "
-                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320), height?: px (240)}", {}, cameraOp});
+                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320), height?: px (240), housed?: bool (true)}", {}, cameraOp});
     ops.push_back(encoderSceneOp());
     ops.push_back(wheelModuleOp());
     ops.push_back(driveSceneOp());

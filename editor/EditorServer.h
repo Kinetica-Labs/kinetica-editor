@@ -11,6 +11,7 @@
 // window's own (KE_API_TOKEN when the program that started it gave one, else made at random), in the file
 // <app data>/api/<port>.token only its user may read and in the environment of the programs the editor starts.
 #include <QObject>
+#include <QHash>
 #include <QSet>
 
 #include <functional>
@@ -34,6 +35,8 @@ private:
     void readLines(QTcpSocket* socket);
 
     QSet<QTcpSocket*> sockets_, trusted_; // trusted: a request of it carried the token
+
+    QHash<QTcpSocket*, int> reading_; // sockets whose read is on the stack (a dialog's loop inside it): kept till it ends
     QString tokenFile_;
     int pendingRequests_ = 0;
     quint64 answers_ = 0; // the requests answered so far: one answered at once may have its next on the wire already

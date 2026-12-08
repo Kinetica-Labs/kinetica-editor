@@ -6,7 +6,7 @@
 #include <QFrame>
 
 class QRadioButton;
-class QSpinBox;
+class NumberField;
 
 class ClonePopover : public QFrame {
     Q_OBJECT
@@ -29,7 +29,7 @@ protected:
 private:
     void accept();
 
-    QSpinBox* count_ = nullptr;
+    NumberField* count_ = nullptr;
     QRadioButton* kinds_[3] = {};
     bool answered_ = false;
 };

@@ -69,6 +69,7 @@ public:
     void setVelocity(int body, const Vector3& v, const Vector3& w) override { world_.setVelocity(body, fv(v), fv(w)); }
     void setPose(int body, const Vector3& p, const Quaternion& q) override { world_.setPose(body, fv(p), fq(q.normalized())); }
     void wake(int body) override { world_.wake(body); }
+    void setMass(int body, Real mass) override { world_.setMass(body, double(mass)); }
     void applyForce(int body, const Vector3& f, const Vector3& p) override { world_.applyForce(body, fv(f), fv(p)); }
     void applyTorque(int body, const Vector3& t) override { world_.applyTorque(body, fv(t)); }
     void applyImpulse(int body, const Vector3& j, const Vector3& p) override { world_.applyImpulse(body, fv(j), fv(p)); }

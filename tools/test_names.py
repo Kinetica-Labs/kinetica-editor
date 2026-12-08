@@ -184,7 +184,7 @@ class Names(unittest.TestCase):
         self.assertEqual(gone, [], "registered names the package no longer has: a public name is never removed or renamed")
         words = {w for w, _ in self.words} | set(own)
         unknown = sorted(f"{w} (in {', '.join(sorted(where))})" for w, where in keywords.items() if w not in words)
-        self.assertEqual(unknown, [], f"keyword words neither in section 6 nor in section 10's own list: write the row first")
+        self.assertEqual(unknown, [], "keyword words neither in section 6 nor in section 10's own list: write the row first")
         for word, row in own.items():
             self.assertRegex(word, NAME)
             self.assertIn(row[2], TIERS, f"Python word «{word}»: no tier «{row[2]}»")

@@ -1,6 +1,7 @@
 // Bump from the existing image by default; an optional grayscale height image gives control. A normal map - the
 // surface's normals as a picture, the way ready texture sets bring their relief - has its own row.
 #include "TexturePanel.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 #include <QCheckBox>
 #include <QDoubleSpinBox>
@@ -15,7 +16,7 @@ void TexturePanel::buildBumpControls(QVBoxLayout* col, QFormLayout* form) {
     auto* row = new QHBoxLayout;
     bump_ = new QCheckBox(uiText("Kinetica", "Рельеф (bump)")); bump_->setObjectName("textureBump");
     bump_->setToolTip(uiText("Kinetica", "Визуальная выпуклость из яркости текстуры. Геометрия и столкновения остаются прежними."));
-    bumpHeight_ = new QDoubleSpinBox; bumpHeight_->setObjectName("textureBumpHeight");
+    bumpHeight_ = new NumberField; bumpHeight_->setObjectName("textureBumpHeight");
     bumpHeight_->setRange(0.01, 50); bumpHeight_->setDecimals(2); bumpHeight_->setValue(1);
     bumpHeight_->setSuffix(uiText("Kinetica", " мм")); bumpHeight_->setEnabled(false);
     bumpHeight_->setToolTip(uiText("Kinetica", "Кажущаяся высота рельефа: белое выше чёрного. Начните с 1 мм."));

@@ -31,8 +31,10 @@ Testing/
 *.gch
 *.pch
 
-# Models: only the examples' meshes are kept (the robots' with their licence)
-!examples/models/**/*.obj
+# Models: only the examples' meshes are kept (each robot's folder with its licence and source); a large one is
+# simplified first (the X500 frame: 179k triangles, 19 MB -> 21k, 1.2 MB in Blender's Decimate) - the history keeps all
+!examples/models/*.obj
+!examples/models/*/*.obj
 
 # IDEs and editors
 CMakeLists.txt.user*
@@ -68,6 +70,11 @@ shots/
 *.perf
 perf.data*
 
+# A session's outputs: studies, renders, notes of other tools - kept on the machine, never in the repository
+/outputs/
+/traced_*.png
+/CODEX_NOTE.md
+
 # Temporary files
 *.tmp
 *.log
@@ -84,3 +91,7 @@ CLAUDE.local.md
 # grow with every retake. The README's GIF stays: GitHub shows it from here.
 /docs/images/ui/
 /docs/images/showcase.mp4
+
+# a Rust plugin's build (cargo run)
+examples/plugins/*/target/
+examples/plugins/*/Cargo.lock

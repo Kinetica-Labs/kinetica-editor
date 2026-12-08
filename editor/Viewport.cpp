@@ -7,7 +7,9 @@
 #include "Viewport.h"
 #include "UiLanguage.h"
 
+#include <QLocale>
 #include <QRegularExpression>
+#include <QOpenGLFramebufferObject>
 #include <QOpenGLTimeMonitor>
 
 #include "JointGlyphs.h"
@@ -95,6 +97,7 @@ Viewport::~Viewport() {
     if (maskFbo_) glDeleteFramebuffers(1, &maskFbo_);
     releaseImageTextures();
     releaseShadowMaps();
+    post_.release();
     meshCache_.clear(); // GL objects must die while the context is current
     for (QOpenGLTimeMonitor*& m : gpuClock_) delete m, m = nullptr; // its queries too: a child QObject would outlive the context
     doneCurrent();
@@ -125,7 +128,7 @@ void Viewport::buildMeshShader(const QString& slotKinds) {
     if (!defines.isEmpty()) defines = "#define KE_SHADOWS\n" + defines;
     meshProg_.removeAllShaders();
     buildProgram(meshProg_, glslHeader_ + shaderSource("mesh.vert"), glslHeader_ + defines + shaderSource("mesh.frag"), "mesh",
-                 {"aPos", "aNormal", "aColor", "aUV"});
+                 {"aPos", "aNormal", "aColor", "aUV", "aGloss"});
 }
 
 void Viewport::buildShaders() {
@@ -136,7 +139,6 @@ void Viewport::buildShaders() {
     buildProgram(outlineProg_, h + shaderSource("background.vert"), h + shaderSource("outline.frag"), "outline", {});
     buildProgram(shadowProg_, h + shaderSource("shadow.vert"), h + shaderSource("shadow.frag"), "shadow", {"aPos"});
     buildProgram(distanceProg_, h + shaderSource("shadow-distance.vert"), h + shaderSource("shadow-distance.frag"), "distance", {"aPos"});
-    buildProgram(wireProg_, h + shaderSource("wire.vert"), h + shaderSource("wire.frag"), "wire", {"aPos", "aM0", "aM1", "aM2", "aM3", "aCol"});
 }
 
 void Viewport::initializeGL() {
@@ -165,30 +167,6 @@ void Viewport::initializeGL() {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
     lines_.vao.release();
-    // The wire view: the unit box's 12 edges (24 points) once, and an instance buffer of a matrix and a colour a body, refilled a frame.
-    wire_.vao.create();
-    wire_.vbo.create();
-    wireInstances_.create();
-    wireInstances_.setUsagePattern(QOpenGLBuffer::StreamDraw);
-    const float c = 0.5f;
-    const float corners[8][3] = {{-c, -c, -c}, {c, -c, -c}, {c, c, -c}, {-c, c, -c}, {-c, -c, c}, {c, -c, c}, {c, c, c}, {-c, c, c}};
-    const int edges[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-    float box[24 * 3];
-    for (int e = 0; e < 12; ++e)
-        for (int k = 0; k < 2; ++k)
-            for (int a = 0; a < 3; ++a) box[(e * 2 + k) * 3 + a] = corners[edges[e][k]][a];
-    wire_.vao.bind();
-    wire_.vbo.bind();
-    wire_.vbo.allocate(box, sizeof box);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
-    wireInstances_.bind();
-    for (int a = 0; a < 5; ++a) { // a matrix's four columns and a colour, one set an instance
-        glEnableVertexAttribArray(1 + a);
-        glVertexAttribPointer(1 + a, 4, GL_FLOAT, GL_FALSE, 20 * sizeof(float), reinterpret_cast<const void*>(a * 4 * sizeof(float)));
-        glVertexAttribDivisor(1 + a, 1);
-    }
-    wire_.vao.release();
 }
 
 void Viewport::resizeGL(int, int) {}
@@ -406,10 +384,9 @@ void Viewport::drawGizmo(const QMatrix4x4& vp) {
     glEnable(GL_DEPTH_TEST);
 }
 
-// The amount of the drag in words next to the cursor ("X +0.35 м"), and the typed number; the size of a
-// shape being drawn.
+// The amount of the drag in words next to the cursor ("X +0.35 м"), and the typed number; the step of a shape being drawn.
 void Viewport::drawEditLabel(QPainter& p) {
-    QString text = createMode_ ? createTool_.sizeText(createWhat_) : gizmo_.dragging() ? QString::fromStdString(gizmo_.dragLabel())
+    QString text = createMode_ ? createTool_.label(createWhat_) : gizmo_.dragging() ? QString::fromStdString(gizmo_.dragLabel())
                    : magnetMode_ ? magnetLabel_ : QString();
     if (editTool_.draggingHandle()) { // a point's value as it goes, by the cursor
         const ShapeHandle& h = editTool_.draggedHandle();
@@ -425,14 +402,15 @@ void Viewport::drawEditLabel(QPainter& p) {
     const QStringList lines = text.split('\n');
     QFont bold = p.font();
     bold.setBold(lines.size() > 1);
-    static const QRegularExpression keys("^(A|Tab|Ctrl|Shift|Esc|M|[0-9])( |\\b)");
+    static const QRegularExpression keys("^(A|Tab|Ctrl|Shift|Esc|M|Enter|[0-9])( |\\b)");
     double width = 0, height = 0;
     for (int i = 0; i < lines.size(); ++i) {
         const QFontMetrics fm(i == 0 ? bold : p.font());
         width = std::max(width, double(fm.horizontalAdvance(lines[i]))), height += fm.height();
     }
-    QRectF box(lastMouse_ + QPointF(18, -30), QSizeF(width + 16, height + 8));
-    if (box.right() > this->width() - 4) box.moveRight(lastMouse_.x() - 18); // by the right edge: on the cursor's left, whole
+    const QPointF at = magnetMode_ && !createMode_ && magnetLabelAt_.x() >= 0 ? magnetLabelAt_ : lastMouse_;
+    QRectF box(at + QPointF(18, -30), QSizeF(width + 16, height + 8));
+    if (box.right() > this->width() - 4) box.moveRight(at.x() - 18); // by the right edge: on the cursor's left, whole
     if (box.left() < 4) box.moveLeft(4);
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(20, 22, 27, 215));
@@ -449,26 +427,39 @@ void Viewport::drawEditLabel(QPainter& p) {
     p.setFont(plain);
 }
 
-// Each joint as what it lets the links do (JointGlyphs.h), over everything: a generic joint as a
-// gizmo of its six freedoms coloured by axis (its frames too when debugging joints), any other in its
-// type's colour.
+// Each joint as what it lets its links do (JointGlyphs.h), in the joints' one colour - a freedom at its limit red, a servo's
+// target blue -, quiet: a pixel and a half, half seen, so the robot reads through its joints (an audit found the arm drowned
+// in rings); the selected joint brighter, three wide and a quarter bigger, with its frame's axes. A limit is red on all. Over
+// everything - a joint's ring lies mostly inside its link - and on a dark edge two pixels wider, so it reads on a body of
+// its own colour as on the sky.
 void Viewport::drawJoints(const QMatrix4x4& vp) {
     if (snap_->joints.empty()) return;
-    const QVector4D colors[6] = {{1.0f, 0.55f, 0.2f, 1}, {0.3f, 0.8f, 1.0f, 1}, {0.4f, 1.0f, 0.45f, 1},
-                                 {0.9f, 0.45f, 1.0f, 1}, {1.0f, 0.9f, 0.35f, 1}, {0.9f, 0.9f, 0.9f, 1}};
     const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
-    glDisable(GL_DEPTH_TEST);
-    JointGizmoLines gizmo;
-    std::vector<float> typed[6];
+    const QVector4D red(1.0f, 0.3f, 0.25f, 1.0f), bright(1.0f, 0.96f, 0.78f, 1.0f), target(0.45f, 0.8f, 1.0f, 1.0f);
+    JointGlyphLines calm, chosen;
     const GizmoView view = gizmoView();
     for (const auto& j : snap_->joints) {
-        const float size = std::max(float(j.size), 28.0f * view.worldPerPixel(j.anchorB)); // never smaller than 28 px: seen on a big part too
-        if (j.generic) appendJointGizmo(gizmo, j, size);
-        else appendJointGlyph(typed[std::clamp(int(j.type), 0, 5)], j, size);
+        const bool picked = j.id && j.id == selectedJoint_;
+        const float size = std::max(float(j.size), 28.0f * view.worldPerPixel(j.anchorB)) * (picked ? 1.25f : 1.0f); // never under 28 px
+        appendJointGlyph(picked ? chosen : calm, j, size, picked);
     }
-    for (int k = 0; k < 3; ++k) drawLines(gizmo.axis[k], GL_LINES, vp, axes[k]);
-    drawLines(gizmo.dim, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.8f));
-    for (int type = 0; type < 6; ++type) drawLines(typed[type], GL_LINES, vp, colors[type]);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    drawLines(calm.fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.08f));
+    drawLines(chosen.fill, GL_TRIANGLES, vp, QVector4D(kJointColour.toVector3D(), 0.2f));
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawLines(g->limitFill, GL_TRIANGLES, vp, QVector4D(red.toVector3D(), 0.3f));
+    const QVector4D edge(0.05f, 0.06f, 0.08f, 0.6f), quietEdge(0.05f, 0.06f, 0.08f, 0.25f);
+    drawThick(calm.shape, vp, quietEdge, 3.0f);
+    const std::pair<const std::vector<float>*, float> wide[] = {{&chosen.shape, 3.0f}, {&calm.limit, 3.0f}, {&chosen.limit, 3.0f},
+                                                               {&chosen.axis[0], 2.5f}, {&chosen.axis[1], 2.5f}, {&chosen.axis[2], 2.5f}};
+    for (const auto& [lines, pixels] : wide) drawThick(*lines, vp, edge, pixels + 2.0f);
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawLines(g->target, GL_TRIANGLES, vp, target);
+    drawThick(calm.shape, vp, QVector4D(kJointColour.toVector3D(), 0.5f), 1.5f);
+    drawThick(chosen.shape, vp, bright, 3.0f);
+    for (const JointGlyphLines* g : {&calm, &chosen}) drawThick(g->limit, vp, red, 3.0f);
+    for (int k = 0; k < 3; ++k) drawThick(chosen.axis[k], vp, axes[k], 2.5f);
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -488,13 +479,20 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
     glEnable(GL_DEPTH_TEST);
 }
 
-// The magnet's ghost: the edges of the link about to be put (white) and its joint (yellow); the shape
-// being drawn (white), or the cross where it would start.
+// A magnet's picture, its layers in order (setMagnetLayers); the shape being drawn (white), or the cross where it
+// would start.
 void Viewport::drawGhosts(const QMatrix4x4& vp) {
     if (!editMode_ || !(magnetMode_ || createMode_)) return;
     glDisable(GL_DEPTH_TEST);
-    drawLines(createMode_ ? createTool_.ghost() : magnetGhost_, GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
-    drawLines(magnetJoint_, GL_LINES, vp, QVector4D(1.0f, 0.85f, 0.25f, 1.0f));
+    if (createMode_) {
+        const auto& guides = createTool_.guides();
+        drawLines(guides.outline, GL_LINES, vp, QVector4D(0.95f, 0.97f, 1.0f, 0.9f));
+        drawLines(guides.image, GL_LINES, vp, kMirrorPreviewColour);
+        drawThick(guides.axes, vp, kJointColour, 2.0f);
+    } else
+        for (const LineLayer& layer : magnetLayers_)
+            if (layer.pixels > 1.0f) drawThick(layer.lines, vp, layer.colour, layer.pixels);
+            else drawLines(layer.lines, GL_LINES, vp, layer.colour);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -532,6 +530,25 @@ void Viewport::drawDebugProbe(const QMatrix4x4& vp) {
         for (const auto& [c, d] : batches) drawLines(d, GL_LINES, vp, QVector4D(c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, alpha));
     }
     glDisable(GL_BLEND);
+}
+
+void Viewport::drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels) {
+    if (segments.empty()) return;
+    const GizmoView view = gizmoView();
+    const Vector3 eye = view.eye();
+    Vector3 right, up;
+    view.screenAxes(right, up);
+    std::vector<float> bands;
+    bands.reserve(segments.size() * 3);
+    for (size_t i = 0; i + 7 < segments.size(); i += 8) {
+        const Vector3 a(segments[i], segments[i + 1], segments[i + 2]), b(segments[i + 4], segments[i + 5], segments[i + 6]);
+        Vector3 across = ke::cross(b - a, eye - (a + b) * 0.5f); // square to the segment and to the eye
+        across = ke::length(across) > 1e-9f ? ke::normalize(across) : right; // seen end on: a dot
+        const Vector3 wa = across * (0.5f * pixels * view.worldPerPixel(a)), wb = across * (0.5f * pixels * view.worldPerPixel(b));
+        const Vector3 c[4] = {a - wa, b - wb, b + wb, a + wa};
+        for (int k : {0, 1, 2, 0, 2, 3}) bands.insert(bands.end(), {c[k].x, c[k].y, c[k].z, 0.0f});
+    }
+    drawLines(bands, GL_TRIANGLES, vp, color);
 }
 
 void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color) {
@@ -576,6 +593,10 @@ void Viewport::pruneMeshCache() {
         if (it->second.mesh.use_count() == 1) it = meshCache_.erase(it);
         else ++it;
     }
+    for (auto it = wireCache_.begin(); it != wireCache_.end();) {
+        if (it->second.first.use_count() == 1) it = wireCache_.erase(it);
+        else ++it;
+    }
 }
 
 // A body's mesh on the GPU, made once per mesh and shading (MeshNormals.h): expanded triangles -
@@ -604,7 +625,8 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
             g.parts.back().count += 3;
         }
     }
-    const int stride = (coloured ? 9 : 6) + (textured ? 2 : 0);
+    const bool glossy = m->hasMaterials() && std::any_of(m->materials.begin(), m->materials.end(), [](const ke::MeshMaterial& mat) { return mat.gloss > 0.0f; });
+    const int stride = (coloured ? 9 : 6) + (textured ? 2 : 0) + (glossy ? 1 : 0);
     std::vector<float> v;
     v.reserve(m->triangles.size() * 3 * size_t(stride));
     for (const size_t t : order)
@@ -614,7 +636,16 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
             v.insert(v.end(), {p.x, p.y, p.z, n.x, n.y, n.z});
             if (coloured) v.insert(v.end(), {m->triangleColors[t].x, m->triangleColors[t].y, m->triangleColors[t].z});
             if (textured) v.insert(v.end(), {m->uvs[3 * t + size_t(k)][0], m->uvs[3 * t + size_t(k)][1]});
+            if (glossy) v.push_back(m->materials[m->triangleMaterials[t]].gloss);
         }
+    {
+        const ke::AABB box = m->bounds();
+        const Vector3 e = box.extent();
+        float r2 = 0;
+        for (const Vector3& p : m->positions) r2 = std::max(r2, float(p.x * p.x + p.y * p.y + p.z * p.z));
+        g.radius = std::sqrt(r2);
+        g.slab = std::max({e.x, e.y, e.z}) > 1.0f && std::min({e.x, e.y, e.z}) < 0.1f;
+    }
     g.vao = std::make_unique<QOpenGLVertexArrayObject>();
     g.vao->create();
     g.vao->bind();
@@ -634,6 +665,10 @@ Viewport::GpuMesh& Viewport::gpuMesh(const std::shared_ptr<const ke::TriMesh>& m
         glEnableVertexAttribArray(3);
         glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, stride * sizeof(float), reinterpret_cast<void*>((coloured ? 9 : 6) * sizeof(float)));
     }
+    if (glossy) {
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, stride * sizeof(float), reinterpret_cast<void*>(size_t((coloured ? 9 : 6) + (textured ? 2 : 0)) * sizeof(float)));
+    }
     g.vao->release();
     g.count = int(v.size() / size_t(stride));
     return g;
@@ -651,51 +686,12 @@ void Viewport::drawBackground() {
     glEnable(GL_DEPTH_TEST);
 }
 
-// The wire view (KE_WIRE): every opaque body as the 12 edges of its mesh's bounding box, all in one instanced call. A hundred
-// thousand bodies cost a matrix and a colour each, copied once - no shader state, no call a body.
-void Viewport::drawBodiesWire(const QMatrix4x4& vp) {
-    const size_t n = snap_->bodies.size();
-    wireData_.resize(n * 20);
-    float* out = wireData_.data();
-    const ke::TriMesh* lastMesh = nullptr; // a run of one mesh asks the cache once
-    bool lastSmooth = false;
-    GpuMesh* gm = nullptr;
-    for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1 || (b.marker && !marksVisible_)) continue;
-        if (b.mesh.get() != lastMesh || b.smooth != lastSmooth) gm = &gpuMesh(b.mesh, b.smooth), lastMesh = b.mesh.get(), lastSmooth = b.smooth;
-        GpuMesh& g = *gm;
-        if (!g.boxKnown) {
-            const ke::AABB box = g.mesh->bounds();
-            for (int a = 0; a < 3; ++a) g.boxCentre[a] = float(0.5 * (box.lo[a] + box.hi[a])), g.boxSize[a] = std::max(1e-4f, float(box.hi[a] - box.lo[a]));
-            g.boxKnown = true;
-        }
-        const ke::Matrix3x3 R = b.rot.toMatrix3x3();
-        for (int j = 0; j < 3; ++j) // the columns of the pose, each scaled by the box's size
-            out[j * 4 + 0] = float(R.m[0][j]) * g.boxSize[j], out[j * 4 + 1] = float(R.m[1][j]) * g.boxSize[j], out[j * 4 + 2] = float(R.m[2][j]) * g.boxSize[j], out[j * 4 + 3] = 0;
-        const float* at = &b.pos.x;
-        for (int i = 0; i < 3; ++i) out[12 + i] = float(at[i] + R.m[i][0] * g.boxCentre[0] + R.m[i][1] * g.boxCentre[1] + R.m[i][2] * g.boxCentre[2]);
-        out[15] = 1;
-        const float dim = sleepDim(b);
-        out[16] = float(b.color.x) * dim, out[17] = float(b.color.y) * dim, out[18] = float(b.color.z) * dim, out[19] = 1.0f;
-        out += 20;
-    }
-    wireData_.resize(size_t(out - wireData_.data()));
-    if (wireData_.empty()) return;
-    wireProg_.bind();
-    wireProg_.setUniformValue("uVP", vp);
-    wire_.vao.bind();
-    wireInstances_.bind();
-    wireInstances_.allocate(wireData_.data(), int(wireData_.size() * sizeof(float)));
-    glDrawArraysInstanced(GL_LINES, 0, 24, GLsizei(wireData_.size() / 20));
-    wire_.vao.release();
-}
-
 // Every opaque body from its mesh at its pose, in its colour (a model's own colours where it has
 // them) and with its surface; the see-through ones wait for drawSeeThrough. In the frame's order, and what a body
 // shares with the one before it - its surface, its mesh - is not set again: ten thousand cubes of one kind set a
 // surface's seven uniforms and bind a mesh once, not ten thousand times (it was 14 ms of a 20 ms paint).
 void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
-    if (wireMode_) return drawBodiesWire(proj * view);
+    if (quality_ == RenderQuality::Wire) return drawWire(proj * view);
     meshProg_.bind();
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);
@@ -716,7 +712,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
-        const GpuMesh& g = gpuMesh(b.mesh, b.smooth);
+        const GpuMesh& g = gpuMesh(b.mesh, b.smooth || b.rounded);
         if (&g != bound) g.vao->bind(), bound = &g;
         if (g.parts.empty() || b.texture.kind != ke::TextureKind::None) { // the object's own surface - a picture put on it wins over the model's
             draw(*b.mesh, b.texture, 0, g.count);
@@ -729,10 +725,26 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
     meshProg_.setUniformValue("uUvMap", 0);
 }
 
+// «Каркас»: every body - see-through ones too - its outline and folds (featureEdges) in its own colour lifted toward
+// white, no fill: nothing writes depth, so an edge behind a body shows and only the floor hides what is under it.
+void Viewport::drawWire(const QMatrix4x4& vp) {
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (const ke::Frame::Body& b : snap_->bodies) {
+        if (!b.mesh || (b.marker && !marksVisible_)) continue;
+        auto& [held, edges] = wireCache_[b.mesh.get()];
+        if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
+        const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
+        drawLines(edges, GL_LINES, vp * modelMatrix(b), QVector4D(c, b.opacity < 1 ? 0.5f : 1.0f));
+    }
+    glDisable(GL_BLEND);
+}
+
 // See-through bodies (an IK goal around the hand it drives): after everything opaque, blended with no
 // depth write, inner walls first so the far side shows through the near one.
 void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
+    if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
         if (b.opacity < 1 && b.mesh && (marksVisible_ || !b.marker)) seeThrough_.push_back(&b);
     if (seeThrough_.empty()) return;
@@ -749,7 +761,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
         meshProg_.setUniformValue("uModel", modelMatrix(*b));
         meshProg_.setUniformValue("uColor", qv(b->color));
         meshProg_.setUniformValue("uAlpha", float(b->opacity));
-        GpuMesh& g = gpuMesh(b->mesh, b->smooth);
+        GpuMesh& g = gpuMesh(b->mesh, b->smooth || b->rounded);
         g.vao->bind();
         for (GLenum face : {GL_FRONT, GL_BACK}) glCullFace(face), glDrawArrays(GL_TRIANGLES, 0, g.count);
         g.vao->release();
@@ -775,14 +787,10 @@ void Viewport::paintGL() {
     painting.start();
     syncLookThrough();
     beginGpuFrame();
-    if (snap_) {
-        pruneMeshCache();
-        renderShadows();
-        markGpuShadows();
-        QString slotKinds; // what each shadow slot holds this frame: the mesh shader compiles only those in
-        for (const ShadowMap& m : shadowMaps_) slotKinds += m.light < 0 ? '-' : m.cube ? 'C' : 'M';
-        if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
-    }
+    if (snap_) prepareScene(), stepLivePair(); // the live stereo panel's pair rides on this frame: drawn with its shadow maps, or collected
+    const int pixelsWide = int(width() * devicePixelRatioF()), pixelsHigh = int(height() * devicePixelRatioF());
+    // The beautiful frame draws the scene into the chain's own target and lets the chain write the window's framebuffer; the quick one draws straight into it.
+    const bool beautiful = snap_ && quality_ == RenderQuality::Beautiful && post_.init(glslHeader_) && post_.begin(pixelsWide, pixelsHigh);
     beginFrame();
     if (!snap_) return;
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
@@ -790,8 +798,15 @@ void Viewport::paintGL() {
     drawFloor(vp);
     drawBodies(view, proj);
     drawSeeThrough(view, proj);
+    if (beautiful) {
+        post_.finish(proj, defaultFramebufferObject());
+        setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
+    }
     if (marksVisible_) drawOverlays3D(vp);
-    else drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
+    else {
+        drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
+        if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
+    }
     drawGlow(vp);              // and so are their glows
     glBindVertexArray(0);
     glUseProgram(0);
@@ -806,9 +821,80 @@ void Viewport::paintGL() {
     countFrame(painting.nsecsElapsed());
 }
 
+// The frame's meshes on the GPU, the lights' shadow maps and the mesh shader that matches them: before the scene is drawn into any target.
+void Viewport::prepareScene() {
+    pruneMeshCache();
+    if (shadowsOf_ != snap_) { // one set of shadow maps for a frame of the scene, whoever draws it first - the window or a camera's pass: they depend on the scene's bodies
+        renderShadows();       // and lights, not on the eye, so the second drawer of the same frame does not pay for them again
+        shadowsOf_ = snap_;    // held, not just pointed to: a freed snapshot's address is not mistaken for a new one
+    }
+    markGpuShadows();
+    QString slotKinds; // what each shadow slot holds this frame: the mesh shader compiles only those in
+    for (const ShadowMap& m : shadowMaps_) slotKinds += m.light < 0 ? '-' : m.cube ? 'C' : 'M';
+    if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
+}
+
+void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h) {
+    if (!eyeTarget_ || eyeTarget_->width() != w || eyeTarget_->height() != h) { // the target is kept: a pass does not allocate one
+        QOpenGLFramebufferObjectFormat format;
+        format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
+        eyeTarget_ = std::make_unique<QOpenGLFramebufferObject>(w, h, format);
+    }
+    eyeTarget_->bind();
+    beginFrameSized(w, h);
+    QMatrix4x4 view;
+    view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
+    const QMatrix4x4& proj = lens;
+    applySceneLights(view);
+    drawBodies(view, proj); // the editor's floor grid is a mark of the editor, not of the world: a camera does not film it
+    drawSeeThrough(view, proj);
+    glBindVertexArray(0);
+    glUseProgram(0);
+}
+
+QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth) {
+    paintEye(eye, forward, up, lens, w, h);
+    QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
+    picture = picture.mirrored(false, true); // GL's rows start at the bottom
+    if (depth) {
+        std::vector<float> raw(size_t(w) * size_t(h));
+        glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, raw.data());
+        depthMetres(raw.data(), w, h, *depth);
+    }
+    eyeTarget_->release();
+    return picture;
+}
+
+void Viewport::depthMetres(const float* raw, int w, int h, std::vector<float>& out) {
+    constexpr float kNear = kEyeNear, kFar = kEyeFar;
+    out.assign(size_t(w) * size_t(h), 0.0f);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)];
+            if (d >= 1.0f) continue; // nothing was drawn there but the background
+            out[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
+        }
+}
+
+QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
+    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
+    makeCurrent();
+    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
+    QMatrix4x4 lens;
+    lens.perspective(verticalFovDeg, float(w) / float(h), kEyeNear, kEyeFar);
+    const QImage picture = drawEye(eye, forward, up, lens, w, h, depth);
+    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    doneCurrent();
+    return picture;
+}
+
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.
-void Viewport::beginFrame() {
-    glViewport(0, 0, int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF()));
+void Viewport::beginFrame() { beginFrameSized(int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF())); }
+
+void Viewport::setFrameState(int pixelsWide, int pixelsHigh) {
+    glViewport(0, 0, pixelsWide, pixelsHigh);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
@@ -816,6 +902,10 @@ void Viewport::beginFrame() {
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_STENCIL_TEST);
+}
+
+void Viewport::beginFrameSized(int pixelsWide, int pixelsHigh) {
+    setFrameState(pixelsWide, pixelsHigh);
     glClearColor(0.1f, 0.11f, 0.13f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     drawBackground();
@@ -830,6 +920,7 @@ void Viewport::drawFloor(const QMatrix4x4& vp) {
     if (!d.valid() || !(half > 0)) return;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE); // the grid is drawn over the scene, not into it: in the «Красиво» frame a depth ridge along each line made the occlusion pass shade a dashed band beside it
     std::vector<float> g;
     const float step = std::pow(10.0f, std::floor(std::log10(half))) * 0.5f;
     const int n = int(half / step);
@@ -843,6 +934,7 @@ void Viewport::drawFloor(const QMatrix4x4& vp) {
     drawLines({lo.x, y, lo.z, 0, hi.x, y, lo.z, 0, hi.x, y, lo.z, 0, hi.x, y, hi.z, 0,
                hi.x, y, hi.z, 0, lo.x, y, hi.z, 0, lo.x, y, hi.z, 0, lo.x, y, lo.z, 0},
               GL_LINES, vp, QVector4D(0.62f, 0.72f, 0.9f, 0.3f));
+    glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
 }
 
@@ -882,8 +974,8 @@ void Viewport::countFrame(qint64 paintNs) {
 // ---------------------------------------------------------------------------
 // 2D overlay
 // ---------------------------------------------------------------------------
-// The scene's name and under it a creating tool's next step, or in play the clock (the mode itself is said once, by the
-// simulation bar under the view; the frame's numbers by the HUD, F3); then the navigation cube and the marks.
+// The scene's name and under it, in play, the clock (the mode itself is said once, by the simulation bar under the view; the
+// frame's numbers by the HUD, F3; a creating tool's step by the cursor and in the status bar); then the navigation cube and the marks.
 void Viewport::drawOverlay() {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -900,8 +992,7 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
-    if (editMode_ && createMode_) p.drawText(14, 42, createTool_.hint(createWhat_)); // what the next click does
-    else if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(time, 0, 'f', 2));
+    if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(QLocale().toString(double(time), 'f', 2))); // the window's separator, as its fields
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();

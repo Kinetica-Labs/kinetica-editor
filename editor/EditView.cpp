@@ -76,9 +76,10 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
         if (s.mesh->triangles.empty()) continue; // an unreadable model file
         Frame::Body b;
         b.object = e.id;
-        // The sphere gets smooth normals; everything else, models included, keeps its facets - a
-        // low-poly model smoothed looks like a blob (MeshNormals.h).
+        // The sphere gets smooth normals, a cylinder or cone smooth along its side; everything else, models included, keeps its
+        // facets - a low-poly model smoothed looks like a blob (MeshNormals.h).
         b.smooth = e.shape == ShapeKind::Sphere;
+        b.rounded = isRoundedShape(e.shape);
         b.pos = e.position;
         b.rot = entityRotation(e);
         b.color = displayColor(e);
@@ -134,13 +135,19 @@ bool EditView::raycastLocal(const Source& s, const Vector3& o, const Vector3& d,
 }
 
 namespace {
-// The hit polygon's normal in the world, turned to face the ray (the side the mouse sees).
-Vector3 hitNormal(const TriMesh& m, int triangle, const Matrix3x3& R, const Vector3& dir) {
-    if (triangle < 0 || triangle >= int(m.triangles.size())) return Vector3(0.0f);
+// The hit polygon in the world: its corners, and its normal turned to face the ray (the side the mouse sees).
+struct HitFace {
+    Vector3 normal{0.0f};
+    std::array<Vector3, 3> corners{};
+};
+HitFace hitFace(const TriMesh& m, int triangle, const Matrix3x3& R, const Vector3& origin, const Vector3& dir) {
+    HitFace f;
+    if (triangle < 0 || triangle >= int(m.triangles.size())) return f;
     const auto& tri = m.triangles[size_t(triangle)];
-    const Vector3 a = m.positions[tri[0]], n = R * cross(m.positions[tri[1]] - a, m.positions[tri[2]] - a);
-    if (!(length(n) > 0)) return Vector3(0.0f);
-    return normalize(dot(n, dir) > 0 ? n * -1.0f : n);
+    for (int k = 0; k < 3; ++k) f.corners[size_t(k)] = origin + R * m.positions[tri[size_t(k)]];
+    const Vector3 n = cross(f.corners[1] - f.corners[0], f.corners[2] - f.corners[0]);
+    if (length(n) > 0) f.normal = normalize(dot(n, dir) > 0 ? n * -1.0f : n);
+    return f;
 }
 } // namespace
 
@@ -172,8 +179,10 @@ std::vector<PickHit> EditView::pickAll(const SceneGraph& g, const Ray& ray) {
         const Matrix3x3 R = entityRotation(e).toMatrix3x3(), Rt = R.transposed(); // the ray in the entity's frame
         float t;
         int triangle = -1;
-        if (raycastLocal(s, Rt * (ray.origin - e.position), Rt * ray.dir, t, &triangle))
-            hits.push_back({e.id, t, ray.at(t), e.name, hitNormal(*s.mesh, triangle, R, ray.dir)});
+        if (raycastLocal(s, Rt * (ray.origin - e.position), Rt * ray.dir, t, &triangle)) {
+            const HitFace f = hitFace(*s.mesh, triangle, R, e.position, ray.dir);
+            hits.push_back({e.id, t, ray.at(t), e.name, f.normal, f.corners});
+        }
     }
     std::sort(hits.begin(), hits.end(), [](const PickHit& a, const PickHit& b) { return a.t < b.t; });
     return hits;

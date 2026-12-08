@@ -16,6 +16,7 @@
 #include "sim/LiveSensors.h"
 
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -31,11 +32,30 @@ void describeLights(const SceneGraph& g, Frame& out);
 // The collider of an entity as the engine's shapes in the entity's frame (Auto when it has none).
 std::vector<ShapeDesc> colliderShapes(const Entity& e, const TriMesh& localMesh);
 
+struct ContactSample {
+    int points = 0;
+    double impulse = 0, depth = 0;
+    Vector3 point{}, normal{};
+};
+using ContactPair = std::pair<uint32_t, uint32_t>;
+
+struct ContactEvent {
+    enum class Phase { Begin, Stay, End };
+    Phase phase;
+    ContactPair pair;
+    int64_t timeNs;
+    ContactSample sample;
+};
+
 class RobotWorld {
 public:
     explicit RobotWorld(SceneGraph graph);
     // The bodies and joints in `physics`; what could not be built is said in notes().
     void build(PhysicsWorld& physics);
+    // Solver contact points grouped by scene object (0 is the built-in floor).
+    std::map<ContactPair, ContactSample> contactPairs(const PhysicsWorld& physics) const;
+    void watchContacts(bool enable);
+    const std::vector<ContactEvent>& contactEvents() const { return contactEvents_; }
     // One step of dt in `substeps` substeps: before each, the drives' forces on the links.
     // A take - the Sequencer's record of a run: from the world's time `from` (now, if that is past), every dynamic body's
     // pose on its parent a frame - a robot's links that its joints and IK move as well as a thrown box; not the bodies the
@@ -110,6 +130,8 @@ public:
     // an edit of a fired impulse does not fire it again; an unfired one moved to a moment already passed fires at the
     // next substep.
     void setForces(const std::vector<Force>& forces);
+    // The entities' colours edited while the world runs (LiveEdit::colours): the next frame draws them.
+    void setColours(const std::vector<Entity>& entities);
     // An impulse force now, between steps, as the button does; its timed firing is then cancelled. False and why: no
     // such force, or it is constant (it acts on its own).
     bool fireForce(PhysicsWorld& physics, uint32_t id, std::string& error);
@@ -140,6 +162,9 @@ public:
     // driver's "duty" (-1..1), a force's "strength" (a thruster's throttle), held until commanded again. The authored scene is untouched: Stop builds the world from it
     // again, the command forgotten. False and why: no such joint or driver, no such word, no drive for it.
     bool command(PhysicsWorld& physics, uint32_t id, const std::string& what, Real value, std::string& error);
+    // Joints that two masters drove within one frame - the controller (jog, grip) and a command (a plugin's tick, a
+    // script): the last one wins each frame and the joint jerks between them. Each named once per run, then forgotten here.
+    std::vector<uint32_t> takeFoughtJoints();
     // A force and a torque on a body over the next frame (N, N m; world), at its centre of mass, at every substep, then
     // forgotten - how a plugin extends the physics (wind, a magnet, a thruster). Given again it
     // adds up within the frame. False and why: the entity has no moving body.
@@ -220,6 +245,12 @@ private:
     };
     std::vector<ControlLive> controls_;
     std::unordered_set<uint32_t> handed_; // joints whose drive the panel set (grip, jog): an edit that leaves them keeps it
+    enum Master { ByController, ByCommand };
+    std::map<uint32_t, std::pair<long long, long long>> masters_; // joint -> the frame the controller, a command last drove it
+    std::set<uint32_t> fought_;                                     // named already this run
+    std::vector<uint32_t> newlyFought_;
+    long long frame_ = 0;
+    void drove(uint32_t joint, Master who);
     std::unordered_map<int, std::pair<Vector3, Vector3>> pushes_; // body -> force, torque over the next frame (push)
     void driveControllers(PhysicsWorld& physics, Real dt);
     void moveGoal(PhysicsWorld& physics, const ControllerAction& a, const Vector3& v, Real dt);
@@ -228,8 +259,11 @@ private:
     bool coordinates(const PhysicsWorld& physics, const LiveJoint& j, Real c[6]) const;
     void buildJoint(PhysicsWorld& physics, const JointObject& j);
     void drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // h: the substep
+    void pullSpring(PhysicsWorld& physics, const LiveJoint& j, Real h) const; // a spring between two points (JointType::Distance)
     void readPoses(const PhysicsWorld& physics);
-    void actForce(PhysicsWorld& physics, const Force& f); // the force on every body in its reach: one impulse, or one substep's share of a constant one
+    // The force on every body in its reach: one impulse, or a substep h's share of a constant one (a rocket's burns its
+    // feed's propellant over h).
+    void actForce(PhysicsWorld& physics, const Force& f, Real h = 0);
     bool fired(uint32_t id) const { return std::binary_search(firedIds_.begin(), firedIds_.end(), id); }
     void markFired(uint32_t id);
     void dropLost(PhysicsWorld& physics);
@@ -253,6 +287,10 @@ private:
     mutable bool drawnKnown_ = false;
     mutable std::vector<ContactPoint> contacts_; // contactsNow: the engine's, until the next step
     mutable bool contactsKnown_ = false;
+    bool watchingContacts_ = false;
+    std::map<ContactPair, ContactSample> previousContacts_;
+    std::vector<ContactEvent> contactEvents_;
+    void sampleContactEvents(const PhysicsWorld& physics);
     int framesToLostCheck_ = 0;
     std::vector<Entity> flat_;                       // worldEntities(graph_): world poses, instances, array copies
     std::unordered_map<uint32_t, int> bodyOfEntity_; // entity id -> body
@@ -265,6 +303,7 @@ private:
     std::vector<std::pair<uint32_t, int>> animated_;   // the clip's entities and their kinematic bodies
     std::vector<uint32_t> free_;                       // the entities on bodies the engine moves (dynamic, or kinematic by their own velocity) that no sequence leads: what a take records
     std::vector<std::pair<uint32_t, int>> zones_;      // the entities whose collider is a trigger, and their bodies
+    std::vector<double> propellant_, dry_;             // body -> its propellant left and its mass without it, kg (Force::isp)
     std::vector<char> stands_;                         // body -> it is static (stands()): its pose is the scene's, and in a zone that stands it is not news
     std::vector<std::pair<int, int>> inside_;          // after the last step: a zone's body and a body inside it
     bool recording_ = false;

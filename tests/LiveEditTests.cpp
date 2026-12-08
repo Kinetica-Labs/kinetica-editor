@@ -57,6 +57,10 @@ void testLiveEditClassifier() {
     CHECK(only(after([](SceneGraph& g) { g.forces[0].strength = 9; }), false, false, false, false, true), "a force is taken, no reload");
     CHECK(after([](SceneGraph& g) { g.entities[0].position.y = 3; g.forces[0].strength = 9; }).reload == Reload::Bodies, "a body change beside a force still reloads");
     CHECK(only(after([](SceneGraph& g) { g.joints[0].name = "other"; }), false, false, false, true), "a joint is handed to the world");
+    const LiveEdit painted = after([](SceneGraph& g) { g.entities[1].color = Vector3(1, 0, 0); });
+    CHECK(only(painted, false, false, false, false) && painted.colours, "a body's colour is taken while it runs: a look, no new world");
+    CHECK(after([](SceneGraph& g) { g.entities[1].color = Vector3(1, 0, 0); g.entities[1].size = Vector3(2.0_r); }).reload == Reload::Bodies,
+          "a colour beside a size still needs a new world");
     CHECK(only(after([](SceneGraph& g) { g.drivers[0].duty = 1; g.lights[0].range = 9; g.joints[0].name = "x"; }), true, true, false, true),
           "flags come together");
 

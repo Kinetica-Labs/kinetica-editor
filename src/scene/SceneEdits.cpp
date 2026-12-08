@@ -205,6 +205,17 @@ static void removeSensorsOn(SceneGraph& g, uint32_t id) {
     g.wheels.erase(std::remove_if(g.wheels.begin(), g.wheels.end(), riding), g.wheels.end());
 }
 
+bool renameObject(SceneGraph& g, uint32_t id, const std::string& name) {
+    bool found = false;
+    const auto rename = [&](auto& list) {
+        for (auto& o : list)
+            if (o.id == id) o.name = name, found = true;
+    };
+    rename(g.entities), rename(g.groups), rename(g.arrays), rename(g.lights), rename(g.cameras), rename(g.joints), rename(g.batteries),
+        rename(g.drivers), rename(g.sensors), rename(g.forces), rename(g.wheels), rename(g.controllers), rename(g.sequences);
+    return found;
+}
+
 bool removeObject(SceneGraph& g, uint32_t id) {
     removeSensorsOn(g, id);
     const SceneObject* gone = findObject(g, id);
@@ -299,6 +310,16 @@ size_t headOf(const std::vector<std::vector<LineWord>>& lines, size_t at) {
 // shape changed - its count of words, its quotes or its own words - and only a Put says it.
 bool lineEdit(uint32_t id, const std::vector<std::vector<LineWord>>& lines, size_t at, const std::vector<LineWord>& now, GraphEdit& out) {
     const std::vector<LineWord>& was = lines[at];
+    if (was.front().text != now.front().text) {
+        // Free and limited are two settings of the same joint axis. The last motion line read wins.
+        const bool motion = (was[0].text == "free" && now[0].text == "limit") ||
+                            (was[0].text == "limit" && now[0].text == "free");
+        if (!motion || lines.front().front().text != "joint" || was.size() < 2 || now.size() < 2 || was[1].text != now[1].text)
+            return false;
+        out = GraphEdit{GraphEdit::Kind::Set, id, {}, now[0].text + " " + now[1].text, {}, {}};
+        for (size_t i = 2; i < now.size(); ++i) out.values.push_back(now[i].text);
+        return true;
+    }
     if (was.size() != now.size()) return false;
     size_t first = was.size(), last = 0;
     for (size_t i = 0; i < was.size(); ++i)
@@ -333,7 +354,7 @@ void objectEdits(uint32_t id, const std::string& was, const std::string& now, st
     std::vector<GraphEdit> sets;
     bool whole = a.size() != b.size();
     for (size_t i = 0; i < a.size() && !whole; ++i) {
-        if (a[i].empty() || b[i].empty() || a[i][0].text != b[i][0].text) whole = true;
+        if (a[i].empty() || b[i].empty()) whole = true;
         else if (a[i].size() == b[i].size() && std::equal(a[i].begin(), a[i].end(), b[i].begin(), [](const LineWord& x, const LineWord& y) {
                      return x.text == y.text && x.quoted == y.quoted;
                  }))

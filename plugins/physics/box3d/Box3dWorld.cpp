@@ -89,6 +89,7 @@ public:
         def.contactDampingRatio = float(s.contactDamping);
         def.enableSleep = s.sleeping;
         def.enableContinuous = s.continuous;
+        def.maximumLinearSpeed = 10000; // m/s: past orbit (7.8 km/s) - its own 400 m/s would cap a rocket
         def.workerCount = uint32_t(std::max(threads, 1)); // Box3D's own scheduler; the same bits on any count (tested)
         world_ = b3CreateWorld(&def);
         b3World_SetCustomFilterCallback(world_, &Box3dWorld::mayTouch, this);
@@ -174,6 +175,15 @@ public:
         return s;
     }
 
+    BodyPose pose(int body) const override { // the picture's need alone: no velocity, mass or inertia matrix
+        BodyPose p;
+        if (!alive(body)) return p;
+        const b3BodyId id = bodies_[size_t(body)];
+        p.position = kev(b3Body_GetPosition(id)), p.rotation = keq(b3Body_GetRotation(id));
+        p.awake = b3Body_IsAwake(id), p.movable = b3Body_GetType(id) == b3_dynamicBody;
+        return p;
+    }
+
     void setVelocity(int body, const Vector3& v, const Vector3& w) override {
         if (!alive(body)) return;
         b3Body_SetLinearVelocity(bodies_[size_t(body)], b3v(v));
@@ -184,6 +194,15 @@ public:
     }
     void wake(int body) override {
         if (alive(body)) b3Body_SetAwake(bodies_[size_t(body)], true);
+    }
+    void setMass(int body, Real mass) override {
+        if (!alive(body) || !(mass > 0) || b3Body_GetType(bodies_[size_t(body)]) != b3_dynamicBody) return;
+        b3MassData m = b3Body_GetMassData(bodies_[size_t(body)]);
+        if (!(m.mass > 0)) return;
+        const float k = float(mass) / m.mass;
+        m.mass = float(mass);
+        m.inertia.cx = b3MulSV(k, m.inertia.cx), m.inertia.cy = b3MulSV(k, m.inertia.cy), m.inertia.cz = b3MulSV(k, m.inertia.cz);
+        b3Body_SetMassData(bodies_[size_t(body)], m);
     }
     void applyForce(int body, const Vector3& f, const Vector3& p) override {
         if (alive(body)) b3Body_ApplyForce(bodies_[size_t(body)], b3v(f), b3v(p), true);
@@ -203,7 +222,7 @@ public:
         if (j.b >= 0 && !alive(j.b)) return error = "the joint's link b has no body", -1;
         if (j.a == j.b) return error = "the joint holds a body to itself", -1;
         const b3BodyId A = j.b >= 0 ? bodies_[size_t(j.b)] : ground_, B = bodies_[size_t(j.a)];
-        const bool turned = j.type == JointType::Hinge || j.type == JointType::Ball;
+        const bool turned = j.type == JointType::Hinge || j.type == JointType::Ball || j.type == JointType::Generic; // our x: Box3D's z
         auto fill = [&](b3JointDef& b) {
             b.bodyIdA = A, b.bodyIdB = B;
             b.localFrameA = b3t(j.anchorB, turned ? j.frameB * kZonX : j.frameB);
@@ -244,6 +263,32 @@ public:
             b3WeldJointDef d = b3DefaultWeldJointDef();
             fill(d.base);
             id = b3CreateWeldJoint(world_, &d);
+            break;
+        }
+        case JointType::Distance: { // soft (no spring of its own: hertz 0): only the limit holds - a rope's length
+            b3DistanceJointDef d = b3DefaultDistanceJointDef();
+            fill(d.base);
+            d.enableSpring = true, d.hertz = 0, d.dampingRatio = 0;
+            d.enableLimit = j.limited, d.minLength = 0, d.maxLength = j.limited ? float(j.upper) : B3_HUGE;
+            d.length = j.limited ? float(j.upper) : 1.0f;
+            id = b3CreateDistanceJoint(world_, &d);
+            break;
+        }
+        case JointType::Generic: { // the mixes Box3D holds: a universal - a ball that does not twist -, a cylinder's and a planar's by locks
+            constexpr uint8_t tx = 1 << DofTx, ty = 1 << DofTy, tz = 1 << DofTz, rx = 1 << DofRx, ry = 1 << DofRy, rz = 1 << DofRz;
+            if (j.free == (ry | rz)) {
+                b3SphericalJointDef d = b3DefaultSphericalJointDef();
+                fill(d.base);
+                d.enableTwistLimit = true, d.lowerTwistAngle = d.upperTwistAngle = 0;
+                id = b3CreateSphericalJoint(world_, &d);
+            } else if (j.free == (tx | rx) || j.free == (ty | tz | rx)) { // turned about Box3D's z; along it (ours x) or in its plane
+                b3MotionLockJointDef d = b3DefaultMotionLockJointDef();
+                fill(d.base);
+                const bool along = j.free == (tx | rx);
+                d.lockLinearX = d.lockLinearY = along, d.lockLinearZ = !along, d.lockAngularXY = true;
+                id = b3CreateMotionLockJoint(world_, &d);
+            } else
+                return error = "Box3D has no joint with this mix of free turns and travels", -1;
             break;
         }
         default: return error = "Box3D has no joint with this mix of free turns and travels", -1;
@@ -302,6 +347,12 @@ public:
     void setMotor(int joint, bool on, Real speed, Real maxForce) override {
         if (!jointAlive(joint)) return;
         const Joint& j = joints_[size_t(joint)];
+        // A motor asked anew wakes its bodies (Box3D's setters do not): a car asleep on the floor drives off at the
+        // first command. The same command each frame does not, or a robot holding still would never sleep.
+        const bool asked = j.type == JointType::Hinge
+            ? b3RevoluteJoint_IsMotorEnabled(j.id) != on || b3RevoluteJoint_GetMotorSpeed(j.id) != float(speed)
+            : j.type == JointType::Slider && (b3PrismaticJoint_IsMotorEnabled(j.id) != on || b3PrismaticJoint_GetMotorSpeed(j.id) != float(speed));
+        if (asked) b3Joint_WakeBodies(j.id);
         if (j.type == JointType::Hinge) {
             b3RevoluteJoint_EnableMotor(j.id, on);
             b3RevoluteJoint_SetMotorSpeed(j.id, float(speed));
@@ -402,6 +453,7 @@ private:
         d.density = float(body.density);
         d.baseMaterial.friction = float(s.friction);
         d.baseMaterial.restitution = float(s.restitution);
+        if (!body.contacts) d.filter.categoryBits = d.filter.maskBits = 0;
         d.filter.groupIndex = -body.group; // Box3D: a negative group never collides with itself
         d.userData = handle(index);        // the body's index, for mayTouch and triggered
         d.enableCustomFiltering = body.marks != 0 || body.ignores != 0; // asked about only the pairs that have a rule

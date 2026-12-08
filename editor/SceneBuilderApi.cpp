@@ -2,31 +2,30 @@
 // step, and the shape under the mouse for the magnet.
 #include "SceneBuilder.h"
 
-#include <algorithm>
-
 using namespace ke;
 
 bool SceneBuilder::transact(const std::function<bool(SceneGraph&, std::string&)>& change, std::string& error) {
-    if (!doc_.transact(change, error, rememberer())) {
+    const auto rememberEdit = [this] {
+        remember(inspectorClick_.has_value() && !*inspectorClick_);
+        return rememberedNow_;
+    };
+    if (!doc_.transact(change, error, rememberEdit)) {
         if (rememberedNow_ && undoGroup_ > 0) undoGroupTaken_ = false; // a group's first edit failed: the next one takes the step
         updateHistoryActions();
         return false;
     }
     pruneSelection();
     refreshList();
-    fillInspector();
+    if (inspectorClick_.value_or(true)) fillInspector();
     applyEdit(0);
     return true;
 }
 
-bool SceneBuilder::pickShape(const Ray& ray, uint32_t& id, Vector3& point, Vector3* normal) {
+bool SceneBuilder::pickShape(const Ray& ray, PickHit& hit) {
     if (!editing()) return false;
-    const std::vector<PickHit> hits = editView_.pickAll(graph_, ray);
+    const std::vector<PickHit> hits = editView_.pickAll(graph_, ray); // nearest first
     if (hits.empty()) return false;
-    const PickHit& nearest = *std::min_element(hits.begin(), hits.end(), [](const PickHit& a, const PickHit& b) { return a.t < b.t; });
-    id = nearest.id;
-    point = nearest.point;
-    if (normal) *normal = nearest.normal;
+    hit = hits.front();
     return true;
 }
 

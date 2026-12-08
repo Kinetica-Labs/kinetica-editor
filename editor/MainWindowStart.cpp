@@ -9,7 +9,6 @@
 #include "EditorServer.h"
 #include "ExamplesGallery.h"
 #include "FirstStartHint.h"
-#include "RoleBar.h"
 #include "SceneBuilder.h"
 #include "scene/SceneActions.h"
 #include "SimController.h"
@@ -222,7 +221,7 @@ void MainWindow::showFirstMinuteStep() {
                        uiText("Kinetica", "Готово, это запись. Потяните бегунок по ленте — рука повторит. «▶ в Пуске» — Пуск сыграет её как анимацию"));
     } else {
         hint_->pointAt(findChild<QToolButton*>("sensorsButton"),
-                       uiText("Kinetica", "Дальше: «Датчик ▾» — глаза и чувство силы руке; «Примеры» — другие сцены. Каждое действие — строкой Python: "
+                       uiText("Kinetica", "Дальше: «Датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: "
                        "Вид → Консоль API"));
         QTimer::singleShot(15000, this, [this] { if (hint_ && hintStep_ == 3) finishFirstMinute(); });
     }
@@ -231,6 +230,8 @@ void MainWindow::showFirstMinuteStep() {
 // The step's operation came: the next step. A take is a scene_put of a sequence (sim_record's ■ or ■ Стоп).
 void MainWindow::onFirstMinuteOp(const QString& name, const QJsonObject& args, const QJsonObject& answer) {
     if (!hint_ || !answer.value("ok").toBool(true)) return;
+    // another scene: the bubble led through the UR5e, it ends with it (a tester's new scene kept «Это рука UR5e» over nothing)
+    if (name == "scene_new" || name == "scene_open") return finishFirstMinute();
     QSettings().setValue(kFirstMinuteDone, true); // the bubble never comes back after the first step
     const bool take = name == "scene_put" && args.value("block").toString().startsWith("sequence");
     if (hintStep_ == 0 && (name == "sim_record" || name == "sim_play")) hintStep_ = 1;

@@ -27,7 +27,8 @@ using LightInfo = Frame::LightInfo;
 
 namespace {
 
-const int kDepthMapSize = 2048; // a sun's or a spotlight's map: 2048 x 2048 depths, 16 MB of video memory
+const int kDepthMapSize = 4096; // a sun's or a spotlight's map on a card: 4096 x 4096 depths, 64 MB of video memory
+const int kSoftwareMapSize = 2048; // on the processor: 16 MB, and a fourth of the work
 const int kCubeFaceSize = 512;  // a lamp's cube: 6 faces of 512 x 512 distances, 6 MB
 // Texture units no other pass uses: 5 .. 8 the depth maps, 9 .. 12 the cubes. Every sampler keeps a unit
 // of its own even while unused - OpenGL refuses to draw when a 2D and a cube sampler share one.
@@ -52,6 +53,11 @@ void depthPassState(QOpenGLExtraFunctions& gl) {
 }
 
 } // namespace
+
+int Viewport::depthMapSize() const {
+    const bool software = renderer_.contains(QLatin1String("llvmpipe"), Qt::CaseInsensitive) || renderer_.contains(QLatin1String("softpipe"), Qt::CaseInsensitive);
+    return software ? kSoftwareMapSize : kDepthMapSize;
+}
 
 // ---------------------------------------------------------------------------
 // Choosing, then drawing
@@ -117,23 +123,73 @@ bool Viewport::renderDepthMap(int slot, const LightInfo& light) {
     const QVector3D dir = qv(light.direction).normalized();
     const QVector3D up = std::fabs(dir.y()) > 0.99f ? QVector3D(1, 0, 0) : QVector3D(0, 1, 0);
     QMatrix4x4 view, proj;
+    // What casts a shadow: the box of the bodies that matter (a floor or a wall casts nothing that matters), the world's when there are none.
+    AABB casters;
+    for (const Frame::Body& b : snap_->bodies) {
+        if (!b.mesh || b.opacity < 1) continue;
+        const GpuMesh& g = gpuMesh(b.mesh, b.smooth);
+        if (g.slab) continue;
+        const Vector3 reach(g.radius, g.radius, g.radius);
+        casters.expand(AABB(b.pos - reach, b.pos + reach));
+    }
+    const AABB box = casters.valid() ? casters : world;
     if (sun) {
-        const QVector3D centre = qv(world.center());
-        const float r = 0.5f * length(world.extent()) + 0.5f;
-        view.lookAt(centre - dir * (2.0f * r), centre, up);
-        proj.ortho(-r, r, -r, r, 0.01f, 4.0f * r);
+        // The map is laid over what casts, not over the whole world: a floor four metres wide made every texel three millimetres, and the
+        // shadows of a chess piece or a robot's link went in steps. The box of the casters seen from the sun gives the square the map covers;
+        // the depth range takes the world too, for a shadow falls a long way on a low sun. The square grows in steps and its centre sits on
+        // the texel grid, so that a moving arm does not make the edges swim.
+        const QVector3D centre = qv(box.center());
+        const float back = length(world.extent()) + length(box.center() - world.center()) + 1.0f;
+        view.lookAt(centre - dir * back, centre, up);
+        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+        const auto take = [&](const AABB& a) {
+            for (int c = 0; c < 8; ++c) {
+                const QVector3D q = view.map(QVector3D(c & 1 ? float(a.hi.x) : float(a.lo.x), c & 2 ? float(a.hi.y) : float(a.lo.y), c & 4 ? float(a.hi.z) : float(a.lo.z)));
+                for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], q[k]), hi[k] = std::max(hi[k], q[k]);
+            }
+        };
+        take(box);
+        const float half = std::ceil(0.5f * std::max(hi[0] - lo[0], hi[1] - lo[1]) / 0.05f + 0.5f) * 0.05f;
+        const float texel = 2.0f * half / float(depthMapSize());
+        const float cx = std::round(0.5f * (lo[0] + hi[0]) / texel) * texel, cy = std::round(0.5f * (lo[1] + hi[1]) / texel) * texel;
+        if (casters.valid()) take(world); // the depth only; the sides stay the casters'
+        const float zNear = std::max(0.01f, -hi[2] - 0.2f), zFar = -lo[2] + 0.2f;
+        proj.ortho(cx - half, cx + half, cy - half, cy + half, zNear, zFar);
+        m.texelWorld = 2.0f * half / float(depthMapSize());
         m.nearClip = m.farClip = 0.0f; // a sun's depth is linear already
     } else {
         const QVector3D at = qv(light.position);
         m.nearClip = 0.05f;
         m.farClip = std::max(light.range, 0.2f);
-        view.lookAt(at, at + dir, up);
-        proj.perspective(std::min(light.coneDeg + light.softnessDeg, 170.0f), 1.0f, m.nearClip, m.farClip);
+        QVector3D axis = dir;
+        float fov = std::min(light.coneDeg + light.softnessDeg, 170.0f);
+        // The same for a spotlight: its cone and its eight metres of reach made a texel a millimetre or two, and a shadow edge under a camera on its
+        // stand went in steps. A ray from the light that meets a caster meets the sphere round the casters first, so a view of that sphere alone
+        // holds every shadow there is; the sphere is rounded up and its centre onto a grid, so that a moving arm does not make the edges swim.
+        if (casters.valid()) {
+            const QVector3D c = qv(box.center());
+            const QVector3D snapped(std::round(c.x() / 0.05f) * 0.05f, std::round(c.y() / 0.05f) * 0.05f, std::round(c.z() / 0.05f) * 0.05f);
+            const float radius = std::ceil(0.5f * length(box.extent()) / 0.1f) * 0.1f + 0.05f;
+            const float away = (snapped - at).length();
+            if (away > 1.3f * radius) {
+                const float fitted = 2.0f * std::asin(radius / away) * 57.29578f + 2.0f;
+                if (fitted < fov) {
+                    axis = (snapped - at) / away;
+                    fov = fitted;
+                    m.nearClip = std::max(0.05f, away - radius - 0.2f);
+                    m.farClip = std::min(m.farClip, (qv(world.center()) - at).length() + 0.5f * length(world.extent()) + 0.2f);
+                }
+            }
+        }
+        const QVector3D spotUp = std::fabs(axis.y()) > 0.99f ? QVector3D(1, 0, 0) : QVector3D(0, 1, 0);
+        view.lookAt(at, at + axis, spotUp);
+        proj.perspective(fov, 1.0f, m.nearClip, m.farClip);
+        m.texelWorld = 2.0f * std::tan(0.5f * fov * 0.017453292f) / float(depthMapSize());
     }
     m.cube = false;
     m.viewProj = proj * view;
     glBindFramebuffer(GL_FRAMEBUFFER, m.fbo);
-    glViewport(0, 0, kDepthMapSize, kDepthMapSize);
+    glViewport(0, 0, depthMapSize(), depthMapSize());
     depthPassState(*this);
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);
@@ -209,7 +265,7 @@ void Viewport::bindShadowMaps(const QMatrix4x4& view) {
     QMatrix4x4 fromView[kMaxShadowLights];
     QVector2D lens[kMaxShadowLights];
     QVector3D lamp[kMaxShadowLights];
-    float texel[kMaxShadowLights], reach[kMaxShadowLights];
+    float texel[kMaxShadowLights], reach[kMaxShadowLights], world[kMaxShadowLights];
     for (int s = 0; s < kMaxShadowLights; ++s) {
         const ShadowMap& m = shadowMaps_[s];
         const bool used = m.light >= 0;
@@ -222,7 +278,8 @@ void Viewport::bindShadowMaps(const QMatrix4x4& view) {
         fromView[s] = toTexture * m.viewProj * viewToWorld;
         lens[s] = m.cube ? QVector2D(0, 0) : QVector2D(m.nearClip, m.farClip);
         lamp[s] = qv(m.lampAt);
-        texel[s] = 1.0f / float(kDepthMapSize);
+        texel[s] = 1.0f / float(depthMapSize());
+        world[s] = m.texelWorld;
         reach[s] = std::max(m.farClip, 1e-3f);
     }
     glActiveTexture(GL_TEXTURE0);
@@ -230,6 +287,7 @@ void Viewport::bindShadowMaps(const QMatrix4x4& view) {
     meshProg_.setUniformValueArray("uShadowLens", lens, kMaxShadowLights);
     meshProg_.setUniformValueArray("uShadowLamp", lamp, kMaxShadowLights);
     meshProg_.setUniformValueArray("uShadowTexel", texel, kMaxShadowLights, 1);
+    meshProg_.setUniformValueArray("uShadowWorld", world, kMaxShadowLights, 1);
     meshProg_.setUniformValueArray("uShadowFar", reach, kMaxShadowLights, 1);
     meshProg_.setUniformValue("uViewToWorld", viewToWorld);
 }
@@ -243,7 +301,7 @@ bool Viewport::ensureDepthMap(int slot) {
     if (m.fbo) return true;
     glGenTextures(1, &m.depth);
     glBindTexture(GL_TEXTURE_2D, m.depth);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, kDepthMapSize, kDepthMapSize, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, depthMapSize(), depthMapSize(), 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

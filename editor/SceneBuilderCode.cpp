@@ -6,6 +6,9 @@
 // scene_remove, world_set), a property of the object model by its line. Replayed on the scene before,
 // the lines make the same scene to the bit.
 #include "SceneBuilder.h"
+#include "EditorOps.h"
+
+#include <QScopedValueRollback>
 
 #include "core/Format.h"
 #include "scene/Animation.h"
@@ -97,12 +100,10 @@ QJsonObject callOf(const GraphEdit& e, const SceneGraph& before, const SceneGrap
     return args;
 }
 
-const char* kShapeWords[] = {"box", "sphere", "cylinder", "cone", "plane", "mesh"};
 const char* kLightWords[] = {"sun", "point", "spot"};
 
 } // namespace
 
-const char* shapeWord(ShapeKind k) { return kShapeWords[int(k)]; }
 const char* lightWord(LightKind k) { return kLightWords[int(k)]; }
 const char* roleWord(RoleIcon r) { return ke::roleWord(Role(int(r))); } // RoleIcon is in the order of ke::Role
 
@@ -113,6 +114,41 @@ QJsonArray jsonIds(const std::vector<uint32_t>& ids) {
     QJsonArray out;
     for (uint32_t id : ids) out.append(int(id));
     return out;
+}
+
+// Cards describe the intended changes on copies of the affected objects. Only the command
+// dispatcher writes the document, so an inspector edit has the same validation, journal and
+// undo as a CLI or MCP call. Modifiers on multiple objects commit as one batch.
+void SceneBuilder::commitInspectorFields(const SceneGraph& before, const SceneGraph& after, bool click) {
+    const auto edits = diffEdits(before, after);
+    if (edits.empty()) return;
+    QJsonArray steps;
+    QString op;
+    QJsonObject args;
+    for (const GraphEdit& change : edits) {
+        args = callOf(change, before, after, op);
+        args.remove("_py");
+        if (edits.size() > 1) steps.append(QJsonObject{{"op", op}, {"args", args}});
+    }
+    if (!steps.isEmpty()) {
+        op = "scene_batch";
+        args = QJsonObject{{"ops", steps}};
+    }
+    Q_ASSERT(operators_);
+    SceneGraph prior;
+    const bool key = handWatched_ && editing() && !previewFrom_;
+    if (key) prior = graph_;
+    QJsonObject result;
+    {
+        const QScopedValueRollback<std::optional<bool>> card(inspectorClick_, click);
+        result = operators_->runNow(op, args);
+    }
+    if (!result.value("ok").toBool()) {
+        fillInspector();
+        emit statusMessage(result.value("error").toString());
+    } else if (key) {
+        announceHand(prior);
+    }
 }
 
 void SceneBuilder::apiCallStarted() {

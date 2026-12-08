@@ -186,6 +186,12 @@ public:
         bodies_[b].actor->setGlobalPose(PxTransform(px(position), px(rotation).getNormalized()));
     }
     void wake(int b) override { if (PxRigidDynamic* d = dynamicOf(b)) d->wakeUp(); }
+    void setMass(int b, Real mass) override { // the inertia scaled with the mass, the centre of mass kept
+        PxRigidDynamic* d = dynamicOf(b);
+        if (!d || bodies_[b].type != BodyDesc::Type::Dynamic || !(mass > 0) || !(d->getMass() > 0)) return;
+        d->setMassSpaceInertiaTensor(d->getMassSpaceInertiaTensor() * (float(mass) / d->getMass()));
+        d->setMass(float(mass));
+    }
     void applyForce(int b, const Vector3& force, const Vector3& point) override {
         if (!dynamicBody(b)) return;
         const BodyState s = state(b);

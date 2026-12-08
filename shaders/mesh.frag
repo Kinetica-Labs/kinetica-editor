@@ -5,6 +5,7 @@ in vec3 vN;
 in vec3 vPosV;
 in vec3 vColor;
 in vec2 vUV;
+in float vGloss;
 uniform int uUvMap; // 1: a picture (uTextureKind 2) is laid by the mesh's own UV, not by the world
 in vec3 vMaterialPos, vMaterialNormal;
 uniform int uTextureKind;
@@ -134,6 +135,7 @@ uniform samplerCube uShadowCube0, uShadowCube1, uShadowCube2, uShadowCube3;
 uniform mat4 uShadowFromView[4]; // view space -> the depth map's [0, 1] cube (sun, spotlight)
 uniform vec2 uShadowLens[4];     // a spotlight's near and far plane (to make its depth linear); 0 0: a sun
 uniform float uShadowTexel[4];   // one texel of the depth map, in [0, 1] units
+uniform float uShadowWorld[4];   // one texel in metres: a sun's map as it is, a spotlight's at one metre from the light (times the distance)
 uniform vec3 uShadowLamp[4];     // a lamp's position in the world
 uniform float uShadowFar[4];     // a lamp's cube holds distance / uShadowFar
 uniform mat4 uViewToWorld;       // the lamps' cubes live in world space
@@ -144,25 +146,44 @@ float linearDepth(float d, vec2 lens) {
     return 2.0 * lens.x * lens.y / (lens.y + lens.x - (2.0 * d - 1.0) * (lens.y - lens.x));
 }
 
+// The thirty-two taps of the shadow filter: a disc of 3 texels, laid out by the golden angle.
+const vec2 kPcf[32] = vec2[32](
+    vec2(0.3750, 0.0000), vec2(-0.4789, 0.4387), vec2(0.0733, -0.8353), vec2(0.6037, 0.7874),
+    vec2(-1.1078, -0.1960), vec2(1.0494, -0.6675), vec2(-0.3510, 1.3057), vec2(-0.6694, -1.2889),
+    vec2(1.4523, 0.5304), vec2(-1.5109, 0.6237), vec2(0.7284, -1.5565), vec2(0.5382, 1.7160),
+    vec2(-1.6223, -0.9401), vec2(1.9031, -0.4184), vec2(-1.1614, 1.6520), vec2(-0.2683, -2.0706),
+    vec2(1.6472, 1.3883), vec2(-2.2166, 0.0917), vec2(1.6169, -1.6090), vec2(-0.1082, 2.3394),
+    vec2(-1.5385, -1.8436), vec2(2.4371, 0.3279), vec2(-2.0649, 1.4367), vec2(0.5643, -2.5082),
+    vec2(1.3051, 2.2776), vec2(-2.5513, -0.8139), vec2(2.4783, -1.1450), vec2(-1.0737, 2.5655),
+    vec2(-0.9582, -2.6641), vec2(2.5497, 1.3401), vec2(-2.8321, 0.7465), vec2(1.6098, -2.5036));
+
 // How much of a sun or a spotlight reaches this point: its depth map holds, in every direction from
-// the light, the depth of the nearest surface; the point is lit where it is not deeper. The fraction of the 3 x 3 texels around it
-// that it is in front of softens the edge a texel wide (percentage-closer filtering). The bias keeps a lit face from shadowing itself: a little depth for a sun, a few
-// centimetres (growing with distance) for a spotlight.
-float litByMap(sampler2D map, int s) {
-    vec4 h = uShadowFromView[s] * vec4(vPosV, 1.0);
+// the light, the depth of the nearest surface; the point is lit where it is not deeper. The fraction of thirty-two texels around it
+// that it is in front of softens the edge (percentage-closer filtering); the disc of taps is turned a different way at each pixel (interleaved
+// gradient noise), so that the edge is soft and fine-grained, not stepped as a square of nine taps made it. A lit face must not shadow itself:
+// the point is looked up a little off its surface, along the normal, by as much as a texel and more where the light is low (normal offset: it
+// follows the slope of the face, which a bias of depth alone cannot - on a plate lit from the side that bias made a row of teeth in the
+// shadow of a thing standing on it), and a small bias of depth is left for what the offset does not catch.
+float litByMap(sampler2D map, int s, vec3 n, vec3 l) {
+    bool spot = uShadowLens[s].y > 0.0;
+    vec4 h0 = uShadowFromView[s] * vec4(vPosV, 1.0);
+    if (h0.w <= 0.0) return 1.0;
+    float texel = uShadowWorld[s] * (spot ? linearDepth(clamp(h0.z / h0.w, 0.0, 1.0), uShadowLens[s]) : 1.0);
+    float cosL = clamp(dot(n, l), 0.0, 1.0);
+    vec4 h = uShadowFromView[s] * vec4(vPosV + n * texel * (0.6 + 2.2 * sqrt(1.0 - cosL * cosL)), 1.0);
     vec3 p = h.xyz / h.w;
     if (h.w <= 0.0 || p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
-    bool spot = uShadowLens[s].y > 0.0;
     float here = spot ? linearDepth(p.z, uShadowLens[s]) : p.z;
-    float bias = spot ? 0.01 + 0.01 * here : 0.003;
+    float bias = spot ? 0.0008 + 0.0012 * here : 0.001;
+    float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    mat2 rot = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
     float lit = 0.0;
-    for (int i = -1; i <= 1; ++i)
-        for (int j = -1; j <= 1; ++j) {
-            float stored = texture(map, p.xy + vec2(i, j) * uShadowTexel[s]).r;
-            if (spot) stored = linearDepth(stored, uShadowLens[s]);
-            lit += here - bias <= stored ? 1.0 : 0.0;
-        }
-    return lit / 9.0;
+    for (int i = 0; i < 32; ++i) {
+        float stored = texture(map, p.xy + rot * kPcf[i] * uShadowTexel[s]).r;
+        if (spot) stored = linearDepth(stored, uShadowLens[s]);
+        lit += here - bias <= stored ? 1.0 : 0.0;
+    }
+    return lit / 32.0;
 }
 
 // How much of a lamp reaches this point: the lamp's cube map holds, in every direction, the distance
@@ -183,25 +204,25 @@ float litByCube(samplerCube cube, int s) {
 // compiled in, each with its own kind (KE_SLOTk_MAP: a sun's or a spotlight's depth map, KE_SLOTk_CUBE:
 // a lamp's cube; Viewport::buildMeshShader): a lookup that is never used is not free - the software
 // renderer runs every branch of a shader, and all eight made each frame ten times slower.
-float shadowOf(int i) {
+float shadowOf(int i, vec3 n, vec3 l) {
     int s = uLightShadow[i];
 #if defined(KE_SLOT0_MAP)
-    if (s == 0) return litByMap(uShadowMap0, 0);
+    if (s == 0) return litByMap(uShadowMap0, 0, n, l);
 #elif defined(KE_SLOT0_CUBE)
     if (s == 0) return litByCube(uShadowCube0, 0);
 #endif
 #if defined(KE_SLOT1_MAP)
-    if (s == 1) return litByMap(uShadowMap1, 1);
+    if (s == 1) return litByMap(uShadowMap1, 1, n, l);
 #elif defined(KE_SLOT1_CUBE)
     if (s == 1) return litByCube(uShadowCube1, 1);
 #endif
 #if defined(KE_SLOT2_MAP)
-    if (s == 2) return litByMap(uShadowMap2, 2);
+    if (s == 2) return litByMap(uShadowMap2, 2, n, l);
 #elif defined(KE_SLOT2_CUBE)
     if (s == 2) return litByCube(uShadowCube2, 2);
 #endif
 #if defined(KE_SLOT3_MAP)
-    if (s == 3) return litByMap(uShadowMap3, 3);
+    if (s == 3) return litByMap(uShadowMap3, 3, n, l);
 #elif defined(KE_SLOT3_CUBE)
     if (s == 3) return litByCube(uShadowCube3, 3);
 #endif
@@ -209,7 +230,7 @@ float shadowOf(int i) {
 }
 #else
 // No light casts a shadow this frame: everything is lit, and the shadow code is left out entirely.
-float shadowOf(int i) { return 1.0; }
+float shadowOf(int i, vec3 n, vec3 l) { return 1.0; }
 #endif
 // Colour. The colours people pick and the pictures they give are sRGB: numbers spaced for the eye, not for light.
 // Light adds up in plain physical amounts, so a colour is made linear before it is lit, and what reaches the eye is
@@ -248,8 +269,20 @@ vec3 sceneLights(vec3 base, vec3 n, vec3 v) {
             fade = (1.0 - x * x) * (1.0 - x * x);
             cone = smoothstep(uLightCosOuter[i], uLightCosInner[i], dot(-l, uLightDir[i]));
         }
-        if (fade * cone > 0.0) c += oneLight(base, n, v, l, uLightColor[i]) * fade * cone * shadowOf(i);
+        if (fade * cone > 0.0) c += oneLight(base, n, v, l, uLightColor[i]) * fade * cone * shadowOf(i, n, l);
     }
+    return c;
+}
+// What a mirror-like surface sees: a studio around the scene - a dim sky growing lighter overhead, a dark floor, a big warm softbox up and to the left, a cool
+// strip light to the right, a thin back light - in the world's directions (y up). Not the scene's own things (a reflection of those would want a ray tracer);
+// it gives glass and polished parts their highlights and the look of a lit room.
+vec3 studio(vec3 d) {
+    vec3 sky = mix(vec3(0.045, 0.05, 0.075), vec3(0.20, 0.23, 0.32), smoothstep(0.0, 1.0, d.y));
+    vec3 floorTone = mix(vec3(0.05, 0.055, 0.07), vec3(0.015, 0.017, 0.025), smoothstep(0.0, -0.8, d.y));
+    vec3 c = d.y >= 0.0 ? sky : floorTone;
+    c += vec3(5.0, 4.5, 3.9) * smoothstep(0.90, 0.975, dot(d, normalize(vec3(-0.45, 0.75, 0.5))));      // the key softbox
+    c += vec3(2.2, 2.8, 4.0) * smoothstep(0.955, 0.985, dot(d, normalize(vec3(0.85, 0.30, -0.45))));    // the cool strip
+    c += vec3(1.6, 1.7, 2.0) * smoothstep(0.975, 0.995, dot(d, normalize(vec3(-0.2, 0.35, -0.9))));     // a back light
     return c;
 }
 void main() {
@@ -266,6 +299,13 @@ void main() {
     float spec = pow(max(dot(n, h), 0.0), 48.0) * 0.3;
     vec3 c = base * (0.04 + 0.75 * diff + 0.25 * fill) + vec3(spec); // a key light above, a soft one from the eye
     if (uLightCount > 0) c = sceneLights(base, n, v);
+    if (vGloss > 0.0) { // Schlick's Fresnel over the studio: a face-on lens reflects a few percent, a rim nearly all, and the more polished, the sharper
+        float cosv = max(dot(n, v), 0.0);
+        float f0 = 0.04 + 0.30 * (1.0 - vGloss);
+        float fresnel = f0 + (1.0 - f0) * pow(1.0 - cosv, 5.0);
+        vec3 world = transpose(mat3(uView)) * reflect(-v, n);
+        c += studio(normalize(world)) * fresnel * vGloss * vGloss * 2.4;
+    }
     // Glass: the rim (grazing view) is brighter, the face almost clear (Schlick's Fresnel).
     float alpha = uAlpha < 1.0 ? uAlpha + (1.0 - uAlpha) * pow(1.0 - max(dot(n, v), 0.0), 4.0) : 1.0;
     o = vec4(srgbFromLinear(toneMapped(c)), alpha);

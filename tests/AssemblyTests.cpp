@@ -60,19 +60,26 @@ void testSceneJointsRoundTrip() {
     g.joints[3].collide = true;
     g.joints[4].b = 0;
     g.joints[4].name = "Сварка \"к миру\"";
+    addTether(g, false, 2, {0.2_r, 1.1_r, 0}, 1, {0, 1.1_r, 0}, 0.5_r);        // a rope, longer than the gap: slack
+    addTether(g, true, 2, {0.2_r, 0.9_r, 0}, 0, {0.2_r, 0.4_r, 0}, 0.3_r, 200, 5); // a spring to the world
     const std::string text = g.save();
     SceneGraph back;
     std::string error;
     const bool loaded = back.load(text, error);
-    std::printf("  %zu joints in %zu bytes; save -> load -> save %s; kinds back: %s %s %s %s %s\n", back.joints.size(), text.size(),
-                loaded && back.save() == text ? "the same" : "DIFFERENT", jointKindWord(back.joints[0]), jointKindWord(back.joints[1]),
-                jointKindWord(back.joints[2]), jointKindWord(back.joints[3]), jointKindWord(back.joints[4]));
+    std::printf("  %zu joints in %zu bytes; save -> load -> save %s; kinds back:", back.joints.size(), text.size(),
+                loaded && back.save() == text ? "the same" : "DIFFERENT");
+    for (const JointObject& j : back.joints) std::printf(" %s", jointKindWord(j));
+    std::printf("\n");
     CHECK(loaded, "a scene with joints does not load: %s", error.c_str());
     CHECK(back.save() == text, "save -> load -> save changed the joints:\n%s\n---\n%s", text.c_str(), back.save().c_str());
-    CHECK(back.joints.size() == 5 && back.joints[0].dof[DofRx].motion == JointMotion::Limited && back.joints[0].dof[DofRx].drive.enabled &&
+    CHECK(back.joints.size() == 7 && back.joints[0].dof[DofRx].motion == JointMotion::Limited && back.joints[0].dof[DofRx].drive.enabled &&
           back.joints[1].dof[DofTx].drive.stiffness == 3000 && back.joints[2].dof[DofRx].drive.constant == 0.05_r && back.joints[3].collide,
           "the joints' freedoms did not come back");
     CHECK(std::string(jointKindWord(back.joints[2])) == "cylinder" && jointKind(back.joints[0]) == JointType::Hinge, "the kinds changed");
+    CHECK(std::string(jointKindWord(back.joints[5])) == "rope" && back.joints[5].distance.upper == 0.5_r && back.joints[5].collide &&
+          std::string(jointKindWord(back.joints[6])) == "spring" && back.joints[6].distance.drive.stiffness == 200 &&
+          back.joints[6].distance.drive.target == 0.3_r && mainFreedom(back.joints[5]) < 0,
+          "a rope and a spring did not come back as a rope 0.5 m and a spring 200 N/m at 0.3 m");
 }
 
 // Every face of a box turned 30 degrees about y and 20 about x: the face found from a point on it is
@@ -222,6 +229,26 @@ void testWorldAndKindEdits() {
 // sits at its longest side, its collider its own box (not a cube of that side), and the eyes at hi.x - centre.x + 1 mm
 // = 21 mm. On a moving box's +x face the housing's
 // back meets the face and a weld holds it; on a fixed box it is fixed, no weld. An unreadable model puts nothing.
+void testStereoCameraBare() {
+    SceneGraph g;
+    CameraHousing bare;
+    bare.housed = false;
+    const PlacedCamera free = addStereoCamera(g, bare, {0, 1, 0}, {1, 1, 0});
+    CHECK(free.housing == 0 && free.sensor != 0 && g.entities.empty() && g.sensors.size() == 1 && g.sensors[0].parent == 0, "a bare camera is a sensor alone, no entity, in the world");
+    Vector3 p;
+    Quaternion q;
+    worldPose(g, g.sensors[0], p, q);
+    CHECK(length(p - Vector3(0, 1, 0)) < 1e-5_r && length(q.rotate(Vector3(1, 0, 0)) - Vector3(1, 0, 0)) < 1e-5_r, "it stands where it was put, its +x toward the point");
+    Entity target = block("Тело", Vector3(1.0_r), {3, 0, 0}, false);
+    const uint32_t body = target.id = 100;
+    g.entities.push_back(target);
+    const PlacedCamera on = mountStereoCamera(g, bare, body, snapToFace(g, body, BoxFace::PlusX, Vector3(0.0_r)));
+    const SensorObject& s = g.sensors.back();
+    worldPose(g, s, p, q);
+    CHECK(on.housing == 0 && on.joint == 0 && s.parent == body && g.entities.size() == 1 && length(p - Vector3(3.501_r, 0, 0)) < 1e-4_r && length(q.rotate(Vector3(1, 0, 0)) - Vector3(1, 0, 0)) < 1e-4_r,
+          "on a face it is the child of the body, no housing, looking out of the face");
+}
+
 void testStereoCameraHousing() {
     SceneGraph g;
     CameraHousing box;
@@ -335,7 +362,7 @@ void testAssemblyAttachOp() {
     const Entity* arm = findEntity(g, uint32_t(hung["id"].integer()));
     CHECK(attached && arm && arm->rigid.dynamic() && findEntity(g, uint32_t(carrier["id"].integer()))->rigid.kinematic,
           "a link attached to a kinematic body is not a dynamic one - its joint cannot move it: %s", error.c_str());
-    // The target's own kilograms and its being a zone are the target's: a link of another size is a plain body.
+    // The target's own kilograms and its being a zone are the target's: a link of any size is a plain body (linkFrom).
     Entity* weighed = const_cast<Entity*>(findEntity(g, uint32_t(target)));
     weighed->rigid.mass = 10, weighed->rigid.centerGiven = true, weighed->rigid.centerOfMass = {0.2_r, 0, 0}, weighed->collider.trigger = true;
     Value small = Value::map(), same = Value::map(), little = Value::map(), twin = Value::map();
@@ -344,8 +371,8 @@ void testAssemblyAttachOp() {
     const bool both = attach->edit(g, small, little, error) && attach->edit(g, same, twin, error);
     const Entity* tiny = findEntity(g, uint32_t(little["id"].integer()));
     const Entity* copy = findEntity(g, uint32_t(twin["id"].integer()));
-    CHECK(both && tiny && copy && tiny->rigid.mass == 0 && !tiny->rigid.centerGiven && !tiny->collider.trigger && copy->rigid.mass == 10 &&
-          !copy->collider.trigger, "a link of another size keeps its target's given mass, or a link is a zone as its target: %s", error.c_str());
+    CHECK(both && tiny && copy && tiny->rigid.mass == 0 && !tiny->rigid.centerGiven && !tiny->collider.trigger && copy->rigid.mass == 0 &&
+          !copy->rigid.centerGiven && !copy->collider.trigger, "a link takes none of its target's mass or zone, whatever its size: %s", error.c_str());
     weighed->rigid.mass = 0, weighed->rigid.centerGiven = false, weighed->collider.trigger = false;
     const size_t entities = g.entities.size(), joints = g.joints.size();
     Value wrong = Value::map(), none = Value::map();
@@ -467,6 +494,19 @@ void testIkGoal() {
     std::string error;
     CHECK(call("assembly_goal", {{"effector", 3}}, answer, error), "assembly_goal on the 2R's tip: %s", error.c_str());
     const uint32_t goal = uint32_t(answer["id"].number());
+    { // a moving body with no joints (a drone) takes a goal its controller leads it to; a fixed one, none
+        SceneGraph free = g;
+        Entity drone;
+        drone.id = nextId(free), drone.name = "Рама", drone.rigid.enabled = true, drone.position = {1, 1, 0};
+        free.entities.push_back(drone);
+        Entity post = drone;
+        post.id = nextId(free), post.rigid.fixed = true;
+        free.entities.push_back(post);
+        const uint32_t made = addGoal(free, drone.id), refused = addGoal(free, post.id);
+        const Entity* cube = findEntity(free, made);
+        CHECK(made && cube && cube->goalOf == drone.id && length(cube->position - drone.position) < 1e-6_r && refused == 0,
+              "a moving body with no joints takes a goal at its place, a fixed one none: made %u, refused %u", made, refused);
+    }
     SceneGraph back, again; // the links' implicit Auto colliders are written out on the first load: the second round is the bit test
     const bool loaded = back.load(g.save(), error) && again.load(back.save(), error);
     const uint32_t kept = loaded && back.entities.size() == g.entities.size() ? back.entities.back().goalOf : 0;
@@ -571,6 +611,46 @@ void testGoalPathStart() {
     CHECK(ok1 && ok2 && ok3 && length(began - Vector3(0.45_r, 1.32_r, 0)) < 1e-6_r && std::fabs(turned.y - 30) < 1e-6_r &&
               length(next - Vector3(0.3_r, 1.4_r, 0)) < 1e-6_r && rejected,
           "a path's start is off: from (%g %g), the next from (%g %g), %s", double(began.x), double(began.y), double(next.x), double(next.y), error.c_str());
+}
+
+// A goal facing its way (assembly_path's face_travel): a looped square from the goal's place - 1 m along +x, then 1 m
+// along -z, then back - turns its front (+x) along the way at each point, from the points either side: 45 degrees at the
+// first corner, 135 at the second, -45 at the start (the loop's last leg and the first); the turn at each corner sends +x
+// that way; given with turns, it is refused.
+void testGoalPathFaceTravel() {
+    SceneGraph g = planarArm(2);
+    const uint32_t goal = addGoal(g, 3);
+    Entity* e = nullptr;
+    for (Entity& x : g.entities) e = x.id == goal ? &x : e;
+    const Vector3 o = e->position;
+    Value points = Value::list();
+    for (const Vector3& d : {Vector3(1, 0, 0), Vector3(1, 0, -1), Vector3(0, 0, -1)}) {
+        Value p = Value::list();
+        p.push(double(o.x + d.x)), p.push(double(o.y + d.y)), p.push(double(o.z + d.z));
+        points.push(p);
+    }
+    Value args = Value::map(), answer = Value::map();
+    args.set("goal", goal), args.set("points", points), args.set("loop", true), args.set("face_travel", true);
+    std::string error;
+    const bool ok = findSceneOp("assembly_path")->edit(g, args, answer, error);
+    for (Entity& x : g.entities) e = x.id == goal ? &x : e;
+    const auto front = [](const Vector3& deg) { return Quaternion::fromAxisAngle({0, 1, 0}, deg.y * kPi / 180).rotate({1, 0, 0}); };
+    const bool along = e->pathTurns.size() == 3 && length(front(e->pathTurns[0]) - normalize(Vector3(1, 0, -1))) < 1e-5_r &&
+                       length(front(e->pathTurns[1]) - normalize(Vector3(-1, 0, -1))) < 1e-5_r;
+    args.set("turns", Value::list());
+    Value one = Value::list();
+    one.push(0.0), one.push(0.0), one.push(0.0);
+    Value turns = Value::list();
+    for (int k = 0; k < 3; ++k) turns.push(one);
+    args.set("turns", turns);
+    std::string refused;
+    const bool rejected = !findSceneOp("assembly_path")->edit(g, args, answer, refused);
+    std::printf("  headings: start %.1f, corners %.1f, %.1f, %.1f degrees; with turns: %s\n", double(e->rotationDeg.y),
+                double(e->pathTurns.empty() ? 0 : e->pathTurns[0].y), double(e->pathTurns.size() > 1 ? e->pathTurns[1].y : 0),
+                double(e->pathTurns.size() > 2 ? e->pathTurns[2].y : 0), refused.c_str());
+    CHECK(ok && along && std::fabs(e->rotationDeg.y + 45) < 1e-4_r && std::fabs(e->pathTurns[0].y - 45) < 1e-4_r &&
+              std::fabs(e->pathTurns[1].y - 135) < 1e-4_r && rejected,
+          "a goal facing its way is off: %s", error.c_str());
 }
 
 // A turn on the spot walked as length (Entity::pathTurnLength): a quarter turn at 0.1 m a radian, 0.1 m/s, takes
@@ -708,4 +788,115 @@ void testSensorDatasheet() {
     put.set("target", 1), put.set("kind", "sonar"), put.set("face", "+x"), put.set("model", sensorCatalog().models(SensorKind::Sonar).front()->name);
     CHECK(findSceneOp("assembly_sensor")->edit(g, put, answer, error) && g.sensors.back().model == sensorCatalog().models(SensorKind::Sonar).front()->name,
           "assembly_sensor by a model's name: %s", error.c_str());
+}
+
+// A joint makes geometry bodies: the base of a new mechanism fixed (a pendulum's beam), a part added to one free (a wheel
+// on a car's hub: fixed, the car would hang on it); shocks made one by one get names of their own.
+void testAssemblyJointFixesOnlyANewBase() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto shape = [&](Real x, Real y, Real z, Real side, const char* role) {
+        Value s = Value::map();
+        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(side, side, side));
+        if (role) s.set("role", role);
+        return uint32_t(run("scene_add", s)["id"].integer());
+    };
+    const auto join = [&](uint32_t a, uint32_t b, const char* type) {
+        Value j = Value::map();
+        j.set("a", int(a)), j.set("b", int(b)), j.set("type", type);
+        return uint32_t(run("assembly_joint", j)["id"].integer());
+    };
+    const uint32_t beam = shape(0, 1.5_r, 0, 0.1_r, nullptr), bob = shape(0, 1.4_r, 0, 0.1_r, nullptr);
+    join(bob, beam, "hinge");
+    CHECK(findEntity(g, beam)->rigid.fixed && !findEntity(g, bob)->rigid.fixed, "a new mechanism: its base (b) fixed, its link free");
+    const uint32_t body = shape(0, 0.1_r, 0, 0.2_r, "rigid"), hubs[2] = {shape(0.05_r, 0.1_r, 0.15_r, 0.1_r, nullptr), shape(-0.05_r, 0.1_r, -0.15_r, 0.1_r, nullptr)};
+    const uint32_t shocks[2] = {join(hubs[0], body, "shock"), join(hubs[1], body, "shock")};
+    const uint32_t wheel = shape(0.05_r, 0.1_r, 0.25_r, 0.1_r, nullptr);
+    join(hubs[0], wheel, "hinge");
+    CHECK(findEntity(g, wheel)->rigid.enabled && !findEntity(g, wheel)->rigid.fixed, "a wheel added to a car's hub: a body, free");
+    CHECK(findJoint(g, shocks[0])->name == "Амортизатор 1" && findJoint(g, shocks[1])->name == "Амортизатор 2", "shocks named apart: %s, %s",
+          findJoint(g, shocks[0])->name.c_str(), findJoint(g, shocks[1])->name.c_str());
+}
+
+// assembly_connect: the touching pairs of the shapes given, each joined where they meet - what hangs on what: the part
+// already in a mechanism holds (a wheel on its hub that rides a shock, not the hub on the wheel); a pair joined already is
+// left, all of them joined is refused; a chain joins in order, its first part the fixed base.
+void testAssemblyConnectTouchingAndChain() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto box = [&](Real x, Real y, Real z, Real sx, Real sy, Real sz) {
+        Value s = Value::map();
+        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz));
+        return run("scene_add", s)["id"].integer();
+    };
+    const auto connect = [&](std::initializer_list<int64_t> list, const char* type, const char* pattern) {
+        Value a = Value::map(), ids = Value::list();
+        for (int64_t id : list) ids.push(id);
+        a.set("ids", ids);
+        if (type) a.set("type", type);
+        if (pattern) a.set("pattern", pattern);
+        error.clear();
+        return run("assembly_connect", a)["joints"];
+    };
+    const int64_t body = box(0, 0.3_r, 0, 1, 0.1_r, 0.5_r), hub = box(0.35_r, 0.2_r, 0.22_r, 0.06_r, 0.1_r, 0.06_r);
+    const int64_t wheel = box(0.35_r, 0.15_r, 0.28_r, 0.3_r, 0.3_r, 0.06_r), far = box(2, 0.15_r, 0, 0.1_r, 0.1_r, 0.1_r);
+    CHECK(connect({hub, body, far}, "shock", nullptr).size() == 1, "the hub touches the chassis, the far box nothing: one shock (%s)", error.c_str());
+    const Value axle = connect({wheel, hub}, nullptr, nullptr);
+    const JointObject* j = axle.size() == 1 ? findJoint(g, uint32_t(axle.at(0).integer())) : nullptr;
+    CHECK(j && j->a == uint32_t(wheel) && j->b == uint32_t(hub), "the wheel hangs on the hub that rides the shock, though it is the bigger");
+    CHECK(connect({wheel, hub}, nullptr, nullptr).size() == 0 && error == "the shapes are joined already", "joined already: refused (%s)", error.c_str());
+    CHECK(connect({far, body}, nullptr, nullptr).size() == 0 && error.find("touch") != std::string::npos, "nothing touches: refused (%s)", error.c_str());
+    const int64_t links[3] = {box(-2, 0.5_r, 0, 0.1_r, 0.2_r, 0.1_r), box(-2, 0.75_r, 0, 0.1_r, 0.2_r, 0.1_r), box(-2, 1, 0, 0.1_r, 0.2_r, 0.1_r)};
+    const Value chain = connect({links[0], links[1], links[2]}, nullptr, "chain");
+    CHECK(chain.size() == 2 && findJoint(g, uint32_t(chain.at(1).integer()))->b == uint32_t(links[1]), "a chain: each on the one before, apart or not");
+    CHECK(findEntity(g, uint32_t(links[0]))->rigid.fixed && !findEntity(g, uint32_t(links[2]))->rigid.fixed, "the chain's first part its fixed base");
+}
+
+// The axes a joint takes with none given (jointAxes): the place from the geometry, the order from the mechanism - a hub slides
+// along the weight, a wheel turns on its own axis, the knuckle between them about the upright (never coaxial with the wheel's
+// hinge), a shoulder on its turntable across it; the answer lists all three, the one taken first.
+void testAssemblyJointAxesByTheMechanism() {
+    SceneGraph g;
+    std::string error;
+    const auto run = [&g, &error](const char* op, const Value& a) {
+        Value r = Value::map();
+        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+        return r;
+    };
+    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto add = [&](const char* shape, Real x, Real y, Real z, Real sx, Real sy, Real sz, Real turnX = 0) {
+        Value s = Value::map();
+        s.set("shape", shape), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz)), s.set("rotation", vec(turnX, 0, 0));
+        return run("scene_add", s)["id"].integer();
+    };
+    const auto join = [&](int64_t a, int64_t b, const char* type) {
+        Value j = Value::map();
+        j.set("a", a), j.set("b", b), j.set("type", type);
+        return run("assembly_joint", j);
+    };
+    const auto along = [](const Value& axis, int d) { return axis.size() == 3 && std::fabs(axis.at(size_t(d)).number()) > 0.99; };
+    const int64_t body = add("box", 0, 0.3_r, 0, 1, 0.1_r, 0.5_r), hub = add("box", 0.35_r, 0.3_r, 0.28_r, 0.06_r, 0.06_r, 0.06_r);
+    const int64_t knuckle = add("box", 0.35_r, 0.3_r, 0.33_r, 0.04_r, 0.04_r, 0.04_r);
+    const int64_t wheel = add("cylinder", 0.35_r, 0.3_r, 0.38_r, 0.2_r, 0.06_r, 0.2_r, 90);
+    const Value shock = join(hub, body, "slider");
+    CHECK(along(shock["axis"], 1) && shock["axes"].size() == 3, "the hub on the chassis' side slides along the weight, of three axes (%s)", error.c_str());
+    CHECK(along(join(wheel, knuckle, "hinge")["axis"], 2), "the wheel turns on its own axis");
+    const Value steer = join(knuckle, hub, "hinge");
+    CHECK(along(steer["axis"], 1) && along(steer["axes"].at(2), 2), "the knuckle beside the wheel turns about the upright, the wheel's axis last");
+    const int64_t base = add("box", -2, 0.05_r, 0, 0.3_r, 0.1_r, 0.3_r), turntable = add("box", -2, 0.15_r, 0, 0.2_r, 0.1_r, 0.2_r);
+    const int64_t arm = add("box", -2, 0.4_r, 0, 0.06_r, 0.4_r, 0.06_r);
+    CHECK(along(join(turntable, base, "hinge")["axis"], 1), "the turntable on its base about the upright");
+    CHECK(along(join(arm, turntable, "hinge")["axis"], 2), "the shoulder on the turntable across it: about z, not the turntable's own axis");
 }

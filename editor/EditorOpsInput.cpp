@@ -12,8 +12,10 @@
 #include <QCursor>
 #include <QAction>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QHelpEvent>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QKeySequence>
 #include <QLocale>
 #include <QMenu>
@@ -56,7 +58,10 @@ QWidget* keyWindow(QWidget* main) {
 // so the digits typed into a field went into a closed list.
 QWidget* keyFocus(QWidget* main) {
     if (QWidget* popup = uiPopupWindow(main)) return popup->focusWidget() ? popup->focusWidget() : popup; // its field (the command search's), else the menu itself
-    return keyWindow(main)->focusWidget();
+    QWidget* window = keyWindow(main);
+    if (window != main && !window->focusWidget()) // a dialog not yet given the keyboard: its field, never the view behind it -
+        if (auto* field = window->findChild<QLineEdit*>()) return field; // a tester's typed name once went into the view
+    return window->focusWidget();
 }
 
 // The focus moved inside a window as a hand moves it: Qt sends the focus-out and focus-in events only in the active window,
@@ -348,11 +353,12 @@ void EditorOps::addInputOps() {
         return ok({{"x", (ndc.x() + 1) * 0.5 * view_->width()}, {"y", (1 - ndc.y()) * 0.5 * view_->height()},
                    {"visible", std::abs(ndc.x()) <= 1 && std::abs(ndc.y()) <= 1}});
     });
-    addSync("ui_pointer", "The mouse: move to a pixel (drag: with the button held), click / press / release a button there, or turn "
-            "the wheel there by `notches` (positive: away from the user) - in the 3D view's pixels, or (space 'window') in the whole "
-            "window's, as its screenshot shows them (an open menu included; a move there shows the tooltip at once). The user's "
-            "own cursor stays where it is unless cursor: true",
-            "{action: 'move'|'drag'|'click'|'press'|'release'|'wheel', x: number, y: number, notches?: int, space?: 'view'|'window', "
+    addSync("ui_pointer", "The mouse: move to a pixel (drag: with the button held), click / double-click / press / release a button "
+            "there, or turn the wheel there by `notches` (positive: away from the user) - in the 3D view's pixels, or (space 'window') in "
+            "the whole window's, as its screenshot shows them (an open menu included; a move there shows the tooltip at once; the right "
+            "button's press there asks for the widget's context menu, as a real one does). The user's own cursor stays where it is "
+            "unless cursor: true",
+            "{action: 'move'|'drag'|'click'|'double'|'press'|'release'|'wheel', x: number, y: number, notches?: int, space?: 'view'|'window', "
             "button?: 'left'|'right'|'middle', modifiers?: ['shift'|'ctrl'|'alt'], cursor?: bool}",
             [this](const QJsonObject& a) {
         static const QStringList known{"action", "x", "y", "notches", "space", "button", "modifiers", "cursor"};
@@ -380,9 +386,14 @@ void EditorOps::addInputOps() {
             QHelpEvent tip(QEvent::ToolTip, at.toPoint(), to->mapToGlobal(at.toPoint()));
             QCoreApplication::sendEvent(to, &tip);
         }
-        if (inWindow && (action == "press" || action == "click")) focusByClick(to);
+        if (inWindow && (action == "press" || action == "click" || action == "double")) focusByClick(to);
         if (action == "press" || action == "click") send(to, QEvent::MouseButtonPress, at, b, b, m, inWindow);
+        if (inWindow && b == Qt::RightButton && (action == "press" || action == "click")) // the context menu, asked at the press
+            QCoreApplication::postEvent(to, new QContextMenuEvent(QContextMenuEvent::Mouse, at.toPoint(), to->mapToGlobal(at.toPoint()), m));
         if (action == "release" || action == "click") send(to, QEvent::MouseButtonRelease, at, b, Qt::NoButton, m, inWindow);
+        if (action == "double") // as a real one comes: press, release, the double click, release
+            for (QEvent::Type t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick, QEvent::MouseButtonRelease})
+                send(to, t, at, b, t == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::MouseButtons(b), m, inWindow);
         for (int i = 0, n = a.value("notches").toInt(1); action == "wheel" && i < std::abs(n); ++i) // one event a notch, as a wheel sends
             for (QWidget* w = to; w; w = w->isWindow() ? nullptr : w->parentWidget()) { // up to whoever takes it, as Qt passes a
                 const QPointF here = w->mapFromGlobal(to->mapToGlobal(at));            // real wheel on (not a program's: Qt 6)
@@ -393,22 +404,39 @@ void EditorOps::addInputOps() {
         return ok({{"widget", to->metaObject()->className()}});
     });
     addSync("ui_type", "Text typed into what has the keyboard focus - a field a click gave it to - as a person types it: each character "
-            "a key press and release with its text (capitals, digits, Cyrillic, punctuation). Enter, Tab and Escape are ui_key's",
+            "a key press and release with its text (capitals, digits, Cyrillic, punctuation); a tab, a newline or an escape in it is "
+            "that key, pressed as ui_key {window: true} does, the rest typed into whatever it gave the keyboard to - «0.4\\t1.5\\n» "
+            "fills a field, moves to the next, fills it and applies",
             "{text: str}", [this](const QJsonObject& a) {
         // The window's own focus: the editor is not made the active window (that would take the keyboard from the user's
         // other programs), and Qt names no application focus for an inactive window.
         QWidget* focus = keyFocus(window_);
         if (!focus) return error("nothing has the keyboard focus: click a field first");
+        // A tab, a newline or an escape inside the text is the key a person presses there (once it vanished and «0.4\t1.5»
+        // became 0.415; then it was refused, and a tester spent two calls a field - 59 of 192 - on what a hand types at once).
         for (const QChar ch : a.value("text").toString()) {
-            const int key = ch.isDigit() || (ch.unicode() < 128 && ch.isLetter()) ? ch.toUpper().unicode() : int(Qt::Key_unknown);
+            if (ch == '\t' || ch == '\n' || ch == '\r' || ch == QChar(0x1B)) {
+                runNow("ui_key", {{"key", ch == '\t' ? "Tab" : ch == QChar(0x1B) ? "Escape" : "Return"}, {"window", true}});
+                if (!(focus = keyFocus(window_))) return error("the key left nothing with the keyboard focus");
+                continue;
+            }
+            if (ch.unicode() < 0x20 || ch.unicode() == 0x7F) return error(QString("a control character (code %1) is no key a person types").arg(ch.unicode()));
+            // A printable ASCII character carries the key a keyboard gives it - Qt's codes are those characters ('.' is
+            // Key_Period); a tester's «0.3» Enter drew a 3 m cube when the dot came as an unknown key.
+            const int key = ch.unicode() >= 0x20 && ch.unicode() < 0x7f ? ch.toUpper().unicode() : int(Qt::Key_unknown);
             const Qt::KeyboardModifiers m = ch.isUpper() ? Qt::ShiftModifier : Qt::NoModifier;
             QKeyEvent press(QEvent::KeyPress, key, m, QString(ch)), release(QEvent::KeyRelease, key, m, QString(ch));
             QCoreApplication::sendEvent(focus, &press);
             QCoreApplication::sendEvent(focus, &release);
         }
-        return ok({{"focus", focus->metaObject()->className()}});
+        // What the field shows now, as the eye reads it: a tester typed into a field that never took the text and learnt it
+        // only from a picture.
+        const auto* edit = qobject_cast<QLineEdit*>(focus) ? qobject_cast<QLineEdit*>(focus) : focus->findChild<QLineEdit*>();
+        QJsonObject said{{"focus", focus->metaObject()->className()}};
+        if (edit) said["shows"] = edit->text();
+        return ok(said);
     });
-    addSync("ui_key", "A key pressed and released in the 3D view: 'A', '1', 'Escape', 'Delete'... - in an open popup menu first, "
+    addSync("ui_key", "A key pressed and released in the 3D view: 'A', '1', 'Escape', 'Delete'... - in an open popup menu or dialog first, "
             "where Escape closes it; a key the view does not take goes on to the window's shortcuts (F frames the selection), as a real one does; "
             "action 'press' holds it down until a 'release' (W A S D fly the view while the right button is held). "
             "window: as the window system delivers a real key - the window's shortcuts first, then whatever has the focus "
@@ -419,7 +447,8 @@ void EditorOps::addInputOps() {
         const QKeyCombination k = seq[0];
         const QString action = a.value("action").toString("tap");
         QWidget* popup = uiPopupWindow(window_);
-        if (a.value("window").toBool() || popup) { // an open visible popup always takes keys first
+        if (QWidget* modal = QApplication::activeModalWidget(); !popup && modal && modal->isVisible()) popup = modal; // a dialog asking: its keys
+        if (a.value("window").toBool() || popup) { // an open visible popup or dialog always takes keys first
             const QString name = a.value("key").toString();
             FocusMove move(keyWindow(window_));
             windowKey(popup ? popup : keyWindow(window_), name.size() == 1 ? name[0] : QChar(), k.key(), k.keyboardModifiers(),

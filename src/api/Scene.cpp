@@ -7,6 +7,7 @@
 #include "scene/ArgsSchema.h"
 #include "scene/SceneFiles.h"
 #include "scene/SensorSpec.h"
+#include "sim/Preview.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -59,6 +60,11 @@ const std::vector<HostOp>& hostOps() {
         {"edit_undo", "Undo the last step. Answers what it changed: the objects' ids, whether the world did; undone false: nothing left to undo", "{}", "edit"},
         {"edit_redo", "Redo the step undone last. Answers what it changed, as edit_undo", "{}", "edit"},
         {"sim_stop", "Stop: the scene as it was before play", "{}", "window"},
+        {"sim_preview", "What Play would do in its first seconds, the scene untouched: a copy of it, the core's edits of ops made on the "
+                        "copy first (a guess of scene_suggest: what would a body made of this shape do?), a world of its own stepped as "
+                        "Play steps it, and the path each body of ids takes (none: every body that moves) - its place from time 0 "
+                        "every 1/20 s, in paths by id. A forecast: the window draws it under the next-step hint",
+         "{ops?: [{op, args}], ids?: [int], time?: number (1, up to 5)}", "query"},
         {"sim_step", "Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play "
                      "builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that "
                      "steps often and reads what it needs by sensor_read or sim_measure", "{frames?: int, state?: bool (true)}", "window"},
@@ -238,6 +244,8 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         const int frames = framesArg(args);
         for (int k = 0; k < frames; ++k) sim_->stepFrame();
         answer = stepAnswer(*sim_, frames, frames, args["state"].truth(true));
+    } else if (name == "sim_preview") {
+        return previewPlay(doc_.graph, args, answer, error);
     } else if (name == "sim_stop") {
         if (doc_.mode != PlayMode::Edit) stopWorld(false);
         answer.set("mode", modeWord(doc_.mode));
@@ -262,6 +270,7 @@ LiveEdit::Reload Scene::takeInWorld() {
         if (le.duties) robot->setDuties(g.drivers);
         if (le.lights) robot->setLightsAndCameras(g.lights, g.cameras);
         if (le.forces) robot->setForces(g.forces);
+        if (le.colours) robot->setColours(g.entities);
         if (le.goals) { // the handles: IK goals and cameras' targets
             std::vector<Entity> goals;
             for (const Entity& e : g.entities)

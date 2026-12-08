@@ -9,6 +9,7 @@
 
 #include "scene/Assembly.h"
 
+#include <cstdlib>
 #include <algorithm>
 
 namespace ke {
@@ -108,6 +109,7 @@ void RobotWorld::driveGrip(PhysicsWorld& physics, const ControllerAction& a, Rea
         d.enabled = true;
         d.target = j.dof[dof].lower + part * (j.dof[dof].upper - j.dof[dof].lower);
         d.maxForce = part > 0 ? a.speed : kOpenForce;
+        drove(j.id, ByController);
         handed_.insert(j.id);
         for (LiveJoint& live : joints_)
             if (live.spec.id == j.id) setDrive(physics, live, j);
@@ -139,6 +141,7 @@ bool RobotWorld::command(PhysicsWorld& physics, uint32_t id, const std::string& 
         if (!f.drive.enabled) return error = "joint " + std::to_string(id) + " has no drive: add a servo or a motor", false;
         if (what == "target") f.drive.target = f.motion == JointMotion::Limited ? std::clamp(value, f.lower, f.upper) : value;
         else f.drive.targetVelocity = value;
+        drove(id, ByCommand);
         handed_.insert(id); // an edit of the scene while it runs leaves the command, as it leaves the panel's
         setDrive(physics, live, j);
         for (JointObject& l : live_.joints)
@@ -156,10 +159,25 @@ void RobotWorld::jogJoint(PhysicsWorld& physics, const ControllerAction& a, Real
         Real& target = j.dof[a.dof].drive.target;
         target += v * perSecond * dt;
         if (j.dof[a.dof].motion == JointMotion::Limited) target = std::clamp(target, j.dof[a.dof].lower, j.dof[a.dof].upper);
+        drove(j.id, ByController);
         handed_.insert(j.id);
         for (LiveJoint& live : joints_)
             if (live.spec.id == j.id) setDrive(physics, live, j);
     }
+}
+
+// A command lands before the frame's step and the controller drives within it: the two in one frame, or in neighbouring
+// ones, is one frame of fighting.
+void RobotWorld::drove(uint32_t joint, Master who) {
+    auto& [controller, command] = masters_.emplace(joint, std::make_pair(-10LL, -10LL)).first->second;
+    (who == ByController ? controller : command) = frame_;
+    if (std::llabs(controller - command) <= 1 && fought_.insert(joint).second) newlyFought_.push_back(joint);
+}
+
+std::vector<uint32_t> RobotWorld::takeFoughtJoints() {
+    std::vector<uint32_t> out;
+    out.swap(newlyFought_);
+    return out;
 }
 
 } // namespace ke

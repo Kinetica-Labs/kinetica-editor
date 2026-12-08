@@ -181,7 +181,9 @@ IkResult reachGoal(SceneGraph& g, uint32_t goal, std::vector<uint32_t>* undriven
 
 uint32_t addGoal(SceneGraph& g, uint32_t effector) {
     const SceneObject* tip = findObject(g, effector);
-    if (!tip || ikChain(g, effector).empty()) return 0;
+    const Entity* body = findEntity(g, effector);
+    const bool free = body && body->rigid.dynamic() && !body->goalOf; // a drone, a cart: its own controller leads it there
+    if (!tip || (ikChain(g, effector).empty() && !free)) return 0;
     Entity goal;
     goal.id = nextId(g);
     goal.name = "Цель «" + tip->name + "»";

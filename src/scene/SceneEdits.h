@@ -48,6 +48,9 @@ std::vector<std::vector<BlockWord>> blockLines(const std::string& block);
 // has no such key, or fewer words follow it.
 std::vector<BlockWord> getField(const std::string& block, const std::string& line, const std::string& key, size_t count);
 bool removeObject(SceneGraph& g, uint32_t id);
+// An object of any kind - a shape, a group, a joint, a sensor, a driver, a light - named anew; false: no such id. The one
+// rename of the scene: scene_set line name and the scene list's F2 call it.
+bool renameObject(SceneGraph& g, uint32_t id, const std::string& name);
 // The world - gravity, box - and the physics engine's settings, as the file's "world" and "physics"
 // lines (both, always), and back: the text of those lines replaces them (a missing physics line: the
 // defaults). False and `error` when the text is not those lines.
@@ -70,7 +73,8 @@ struct GraphEdit {
 // The core edits that turn `before` into `after`: what is gone removed first (with what goes with it),
 // what is new put, and what changed set word span by word span - from the first word that differs to
 // the last, after the key nearest before it - where a line keeps its count of words (a moved shape:
-// "position x y z"), else put whole; the world's lines when they changed - each as the API's edit
+// "position x y z"). Toggling a joint axis limit sets its new motion line. Other structural changes put
+// the whole block; the world's lines when they changed - each as the API's edit
 // (scene_set, scene_put, scene_remove), so a change by hand is said as the code that makes it.
 std::vector<GraphEdit> diffEdits(const SceneGraph& before, const SceneGraph& after);
 

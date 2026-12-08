@@ -123,7 +123,7 @@ void MainWindow::checkBlankView(bool pretend) {
 }
 
 void MainWindow::buildRecordAction() {
-    recordAct_ = new QAction(controlIcon(ControlIcon::Record, 48), uiText("Kinetica", "Запись"), this); // ▶●
+    recordAct_ = new QAction(controlIcon(ControlIcon::Record, 48), uiText("Kinetica", "Запись"), this); // ●
     recordAct_->setObjectName("actionRecord");
     recordAct_->setCheckable(true);
     recordAct_->setShortcut(QKeySequence("Ctrl+R"));

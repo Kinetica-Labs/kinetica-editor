@@ -107,7 +107,7 @@
 Второе слово имени новой операции. Стандартные - как в API, которые живут десятилетиями: `get` - одно, `list` -
 много, `add` - создать, `set` - изменить, `remove` и `delete` - убрать. Остальные - действия своих областей.
 
-`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup`
+`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
 
 ## 6. Словарь аргументов
 
@@ -142,6 +142,7 @@
 | `by`                   | `[3]`    | на сколько сдвинуть по x, y, z, м                                                                                               | stable   |            |
 | `by`                   | `any`    | во сколько раз: число или по осям [x, y, z]                                                                                     | stable   |            |
 | `camera`               | `int`    | камера сцены                                                                                                                    | stable   |            |
+| `cancel`               | `bool`   | остановить работу, которая идёт (`sequence_render`)                                                                              | testing  |            |
 | `cards`                | `bool`   | карточки поверх вида показаны: плашки шагов, титры, свечение детали (`view_show`)                                               | stable   |            |
 | `circle`               | `{}`     | окружность рисунка `{centre, radius, axis}`, м                                                                                  | stable   |            |
 | `clean`                | `bool`   | снимок без надписей и куба поверх вида                                                                                          | stable   |            |
@@ -158,6 +159,7 @@
 | `cursor`               | `bool`   | двигать и настоящий курсор человека                                                                                             | stable   |            |
 | `curves`               | `bool`   | кривые одной дорожки в секвенсоре, а не дорожки                                                                                 | stable   |            |
 | `damping`              | `number` | демпфирование привода, Н·м·с/рад или Н·с/м                                                                                      | stable   |            |
+| `deep`                 | `bool`   | на любой глубине под объектом, а не только прямо под ним (`scene_list`)                                                          | testing  |            |
 | `degrees`              | `number` | угол, градусы                                                                                                                   | stable   |            |
 | `density`              | `number` | плотность твёрдого тела, кг/м³                                                                                                  | stable   |            |
 | `delete`               | `str`    | убрать сохранённое под этим именем (`plots_set`: раскладку графиков)                                                            | stable   |            |
@@ -168,11 +170,13 @@
 | `encoder`              | `number` | энкодер колеса, линий на оборот; 0 - без энкодера                                                                               | stable   |            |
 | `eye`                  | `[3]`    | где стоит глаз камеры, м                                                                                                        | stable   |            |
 | `face`                 | `str`    | грань коробки: +x, -x, +y, -y, +z, -z                                                                                           | stable   |            |
+| `face_travel`          | `bool`   | цель смотрит по ходу пути: её перёд (+x) ровно вдоль пути в каждой точке, как курс машины                                       | testing  |            |
 | `families`             | `[]`     | начала имён операций для отбора: `["scene", "sim"]`                                                                             | stable   |            |
 | `file`                 | `str`    | путь к файлу; относительный - от места запуска                                                                                  | stable   |            |
 | `fill`                 | `[]`     | контуры заливки: строки `M x y L x y C x1 y1 x2 y2 x y Z`                                                                       | stable   |            |
 | `fit`                  | `bool`   | показать всё целиком, как F                                                                                                     | stable   |            |
 | `fixed`                | `bool`   | тело стоит на месте, физика его не двигает                                                                                      | stable   |            |
+| `fps`                  | `number` | кадров в секунду анимации (`sequence_render`)                                                                                    | testing  |            |
 | `from`                 | `int`    | объект, от которого идёт связь                                                                                                  | stable   |            |
 | `flip`                 | `bool`   | развернуть заготовку по нормали                                                                                                 | stable   |            |
 | `folder`               | `str`    | путь к папке                                                                                                                    | stable   |            |
@@ -180,13 +184,14 @@
 | `fov`                  | `number` | угол обзора камеры по вертикали, градусы                                                                                        | stable   |            |
 | `frames`               | `int`    | кадров симуляции - её шагов                                                                                                     | stable   |            |
 | `free`                 | `bool`   | камера снова свободная - не следит за объектом                                                                                  | stable   |            |
-| `from`                 | `number` | начало показанного времени секвенсора, с                                                                                        | stable   |            |
+| `from`                 | `number` | начало отрезка времени секвенции, с: у `sequence_frame` показанного, у `sequence_render` выводимого                                                                                        | stable   |            |
 | `glide`                | `number` | перелёт камеры вида, с: плавно, с разгоном и торможением (smooth view)                                                          | stable   |            |
 | `glow`                 | `number` | свечение рисунка 0..1: ореол его цвета вокруг слов, выноски, картинки; рисунок из одного объекта - светится сама деталь         | stable   |            |
 | `goal`                 | `int`    | цель обратной кинематики                                                                                                        | stable   |            |
 | `goals`                | `[int]`  | цели обратной кинематики                                                                                                        | stable   |            |
 | `group`                | `[int]`  | объекты, замеряемые вместе                                                                                                      | stable   |            |
 | `height`               | `number` | высота: м у формы, пикселей у кадра камеры                                                                                      | stable   |            |
+| `housed`               | `bool`   | у стереокамеры есть корпус - форма с коллайдером (по умолчанию да); нет: только глаза, датчик с позой                         | stable   |            |
 | `hulls`                | `int`    | выпуклых частей не больше у движущегося тела с коллайдером-сеткой, 1..64 (`scene_collider`)                                     | stable   |            |
 | `id`                   | `int`    | объект сцены, над которым действие; 0 - никакой                                                                                 | stable   |            |
 | `idle_timeout_ms`      | `number` | через сколько без запросов закрыться, мс                                                                                        | stable   |            |
@@ -201,9 +206,11 @@
 | `kind`                 | `str`    | вид того, что делают или о чём спрашивают; значения - у операции                                                                | stable   |            |
 | `kinematic`            | `bool`   | тело ведут ключи и код, а не силы                                                                                               | stable   |            |
 | `labels`               | `bool`   | формулы и надписи в сцене показаны: выноски, формулы, подписи, линии плагинов (`view_show`)                                     | stable   |            |
+| `language`             | `str`    | язык кода: python, rust                                                                                                         | stable   |            |
 | `last`                 | `int`    | сколько последних строк                                                                                                         | stable   |            |
 | `layout`               | `str`    | раскладка клавиатуры: us, ru                                                                                                    | stable   |            |
 | `leader`               | `{}`     | линия-выноска от надписи или рисунка к точке детали: point - в осях объекта, end - dot, arrow или none (ISO 128-22, ГОСТ 2.316) | stable   |            |
+| `length`               | `number` | длина троса - дальше тела не разойдутся; у пружины - длина в покое, м                                                       | stable   |            |
 | `line`                 | `int`    | номер строки журнала                                                                                                            | stable   |            |
 | `line`                 | `str`    | первые слова строки файла сцены - её вид                                                                                        | stable   |            |
 | `line`                 | `[[]]`   | ломаная через точки мира `[[x, y, z], ...]`, м                                                                                  | obsolete | `points`   |
@@ -233,6 +240,8 @@
 | `ops`                  | `[]`     | операции пакета `[{op, args, as?}]` - одним шагом отмены; `as` - имя шага для ссылок `"$имя"`                                   | stable   |            |
 | `overrides`            | `[]`     | переопределения частей сборки: `{name, line, key, values}` - `scene_set` по имени детали внутри неё (как prefab overrides)      | stable   |            |
 | `part`                 | `str`    | часть окна на снимке: view, toolbar, tools, inspector, sequencer, plots, console, laboratory                                    | stable   |            |
+| `parent`               | `int`    | объект, под которым висят, - его место в мире они сохраняют; 0 - корень сцены                                                    | testing  |            |
+| `pattern`              | `str`    | как связать выбранные: touching - каждую пару касающихся, chain - цепочкой в порядке `ids`                                       | testing  |            |
 | `pivot`                | `[3]`    | точка, вокруг которой поворачивают, м                                                                                           | stable   |            |
 | `place`                | `[2]`    | место в кадре: доли ширины и высоты вида от левого верхнего угла                                                                | stable   |            |
 | `play`                 | `bool`   | ▶ проигрывает секвенцию                                                                                                         | stable   |            |
@@ -242,13 +251,18 @@
 | `power`                | `bool`   | у колеса есть мотор                                                                                                             | stable   |            |
 | `preset`               | `str`    | имя заготовки                                                                                                                   | stable   |            |
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
+| `resume`               | `bool`   | не делать заново кадры, чьи файлы уже есть (`sequence_render`)                                                                   | testing  |            |
+| `reverse`              | `bool`   | назад: просмотр секвенции от бегунка к началу                                                                                   | stable   |            |
+| `samples`              | `int`    | отсчётов на пиксель: у снимка «точно» - лучей (больше - тише шум и дольше счёт, `view_screenshot`); у `sensor_frame` - на сторону пикселя, нечётное 1..7 | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
+| `quality`              | `str`    | как рисуется вид: quick (быстро, как есть), beautiful (красиво: цепочка шейдеров) или wire (каркас: только рёбра) (`view_set_quality`)| testing  |            |
 | `quaternion`           | `[4]`    | поворот кватернионом [w, x, y, z]                                                                                               | stable   |            |
 | `quaternions`          | `[[]]`   | повороты кватернионами `[[w, x, y, z], ...]`                                                                                    | stable   |            |
 | `radius`               | `number` | радиус, м                                                                                                                       | stable   |            |
 | `range`                | `[]`     | значения кривых [низ, верх]; `[]` - по кривой в виду                                                                            | stable   |            |
 | `reference`            | `number` | координата сустава при нулевом счёте энкодера, рад или м                                                                        | stable   |            |
 | `resistance`           | `number` | сопротивление обмотки, Ом                                                                                                       | stable   |            |
+| `independent` | `bool` | назначить тело, сохранив выбор коллайдера | stable | |
 | `role`                 | `str`    | роль тела: rigid - твёрдое, collider - коллайдер                                                                                | stable   |            |
 | `rolling`              | `number` | коэффициент сопротивления качению                                                                                               | stable   |            |
 | `rotation`             | `[3]`    | поворот углами Эйлера [x, y, z], градусы (соглашения, п. 0)                                                                     | stable   |            |
@@ -287,10 +301,12 @@
 | `time`                 | `number` | время, с                                                                                                                        | stable   |            |
 | `to`                   | `int`    | объект, к которому идёт связь; 0 - мир                                                                                          | stable   |            |
 | `to`                   | `[3]`    | вторая точка мира - конец отрезка, м                                                                                            | stable   |            |
-| `to`                   | `number` | конец показанного времени секвенсора, с                                                                                         | stable   |            |
+| `to`                   | `number` | конец отрезка времени секвенции, с: у `sequence_frame` показанного, у `sequence_render` выводимого                                                                                         | stable   |            |
 | `tool`                 | `str`    | инструмент гизмо: select, move, rotate, scale                                                                                   | stable   |            |
+| `traced`               | `bool`   | снимок вида «точно»: лучами, с мягкими тенями и отражениями (`view_screenshot`); у `sequence_render` - кадры лучами (по умолчанию) или кадры вида окна                                                 | stable   |            |
 | `travel`               | `number` | ход схвата от открытого, м                                                                                                      | stable   |            |
 | `trigger`              | `bool`   | форма-датчик: замечает касание, но не толкает                                                                                   | stable   |            |
+| `truth`                | `bool`   | настоящее: вместе с кадрами пишет и истинную глубину рендера - для проверяющего, не для входа робота                            | testing  |            |
 | `turn`                 | `[3]`    | поворот углами Эйлера [x, y, z], градусы                                                                                        | obsolete | `rotation` |
 | `turn_length`          | `number` | сколько метров пути стоит радиан поворота                                                                                       | stable   |            |
 | `turns`                | `[[]]`   | повороты углами Эйлера `[[x, y, z], ...]`, градусы                                                                              | stable   |            |
@@ -317,7 +333,7 @@
 
 ### testing
 
-`assistant_connect` `assistant_disconnect` `assistant_list` `scene_import`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 
@@ -342,6 +358,7 @@
 | `accel` | ускорение по осям датчика, м/с² | stable |  |
 | `accepted` | мир принял толчок | stable |  |
 | `actions` | имена действий контроллера | stable |  |
+| `alt` | высота фикса GNSS над уровнем моря, м | testing |  |
 | `anchor` | точка мира, где сустав или привод держит тела, м | stable |  |
 | `angle` | угол сустава, рад | stable |  |
 | `angular_velocity` | угловая скорость [x, y, z], рад/с - слово всех стандартов 3D | stable |  |
@@ -352,10 +369,12 @@
 | `assemblies` | сборки: имя и файл каждой (`assembly_list`) | stable |  |
 | `assistants` | ИИ-ассистенты этого компьютера: app, name, about, found, connected (`assistant_list`) | testing |  |
 | `axis` | ось сустава в мире | stable |  |
+| `axes` | три оси, что сустав мог бы взять, вероятная первой (`assembly_joint` без `axis`) | testing |  |
 | `axle` | ось колеса - её сустав | stable |  |
 | `b` | второе тело контакта | stable |  |
 | `background_tasks` | фоновых задач сейчас: потоки и задачи руки | stable |  |
 | `battery` | батарея | stable |  |
+| `beautiful_ms` | сколько цепочки шейдеров «красиво» заняли на видеокарте в последнем кадре, мс (0: так ещё не рисовали) - `view_set_quality` | testing |  |
 | `blocks` | блоки текста сцены, которые операция сделала бы (предпросмотр: в сцену не вошли) | stable |  |
 | `body` | тело | stable |  |
 | `built` | сустав есть в построенном мире | stable |  |
@@ -390,7 +409,7 @@
 | `follow_body` | тело, за которым идёт камера вида (0: ни за каким) | stable |  |
 | `force` | сила, Н | stable |  |
 | `found` | ассистент установлен на этом компьютере (`assistant_list`) | testing |  |
-| `fps` | кадров в секунду вида | stable |  |
+| `fps` | кадров в секунду вида; у `sensor_watch` - проходов панели «Стерео» в секунду | stable |  |
 | `frame_a` | рамка сустава на первом теле, кватернион [w, x, y, z] | stable |  |
 | `frame_b` | рамка сустава на втором теле, кватернион [w, x, y, z] | stable |  |
 | `from` | объект, от которого идёт связь; у `sequence_frame` - начало показанного времени, с | stable |  |
@@ -420,15 +439,19 @@
 | `keys` | ключи строки описи `[{word, form, unit}]` | stable |  |
 | `kind` | вид: строки сцены, датчика, операции | stable |  |
 | `kinds` | виды блоков описи `[{kind, parts}]` | stable |  |
+| `lat` | широта фикса GNSS, градусы к северу | testing |  |
 | `lead` | что стоит в строке между её первым словом и ключами: вид формы, имя степени | stable |  |
 | `lease_active` | аренда идёт: хозяин ждёт вызовов | stable |  |
 | `lease_remaining_ms` | сколько осталось до конца аренды, мс | stable |  |
+| `length` | длина троса или пружины в покое, м | stable |  |
 | `limited` | у главной степени свободы сустава есть пределы | stable |  |
 | `limits` | пределы хозяина: кадров в секунду, фоновых задач, ожидания и прочего | stable |  |
 | `lines` | строки: слова строк файла сцены | stable |  |
 | `local` | гизмо в осях объекта, а не мира | stable |  |
+| `lon` | долгота фикса GNSS, градусы к востоку | testing |  |
 | `lower` | нижний предел главной степени свободы, рад или м | stable |  |
 | `lowers` | нижние пределы шести степеней свободы, рад или м | stable |  |
+| `mag` | магнитное поле по осям датчика, Тл (у IMU с магнитометром; у истины - всегда) | testing |  |
 | `max_arm_tasks` | сколько задач руки можно сразу | stable |  |
 | `max_background_tasks` | сколько фоновых задач можно сразу | stable |  |
 | `max_fps` | предел кадров в секунду | stable |  |
@@ -437,6 +460,7 @@
 | `max_streams` | сколько потоков камер можно сразу | stable |  |
 | `mode` | режим окна: edit, playing, paused | stable |  |
 | `model` | модель датчика - строка его таблицы | stable |  |
+| `most` | у проблемы joint_weak в assembly_check: наибольший момент привода (предел серво или пусковой K·U/R мотора), Н·м | testing |  |
 | `motion` | как движется каждая из шести степеней свободы: 0 - закрыта, 1 - в пределах, 2 - свободна | stable |  |
 | `motors` | моторы сустава `[{current, dof, power}]` | stable |  |
 | `name` | имя для человека | stable |  |
@@ -447,11 +471,18 @@
 | `ok` | вышло ли; false - см. error | stable |  |
 | `on` | включено ли | stable |  |
 | `ops` | операции `[{name, kind, args, help, schema}]` | stable |  |
+| `orientation` | ориентация IMU по его же показаниям, `[w, x, y, z]`: его оси в горизонтальной системе его старта, z вверх; нет - пока идёт неподвижный старт | testing |  |
+| `pressure` | давление воздуха, Па (барометр) | testing |  |
+| `rate` | угловая скорость IMU за вычетом оценённого смещения гироскопа, рад/с в осях датчика: её держит контур скорости; нет - пока идёт неподвижный старт | testing |  |
+| `parent` | id объекта, под которым висит строка списка (`scene_list`), как в инспекторе: сустав - под звеном, которое он двигает | testing |  |
 | `paint_ms` | время рисования кадра на процессоре, мс | stable |  |
 | `parts` | строки блока в описи: их первые слова, или `[{word, lead, keys}]` | stable |  |
+| `paths` | пути тел по id: место от времени 0 каждые 1/20 с, м | testing |  |
 | `pending_jobs` | работ в очереди сейчас | stable |  |
 | `perception_workers` | работников восприятия сейчас | stable |  |
 | `play_stopped` | правка остановила мир и сохранена | stable |  |
+| `playing` | идёт ли просмотр секвенции - `sequence_preview` | testing |  |
+| `done` | сделано кадров анимации - `sequence_render` | testing |  |
 | `points` | сколько точек касания | obsolete | `count` |
 | `position` | где стоит, м | stable |  |
 | `power` | мощность мотора, Вт | stable |  |
@@ -459,6 +490,8 @@
 | `presets` | заготовки деталей: `name` и `word` каждой | stable |  |
 | `problem` | неисправность датчика: текст, пусто - нет | stable |  |
 | `protocol_version` | версия протокола в ответе `ops_list`: клиент, собранный под N, работает с программой N и новее; нет поля - 0 | stable |  |
+| `quality` | как рисуется вид сейчас: quick, beautiful или wire - `view_set_quality`; у датчика `optical_flow` - есть ли за чем следить, 0 … 255 (0: потока нет) | testing |  |
+| `flow` | показание `optical_flow`: как быстро поверхность скользит по его виду, рад/с вокруг его y и z | testing |  |
 | `range` | значения кривых секвенсора [низ, верх] | stable |  |
 | `ranges` | дальности лучей лидара по порядку, м (-1: ничего в пределах) | stable  |  |
 | `reading` | показание датчика - в его единице | stable |  |
@@ -471,14 +504,19 @@
 | `renderer` | чем рисует окно: видеокарта или процессор | stable |  |
 | `requested_frames` | сколько кадров просили | stable |  |
 | `resources` | чем занят хозяин сейчас: потоки, задачи руки, работники, очередь | stable |  |
+| `running` | идёт ли вывод анимации - `sequence_render` | testing |  |
 | `rotation` | поворот углами Эйлера [x, y, z], градусы | stable |  |
 | `sample_ns` | время отсчёта датчика, нс; -1 - отсчёта не было | stable |  |
+| `samples` | лучей на пиксель у снимка «точно» - `view_screenshot` | stable |  |
+| `samples` | отсчётов на сторону пикселя у кадра стереокамеры - `sensor_frame` | testing |  |
 | `schema` | JSON Schema аргументов операции - слова внутри по стандарту JSON Schema | stable |  |
 | `sensor` | датчик, который сделала операция - id | stable |  |
 | `sensors` | датчики и их показания | stable |  |
 | `shapes` | тела мира `[{id, name, position, rotation, velocity, spin, fixed, asleep}]` | stable |  |
+| `share` | доля: как часто догадка правила, показанная первой, была сделанным шагом (по журналу) | testing |  |
 | `shock` | амортизатор колеса | stable |  |
 | `size` | размер, м: у сустава - радиус его кольца на виде | stable |  |
+| `speed` | скорость сустава по его степени свободы, рад/с или м/с - `sim_state`, `sim_step` | stable |  |
 | `spin` | угловая скорость тела [x, y, z], рад/с | obsolete | `angular_velocity` |
 | `step_ms` | время шага физики, мс | stable |  |
 | `stiffness` | жёсткость привода, Н·м/рад или Н/м | stable |  |
@@ -491,14 +529,17 @@
 | `folder` | папка, где ищутся относительные пути файлов сцены (модели, текстуры); "" - рабочая папка программы | stable  |  |
 | `text` | текст: файл сцены | stable |  |
 | `time` | время мира, с | stable |  |
-| `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с | stable |  |
+| `to` | объект, к которому идёт связь; 0 - мир; у `sequence_frame` - конец показанного времени, с; у троса и пружины - вторая точка мира, м | stable |  |
 | `tool` | инструмент гизмо: select, move, rotate, scale | stable |  |
+| `traced` | снимок сделан «точно»: лучами - `view_screenshot` | stable |  |
+| `total` | всего кадров анимации - `sequence_render` | testing |  |
 | `travel` | ход сустава, м или рад | stable |  |
-| `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления | stable |  |
+| `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления; у `sensor_watch` - показана ли истина в панели «Стерео» | stable |  |
 | `type` | тип компонента `плагин.компонент` | stable |  |
 | `undo_steps` | сколько шагов отмены есть | stable |  |
 | `undone` | отмена сделана | stable |  |
 | `unit` | единица - для человека: канала замера, ключа описи | stable |  |
+| `unset` | обязательные поля компонентов, которые не выбраны: «компонент» на «объекте»: «поле» (`sim_play`) | testing |  |
 | `until_stop` | правка действует до ■ Стоп: мир построен | stable |  |
 | `upper` | верхний предел главной степени свободы, рад или м | stable |  |
 | `uppers` | верхние пределы шести степеней свободы, рад или м | stable |  |
@@ -508,6 +549,7 @@
 | `visible` | точка попала в кадр вида | stable |  |
 | `wheel` | колесо | stable |  |
 | `width` | ширина места в снимке окна, пикселей; у снимка - его ширина | stable |  |
+| `within` | доля пикселей оценки глубины в пределах 2 % от истины в последнем проходе панели «Стерео», 0..1; -1 - ещё не было (`sensor_watch`) | testing |  |
 | `word` | слово файла сцены: первое слово строки или ключ | stable |  |
 | `world` | правка изменила мир: тяжесть, физику | stable |  |
 | `x` | левый край места в снимке окна, пикселей - то, что берёт `ui_pointer` space window | stable |  |
@@ -534,6 +576,7 @@ by Kinetica X, newer than this program (Y)…».
 | `anchor_a` | link | точка сустава в осях тела a, м | stable |  |
 | `anchor_b` | link | точка сустава в осях тела b, м | stable |  |
 | `angular_damping` | physics, rigid | затухание вращения, 1/с | stable |  |
+| `auto_collider` | rigid | значение 0 сохраняет тело без неявного коллайдера | stable | |
 | `angular_velocity` | rigid | угловая скорость [x, y, z], рад/с - слово всех стандартов 3D | stable |  |
 | `array` | строка | массив копий шаблона | stable |  |
 | `auto` | collider | форма коллайдера по форме тела | stable |  |
@@ -571,11 +614,15 @@ by Kinetica X, newer than this program (Y)…».
 | `convex_parts` | collider | коллайдер из выпуклых частей геометрии: тело движется или стоит | testing |  |
 | `count` | pattern | копий по x, y, z | stable |  |
 | `cutoff` | cells | напряжение отсечки банки, В | stable |  |
+| `cx` | stereo | главная точка по горизонтали, px от центра левого верхнего пикселя (как в OpenCV); нет слова - центр кадра (w - 1) / 2 | testing |  |
+| `cy` | stereo | главная точка по вертикали, px от центра верхнего пикселя; нет слова - центр кадра (h - 1) / 2 | testing |  |
 | `cylinder` | shape, collider | цилиндр | stable |  |
 | `damping` | drive, spring | демпфирование, Н·м·с/рад или Н·с/м | stable |  |
 | `dcmotor` | часть | мотор постоянного тока | stable |  |
 | `density` | rigid | плотность, кг/м³ | stable |  |
+| `depth` | stereo | выход камеры включён: её кадры и глубина в панели «Стерео»; пишется как `depth 0` у выключенной | testing |  |
 | `directional` | effect | поле одного направления | stable |  |
+| `distance` | степень | расстояние между точками сустава, м: `limit` - трос, `drive` - пружина | stable |  |
 | `dof` | sensor, bridge, action | степень свободы: tx, ty, tz, rx, ry, rz | stable |  |
 | `drive` | часть; action | привод степени сустава; у действия - как оно ведёт привод | stable |  |
 | `driver` | строка | драйвер мотора (H-мост) | stable |  |
@@ -589,6 +636,7 @@ by Kinetica X, newer than this program (Y)…».
 | `engine` | physics | физический движок сцены, одно из engines; нет слова - первый, Box3D | testing |  |
 | `entity` | строка | форма - тело, коллайдер, цель, путь | stable |  |
 | `falloff` | effect | спад силы с расстоянием | stable |  |
+| `feed` | effect | тело, чьё топливо жжёт сила с `isp`; 0 - то, кого толкает | testing |  |
 | `far` | lens | дальше не видит, м | stable |  |
 | `field` | часть | дорожка поля секвенции: object, line, key - поле объекта, как его называет scene_set | stable |  |
 | `file` | shape, texture | файл: сетка OBJ/STL, картинка текстуры | stable |  |
@@ -596,7 +644,7 @@ by Kinetica X, newer than this program (Y)…».
 | `fixed` | rigid | тело стоит на месте | stable |  |
 | `flip` | dcmotor | мотор колеса крутит в обратную сторону | stable |  |
 | `force` | строка; drive | сила сцены; у привода - предельная сила или момент, Н или Н·м | stable |  |
-| `fov` | lens, stereo | угол обзора по вертикали, градусы | stable |  |
+| `fov` | lens, stereo | угол обзора, градусы: у камеры вида - по вертикали, у стереокамеры - по горизонтали (фокус fx = w / 2 / tan(fov / 2)) | stable |  |
 | `frame_a` | link | поворот осей сустава в теле a, градусы | stable |  |
 | `frame_b` | link | поворот осей сустава в теле b, градусы | stable |  |
 | `free` | часть | свободная степень сустава | stable |  |
@@ -617,13 +665,14 @@ by Kinetica X, newer than this program (Y)…».
 | `ignores` | часть | метки того, с чем у коллайдера нет контакта | stable |  |
 | `image` | texture | картинка из файла | stable |  |
 | `impulse` | effect | толчок - один раз | stable |  |
-| `imu` | датчик | инерциальный: акселерометр и гироскоп | stable |  |
+| `imu` | датчик | инерциальный: акселерометр и гироскоп; паспорт среди прочего `latency_ms` - задержка выдачи, `cross_axis_pct` - доля каждой оси в других (±, 3σ); магнитометр 9-осевого чипа - `mag_rate_hz` (0 - нет), `mag_range_ut`, `mag_bits`, `mag_noise_ut`, `mag_offset_ut` | stable |  |
 | `inertia` | rigid | тензор инерции: диагональ и произведения, кг·м² | stable |  |
 | `instance` | object | копия чьего шаблона | stable |  |
 | `intensity` | kind | яркость света | stable |  |
 | `interp` | key | интерполяция: step, linear, smooth | stable |  |
 | `inverse_square` | effect | спад по обратному квадрату | stable |  |
 | `invert` | bind | обратное направление | stable |  |
+| `isp` | effect | удельный импульс силы-двигателя, с: ньютон за секунду сжигает 1 / (isp g0) кг топлива | testing |  |
 | `jitter` | pattern | случайный разброс положения, м | stable |  |
 | `jog` | action | привод сустава, пока держат | stable |  |
 | `joint` | строка; bridge | сустав; у драйвера - его сустав | stable |  |
@@ -636,7 +685,10 @@ by Kinetica X, newer than this program (Y)…».
 | `left` | bind | левая кнопка мыши | stable |  |
 | `left_stick` | bind | левый стик геймпада | stable |  |
 | `lens` | часть | объектив камеры | stable |  |
-| `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик | stable  |  |
+| `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик; точность `accuracy_mm` плюс `accuracy_pct` от дальности | stable  |  |
+| `optical_flow` | датчик | оптический поток (как у дронов): как быстро поверхность бежит по его виду, рад/с; паспорт `min_m`, `max_m`, `max_rad_s`, `rate_hz`, `noise_rad_s` | testing |  |
+| `barometer` | датчик | барометр: давление воздуха его высоты (стандартная атмосфера), Па; паспорт `rate_hz`, `min_pa`, `max_pa`, `noise_pa`, `offset_pa` | testing |  |
+| `gnss` | датчик | приёмник GNSS: фикс - место и скорость в мире, широта, долгота, высота; паспорт `rate_hz`, `h_acc_m` (CEP 50%), `v_acc_m`, `vel_acc_m_s`, `corr_s`, `ttff_s` | testing |  |
 | `lift` | action | ведёт цель вверх и вниз | stable |  |
 | `light` | строка | свет | stable |  |
 | `limit` | часть; bridge | ограниченная степень сустава; у драйвера - предел тока, А | stable |  |
@@ -645,6 +697,7 @@ by Kinetica X, newer than this program (Y)…».
 | `linear_damping` | physics, rigid | затухание скорости, 1/с | stable |  |
 | `lines` | encoder | линий на оборот | stable |  |
 | `link` | часть | что сустав связывает: тела a, b и их точки | stable |  |
+| `local` | effect: значение space | сила тела поворачивается вместе с телом | stable |  |
 | `locked` | object | заперт от правки мышью | stable |  |
 | `loop` | path, clip | по кругу | stable |  |
 | `lower` | limit | нижний предел, рад или м | stable |  |
@@ -670,6 +723,7 @@ by Kinetica X, newer than this program (Y)…».
 | `point` | kind | лампа - во все стороны | stable |  |
 | `pose` | часть | положение, поворот и цвет объекта | stable |  |
 | `position` | pose, shape, key | где, м | stable |  |
+| `propellant` | rigid | топливо на борту сверх массы тела, кг: его жгут силы с `isp` | testing |  |
 | `projector` | stereo | у камеры проектор узора | stable |  |
 | `r0` | cells | внутреннее сопротивление, Ом | stable |  |
 | `r1` | cells | сопротивление RC-звена, Ом | stable |  |
@@ -680,7 +734,7 @@ by Kinetica X, newer than this program (Y)…».
 | `reference` | encoder | координата сустава при нулевом счёте, рад или м | stable |  |
 | `repeats` | texture | повторов на метр | stable |  |
 | `resistance` | dcmotor | сопротивление обмотки, Ом | stable |  |
-| `rest` | spring | длина пружины без нагрузки, м | stable |  |
+| `rest` | spring | длина пружины без нагрузки, м; у пружины сустава - координата без нагрузки, м или рад | stable |  |
 | `restitution` | rigid | упругость удара 0-1 | stable |  |
 | `right_trigger` | bind | правый курок | stable |  |
 | `right_x` | bind | правый стик по x | stable |  |
@@ -705,13 +759,14 @@ by Kinetica X, newer than this program (Y)…».
 | `soc` | cells | заряд 0-1 | stable |  |
 | `softness` | kind | мягкость края конуса, градусы | stable |  |
 | `sonar` | датчик | ультразвуковой дальномер | stable |  |
+| `space` | effect | сила тела: local - поворачивается с телом, world - держит направление мира | stable |  |
 | `spec` | часть | паспорт датчика - ключи столбцов его таблицы (контракт sensors) | stable |  |
 | `speckle` | texture | крапинка | stable |  |
-| `speed` | path; action | скорость: пути, м/с; действия, м/с или рад/с | stable |  |
+| `speed` | path; action; clip | скорость: пути, м/с; действия, м/с или рад/с; секвенции - её время к часам в Пуске и просмотре (1 - как записана, 2 - вдвое быстрее) | stable |  |
 | `sphere` | shape, collider | шар | stable |  |
 | `spin` | rigid | угловая скорость [x, y, z], рад/с - первое имя: читается, пишется `angular_velocity` | obsolete | `angular_velocity` |
 | `spot` | kind | прожектор - конусом | stable |  |
-| `spring` | часть | пружина подвески | stable |  |
+| `spring` | часть | пружина подвески; у сустава - своя пружина степени свободы, пассивная (амортизатор) | stable |  |
 | `start` | effect | когда толчок, с | stable |  |
 | `step` | pattern; interp | шаг между копиями, м; ступенчатая интерполяция ключа | stable |  |
 | `stereo` | датчик | стереокамера | stable |  |
@@ -750,8 +805,8 @@ by Kinetica X, newer than this program (Y)…».
 | `waypoint` | часть | точка пути [x, y, z], м, и поворот | stable |  |
 | `wheel` | строка | колесо | stable |  |
 | `width` | stereo; tyre | ширина кадра, пикселей; у шины - ширина, м | stable |  |
-| `world` | строка | мир: тяжесть, размер, время проигрывания | stable |  |
-| `wrench` | датчик | датчик силы и момента | stable |  |
+| `world` | строка; effect: значение space | мир: тяжесть, размер, время проигрывания; у силы тела - держит направление мира, какое было при пуске | stable |  |
+| `wrench` | датчик | датчик силы и момента; паспорт среди прочего `latency_ms` - задержка выдачи | stable |  |
 
 ## 10. Пакет Python
 
@@ -768,6 +823,8 @@ by Kinetica X, newer than this program (Y)…».
 | `Body.add_goal` | цель ИК для эффектора - `assembly_goal` | stable |
 | `Body.add_imu` | IMU на грань - `assembly_sensor` | stable |
 | `Body.add_lidar` | лидар на грань - `assembly_sensor` | stable  |
+| `Body.add_barometer` | барометр на верх тела - `assembly_sensor` | testing |
+| `Body.add_gnss` | приёмник GNSS на верх тела - `assembly_sensor` | testing |
 | `Body.add_sonar` | дальномер на грань - `assembly_sensor` | stable |
 | `Body.add_touch` | датчик касания на грань - `assembly_sensor` | stable |
 | `Body.add_wheel` | колесо - `assembly_wheel` | stable |
@@ -781,6 +838,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Body.roles` | роли тела | stable |
 | `Body.sensors` | датчики на теле | stable |
 | `Body.velocity` | скорость тела сейчас, м/с | stable |
+| `button` | метод компонента - кнопка на карточке его объекта и операция `<плагин>_<компонент>_<метод>` | stable |
 | `Camera` | камера сцены | stable |
 | `Camera.aim` | камера с целью - `camera_aim` | stable |
 | `Camera.free` | камера снова свободная - `camera_aim` | stable |
@@ -842,7 +900,13 @@ by Kinetica X, newer than this program (Y)…».
 | `on_change` | вызов, когда компонент плагина поставили, изменили или сняли | stable |
 | `on_play` | вызов при ▶ | stable |
 | `on_stop` | вызов при ■ Стоп | stable |
+| `on_start` | вызов, когда плагин запущен и редактор его знает - до любого ▶ и команды: поднять ноду ROS и её сервисы, открыть порт прибора | stable |
 | `on_quit` | вызов, когда плагин кончается: редактор закрыт, перезапускает плагин или пропал - остановить прибор, закрыть порт | stable  |
+| `on_contact_begin` | вызов, когда два объекта сцены впервые коснулись: `fn(scene, contact)` | stable |
+| `on_contact_stay` | вызов на каждом следующем проходе столкновений, пока та же пара касается | stable |
+| `on_contact_end` | вызов, когда пара разошлась; точки касания у события нет | stable |
+| `path_setpoint` | задание цели на пути в этом кадре: положение (м) и поворот (градусы) - уставка, не датчик тела | stable |
+| `Scene.is_touching` | касается ли сейчас одна сущность другой | stable |
 | `on_tick` | вызов каждого кадра, пока сцена играет | stable |
 | `OperationError` | ошибка операции: `{ok: false, error}` | stable |
 | `Operations` | любая операция по имени: `ed.<операция>(**аргументы)` | stable |
@@ -891,11 +955,15 @@ by Kinetica X, newer than this program (Y)…».
 | `Scene.ungroup` | распустить группы - `scene_ungroup` | stable |
 | `SceneObject` | объект сцены по id | stable |
 | `SceneObject.block` | его кусок файла сцены - `scene_get` | stable |
+| `SceneObject.children` | что висит прямо под ним, объектами - `scene_list {parent}` | testing |
 | `SceneObject.delete` | убрать - `scene_delete` | stable |
+| `SceneObject.descendants` | всё, что под ним на любой глубине, или только этот вид - `scene_list {parent, deep}` | testing |
 | `SceneObject.duplicate` | копия - `scene_duplicate` | stable |
+| `SceneObject.find` | объект под ним по имени или по пути имён через «/» - `scene_list {parent}` | testing |
 | `SceneObject.inside` | что сейчас внутри этой зоны | stable |
 | `SceneObject.move` | сдвинуть, м - `scene_move` | stable |
 | `SceneObject.name` | имя | stable |
+| `SceneObject.parent_object` | объект, под которым висит; `None` у корня - `scene_get` | testing |
 | `SceneObject.ref` | выражение, которым он назван: `scene.objects["Шасси"]` | stable |
 | `SceneObject.scale` | масштабировать - `scene_scale` | stable |
 | `SceneObject.tag` | поставить или снять метку - `scene_tag` | stable |
@@ -910,6 +978,9 @@ by Kinetica X, newer than this program (Y)…».
 | `show` | значения и слова панели из плагина - `plugin_panel_set` | stable |
 | `Sonar` | ультразвуковой дальномер | stable |
 | `Lidar` | лидар: лучи по паспорту, дальность каждого | stable  |
+| `OpticalFlow` | оптический поток: `flow` - скольжение поверхности по виду, рад/с, `quality` | testing |
+| `Barometer` | барометр: `pressure` - давление воздуха его высоты, Па | testing |
+| `Gnss` | приёмник GNSS: `position`, `velocity`, `lat`, `lon`, `alt` (None до первого фикса) | testing |
 | `Touch` | датчик касания | stable |
 | `tr` | слово плагина на языке окна: его перевод из каталога плагина `i18n/<язык>.json`, иначе само слово | stable  |
 | `ui` | панель плагина как данные | stable |
@@ -973,6 +1044,8 @@ Python. Короткие имена параметров, которые дос�
 | `opens` | расширения файлов, которые команда открывает | stable |  |
 | `saves` | расширения файлов, которые команда пишет: «Файл → Экспорт…» | stable  |  |
 | `outlines` | контуры заливки: строки `M x y L x y C x1 y1 x2 y2 x y Z` | stable |  |
+| `path` | имена вниз по дереву сцены через «/»: `"Мост/Колесо 1"` (`SceneObject.find`) | testing |  |
+| `physics` | компонент - часть физики (воздух винта, ветер): видит своё тело, как его держит движок (`component`) | testing |  |
 | `port` | порт API окна | stable |  |
 | `pose` | поза: `targets` - уставки приводов, `pose` - сразу | stable |  |
 | `py` | строка Python, которой операцию покажет консоль | stable |  |

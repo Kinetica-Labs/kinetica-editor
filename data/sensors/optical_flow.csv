@@ -1,0 +1,2 @@
+model,min_m,max_m,max_rad_s,rate_hz,noise_rad_s,mass_kg,source
+PMW3901,0.08,30,7.4,,,,PixArt PMW3901MB-TXQT Product Datasheet v1.00 (20 Mar 2017): working range 80 mm to infinity (here 30 m) and speed 7.4 rad/s; frame rate the host reads and flow noise not stated (the program's 100 Hz and 0.02 rad/s); mass not stated

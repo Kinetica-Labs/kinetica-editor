@@ -25,6 +25,7 @@ itself (``python -m kinetica.plugin plugin.py``). Only the Python standard libra
 """
 import functools
 import inspect
+import itertools
 import json
 import os
 import runpy
@@ -35,10 +36,12 @@ import threading
 import traceback
 
 from .client import Client
+from . import scene as _scene_module
 from .scene import Scene
 
 _commands = {}
 _hooks = {"play": [], "tick": [], "stop": []}  # the run's hooks: (function, world)
+_contact_hooks = {"begin": [], "stay": [], "end": []}
 _panel = None
 _link = {}  # the editor's client, name and token once serving: show() speaks through it
 _busy = threading.Lock()  # the author's code runs one piece at a time: a command, or a hook of the run
@@ -131,6 +134,29 @@ def command(label=None, key=None, tool=False, opens=None, saves=None, obsolete=N
         return fn
 
     return make
+
+
+def button(label=None):
+    """A method of a component made a button on the card of each object that has it, as Unity's inspector buttons are::
+
+        @component(label="Качание")
+        class Swing:
+            amplitude = field(0.5, unit="рад")
+
+            @button("Сбросить в ноль")
+            def reset(self):
+                self.object.drive(target=0)
+
+    The press calls it on that object's component: the live one while the scene plays (its start() has run), else one
+    made for the press with the object's values - ``self.object``, ``self.scene`` and the fields, as at ▶. It is an
+    operation too, ``<plugin>_<component>_<method> {object}``, so a script, the console and an agent press it alike; what
+    it changes in the scene is one undo step."""
+
+    def mark(fn):
+        fn._kinetica_button = label or fn.__name__
+        return fn
+
+    return mark
 
 
 _CLICK = {"point": {"type": "vector", "label": "Точка щелчка", "unit": "м"}, "normal": {"type": "vector", "label": "Нормаль поверхности"},
@@ -277,10 +303,17 @@ _frame = threading.local()  # the hook running on this thread collects its drawi
 draw = _Draw()
 
 
+def path_setpoint(goal):
+    """Current commanded world position (m) and Euler rotation (degrees) of a goal on a path, inside a tick.
+    Returns None outside the tick or for a stationary/missing goal. This is a trajectory reference, not a body sensor.
+    """
+    return getattr(_frame, "goals", {}).get(str(getattr(goal, "id", goal)))
+
+
 _components = {}  # name -> the class
 
 
-def component(label=None, help=None):
+def component(label=None, help=None, physics=False):
     """A class made a component: its `field` attributes its values. On a shape the editor draws its card in the inspector,
     offers it in «+ Добавить компонент» and shows its handles as points on the shape; on any other object - a joint, a
     light, a sensor - it is put by ``scene.ed.component_set(id=..., type=..., values={...})`` and kept in the scene file
@@ -291,17 +324,68 @@ def component(label=None, help=None):
             radius = field(1.0, unit="м", range=(0.1, 5.0), label="Радиус", handle="radius")
             power = field(100.0, unit="Вт", label="Мощность")
 
-    ``Turbine.instances(scene)`` - every object that has it, with its values: ``[(id, {"radius": 1.0, ...}), ...]``."""
+    ``Turbine.instances(scene)`` - every object that has it, with its values: ``[(id, {"radius": 1.0, ...}), ...]``.
+
+    With ``start``, ``tick`` or ``stop`` it runs on each object that has it, as a script on a game object does: at ▶ one
+    of it is made for every such object - ``self.object`` that object, ``self.scene`` the scene, each field its value (a
+    field of a scene object: the object) - and ``start()`` is called once all are made; ``tick(dt)`` every frame, its
+    commands returned as an @on_tick's are (``{object or id: {"target": ...}}``); ``stop()`` at Стоп. It reaches any
+    object through the tree - ``self.object.children``, ``.parent_object``, ``.find("Мост/Колесо 1")``,
+    ``self.scene.objects[...]`` - and in a tick every sensor's reading comes with the frame, no call. A controller reads
+    sensors, as the robot would; ``physics=True`` makes it part of the physics (a rotor's air, a wind): then
+    ``self.body`` is its own body as the engine has it this frame ({"position", "rotation", "velocity", "spin", "mass"}),
+    ``self.bodies`` every body so, by id::
+
+        @component(label="Ориентация по IMU")
+        class AttitudeHold:
+            def start(self):
+                self.imu = self.object.descendants("imu")[0]
+            def tick(self, dt):
+                q = self.imu.orientation               # this frame's reading, from the frame itself
+                return {...}"""
 
     def make(cls):
         name = "".join("_" + ch.lower() if ch.isupper() else ch for ch in cls.__name__).lstrip("_")
         cls._kinetica = {"name": name, "label": label or cls.__name__, "help": help or (inspect.getdoc(cls) or "").strip(),
-                         "fields": {k: v for k, v in vars(cls).items() if isinstance(v, field)}}
+                         "fields": {k: v for k, v in vars(cls).items() if isinstance(v, field)}, "physics": bool(physics)}
+        try:
+            cls._kinetica["source_file"] = inspect.getsourcefile(cls)
+            _, cls._kinetica["source_line"] = inspect.getsourcelines(cls)
+        except (OSError, TypeError):
+            pass  # generated classes still have the plugin's entry file
         cls.instances = classmethod(_instances)
+        cls._kinetica["buttons"] = []
+        for method, fn in vars(cls).items():  # each @button: a command of the plugin, pressed on one object's component
+            if hasattr(fn, "_kinetica_button"):
+                op = f"{name}_{method}"
+                cls._kinetica["buttons"].append({"label": fn._kinetica_button, "command": op})
+                _commands[op] = {"fn": _pressed(cls, method), "label": fn._kinetica_button, "key": "", "tool": False,
+                                 "opens": [], "saves": [], "obsolete": "", "button": True}
         _components[name] = cls
         return cls
 
     return make
+
+
+def _pressed(cls, method):
+    """The command of a component's @button: its method on the object's live component, else on one made for it."""
+
+    def press(scene, object=field(0, ref="body", label="Объект")):
+        me = next((m for m in _ticking if type(m) is cls and m.object.id == object.id), None)
+        if me is None:
+            values = dict(cls.instances(scene)).get(object.id)
+            if values is None:
+                raise ValueError(f"{object.id}: no component {cls._kinetica['label']} on it")
+            me = cls.__new__(cls)
+            me.scene, me.object, me.body, me.bodies = scene, object, None, None
+            for key, f in cls._kinetica["fields"].items():
+                value = values.get(key)
+                setattr(me, key, (scene.objects[value] if value else None) if f.ref else value)
+        result = getattr(me, method)()
+        return result if isinstance(result, dict) else {}
+
+    press.__doc__ = f"«{cls._kinetica['label']}» on an object: its button {method}"
+    return press
 
 
 def _instances(cls, scene):
@@ -344,7 +428,24 @@ def on_stop(fn):
     return fn
 
 
+_starts = []  # @on_start functions
 _quits = []  # @on_quit functions
+
+
+def on_start(fn):
+    """Called once when the plugin has started and the editor knows it - before any ▶, any command: ``def start(scene)``.
+    For what must serve from the first moment: a ROS node and its services, a device's port opened. Its pair: @on_quit."""
+    _starts.append(fn)
+    return fn
+
+
+def _start(scene):
+    """The plugin's @on_start functions, each once, whatever the others do."""
+    while _starts:
+        try:
+            _starts.pop(0)(scene)
+        except Exception:
+            traceback.print_exc()
 
 
 def on_quit(fn):
@@ -367,6 +468,24 @@ def _quit(scene):
             _quits.pop(0)(scene)
         except Exception:
             traceback.print_exc()
+
+
+def on_contact_begin(fn):
+    """Once when two scene objects first touch: fn(scene, contact)."""
+    _contact_hooks["begin"].append(fn)
+    return fn
+
+
+def on_contact_stay(fn):
+    """At each later collision pass where the same pair is still touching."""
+    _contact_hooks["stay"].append(fn)
+    return fn
+
+
+def on_contact_end(fn):
+    """Once when the pair separates. The event has no current contact point."""
+    _contact_hooks["end"].append(fn)
+    return fn
 
 
 def on_tick(fn=None, *, world=False):
@@ -590,16 +709,26 @@ def _serve(file):
         if c["opens"] and "path" in args:  # the file to open: given by «Импорт…» or a drop
             args["path"] = {"type": "string", "label": "Файл"}
         commands.append({"name": n, "label": c["label"], "key": c["key"], "tool": c["tool"], "opens": c["opens"], "saves": c["saves"], "obsolete": c["obsolete"],
+                         "button": c.get("button", False),
                          "help": (inspect.getdoc(c["fn"]) or "").strip(),
                          "args": args, "order": [k for k in args if not (c["tool"] and k in _CLICK)]})
     _link.update(client=control, name=name, token=token)
-    components = [{"name": m["name"], "label": m["label"], "help": m["help"], "order": list(m["fields"]),
-                   "fields": {k: f.schema(k) for k, f in m["fields"].items()}} for m in (c._kinetica for c in _components.values())]
+    components = []
+    for cls in _components.values():
+        meta = cls._kinetica
+        schema = {"name": meta["name"], "label": meta["label"], "help": meta["help"], "order": list(meta["fields"]),
+                  "fields": {key: value.schema(key) for key, value in meta["fields"].items()},
+                  "buttons": [{"label": b["label"], "op": f"{name}_{b['command']}"} for b in meta["buttons"]]}
+        for key in ("source_file", "source_line"):
+            if key in meta:
+                schema[key] = meta[key]
+        components.append(schema)
     if os.environ.get("KE_RUN_PORT"):  # the hooks answer on their own wire, taken before the editor is told of the plugin
         _run_wire(scene, int(os.environ["KE_RUN_PORT"]), name, token)
     control.call("plugin_register", name=name, token=token, file=os.path.abspath(file), commands=commands,
                  components=components, **({"panel": _panel} if _panel else {}), **({"events": ["change"]} if _changes else {}))
     _ending(scene)
+    _start(scene)
     try:
         _answer(control, scene, name, token)
     finally:  # the editor is gone, or we are told to end: what must not be left behind
@@ -631,7 +760,13 @@ def _run_wire(scene, port, name, token):
     """The run's hooks - on_play, on_tick, on_stop - on a wire and a thread of their own (editor/RunHooks.h): the
     simulation waits for a tick's answer, and this wire takes it there without the editor's window in between. One JSON
     line each way an event, in order: play, every tick, stop. No hooks: no wire. Returns the thread, or None."""
-    hooks = [event for event, fns in _hooks.items() if fns] + (["tick:world"] if any(w for _, w in _hooks["tick"]) else [])
+    running = _running_components()
+    hooks = [event for event, fns in _hooks.items() if fns or running] + \
+        (["tick:world"] if any(w for _, w in _hooks["tick"]) or any(c._kinetica["physics"] for c in running) else [])
+    if any(_contact_hooks.values()):
+        if "tick" not in hooks:
+            hooks.append("tick")
+        hooks.append("tick:contacts")
     if not hooks:
         return None
     wire = socket.create_connection(("127.0.0.1", port))
@@ -651,6 +786,7 @@ def _run_wire(scene, port, name, token):
             for line in lines:
                 call = json.loads(line)
                 _frame.draws, _frame.shown = [], {}
+                _frame.goals = call.get("args", {}).get("goals", {}) if call["event"] == "tick" else {}
                 try:
                     with _busy:
                         commands = _run_hooks(scene, call["event"], call.get("args", {}))
@@ -658,6 +794,7 @@ def _run_wire(scene, port, name, token):
                 except Exception as error:  # the author's mistake, with its line; the run goes on
                     say({"call": call["call"], "error": _where(error)})
                 _frame.draws = _frame.shown = None
+                _frame.goals = {}
         except OSError:  # the editor closed the wire: the plugin is being stopped
             pass
 
@@ -667,7 +804,28 @@ def _run_wire(scene, port, name, token):
 
 
 def _run_hooks(scene, event, args):
-    """The hooks of one event; a tick's commands, merged and keyed as JSON wants them."""
+    if event != "tick" or "contact_events" not in args:
+        return _run_frame_hooks(scene, event, args)
+    commands = {}
+    try:
+        scene._contact_step.pairs = set()
+        for _, batch in itertools.groupby(args["contact_events"], key=lambda hit: hit["time"]):
+            hits = list(batch)
+            scene._contact_step.pairs = {(hit["a"], hit["b"]) for hit in hits if hit["phase"] != "end"}
+            for hit in hits:
+                for fn in _contact_hooks[hit["phase"]]:
+                    for target, what in (fn(scene, hit) or {}).items():
+                        commands.setdefault(str(target), {}).update(what)
+        for target, what in _run_frame_hooks(scene, event, args).items():
+            commands.setdefault(target, {}).update(what)
+        return commands
+    finally:
+        del scene._contact_step.pairs
+
+
+def _run_frame_hooks(scene, event, args):
+    """The hooks of one event, then the running components' (_run_components); a tick's commands, merged and keyed as JSON
+    wants them."""
     commands = {}
     for fn, world in _hooks.get(event, []):
         if event != "tick":
@@ -677,8 +835,59 @@ def _run_hooks(scene, event, args):
             seen = {int(k): v for k, v in args.get("bodies", {}).items()}
         else:
             seen = {s["id"]: s for s in args.get("sensors", [])}
-        for target, what in (fn(scene, args.get("dt", 0.0), seen) or {}).items():
-            commands.setdefault(str(target), {}).update(what)
+        _merge(commands, fn(scene, args.get("dt", 0.0), seen))
+    _merge(commands, _run_components(scene, event, args))
+    return commands
+
+
+def _merge(commands, given):
+    for target, what in (given or {}).items():
+        commands.setdefault(str(getattr(target, "id", target)), {}).update(what)  # an object or its id
+
+
+_ticking = []  # the run's components that start, tick or stop: one of each on every object that has it, made at ▶
+
+
+def _running_components():
+    return [c for c in _components.values() if any(hasattr(c, m) for m in ("start", "tick", "stop"))]
+
+
+def _run_components(scene, event, args):
+    """▶: one of each running component on every object that has it, its fields its values, then their start(); a tick:
+    their tick(dt), every sensor's reading of the frame read with no call (scene._live), a physics one's own body as the
+    engine has it in self.body; Стоп: their stop(), and they are gone."""
+    if event == "play":
+        _ticking.clear()
+        for cls in _running_components():
+            for id, values in cls.instances(scene):
+                me = cls.__new__(cls)
+                me.scene, me.object, me.body, me.bodies = scene, scene.objects[id], None, None
+                for key, f in cls._kinetica["fields"].items():
+                    value = values.get(key)
+                    setattr(me, key, (scene.objects[value] if value else None) if f.ref else value)
+                _ticking.append(me)
+        for me in _ticking:
+            if hasattr(me, "start"):
+                me.start()
+        return {}
+    if event == "stop":
+        for me in _ticking:
+            if hasattr(me, "stop"):
+                me.stop()
+        _ticking.clear()
+        return {}
+    commands = {}
+    bodies = args.get("bodies", {})
+    _scene_module._frame_live.parts = {"sensors": {s["id"]: s for s in args.get("sensors", [])}}
+    try:
+        for me in _ticking:
+            if hasattr(me, "tick"):
+                physics = type(me)._kinetica["physics"]
+                me.body = bodies.get(str(me.object.id)) if physics else None
+                me.bodies = {int(k): v for k, v in bodies.items()} if physics else None
+                _merge(commands, me.tick(args.get("dt", 0.0)))
+    finally:
+        _scene_module._frame_live.parts = None
     return commands
 
 

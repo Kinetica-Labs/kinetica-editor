@@ -149,6 +149,24 @@ void testPhysicsImpulseAndForce() {
     CHECK(std::fabs(f->state(c).velocity.y - once - 12 * kDt / m) < 1e-4_r * once, "two forces before a step add up: %f", double(f->state(c).velocity.y - once));
 }
 
+// What a picture of the world reads of a body (pose) is the state's place, turn and sleep, and whether it moves: the engine may answer it
+// cheaper than a whole state (a snapshot of a hundred thousand bodies reads one a frame), never otherwise.
+void testPhysicsPose() {
+    auto w = world(Vector3(0, -9.81_r, 0));
+    const int fall = body(*w, {0.3_r, 5, 0}, {box({0.1_r, 0.2_r, 0.3_r})});
+    const int floor = body(*w, {0, -0.5_r, 0}, {box({5, 0.5_r, 5})}, BodyDesc::Type::Static);
+    for (int k = 0; k < 30; ++k) w->step(kDt);
+    for (int b : {fall, floor}) {
+        const BodyPose p = w->pose(b);
+        const BodyState s = w->state(b);
+        const Real off = length(p.position - s.position), turn = std::fabs(p.rotation.w - s.rotation.w) + std::fabs(p.rotation.x - s.rotation.x) +
+                                                                std::fabs(p.rotation.y - s.rotation.y) + std::fabs(p.rotation.z - s.rotation.z);
+        CHECK(off < 1e-6_r && turn < 1e-6_r && p.awake == s.awake && p.movable == (s.mass > 0), "body %d: the pose is not the state's (place off by %g, turn by %g)", b, double(off), double(turn));
+    }
+    CHECK(w->pose(fall).movable && !w->pose(floor).movable, "a falling box moves and the floor does not");
+    std::printf("  %s: the pose of a falling box and of the floor is their state's\n", gEngine.c_str());
+}
+
 void testPhysicsTorque() {
     auto w = world(Vector3(0.0_r));
     const int computed = body(*w, {0, 0, 0}, {box({0.1_r, 0.2_r, 0.3_r})});

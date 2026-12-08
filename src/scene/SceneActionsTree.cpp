@@ -7,6 +7,7 @@
 #include "scene/Assembly.h"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 namespace ke {
@@ -15,11 +16,26 @@ namespace {
 
 bool contains(const std::vector<uint32_t>& v, uint32_t id) { return std::find(v.begin(), v.end(), id) != v.end(); }
 
+// A copy's name as a person numbers one: "Тяга 1" -> the first "Тяга N" no object has ("Тяга 2"); a name without a
+// number gets one ("Рама" -> "Рама 2"). Every copy - a body's, a joint's, a sensor's, a driver's - is named so: «копия»
+// appended once gave two mirrored drivers the same «Драйвер 1 копия», alike in every list.
+std::string copyName(const SceneGraph& g, const std::string& name) {
+    const size_t cut = name.find_last_not_of("0123456789");
+    const bool numbered = cut != std::string::npos && cut + 1 < name.size() && name[cut] == ' ';
+    const std::string stem = numbered ? name.substr(0, cut) : name;
+    std::set<std::string> taken;
+    const auto take = [&](const auto& v) { for (const auto& o : v) taken.insert(o.name); };
+    take(g.entities), take(g.groups), take(g.arrays), take(g.lights), take(g.cameras), take(g.sensors), take(g.forces),
+        take(g.sequences), take(g.wheels), take(g.joints), take(g.drivers), take(g.batteries);
+    for (int n = numbered ? 1 : 2;; ++n)
+        if (const std::string free = stem + " " + std::to_string(n); !taken.count(free)) return free;
+}
+
 SceneObject* objectIn(SceneGraph& g, uint32_t id) { return const_cast<SceneObject*>(findObject(g, id)); }
 
-template <class T>
-T* byId(std::vector<T>& v, uint32_t id) {
-    for (T& o : v)
+template <class V> // a list of the graph, const or not
+auto byId(V& v, uint32_t id) -> decltype(&v.front()) {
+    for (auto& o : v)
         if (o.id == id) return &o;
     return nullptr;
 }
@@ -54,15 +70,15 @@ uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent,
         std::vector<SensorObject> sensors; // its sensors, forces and point wheels go with it, as a body's components do
         for (const SensorObject& x : g.sensors)
             if (x.parent == id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name = copyName(g, x.name), g.sensors.push_back(x);
         std::vector<Force> forces; // a thrust of its own pushes the copy as it pushes the original
         for (const Force& f : g.forces)
             if (f.parent == id) forces.push_back(f);
-        for (Force f : forces) f.id = nextId(g), f.parent = c.id, f.name += " копия", g.forces.push_back(f);
+        for (Force f : forces) f.id = nextId(g), f.parent = c.id, f.name = copyName(g, f.name), g.forces.push_back(f);
         std::vector<WheelObject> wheels;
         for (const WheelObject& w : g.wheels)
             if (w.parent == id) wheels.push_back(w);
-        for (const WheelObject& w : wheels) copySubtree(g, w.id, false, c.id), objectIn(g, g.wheels.back().id)->name = w.name + " копия";
+        for (const WheelObject& w : wheels) copySubtree(g, w.id, false, c.id), objectIn(g, g.wheels.back().id)->name = copyName(g, w.name);
         return c.id;
     }
     if (const SensorObject* x = byId(g.sensors, id)) return copyPlain(g, g.sensors, SensorObject(*x), parent);
@@ -71,7 +87,7 @@ uint32_t copySubtree(SceneGraph& g, uint32_t id, bool instance, uint32_t parent,
         std::vector<SensorObject> sensors;
         for (const SensorObject& x : g.sensors)
             if (x.parent == id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = copy, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = copy, x.name = copyName(g, x.name), g.sensors.push_back(x);
         return copy;
     }
     if (const Group* o = byId(g.groups, id)) {
@@ -115,6 +131,8 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids) {
     collect(g.sensors);
     std::vector<uint32_t> joints;
     for (const JointObject& j : g.joints) joints.push_back(j.id);
+    // A joint named goes itself, its links stay (a tester's Delete on a selected joint answered and left it).
+    g.joints.erase(std::remove_if(g.joints.begin(), g.joints.end(), [&](const JointObject& j) { return contains(ids, j.id); }), g.joints.end());
     for (uint32_t id : dead) removeJointsOf(g, id); // a joint cannot live without both its links
     for (uint32_t j : joints)
         if (!findJoint(g, j)) dead.insert(j); // and a sensor not without its parent, an entity or a joint
@@ -129,15 +147,127 @@ void deleteObjects(SceneGraph& g, const std::vector<uint32_t>& ids) {
     eraseDead(g.sequences, named); // a sequence named; an object gone leaves its track lost (skipped)
 }
 
-std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied) {
+// Reflection of an offset from the plane: I - 2 n n^T.
+Matrix3x3 MirrorPlane::reflection() const {
+    const Vector3& n = normal;
+    return Matrix3x3::fromColumns(Vector3(1, 0, 0) - n * (2 * n.x), Vector3(0, 1, 0) - n * (2 * n.y), Vector3(0, 0, 1) - n * (2 * n.z));
+}
+
+namespace {
+
+// A turn seen in the mirror m: M R M, a turn again (two reflections) - what a symmetric shape needs to stand as its image.
+Quaternion mirrored(const Matrix3x3& m, const Quaternion& q) { return Quaternion::fromMatrix3x3(m * q.toMatrix3x3() * m).normalized(); }
+
+Quaternion turnOfDegrees(const Vector3& degrees) {
+    SceneObject t;
+    t.rotationDeg = degrees;
+    return objectRotation(t);
+}
+
+// A reflected wheel can have an existing reflected hub. Match the hub among
+// the links mounted on the same carrier, at its reflected pose.
+uint32_t mirroredSupport(const SceneGraph& g, const std::vector<JointObject>& joints, uint32_t support, const MirrorPlane& plane) {
+    const Entity* original = findEntity(g, support);
+    if (!original) return support;
+    const JointObject* mounting = nullptr;
+    for (const JointObject& j : joints) {
+        if (j.a != support || !j.b) continue;
+        if (mounting) return support;
+        mounting = &j;
+    }
+    if (!mounting) return support;
+
+    constexpr Real tolerance = 0.002_r;
+    const Matrix3x3 reflect = plane.reflection();
+    Vector3 position;
+    Quaternion orientation;
+    worldPose(g, *original, position, orientation);
+    const Vector3 target = plane.point + reflect * (position - plane.point);
+    if (length(target - position) <= tolerance) return support;
+    const Quaternion targetTurn = mirrored(reflect, orientation);
+
+    uint32_t match = 0;
+    for (const JointObject& j : joints) {
+        if (j.a == support || j.b != mounting->b || jointKind(j) != jointKind(*mounting)) continue;
+        const Entity* candidate = findEntity(g, j.a);
+        if (!candidate || candidate->shape != original->shape || length(candidate->size - original->size) > tolerance) continue;
+        Vector3 at;
+        Quaternion turn;
+        worldPose(g, *candidate, at, turn);
+        if (length(at - target) > tolerance || std::fabs(double(dot(turn, targetTurn))) < 0.99999) continue;
+        if (match && match != candidate->id) return support;
+        match = candidate->id;
+    }
+    return match ? match : support;
+}
+
+// A joint carried into the mirror. A copied link's side is reflected in its own frame: its anchor M l, its frame M F D (the
+// link itself turned M R M). A side not copied - the world, or a link left as it was - goes through the world: the point
+// and the frame reflected, then seen from that link again. D keeps the frame right-handed. A travel goes the mirrored way
+// (a shock's spring still carries the weight). A turn keeps its axis pointing where the original's does - of the two
+// right-handed choices, ±M a, the one nearer a: one command turns the original and its copy alike (the user's choice,
+// 7 December 2026: a tester's rear wheels, mirrored front to back, rolled backwards on the command that drove the front).
+void mirrorJoint(const SceneGraph& g, const JointObject& j, JointObject& c, bool copiedA, bool copiedB, const MirrorPlane& plane) {
+    const Matrix3x3 m = plane.reflection();
+    const int d = mainFreedom(j);
+    Vector3 originA, originB;
+    Quaternion frameA, frameB;
+    jointWorldFrames(g, j, originA, frameA, originB, frameB);
+    const Vector3 axis = frameB.rotate(Vector3(1, 0, 0));
+    const bool along = dot(m * axis, axis) > 0; // M a itself is nearer a: keep x, flip y for the hand
+    const Matrix3x3 keep = Matrix3x3::diag(d >= 0 && d < DofRx ? Vector3(1, 1, -1) : along ? Vector3(1, -1, 1) : Vector3(-1, 1, 1));
+    const auto frame = [&](const Quaternion& f) { return Quaternion::fromMatrix3x3(m * f.toMatrix3x3() * keep).normalized(); };
+    const auto side = [&](bool copiedSide, uint32_t link, const Vector3& origin, const Quaternion& world, Vector3& anchor, Vector3& turn) {
+        if (copiedSide) {
+            anchor = m * anchor, turn = eulerDegrees(frame(turnOfDegrees(turn)));
+            return;
+        }
+        Vector3 at(0.0_r);
+        Quaternion q;
+        if (const SceneObject* o = link ? findObject(g, link) : nullptr) worldPose(g, *o, at, q);
+        anchor = q.conjugate().rotate(plane.point + m * (origin - plane.point) - at);
+        turn = eulerDegrees((q.conjugate() * frame(world)).normalized());
+    };
+    side(copiedA, j.a, originA, frameA, c.anchorA, c.frameA);
+    side(copiedB, c.b, originB, frameB, c.anchorB, c.frameB);
+}
+
+// Everything under `root` that has a place of its own (shapes, groups, lights, cameras, sensors, forces, wheels).
+std::vector<SceneObject*> placedUnder(SceneGraph& g, uint32_t root) {
+    std::vector<SceneObject*> out;
+    const auto below = [&](const SceneObject& o) {
+        for (uint32_t up = o.parent; up;) {
+            if (up == root) return true;
+            const SceneObject* p = findObject(g, up);
+            up = p ? p->parent : 0;
+        }
+        return false;
+    };
+    const auto take = [&](auto& list) {
+        for (auto& o : list)
+            if (below(o)) out.push_back(&o);
+    };
+    take(g.entities), take(g.groups), take(g.arrays), take(g.lights), take(g.cameras), take(g.sensors), take(g.forces), take(g.wheels);
+    return out;
+}
+
+} // namespace
+
+std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_t>& copied, const MirrorPlane* mirror) {
     std::vector<uint32_t> made;
     const std::vector<JointObject> joints = g.joints; // the copies join the list as it is walked
     for (const JointObject& j : joints) {
         const auto a = copied.find(j.a), b = copied.find(j.b);
-        if (a == copied.end() || (j.b != 0 && b == copied.end())) continue;
+        const bool copiedA = a != copied.end(), copiedB = j.b != 0 && b != copied.end();
+        if (mirror ? !copiedA && !copiedB : !copiedA || (j.b != 0 && !copiedB)) continue;
         JointObject c = j;
-        c.id = nextId(g), c.a = a->second, c.b = j.b ? b->second : 0, c.name += " копия";
-        if (!j.b) { // its frame in the world: carried as the moving link was, original -> copy
+        c.id = nextId(g), c.a = copiedA ? a->second : j.a, c.b = copiedB ? b->second : j.b, c.name = copyName(g, c.name);
+        if (mirror) {
+            if (copiedA && !copiedB && j.b) c.b = mirroredSupport(g, joints, j.b, *mirror);
+            mirrorJoint(g, j, c, copiedA, copiedB, *mirror);
+            const size_t word = j.name.find_last_not_of("0123456789 "); // «Шарнир 1» -> «Шарнир 2»: the other side's own number
+            if (word != std::string::npos && word + 1 < j.name.size()) c.name = freeJointName(g, j.name.substr(0, word + 1));
+        } else if (!j.b) { // its frame in the world: carried as the moving link was, original -> copy
             Vector3 originA, originB, pa, pc;
             Quaternion frameA, frameB, qa, qc;
             jointWorldFrames(g, j, originA, frameA, originB, frameB);
@@ -152,11 +282,11 @@ std::vector<uint32_t> copyJoints(SceneGraph& g, const std::map<uint32_t, uint32_
         std::vector<SensorObject> sensors; // an encoder or an effort sensor on it
         for (const SensorObject& x : g.sensors)
             if (x.parent == j.id) sensors.push_back(x);
-        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name += " копия", g.sensors.push_back(x);
+        for (SensorObject x : sensors) x.id = nextId(g), x.parent = c.id, x.name = copyName(g, x.name), g.sensors.push_back(x);
         std::vector<DriverObject> drivers; // its motor's bridge, on the same battery
         for (const DriverObject& d : g.drivers)
             if (d.joint == j.id) drivers.push_back(d);
-        for (DriverObject d : drivers) d.id = nextId(g), d.joint = c.id, d.name += " копия", g.drivers.push_back(d);
+        for (DriverObject d : drivers) d.id = nextId(g), d.joint = c.id, d.name = copyName(g, d.name), g.drivers.push_back(d);
     }
     return made;
 }
@@ -170,19 +300,42 @@ std::vector<uint32_t> duplicateObjects(SceneGraph& g, const std::vector<uint32_t
         const AABB box = objectBounds(g, id);
         const uint32_t c = copySubtree(g, id, false, original->parent, &copied);
         SceneObject* o = objectIn(g, c);
-        o->name += " копия";
+        o->name = copyName(g, o->name);
         Vector3 p;
         Quaternion q;
         worldPose(g, *o, p, q);
         const Vector3 keep = o->rotationDeg;
         if (by) // where it was asked to be
             setWorldPose(g, *o, p + *by, q);
-        else if (!byId(g.sensors, c)) // a sensor's copy stays on its mount; anything else goes on top of the original
+        else if (!byId(g.sensors, c) && !byId(g.forces, c)) // an instrument's copy stays on its mount; a shape goes on top of the original
             setWorldPose(g, *o, p + Vector3(0.0_r, (box.valid() ? box.extent().y : 0.2_r) + 0.02_r, 0.0_r), q);
         o->rotationDeg = keep;
         copies.push_back(c);
     }
     copyJoints(g, copied);
+    return copies;
+}
+
+std::vector<uint32_t> mirrorObjects(SceneGraph& g, const std::vector<uint32_t>& roots, const MirrorPlane& plane) {
+    const Matrix3x3 m = plane.reflection();
+    std::vector<uint32_t> copies;
+    std::map<uint32_t, uint32_t> copied;
+    for (uint32_t id : roots) {
+        const SceneObject* original = findObject(g, id);
+        if (!original) continue;
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *original, p, q);
+        const uint32_t c = copySubtree(g, id, false, original->parent, &copied);
+        for (SceneObject* o : placedUnder(g, c)) // seen from its mirrored parent: M l, M R M
+            o->position = m * o->position, o->rotationDeg = eulerDegrees(mirrored(m, turnOfDegrees(o->rotationDeg)));
+        SceneObject* o = objectIn(g, c);
+        o->name = copyName(g, o->name);
+        setWorldPose(g, *o, plane.point + m * (p - plane.point), mirrored(m, q));
+        copies.push_back(c);
+    }
+    for (uint32_t id : copyJoints(g, copied, &plane)) // a shock's copy carries the same chassis: its weight shared anew
+        if (const JointObject* j = findJoint(g, id); j && isShock(*j)) shareShocks(g, shockCarries(g, *j));
     return copies;
 }
 
@@ -210,6 +363,40 @@ uint32_t groupObjects(SceneGraph& g, const std::vector<uint32_t>& roots) {
         setWorldPose(g, *o, poses[i].first, poses[i].second);
     }
     return group.id;
+}
+
+Hang canHang(const SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent) {
+    const bool joint = byId(g.joints, parent) != nullptr;
+    if (parent != 0 && !joint && !findObject(g, parent)) return Hang::Missing;
+    for (uint32_t id : roots) {
+        if (!findObject(g, id)) return Hang::Missing;
+        if (byId(g.sensors, id) && parent != 0 && !joint && !findEntity(g, parent)) return Hang::SensorOffBody;
+        if (!byId(g.sensors, id) && (joint || byId(g.sensors, parent))) return Hang::OntoJointOrSensor;
+        if (id == parent || isInside(g, parent, id)) return Hang::UnderItself;
+    }
+    return Hang::Yes;
+}
+
+const char* hangWords(Hang h) {
+    switch (h) {
+    case Hang::Yes: return "";
+    case Hang::Missing: return "no such object";
+    case Hang::SensorOffBody: return "a sensor goes onto a body or a joint";
+    case Hang::OntoJointOrSensor: return "only a sensor goes onto a joint or a sensor";
+    case Hang::UnderItself: return "an object cannot hang under itself or its own child";
+    }
+    return "";
+}
+
+void setParent(SceneGraph& g, const std::vector<uint32_t>& roots, uint32_t parent) {
+    for (uint32_t id : roots) {
+        SceneObject* o = objectIn(g, id);
+        Vector3 p;
+        Quaternion q;
+        worldPose(g, *o, p, q);
+        o->parent = parent;
+        setWorldPose(g, *o, p, q);
+    }
 }
 
 std::vector<uint32_t> ungroupObjects(SceneGraph& g, const std::vector<uint32_t>& groups) {

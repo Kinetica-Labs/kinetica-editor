@@ -60,9 +60,12 @@ Scene → New Empty Scene (`Ctrl+N`). Only the floor is left.
 
 ### Step 2. A brick
 
-Press <img src="images/ui/icons/shape.png" height="22" alt=""> Shape **(1)**, choose Cube **(2)** and click the floor: a
-ready 0.2 m cube stands there. A drag instead of the click draws its base, the next click its height. One shape made,
-the tool ends by itself; with Shift it makes the next one.
+Press <img src="images/ui/icons/shape.png" height="22" alt=""> Shape **(1)**, choose Cube **(2)** and click the floor: the
+first click begins the cube, its base follows the mouse, the second click sets the base, the third the height. A drag
+works too: press, drag the base, release, lift the height, click. A size may be typed while its step goes: `0.24 0.2`
+Enter - the base, `0.15` Enter - the height. A double click on one spot puts a ready 0.2 m cube. One shape made, the tool
+ends by itself; with Shift it makes the next one. What the step sets, its size and what a click does are written by the
+cursor; the status bar holds the same in one line with the keys.
 
 ![The Shape menu](images/ui/en/first-2-menu.png)
 
@@ -72,7 +75,7 @@ The cube appears selected, and its card opens on the right. In it, in order:
 |---|---|---|
 | 1 | Size, m | `0.24` · `0.15` · `0.2` |
 | 2 | Position, m | `-0.5` · `0.075` · `0` |
-| 3 | The <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button | pressed - now it is a body, not just a picture |
+| 3 | Rigid Body ▾ → Dynamic, Collider ▾ → Auto | both enabled |
 
 ![The brick and its card](images/ui/en/first-3-brick.png)
 
@@ -94,11 +97,11 @@ With the brick selected: Edit → Create Array…. In the array's card:
 
 ### Step 4. A ball
 
-<img src="images/ui/icons/shape.png" height="22" alt=""> Shape → Sphere, then the <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button. In the card:
+<img src="images/ui/icons/shape.png" height="22" alt=""> Shape → Sphere. Add Rigid Body and Collider, then set the sphere’s properties.
 
 | # | Field | Value |
 |---|---|---|
-| 1 | The <img src="images/ui/icons/rigid.png" height="22" alt=""> Rigid Body button | pressed |
+| 1 | Rigid Body ▾ → Dynamic, Collider ▾ → Auto | both enabled |
 | 2 | Position, m | `0` · `0.4` · `1.7` |
 | | Size, m | `0.3` · `0.3` · `0.3` |
 | 3 | Density, kg/m3 | `4000` - heavy |
@@ -161,24 +164,29 @@ the usual one back.
 
 > The lesson is over. What follows is a reference by task: no need to read it in order, open what you need.
 
-The toolbar is everything that creates and runs:
+The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **PHYSICS** (collider, rigid body) · **CONNECT** (joint, force) — and at the right **BEHAVIOUR** (sensor, script) · **RUN** (▶ play, ● record, ■ stop) · **FRAME** (render):
 
 ![The toolbar](images/ui/en/map-toolbar.png)
 
 | Buttons | What for |
 |---|---|
 | <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
-| <img src="images/ui/icons/magnet.png" height="22" alt=""> Magnet | assemble a mechanism face to face |
 | Joint | join two standing parts: an edge - a hinge along it, a face's centre - a shaft, a corner - a ball |
+| Onto Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
-| <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward |
-| Examples, Laboratory, Plots | ready scenes and instruments |
+| <img src="images/ui/icons/undo.png" height="22" alt=""> Undo, <img src="images/ui/icons/redo.png" height="22" alt=""> Redo | a step back and forward - in the Edit menu and `Ctrl+Z` / `Ctrl+Y`, not on the bar |
+| Examples, Laboratory, Plots | ready scenes - File → Examples…; the instruments and plots - the layout toggles at the top right and the View menu, not on the bar |
 
-On the right is the inspector with three tabs:
+On the right is the inspector with three tabs; under the tree of «Scene» stands the selected object's card - the tree and what is picked in it seen at once (drag the splitter between them):
 
 | Scene: the tree of objects | Object: the card of the selection | World: gravity and physics |
 |---|---|---|
 | ![The Scene tab](images/ui/en/map-scene.png) | ![The Object tab](images/ui/en/map-object.png) | ![The World tab](images/ui/en/map-world.png) |
+
+The Scene tree lists plugin components under their owners. Python components show a `.py` label. A component's object field is a list of the scene's objects; «Fill by names» on the card takes the object named as the field, or else the only object of its kind on this body. If a required field is not chosen, Play says so in the status bar.
+Click a component or its editor icon to open the source. Right-click to open the source, copy the file path or show the component settings.
+Choose the editor in Settings → Code Editor….
+The VS Code workspace includes the plugin folder and the Kinetica Python SDK. The Python and Pylance extensions provide completion and navigation.
 
 On the left are the tools, at the bottom the Sequencer and the console:
 
@@ -193,6 +201,14 @@ now. Four buttons in the top right corner hide and show the panels; `F11` leaves
 ![The inspector: the scene's list, a cube's card, the collider set to a sphere, the World tab](images/gif/en/inspector.gif)
 
 *The inspector at work: Scene - a row clicked selects the object; Object - roles, place, size, components; the collider Sphere; World - the world's settings.*
+
+In the Scene list a click on a row selects the object and keeps the list in front (`Ctrl` adds to the selection), a double
+click opens its Object card, `F2` or Rename in the row's menu edits the name in the row (`Enter` keeps it, `Esc` leaves it). A row
+can be dragged: onto another - the object goes inside it; to a row's edge - beside it; below the rows - to the scene's root; it
+stays where it is in the world. Where it may not go (under itself, a sensor not onto a body) the cursor says so. The eye and the
+lock switch at a press and leave the selection alone. The mouse in the view neither
+selects nor moves a locked object - it comes back by the lock in its row, or by a right click on the row: Unlock, Show object.
+On an unlocked one the right click opens the same menu as in the view.
 
 ### The mouse in the 3D view
 
@@ -219,8 +235,9 @@ The mouse layout is chosen in Settings → Controls.
 ### Shapes
 
 <img src="images/ui/icons/shape.png" height="22" alt=""> Shape adds a cube, a sphere, a cylinder, a cone or a plane - in the air over a free spot. Model takes the shape from
-a file. An OBJ or STL model comes through File → Import… (Ctrl+I) as a shape of its own - named after the file, 1 m at its
-largest side, standing on the floor (an agent or a script: `scene_import {file}`). An OBJ comes with its materials - the
+a file. An OBJ or STL model comes through File → Import… (Ctrl+I) as a shape of its own - named after the file, at its own
+size (a unit of the file is a metre, as 3D programs read OBJ), standing on the floor; a file over 50 units is read in
+millimetres (×0.001) and the window says so (an agent or a script: `scene_import {file}`). An OBJ comes with its materials - the
 `.mtl` file beside it: each part of the model in its own colour and picture. A picture put on the object itself covers
 the model's materials. A whole scene or a robot Import… brings
 from glTF (`.gltf`, `.glb`) - nodes, meshes, colours and
@@ -233,6 +250,8 @@ animations, URDF - a robot with its joints. Back out - File → Export…: the s
 ![A cube drawn with the mouse: its footprint on the floor, its height up, a click; the gizmo's arrow carries it along X](images/gif/en/shapes.gif)
 
 *A shape by mouse: Shape ▾ → Cube → drag the footprint on the floor → lift the height, click → Move → drag the X arrow: the label says how far.*
+
+The Object inspector shows the new shape’s pose, geometry and appearance. Immediately before **Joint** on the toolbar, choose a contact shape under **Collider ▾** or a motion type under **Rigid Body ▾**. Each action adds its own card. The × on that card removes the component.
 
 ### Move, rotate, scale
 
@@ -269,7 +288,7 @@ arrows - across a plane.
 
 ### Roles: what physics knows
 
-The two large buttons of the card are the shape's roles.
+Select the wheel you have drawn. Choose **Collider ▾ → Cylinder** for contact along its rim. Under **Rigid Body ▾**, choose whether physics moves the wheel, its motion is prescribed, or it stays fixed. A radio indicator marks the body’s single motion type. **No collider** and **No rigid body** each remove just that component. Undo reverses one choice.
 
 | Role | What it means |
 |---|---|
@@ -289,7 +308,7 @@ many parts came out. The body may move or stand. An agent: `scene_collider {id, 
 
 ![The mug made solid, the tile Convex parts cuts it into pieces, a ball falls in and lies on the bottom](images/gif/en/convex.gif)
 
-*The mug → Solid → the tile Convex parts: the green frame of sixteen pieces in the view → a ball over the mug → Play: it falls in and lies on the bottom, not on a lid.*
+*The mug → Rigid Body and Collider on the toolbar → the tile Convex parts: the green frame of sixteen pieces in the view → a ball over the mug → Play: it falls in and lies on the bottom, not on a lid.*
 
 ### Three kinds of body
 
@@ -425,6 +444,13 @@ boom.fire()                                                    # in the running 
 | Hide Selection / Show Hidden Objects | `H` / `Alt+H` |
 | Delete | `Delete` |
 
+A shape's copy stands on top of the original; a force's or a sensor's copy stays in the same place on its mount. The
+name takes the next free number: «Thrust 1» → «Thrust 2».
+
+A goal's card has «Path: points by clicks»: each click in the view is the next point, at the goal's height over the spot
+clicked; Esc ends. The «Loop», «Smooth» and «Face travel» boxes (the goal's front looks along the path, as a car's or a
+drone's does) act at once; each click and each box is an undo step. Not only an arm has a goal: a moving body with no joints and a controller component (a drone, a cart) has «Goal - a cube its controller leads the body to» on its card.
+
 Create Array… turns a shape into the template of a row, a grid or a circle of copies - that is how the wall of the
 first lesson was made. Convert to Separate Objects in the array's card makes the copies shapes of their own.
 
@@ -432,38 +458,139 @@ first lesson was made. Convert to Separate Objects in the array's card makes the
 
 ## 4. Assembling a robot
 
-### The magnet
+### Combining tools
 
-<img src="images/ui/icons/magnet.png" height="22" alt=""> Magnet assembles a mechanism face to face - three moves:
+Turn on Onto Face, choose a shape, then choose a kind in Joint ▾. Use Joint ▾ alone to connect two existing parts.
+These actions cover all five ready-link recipes.
 
-| 1. Point at a face | 2. Hold and drag - the menu | 3. A click or a choice - the link stands |
+| Link | Shape | Joint |
 |---|---|---|
-| ![The ghost of a link over a face](images/ui/en/magnet-ghost.png) | ![The magnet's menu of ready links](images/ui/en/magnet-menu.png) | ![The link on a hinge](images/ui/en/magnet-link.png) |
+| Rotation | Box | Hinge |
+| Linear travel | Box | Slider |
+| Wheel | Cylinder | Hinge along the cylinder axis |
+| Fixed link | Box | Weld |
+| Free rotation | Box | Ball |
 
-A plain click puts the ready link with the star - the one the editor finds fitting for this place.
-
-| Key | What it does |
-|---|---|
-| `1`–`5` | choose a ready link: Rotation, Travel, Wheel, Fixed Joint, Ball Joint |
-| `0` | the hint for the place |
-| `A` / `Tab` | rotate the axis / flip it |
-| `M` | mirror |
-| `Esc` | leave the magnet |
-
-
-![The magnet puts a link on the base's face, then a second; an IMU on the link](images/gif/en/magnet.gif)
-
-*Magnet → over a face: the link's ghost → a click: a link on a hinge → a click on the new link → Esc → Sensor ▾ → IMU on the selected link.*
-
+Add Mirror for a matching part. To place a force at a specific point, combine Onto Face and Force ▾.
+After placing the part, select its body or joint and add a sensor, such as an IMU on the body or an encoder on the hinge.
 
 ![A joint put by the plank's edge at the post, Play - the plank swings on it](images/gif/en/joint.gif)
 
 *Joint → over the plank's top edge at the post: the hinge's axis and the swinging ghost → a click → a click on the post → Play: the plank falls and swings like a lid.*
 
+Select two parts and choose a kind in Joint ▾ (or turn Joint on and press `1`-`7`): the joint stands at once where they
+meet - the middle of the face they touch by, the axis along its normal - and the ghost moves. `Enter` makes it; a click on
+a face, an edge or a corner of either puts it there. The tool takes no third part, will not join two fixed parts or two
+joined already and says why, and warns of parts standing apart. An agent does the same: `assembly_joint {a, b, type}`
+with no `anchor` and `axis`; the answer says where the joint stands.
+
+After a joint the tool stays on for the next one, as the magnet does; `Esc` leaves it. A part with no physics becomes a
+body: a fixed support only as the first part of a new mechanism (a pendulum's beam, an arm's base), a free body when it
+is added to parts joined already (a wheel to its hub).
+
+Open “Амортизатор — ползун с пружиной” in Examples. Expand “Груз” and select “Ползун”. Its vertical travel is ±12 cm. Set damping to zero and press Play to compare the oscillation with the original 6 N·s/m.
+
+At the bottom of Joint ▾ are all the selected at once, one undo step. Connect touching puts a joint of the kind ticked
+above (★: a hinge) on each pair that touches, where they meet (a wheel's or a ball's on its axis); the part already in a mechanism holds (a wheel hangs on its
+hub, not the hub on the wheel). Connect as a chain joins them in the order selected, the first the support. This is
+`assembly_connect {ids, type, pattern: touching|chain}`.
+
+Mirror ▾ on the top bar makes mirror images of the selected parts with their joints, those that hold them on the body
+too: a hub on its shock with a wheel on its hinge makes the same on the other side, two sides make the back axle. The
+plane - Left to right, Front to back or Top to bottom - goes through the centre of what the parts hang on; a wheel's
+image turns as a mirror shows, the shocks share the body's weight anew. This is `scene_mirror {ids, normal, point}`.
+
+A joint is drawn the same while it is put, in Edit and in Play: the shape says what it allows. A turn is a ring about its
+axis (between limits, an arc with end ticks) with an arrowhead where the angle grows; a travel is a double arrow (between
+limits, a span with end bars), a shock's spring beside it; a weld is a small cube. A hinge is a ring, a slider an arrow,
+a cylinder joint a ring and an arrow, a ball three rings, a universal two, a planar two arrows and a ring. The range
+between limits is filled, a needle in it shows where the freedom is now, a blue wedge where a servo sends it. All joints
+have one colour; red is a freedom stopped at its limit, a gap where the solver did not hold the joint, and in Play a whole
+joint the engine cannot build: its parts go free. The selected joint shows more: its x, y, z axes (red, green, blue: the
+freedoms `rx`, `tx`... are named by them). Lines are two pixels wide on a dark edge, so a joint reads on a part of its
+own colour.
+
+### Onto Face
+
+Onto Face is a magnet with no joints: it puts a shape on a body, not on the floor. Two steps: choose the shape in Shape ▾
+first, then turn the magnet on and point at any face of any body. The button's arrow (or the keys `1`-`4`) chooses the
+place of the face, and the button takes its name: Onto Face - the point under the cursor; Face Centre; On Edge - the edge
+nearest the cursor, the point on it under the cursor; In Corner - the nearest corner. On the point and the centre the
+shape stands on the anchor along the normal; on an edge its centre is on the edge, its axis along it (a hinge's axis); in
+a corner its centre is in the corner (a ball joint's). Edges and corners are found on a box's faces, the centre on a
+model's too; a cylinder and a sphere have no such places. The shape's ghost (white) shows where it will stand and the
+lines show why: the yellow cross in a ring is the anchor, where a joint would hold it; faint yellow - the other places of
+that kind and a line from the cursor to the one taken; the teal triangle is the polygon of the mesh the mouse's ray
+crossed, the faint grid of 5 cm is its plane; the green arrow is the shape's axis, the red and blue lines the other two;
+the grey arc is the axis's tilt from the vertical. The anchor's coordinates and the tilt are in the status bar. A click
+or a drag from the anchor draws the shape in the steps Shape ▾ takes on the floor, only in the face's plane: the base along
+the face (a box's opposite corner, a cylinder's or a sphere's radius; a click or the button released - next), then the
+height along the normal, a click - done. A second click on the same spot right after the first puts the ready shape of
+0.2 m the ghost shows. `Backspace` steps back, `Esc` drops it and the magnet has the mouse again; it stays on, and another
+shape chosen in Shape ▾ is the next one. `Esc` with nothing begun leaves. Shape ▾ with no magnet still puts on the floor
+and top faces. The shape made is `scene_add {position, size, axis}`; the axis is the one a joint at that place takes, and an
+agent or a script gives it as numbers, also as `{anchor, axis}` - standing on the anchor.
+
+The magnet puts a force on a body the same way. Turn Onto Face on and choose a force in Force ▾: a click now puts it at the
+place under the cursor, not at the centre of mass. Push and Thrust are that body's own forces at that point, into the face
+(`Tab` - out of it); off the centre they turn the body too. Torque turns the body about the face's normal, on an edge about
+the edge. Blast and Pull are a field round that point. The ghost is the mark of the very force the click puts; the status
+bar says in words what and where ("Push into the face on «Cube 1»") and warns when the body has no physics yet. Every click
+is one more force and one undo step; a shape chosen in Shape ▾ gives the magnet shapes again. A force at a place is
+`scene_add_force {shape, mode, body, at, axis, strength, radius, space}`: `axis` is where a push goes and what a torque turns
+about, in the world; `space` is `local` or `world`. A drag off the face sets the size: for Push and Thrust the arrow stretches along
+the normal and the force grows with its length (the status bar gives N s or N); for Blast and Pull it is the field's radius, its
+sphere drawn at once. A body's force aimed into the body is drawn outside, its tip at the point it acts on, as on a free-body
+diagram; one aimed out of the body starts at the point. The card of a body's force has Direction: With body - the force turns with
+the body, as an engine on it; Fixed in world - it keeps the direction it had at Play, as a wind.
+
+While Onto Face is on, Joint and Mirror do not turn it off: they are held with it, as words of one phrase, from narrow to
+wide. One button is just its own action: a shape on a face. Onto Face + a kind of Joint ▾ (or the button itself - the kind
+ticked in the menu; ★ by the place: a corner a ball, else a hinge) puts the shape on that joint at once: the point on the
+face under its centre, a round part's on its axis. The axis is the blue line at the cursor, one of three (the line says «axis 1 of
+3», `A` the next): the likeliest by the mechanism comes first - a round part turns on its own axis, a slider travels
+along the weight, a hinge next to a hinge is never coaxial with it (a steering knuckle by its wheel turns upright, a shoulder on
+its turntable across it). `assembly_joint` with no `axis` takes the same order: its answer's `axes` lists all three. + a plane of Mirror ▾ makes its mirror
+pair too, the plane through the centre of what it all hangs on (the body). Any of the seven kinds fits - hinge, slider, ball, weld,
+cylinder, universal, planar. Only a shape takes words: while the magnet puts a force, a rope or a spring, Joint and
+Mirror are grey. The order of pressing does not matter, the pressed buttons stay pressed, the status line says the phrase («Face centre · Cylinder + hinge + mirror»). All of it is one
+undo step: a `scene_batch` of `scene_add`, `assembly_joint` and `scene_mirror`. The same button again lets its word go,
+`Esc` turns the magnet off and lets them all go.
+
+At the bottom of Force ▾ are Rope and Spring: they tie two points. Choosing one turns the magnet on. Press on a body's face,
+drag to a support - another body's face or the air - and release: the ghost follows the mouse (a rope straight, a spring
+coiled), the status bar gives the length and what holds the other end. In the air, on the floor or on a still obstacle the
+world holds that end. Of two bodies the lower one hangs: a shape with no physics becomes a body, the upper one fixed,
+whichever way you dragged. A rope keeps the points no further apart than its length and goes slack nearer; a spring pulls
+them to its rest length, by default stiff enough for the body to bob on it at 1.5 Hz. The joint's card has Length, and for
+a spring Stiffness and Damping; in Play, the length and the tension. It is `assembly_joint {a, b, type: rope|spring,
+anchor, to, length, stiffness, damping}`.
+
+### The next step
+
+When you have made a shape - with Shape ▾, Onto Face or the menu - the editor guesses what you will most likely do next
+and writes it over the shape: «Tab - make it a body» while the shape does not move yet. Beside it, how often the rule
+met the step made in the edit journal («done so 29 % of the time»); under it, and as dots in the view, what Play would do
+in its first second if you agree: «falls 90 cm», «slides», «stays where it is». The forecast is computed on a copy of the
+scene; the scene itself does not change. Tab in the view takes the step - one line of the journal and one undo step; any
+other edit or Play takes the hint away. The guess is the operation `scene_suggest {id}`, the forecast `sim_preview {ops,
+ids}`: an agent gets the same ready calls and the same forecast, and `tools/suggest_eval.py` measures the shares again on
+the journal.
+
+### The trace of an edit
+
+After every edit the editor briefly lights up what it changed beyond what you asked for, with one word: a link that went
+along with a moved base is «carried along»; shapes a joint made bodies are «made a body» or «made a body, fixed». The
+glow fades in a second and a half. A refusal stands in red words at the object it is about until the next edit. Who
+edited does not matter - a button, the console or an agent: the window compares the scene before and after the call.
+Undo and opening a file light nothing.
+
 ### Joints and actuators
 
-A joint is an object of the scene with a card of its own: the axis and the anchor, the limit, the actuator. A position
-servo holds an angle by a spring with stiffness and damping.
+A joint is an object of the scene with a card of its own: the axis and the anchor, the limit, the spring, the actuator.
+A position servo is a command: it leads the joint to its target at a real servo's speed. **Spring** is no command but a
+part, as a shock absorber's: stiffness, damping and the rest point where it is unloaded; at Play it holds the weight at
+once. A shock absorber from **Joint ▾** sets its rest by the sag under the weight, so the body stands where it is drawn.
 
 ![The card of the UR5e's shoulder hinge](images/ui/en/joint.png)
 
@@ -471,8 +598,10 @@ The card shows the angle, the target and the torque after <img src="images/ui/ic
 
 ### Sensors
 
-Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor. On a body go an IMU, a sonar, a lidar and a contact sensor; on a joint - an encoder,
-a force/torque sensor and an actuator effort sensor.
+Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor. An item starts with what the sensor
+measures: «Tilt and turn — IMU», «Distance to an obstacle — Sonar», «What is around — Lidar», «Pressing force — Touch»; on a
+joint «Joint angle — Encoder», «Force and torque in a joint», «Motor effort». While the cursor is on an item, the view shows where
+the sensor will sit (a dot) and which way it will look (a ray).
 
 ![The Sensor menu](images/ui/en/sensor-menu.png)
 
@@ -484,6 +613,31 @@ A sensor has a datasheet: a model from the table and its numbers - range, beam a
 One ray is a range finder; 360 rays over 360° - a ring around the robot; layers over 180° - a sphere; an 8 x 8 grid
 in a narrow field - a flashlight. Each ray sees a surface at any angle, unlike a sonar, which a slanted wall does not
 answer. On a side face its ring lies level; in play the rays reach what they hit.
+
+With no body selected every item of the menu is grey, and its first line says why: «Select one body…».
+
+**A datasheet is the stages of a real chip.** Each number of a datasheet switches on its stage: noise, zero offset,
+sensitivity error, the axes' cross-axis sensitivity (`cross_axis_pct`), the filter, the latency (`latency_ms`), the range
+and the word. No number - no stage. A lidar's noise grows with the range: Precision (3σ) in millimetres plus Plus of the
+range (3σ) in percent, as the TFmini and RPLIDAR datasheets state it.
+
+**Magnetometer** - part of the IMU, as in the 9-axis BNO085 and ICM-20948: their rows of the table have Magnetometer: rate,
+and the IMU then reads `mag` too - the Earth's field in its axes, in tesla. The scene has one field, about Kyiv's: 20 µT
+toward magnetic north (+x) and 46 µT down. A 6-axis chip (MPU-6050) has the magnetometer's rate 0 - none.
+
+**Barometer** - Height by pressure: it lies on top of a body and reads the air pressure of its height in the standard
+atmosphere (sea level at the scene's floor, about −12 Pa a metre). Models MS5611, BMP388, DPS310: noise, absolute
+accuracy, range and rate from their datasheets.
+
+**GNSS** - Where on Earth: a receiver on top of a body gives its fix - latitude, longitude, height and speed. The scene is
+a patch of the Earth by Kyiv: x to the north, z to the east, the floor at sea level. Before its first fix (a cold start,
+about 25 s) it honestly reads nothing; its error of metres wanders slowly, as a real receiver's does. Models NEO-M8N,
+NEO-M9N, ZED-F9P and ZED-F9P RTK (centimetres) from the u-blox datasheets.
+
+**Stereo camera** - two lenses on one baseline: put on a face of a body or free where you look («+ Camera» in the Stereo panel, the
+Sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
+View → Stereo shows a row for every camera with that box on - its left and right pictures and the depth found from them as a heat map;
+a camera without it has no row and no depth is computed. «Save the frame…» in the panel writes the camera's left and right pictures as PNG, and the status line says its focal length and baseline. Who computes the depth - an algorithm or a neural network - is chosen at the panel's top.
 
 > A robot's control reads only such sensors - with noise, quantisation and delay, as a real device has.
 
@@ -510,7 +664,7 @@ into the scene.
 
 ![A cube made Solid, Play - it falls, the frame green; Stop - the cube in the air again](images/gif/en/play.gif)
 
-*A cube in the air → the tile Solid → Play: it falls, the view's frame and the toolbar green → Stop: the cube where it stood.*
+*A cube in the air → Rigid Body and Collider on the toolbar → Play: it falls, the view's frame and the toolbar green → Stop: the cube where it stood.*
 
 ### Plots
 
@@ -562,6 +716,21 @@ The plate (`F3`) writes frames per second, the time of a frame and of a physics 
 real time.
 
 ![The performance plate](images/ui/en/hud.png)
+
+### Pictures and the view's quality
+
+The «Render ▾» button after Undo and Redo on the toolbar shows the current viewport mode. «Quick», the default, shows a cube with flat colors on each face. «Beautiful» shows the same cube with an edge highlight and a contact shadow. Below, under «For output», are the traced picture and the animation. «Beautiful» is how the live view is drawn: «beautiful» passes the same frames through a chain of shaders (shade in
+the creases, a glow round highlights, smooth edges) for a few milliseconds of the card; a camera's picture does not change. «Wireframe» (`Alt+Z`) draws only the bodies' edges, no fill: what is inside the body and behind it shows, as Wireframe in
+Blender and 3ds Max. A box gets its twelve edges, not the diagonals of its triangles; a sphere its whole mesh. `Alt+Z` again
+brings the previous mode back.
+
+File → Screenshot keeps three kinds of one picture: «View as on screen» (`Ctrl+P`: with marks and the gizmo), «View without marks»
+(without the editor's marks, the gizmo and plates; the floor grid stays) and «Whole window» (panels too). The picture is taken the moment the item is chosen and the file name is asked after: a running scene does not move on meanwhile. Render ▾ → For output → Traced
+picture… asks the width (1280, 1920 or 3840 px) and the quality (8, 32 or 128 rays a pixel) and draws the view by tracing rays: soft
+shadows, reflections in lenses and on polished parts. It takes seconds to minutes a picture: the window does not wait, and the status
+line says when it is done.
+
+Render ▾ → For output → Animation… renders the active sequence frame by frame into files `frame_0001.png`, `frame_0002.png` and on in a folder you choose: lossless pictures, and any program makes the video of them. A crash loses one frame, not the whole clip. The window asks the folder, the method - «By rays» (exact, seconds to minutes a frame) or «As in the window» (fast, at the view's size) -, the width and quality, frames per second, and «Do not redo the frames already in the folder» (to go on after a break). Then a window shows the frame number, the time left and «Cancel»: while it is open the scene cannot be edited, and when it ends the scene is as it was. What is filmed is the view you have now: to have the frames come from a scene camera, look through it («Looking through»).
 
 <a id="anim"></a>
 
@@ -654,6 +823,14 @@ into a script, and your own can be typed into the field below.
 
 *The console: every action of the window stands as a line of Python; a line of your own below does the same.*
 
+### Terminal
+
+The «Terminal» tab beside the console is a shell on Linux and macOS (not on Windows yet). It knows its window: `python3` with
+`import kinetica`, the `tools/ke_editor.py` client and an agent started in it work with this editor with nothing to set up -
+the window's port is already in `KE_EDITOR_PORT`. It opens where the editor was started from, as an IDE's terminal opens in
+its project; with the editor started from a menu - in the open scene's folder. While the terminal has the keyboard the window's keys (Space - Play) stay
+out; the wheel scrolls back to lines gone off the top, Ctrl+Shift+V pastes. When the shell ends, Enter starts a new one.
+
 ### Scripts
 
 File → Run Script… runs a Python file that builds or changes the scene; everything it did is one undo step. Here
@@ -687,7 +864,8 @@ Examples opens the gallery of scenes: a click on a picture opens the scene, and 
 ### Language and settings
 
 Settings → Language switches the window between Russian and English. The mouse scheme and Software Rendering
-(requires a restart) are there too.
+(requires a restart) are there too. «Agent manages the editor» plate - the orange plate over the view, the console and «[AGENT]» in the title
+while an agent or a script drives the editor through the API; to record the screen, turn it off - the warning will not show either.
 
 ![The window in Russian](images/ui/en/language.png)
 
@@ -708,11 +886,14 @@ Settings → Language switches the window between Russian and English. The mouse
 | Find Command | `Ctrl+K` | | Delete | `Delete` |
 | Frame Selection | `F` | | Hide / Show Hidden | `H` / `Alt+H` |
 | Entire Scene | `Home` | | Select All | `Ctrl+A` |
-| Follow Selected | `Shift+F` | | | |
+| Follow Selected | `Shift+F` | | Make Parent / Clear Parent | `P` / `Shift+P` |
 | A Sequencer key | `I` | | New scene | `Ctrl+N` |
 | Plots | `F9` | | Open / Save | `Ctrl+O` / `Ctrl+S` |
 | Laboratory | `F8` | | 3D View Only | `F11` |
 | Performance | `F3` | | <img src="images/ui/icons/stop.png" height="22" alt=""> Stop / Deselect | `Esc` |
+| Wireframe | `Alt+Z` | | | |
+
+Every key and the mouse — the «Help → Keys» window (`?`): it reads them from the editor's commands by itself, by menu, with a search.
 
 ## When something goes wrong
 

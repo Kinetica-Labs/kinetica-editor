@@ -45,9 +45,15 @@ public:
     QStringList folders() const;              // the plugins' folders added (a repository's checkout)
     void addFolder(const QString& folder);    // kept for the next starts, its plugins started now
     QString userFolder() const;                         // where «Новый плагин…» makes one
+    // The open scene's scripts: <scene>.scripts/ beside its file, an unsaved scene's in <app data>/scene-scripts - plugins
+    // whose components are that scene's behaviour, started with it and no «Плагины» entry: a script is no extension of the
+    // editor (Unity's MonoBehaviour, Isaac's script on a prim). Opened: its folder's run; "": a new scene, the unsaved ones.
+    void setSceneFile(const QString& sceneFile);
+    void sceneSaved(const QString& sceneFile); // saved as: its scripts copied beside the file (the unsaved ones moved)
+    QString sceneScripts() const { return sceneScripts_; }
     // A plugin from a template, started: its file. kind: "command" (a command with a field), "controller" (a robot's
     // on_tick: sensors in, commands out), "world" (an extension of the physics: bodies in, forces out).
-    QString create(const QString& name, QString& error, const QString& kind = "command");
+    QString create(const QString& name, QString& error, const QString& kind = "command", const QString& language = "python");
     QStringList names() const;
     bool ticking(bool world = false) const; // a plugin ticks (world: one that extends the physics, it gets the bodies)
     void runStarted();                      // ▶: a hook's error is said again, once a run
@@ -82,7 +88,7 @@ private:
     struct Plugin {
         QString name, file, token, state, error;
         QProcess* process = nullptr;
-        class QMenu* menu = nullptr; // «Плагины → <name>»: its commands and «Открыть plugin.py», while it runs
+        class QMenu* menu = nullptr; // «Плагины → <name>»: its commands and «Открыть код плагина», while it runs
         std::vector<Command> commands;
         QStringList stderrTail;
         QByteArray unfinished; // the start of a line whose end has not come yet: Python writes a traceback's last line in pieces
@@ -96,11 +102,12 @@ private:
         QJsonObject panelValues;            // what its panel held when it stopped: given back when it comes again
         QString hookError;                  // a hook's last error, said once a run
         bool watches = false;               // it has an @on_change: told when its components in the scene change
+        bool scene = false;                 // a script of the open scene (sceneScripts): no «Плагины» entry
         bool changeOpen = false;            // told, not answered yet
         QByteArray componentsSeen;          // its components as it was last told of them
     };
     void addOps();
-    void scan(const QString& folder);
+    void scan(const QString& folder, bool scene = false);
     void launch(Plugin& p);
     void stop(Plugin& p);
     void forget(const QString& file); // its file gone: the plugin out of the editor
@@ -135,4 +142,5 @@ private:
     class QTimer* changeTimer_ = nullptr; // the scene's edits settle before the plugins are told
     int nextCall_ = 0;
     bool onlyGiven_ = true; // the last start's: plugin_scan looks through the same folders
+    QString sceneScripts_;  // the open scene's scripts' folder
 };

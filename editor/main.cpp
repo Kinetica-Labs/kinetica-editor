@@ -2,6 +2,7 @@
 // the software OpenGL switch (it has to be chosen before the application exists), the command line
 // (automation, tests, pictures, the API), and the counting operator new behind the probe's
 // The window itself is MainWindow.h.
+#include "NumberField.h"
 #include "Icons.h"
 #include "MainWindow.h"
 #include "EditorOps.h"
@@ -12,12 +13,12 @@
 
 #include "core/Probe.h"
 
+#include <QLineEdit>
 #include <QTimer>
 #include <QJsonObject>
 #include <QFile>
 #include <QFileInfo>
 #include <QApplication>
-#include <QDoubleSpinBox>
 #include <QDialog>
 #include <QComboBox>
 #include <QAbstractButton>
@@ -77,12 +78,19 @@ static QString windowStyle() {
            "QToolButton:hover { background: #3a404b; }"
            "QToolButton:checked { background: #2d5c99; }"
            "QTableWidget { gridline-color: #333842; }"
+           // A number looks like a field: a frame lit under the pointer, blue while typed in (NumberField)
+           "NumberField { background: #1b1e24; border: 1px solid #3a404b; border-radius: 4px; padding: 2px 4px; }"
+           "NumberField:hover { border-color: #5a6372; background: #20242b; }"
+           "NumberField:focus { border-color: #4a8fe0; }"
+           "NumberField:disabled { color: #6b7280; border-color: #2c3038; }"
            "QHeaderView::section { background: #2c3038; padding: 4px; border: none; }"
            // The big toolbar: airy, 8 px rhythm, readable contrast.
            "QToolBar#createBar { spacing: 4px; padding: 6px 8px; background: #2a2e36; border-bottom: 1px solid #3a3f48; }"
-           "QToolBar#createBar[run=\"play\"], QStatusBar[run=\"play\"] { background: #1f3428; }" // the run's colour (MainWindow::syncRecord)
-           "QToolBar#createBar[run=\"pause\"], QStatusBar[run=\"pause\"] { background: #3a3220; }"
-           "QToolBar#createBar[run=\"record\"], QStatusBar[run=\"record\"] { background: #3b2224; }"
+           // the run's colour (MainWindow::syncRecord) on the status bar alone, with the view's frame: the bar of groups once
+           // turned green too - a third sign of one state, its plates on another theme
+           "QStatusBar[run=\"play\"] { background: #1f3428; }"
+           "QStatusBar[run=\"pause\"] { background: #3a3220; }"
+           "QStatusBar[run=\"record\"] { background: #3b2224; }"
            "QToolBar#createBar QToolButton { padding: 4px 10px; border-radius: 8px; min-width: 64px; }"
            "QToolBar#createBar QToolButton:hover { background: #394150; }"
            "QToolBar#createBar QToolButton:pressed { background: #2d5c99; }"
@@ -91,9 +99,6 @@ static QString windowStyle() {
            " height: 22px; right: 8px; bottom: 2px; border: none; border-radius: 6px; background: transparent; }"
            "QToolBar#createBar QToolButton::menu-button:hover { background: #4b5566; }"
            "QToolBar#createBar QToolButton::menu-arrow { image: url(:/app/icons/menu-arrow.png); width: 8px; height: 5px; }"
-           "QToolBar#createBar QToolButton#compactButton { min-width: 0; padding: 6px 12px; margin-left: 4px; border: 1px solid #3a3f48; }"
-           "QToolBar#createBar QToolButton#compactButton:checked { background: #24466f; border: 1px solid #4096ff; }"
-           "QToolBar#createBar QToolButton#compactButton::menu-indicator { image: none; }"
            "QTabWidget#inspectorTabs::pane { border: none; border-top: 1px solid #3a3f48; }"
            "QTabWidget#inspectorTabs QTabBar::tab { padding: 6px 18px; margin-right: 2px; border-top-left-radius: 6px;"
            " border-top-right-radius: 6px; background: #2c3038; color: #aab1bd; }"
@@ -110,9 +115,6 @@ static QString builderStyle() {
            "QWidget#builderPanel QLabel#headerName { font-size: 15px; font-weight: 600; }"
            "QWidget#builderPanel QLabel#emptyHint { color: #8b93a2; padding: 24px; }"
            "QWidget#builderPanel QLabel#roleRowLabel { color: #8b93a2; }"
-           "QWidget#builderPanel QToolButton#roleButton { padding: 4px 2px; border: 1px solid #3a3f48; border-radius: 8px; background: #2c3038; color: #8b93a2; }"
-           "QWidget#builderPanel QToolButton#roleButton:hover { background: #363c47; }"
-           "QWidget#builderPanel QToolButton#roleButton:checked { background: #24466f; border: 1px solid #4096ff; color: white; font-weight: 600; }"
            "QWidget#builderPanel QPushButton#sectionHeader { border: none; text-align: left; padding: 5px 4px; font-weight: 600; }"
            "QWidget#builderPanel QPushButton#sectionHeader:hover { background: #333842; border-radius: 4px; }"
            "QWidget#builderPanel QTreeWidget { border: 1px solid #3a3f48; border-radius: 6px; padding: 2px; }"
@@ -255,39 +257,6 @@ struct Options {
     }
 };
 
-// The number fields as a hand expects them (a newcomer's trials):
-//   - a number typed with either decimal mark. Qt's fields take only the locale's - ',' on a Russian desktop - and a '.'
-//     vanished without a word: "0.1" became 1. The other mark becomes the field's own on its way in;
-//   - a number typed is applied when the hand goes elsewhere. Qt applies it on Enter or when the field loses the keyboard,
-//     and a press on what takes no keyboard (Пуск, the toolbar, the 3D view in play) or a shortcut (Ctrl+S) left it
-//     shown in the field and not applied - the field lied.
-class NumberFields : public QObject {
-public:
-    using QObject::QObject;
-    bool eventFilter(QObject* to, QEvent* e) override {
-        if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::Shortcut) applyTyped(qobject_cast<QWidget*>(to));
-        if (e->type() != QEvent::KeyPress) return false;
-        auto* box = qobject_cast<QDoubleSpinBox*>(to);
-        if (!box && to->parent()) box = qobject_cast<QDoubleSpinBox*>(to->parent()); // its line edit
-        if (!box) return false;
-        const auto* key = static_cast<QKeyEvent*>(e);
-        const QString mark = box->locale().decimalPoint(), other = mark == "," ? "." : ",";
-        if (key->text() != other) return false;
-        QKeyEvent own(QEvent::KeyPress, mark == "," ? Qt::Key_Comma : Qt::Key_Period, key->modifiers(), mark);
-        QCoreApplication::sendEvent(to, &own);
-        return true;
-    }
-
-private:
-    // The field with the keyboard - the application's, and the pressed window's own (an inactive window keeps its own) -
-    // takes what was typed in it, unless the press is on that field.
-    static void applyTyped(QWidget* pressed) {
-        for (QWidget* focus : {QApplication::focusWidget(), pressed ? pressed->window()->focusWidget() : nullptr})
-            if (auto* box = qobject_cast<QAbstractSpinBox*>(focus); box && pressed != box && !box->isAncestorOf(pressed))
-                box->interpretText();
-    }
-};
-
 // The keys stay where they were when a button, a check box or a list of the window is clicked: Qt gives
 // such a widget the keyboard on a click, and then Space pressed the button just clicked instead of «Пуск», letters
 // leafed through the list «Привод» - the editor's keys seemed dead (a person's report). Tab still reaches them; a dialog's
@@ -427,6 +396,7 @@ int main(int argc, char** argv) {
         runFiles.settings = QDir::tempPath() + "/kinetica-settings-" + pid;
         for (const QSettings::Format format : {QSettings::NativeFormat, QSettings::IniFormat})
             QSettings::setPath(format, QSettings::UserScope, runFiles.settings);
+        app.setProperty("keRunFolder", runFiles.settings); // its new plugins too: a self-test's «Новый скрипт…» is not the person's
     }
 
     app.setProperty("keAgentEval", cli.isSet(o.agentEval));
@@ -437,7 +407,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", qPrintable(slotError));
         return 3;
     }
-    app.installEventFilter(new NumberFields(&app));
+    NumberField::applyOnPressElsewhere(app);
     app.installEventFilter(new KeysStay(&app));
     MainWindow w;
     const QStringList wh = cli.value(o.size).split('x');

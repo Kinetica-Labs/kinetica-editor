@@ -270,7 +270,10 @@ def play(c):
     c.ed.ui_trigger(text=words("Объект"))
     c.begin((0, 0, 1600, 760))
     c.hold(0.6)
-    c.click(c.button(name="roleButton"))  # «Твёрдое»: the first of the two role tiles
+    c.click(c.button(name="toolRigidBody"))
+    c.click(c.button(name="toolRigidBody_dynamic"))
+    c.click(c.button(name="toolCollider"))
+    c.click(c.button(name="toolCollider_auto"))
     c.hold(0.5)
     c.click(c.button(name="actionPlay"))
     c.hold(2.2)
@@ -384,7 +387,7 @@ def magnet(c):
     c.ed.view_look(eye=[2.6, 2.1, 3.2], target=[0, 0.9, 0])  # room for two links over the base
     c.begin((0, 0, 1220, 690))
     c.hold(0.5)
-    c.click(c.button(name="magnetTool"))
+    c.ed.ui_trigger(text="magnetTool")  # historical clip: the action has no toolbar button
     c.move(c.view_point([0, 0.5, 0]), 0.6)
     c.hold(0.6)
     top = c.view_point([0, 0.5, 0])
@@ -574,10 +577,13 @@ def convex(c):
     c.hold(0.5)
     c.click(c.view_point([0.03, 0.2, 0.14]), 0.7)  # the mug's front: selected, its card in the inspector
     c.hold(0.5)
-    c.click(c.button(name="roleButton"), 0.7)  # «Твёрдое»: the first of the two role tiles
+    c.click(c.button(name="toolRigidBody"), 0.7)
+    c.click(c.button(name="toolRigidBody_dynamic"))
+    c.click(c.button(name="toolCollider"), 0.7)
+    c.click(c.button(name="toolCollider_auto"))
     c.hold(0.6)
-    tiles = c.button(name="roleButton")
-    c.wheel((tiles[0], tiles[1] + 200), -6)  # the inspector down to the collider's tiles
+    tab = c.button(text=words("Объект"))
+    c.wheel((tab[0], tab[1] + 200), -6)  # the inspector down to the collider's tiles
     c.hold(0.4)
     tile = c.button(text=words("Выпуклые части"))
     c.move(tile, 0.7)
@@ -619,7 +625,9 @@ def examples(c):
     studio(c)
     c.begin((0, 0, 1600, 950))
     c.hold(0.4)
-    c.click(c.button(text=words("Примеры")))  # a click, not ui_trigger: the gallery is a dialog, the call would wait for it
+    c.click(c.button(text=words("Файл")), 0.7)  # «Файл → Примеры…»: the bar holds the steps of the work, the examples are a file's
+    c.hold(0.3)
+    c.click(c.button(name="actionExamples"))  # a click, not ui_trigger: the gallery is a dialog, the call would wait for it
     c.hold(2.0)
     c.move((480, 208), 0.8)  # «Рука-манипулятор»: a click on a picture opens its scene
     c.hold(0.4)

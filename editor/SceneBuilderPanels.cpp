@@ -3,8 +3,14 @@
 // SceneBuilderColliders.cpp, several selected objects in SceneBuilderMulti.cpp. The scene list is a
 // tree: a group holds its members, an array its hidden template; ⧉ marks instances and their master.
 #include "SceneBuilder.h"
+#include "ApiConsole.h"
+#include "CodeEditor.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
+#include "scene/SceneOps.h"
 #include "scene/Collider.h"
+#include "scene/SceneActions.h"
+#include "scene/SceneEdits.h"
 
 #include "IkSolverView.h"
 #include "scene/Assembly.h"
@@ -14,30 +20,50 @@
 #include "InspectorWidgets.h"
 #include "ManyPanels.h"
 #include "ObjectInspector.h"
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 
+#include <algorithm>
+#include <functional>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QAction>
 #include <QApplication>
+#include <QScopedValueRollback>
 #include <QBoxLayout>
 #include <QCheckBox>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QClipboard>
 #include <QComboBox>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
+#include <QMouseEvent>
 #include <QMenu>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QStyle>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QStandardItemModel>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QFrame>
 
 #include <map>
 #include <set>
+#include <utility>
 
 using namespace ke;
 
 namespace {
+
+// What the thing is
+constexpr int kPluginComponentRole = Qt::UserRole + 1;
 
 // What the thing is, in words, for the scene list: "Куб 1 — твёрдое, коллайдер".
 QString rolesText(const Entity& e) {
@@ -51,6 +77,41 @@ QString rolesText(const Entity& e) {
     return roles.isEmpty() ? name : name + " — " + roles.join(", ");
 }
 
+// A row of the scene list: its name whole, what it is («— твёрдое, коллайдер») after it in a quieter colour; a narrow
+// list shortens the words, never the name (an audit read «Кубик жёлтый — твёрдое, кол…» and lost what the row was).
+class NameFirst : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        QStyleOptionViewItem o(option);
+        initStyleOption(&o, index);
+        const QString text = o.text;
+        const int cut = index.column() == 0 ? int(text.indexOf(" — ")) : -1;
+        if (cut < 0) return QStyledItemDelegate::paint(p, option, index);
+        o.text.clear();
+        const QWidget* w = o.widget;
+        QStyle* style = w ? w->style() : QApplication::style();
+        style->drawControl(QStyle::CE_ItemViewItem, &o, p, w);
+        const QRect r = style->subElementRect(QStyle::SE_ItemViewItemText, &o, w).adjusted(2, 0, -2, 0);
+        const QFontMetrics fm(o.font);
+        const QString name = fm.elidedText(text.left(cut), Qt::ElideRight, r.width());
+        const QColor ink = o.palette.color(o.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
+        p->save();
+        p->setFont(o.font);
+        p->setPen(ink);
+        p->drawText(r, Qt::AlignVCenter | Qt::AlignLeft, name);
+        const int used = fm.horizontalAdvance(name);
+        if (used < r.width()) {
+            QColor quiet = ink;
+            quiet.setAlphaF(0.55);
+            p->setPen(quiet);
+            const QRect rest = r.adjusted(used, 0, 0, 0);
+            p->drawText(rest, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(text.mid(cut), Qt::ElideRight, rest.width()));
+        }
+        p->restore();
+    }
+};
+
 QVBoxLayout* column(QWidget* w, int margin) {
     auto* col = new QVBoxLayout(w);
     col->setContentsMargins(margin, margin, margin, margin);
@@ -58,37 +119,11 @@ QVBoxLayout* column(QWidget* w, int margin) {
     return col;
 }
 
-QLabel* hintLabel(const QString& text) {
-    auto* l = new QLabel(text);
-    l->setObjectName("roleRowLabel");
-    l->setWordWrap(true);
-    return l;
-}
-
-const char* kColliderTips[] = {
-    QT_TRANSLATE_NOOP("Kinetica", "Авто: сталкивается самой формой — коробка для куба, шар для сферы, оболочка для остального"),
-    QT_TRANSLATE_NOOP("Kinetica", "Коробка: самый быстрый коллайдер; ящики, стены, всё прямоугольное"),
-    QT_TRANSLATE_NOOP("Kinetica", "Сфера: катится; мячи, камни, всё круглое"),
-    QT_TRANSLATE_NOOP("Kinetica", "Капсула: цилиндр с полусферами на концах; персонажи, бочки, бутылки, звенья руки"),
-    QT_TRANSLATE_NOOP("Kinetica", "Выпуклая оболочка: форма, натянутая как плёнка на геометрию, без вмятин"),
-    QT_TRANSLATE_NOOP("Kinetica", "Цилиндр: круглый цилиндр по оси y (многогранник из 24 граней) — колёса, валы, стаканы"),
-    QT_TRANSLATE_NOOP("Kinetica", "Сетка: сами треугольники геометрии, со впадинами — трасса, рельеф, комната; у движущегося тела — сетка, разрезанная на выпуклые части"),
-    QT_TRANSLATE_NOOP("Kinetica", "Выпуклые части: геометрия любой сложности, разрезанная на выпуклые куски — впадины и проёмы целы, тело движется или стоит")};
-static_assert(sizeof(kColliderTips) / sizeof(kColliderTips[0]) == int(ColliderKind::ConvexParts) + 1, "a tip for every collider kind");
-
 } // namespace
 
-// The tiles from the plainest to the truest: the shapes by numbers, then the geometry's hull, its convex parts, its triangles.
-const ColliderKind kColliderTiles[] = {ColliderKind::Auto, ColliderKind::Box, ColliderKind::Sphere, ColliderKind::Capsule, ColliderKind::Cylinder,
-                                       ColliderKind::ConvexHull, ColliderKind::ConvexParts, ColliderKind::Mesh};
 int colliderTile(ColliderKind k) { return int(std::find(std::begin(kColliderTiles), std::end(kColliderTiles), k) - std::begin(kColliderTiles)); }
 
 namespace {
-
-QString colliderName(ColliderKind k) {
-    static const char* names[] = {uiText("Kinetica", "Авто"), uiText("Kinetica", "Коробка"), uiText("Kinetica", "Сфера"), uiText("Kinetica", "Капсула"), uiText("Kinetica", "Выпуклая оболочка"), uiText("Kinetica", "Цилиндр"), uiText("Kinetica", "Сетка треугольников"), uiText("Kinetica", "Выпуклые части")};
-    return names[int(k)];
-}
 
 QString collisionShapeName(ShapeDesc::Kind k) {
     switch (k) {
@@ -141,6 +176,7 @@ void SceneBuilder::buildSceneList() {
     list_->setHeaderHidden(true);
     list_->setRootIsDecorated(true); // groups open and shut
     list_->setObjectName("sceneList");
+    list_->setItemDelegate(new NameFirst(list_));
     list_->setIconSize(QSize(22, 22));
     list_->setUniformRowHeights(true); // every row is one line with an icon: no measuring of each at every refresh
     list_->header()->setStretchLastSection(false);
@@ -151,14 +187,108 @@ void SceneBuilder::buildSceneList() {
     }
     list_->setToolTip(uiText("Kinetica", "Всё, что есть в сцене. Глаз — видимость, замок — мышь не трогает. Delete — удалить. "
                       "⧉ — экземпляр: правка одного меняет все"));
-    connect(list_, &QTreeWidget::itemClicked, this, &SceneBuilder::onListClicked);
+    const auto openSource = [this](const QString& file, int line) {
+        const QString error = openCodeSource(file, line);
+        if (!error.isEmpty()) emit statusMessage(error);
+    };
+    const auto openComponent = [this, openSource](QTreeWidgetItem* row) {
+        const QString type = row->data(0, kPluginComponentRole).toString();
+        if (type.isEmpty()) return;
+        const QJsonObject schema = componentType(type.toStdString());
+        const QString source = schema.value("source_file").toString();
+        if (source.isEmpty()) {
+            emit statusMessage(row->text(0));
+            return;
+        }
+        openSource(source, schema.value("source_line").toInt());
+    };
+    connect(list_, &QTreeWidget::itemClicked, this, [this, openComponent](QTreeWidgetItem* row, int column) {
+        if (row->data(0, kPluginComponentRole).isValid()) openComponent(row);
+        else onListClicked(row, column);
+    });
+    auto* openComponentKey = new QShortcut(QKeySequence(Qt::Key_Return), list_, nullptr, nullptr, Qt::WidgetShortcut);
+    connect(openComponentKey, &QShortcut::activated, this, [this, openComponent] {
+        if (auto* row = list_->currentItem()) openComponent(row);
+    });
+    // The window handles scene objects. Component rows have no scene object ID and their own menu.
+    connect(list_, &QWidget::customContextMenuRequested, this, [this, openSource](const QPoint& at) {
+        const auto* row = list_->itemAt(at);
+        if (!row) return;
+        const QString type = row->data(0, kPluginComponentRole).toString();
+        if (type.isEmpty()) return;
+
+        auto* menu = new QMenu(list_);
+        menu->setObjectName("componentContextMenu");
+        const QJsonObject schema = componentType(type.toStdString());
+        const QString source = schema.value("source_file").toString();
+        if (!source.isEmpty()) {
+            const auto shortcut = codeEditorShortcut();
+            auto* open = menu->addAction(shortcut.icon, QString(uiText("Kinetica", "Открыть в %1")).arg(shortcut.label));
+            open->setObjectName("componentContextOpenSource");
+            connect(open, &QAction::triggered, this, [openSource, source, line = schema.value("source_line").toInt()] {
+                openSource(source, line);
+            });
+            auto* copy = menu->addAction(uiText("Kinetica", "Скопировать путь к файлу"));
+            copy->setObjectName("componentContextCopyPath");
+            connect(copy, &QAction::triggered, this, [source] { QApplication::clipboard()->setText(source); });
+            menu->addSeparator();
+        }
+        const uint32_t owner = row->parent()->data(0, Qt::UserRole).toUInt();
+        auto* properties = menu->addAction(uiText("Kinetica", "Параметры компонента"));
+        properties->setObjectName("componentContextProperties");
+        connect(properties, &QAction::triggered, this, [this, owner, type] {
+            if (!entityById(owner)) return;
+            setSelected(owner);
+            for (int i = 0; i < pluginCards_->count(); ++i) {
+                QWidget* card = pluginCards_->itemAt(i)->widget();
+                if (!card || card->objectName() != "pluginComponent:" + type) continue;
+                QTimer::singleShot(0, card, [card] {
+                    for (QWidget* parent = card->parentWidget(); parent; parent = parent->parentWidget()) {
+                        if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
+                            scroll->ensureWidgetVisible(card);
+                            break;
+                        }
+                    }
+                });
+                break;
+            }
+        });
+        connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+        menu->popup(list_->viewport()->mapToGlobal(at));
+    });
+    list_->viewport()->installEventFilter(this); // the eye and the lock at the press, a row dragged (listEvent)
+    list_->installEventFilter(this);             // F2, Esc
+    dropMark_ = new QFrame(list_->viewport());
+    dropMark_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    dropMark_->hide();
+    connect(list_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* row, int column) { // the name typed into the row
+        const uint32_t id = row->data(0, Qt::UserRole).toUInt();
+        if (column != 0 || id == 0 || std::exchange(renaming_, 0) != id) return;
+        QTimer::singleShot(0, this, [this, id, name = row->text(0).trimmed()] { rename(id, name); }); // after the editor has gone
+    });
+    connect(list_->itemDelegate(), &QAbstractItemDelegate::closeEditor, this, [this] {
+        if (std::exchange(renaming_, 0)) QTimer::singleShot(0, this, [this] { refreshList(); }); // Esc: the row's own words back
+    });
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection); // every selected object is highlighted
     connect(list_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
-        const bool adding = QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier);
-        if (item && !filling_ && !adding) setSelected(item->data(0, Qt::UserRole).toUInt()); // the arrow keys
+        const bool adding = (QApplication::keyboardModifiers() | listKeys_) & (Qt::ShiftModifier | Qt::ControlModifier);
+        const QScopedValueRollback<bool> picking(listPicking_, true);
+        if (item && !filling_ && !adding && !item->data(0, kPluginComponentRole).isValid())
+            setSelected(item->data(0, Qt::UserRole).toUInt()); // the arrow keys
     });
     auto* del = new QShortcut(QKeySequence::Delete, list_, nullptr, nullptr, Qt::WidgetShortcut);
-    connect(del, &QShortcut::activated, this, &SceneBuilder::removeSelected);
+    connect(del, &QShortcut::activated, this, [this] {
+        const auto* row = list_->currentItem();
+        if (!row || !row->data(0, kPluginComponentRole).isValid()) removeSelected();
+    });
+    // A tree of a robot grows a row per hub, joint and sensor: a tester spent 25 calls finding the chassis in 30 rows.
+    // Typing here keeps the rows whose name has the words, and their parents - as a 3D program's outliner search.
+    listFilter_ = new QLineEdit;
+    listFilter_->setObjectName("sceneFilter");
+    listFilter_->setPlaceholderText(uiText("Kinetica", "Найти по имени…"));
+    listFilter_->setClearButtonEnabled(true);
+    connect(listFilter_, &QLineEdit::textChanged, this, [this] { applyListFilter(); });
+    col->addWidget(listFilter_);
     col->addWidget(list_, 1);
 
     auto* row = new QHBoxLayout;
@@ -180,7 +310,7 @@ void SceneBuilder::buildWorldPanel() {
 }
 
 // ---------------------------------------------------------------------------
-// The "Объект" tab: palette, "Объект", "Геометрия", the components (the collider first), "+ Добавить
+// The "Объект" tab: "Объект", "Геометрия", the components (the collider first), "+ Добавить
 // компонент", "Текстура"
 // ---------------------------------------------------------------------------
 void SceneBuilder::buildInspector() {
@@ -199,9 +329,6 @@ void SceneBuilder::buildInspector() {
     inspectorBody_ = new QWidget;
     auto* body = column(inspectorBody_, 0);
     buildHeader(body);
-    roleBar_ = new RoleBar;
-    connect(roleBar_, &RoleBar::roleClicked, this, &SceneBuilder::toggleRole);
-    body->addWidget(roleBar_);
     buildObjectCard(body);
     buildManyCards(body);
     buildLightCards(body);
@@ -243,23 +370,12 @@ void SceneBuilder::buildHeader(QVBoxLayout* col) {
     col->addLayout(row);
 }
 
-// What every thing in a scene has (SceneObject), and for a shape its size.
+// Shared object fields, including placement in the scene.
 void SceneBuilder::buildObjectCard(QVBoxLayout* col) {
     object_ = new ObjectInspector;
     connect(object_, &ObjectInspector::edited, this, &SceneBuilder::onObjectEdited);
     col->addWidget(object_);
-    sizeRow_ = new QWidget;
-    auto* f = new QFormLayout(sizeRow_);
-    f->setContentsMargins(0, 0, 0, 0);
-    f->setSpacing(6);
-    size_ = vectorField(f, uiText("Kinetica", "Размер, м"), 0.005, 20, 0.05, 3); // millimetres, as the place
-    opacity_ = new QDoubleSpinBox;
-    opacity_->setObjectName("shapeOpacity");
-    opacity_->setRange(0.05, 1), opacity_->setSingleStep(0.05), opacity_->setDecimals(2), opacity_->setKeyboardTracking(false);
-    opacity_->setToolTip(uiText("Kinetica", "1 — сплошное; меньше — просвечивает: стекло, экран, ограждение. Только вид: физика этого не знает."));
-    connect(opacity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &SceneBuilder::onDetailsEdited);
-    f->addRow(uiText("Kinetica", "Непрозрачность"), opacity_);
-    col->addWidget(sizeRow_);
+
 }
 
 // The link of an instance, and the cards of a group and of an array.
@@ -293,7 +409,7 @@ FieldForm* SceneBuilder::arrayFields() {
     ArrayObject* a = &arrayDraft_;
     const auto grid = [a] { return a->pattern == ArrayPattern::Grid; };
     const auto circle = [a] { return a->pattern == ArrayPattern::Circle; };
-    arrayFields_ = new FieldForm([this](bool click) { commitDraft(arrayById(selectedId_), arrayDraft_, click); });
+    arrayFields_ = new FieldForm([this](bool click) { commitDraft(arrayById(selectedId_), arrayDraft_, &SceneGraph::arrays, click); });
     arrayFields_->tiles({{objectIcon(ObjectIcon::ArrayLine, 32), uiText("Kinetica", "Ряд")}, {objectIcon(ObjectIcon::ArrayGrid, 32), uiText("Kinetica", "Сетка")},
                          {objectIcon(ObjectIcon::ArrayCircle, 32), uiText("Kinetica", "Круг")}}, 32,
                         [a] { return double(int(a->pattern)); }, [a](double p) {
@@ -318,7 +434,6 @@ FieldForm* SceneBuilder::arrayFields() {
 // What the object is shaped like: physics never changes it, but takes from it the mass and the Auto collider.
 void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     col->addWidget(sectionTitle(uiText("Kinetica", "Геометрия")));
-    col->addWidget(hintLabel(uiText("Kinetica", "форма объекта: из неё физика берёт массу и коллайдер «Авто»")));
     auto* f = new QFormLayout;
     f->setSpacing(6);
     shape_ = new QComboBox;
@@ -327,6 +442,13 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     for (int k = 0; k < 6; ++k) shape_->addItem(shapeIcon(ShapeKind(k), 20), shapeName(ShapeKind(k)));
     connect(shape_, &QComboBox::currentIndexChanged, this, &SceneBuilder::onDetailsEdited);
     f->addRow(uiText("Kinetica", "Форма"), shape_);
+    size_ = vectorField(f, uiText("Kinetica", "Размер, м"), 0.005, 20, 0.05, 3); // millimetres, as the place
+    opacity_ = new NumberField;
+    opacity_->setObjectName("shapeOpacity");
+    opacity_->setRange(0.05, 1), opacity_->setSingleStep(0.05), opacity_->setDecimals(2), opacity_->setKeyboardTracking(false);
+    opacity_->setToolTip(uiText("Kinetica", "1 — сплошное; меньше — просвечивает: стекло, экран, ограждение. Только вид: физика этого не знает."));
+    connect(opacity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &SceneBuilder::onDetailsEdited);
+    f->addRow(uiText("Kinetica", "Непрозрачность"), opacity_);
     goalButton_ = new QPushButton(uiText("Kinetica", "Цель IK — рука тянется сюда"));
     goalButton_->setObjectName("addGoal");
     connect(goalButton_, &QPushButton::clicked, this, [this] { addGoalToSelected(); });
@@ -338,6 +460,38 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     grip_->setVisible(false);
     connect(grip_, &QPushButton::clicked, this, &SceneBuilder::toggleGrip);
     f->addRow(grip_);
+    pathBox_ = new QWidget; // a goal's path: points by clicks, then how it is walked
+    auto* path = new QVBoxLayout(pathBox_);
+    path->setContentsMargins(0, 0, 0, 0);
+    auto* pathRow = new QHBoxLayout;
+    pathClicks_ = new QPushButton(uiText("Kinetica", "Путь: точки кликом"));
+    pathClicks_->setObjectName("goalPathClicks");
+    pathClicks_->setCheckable(true);
+    pathClicks_->setToolTip(uiText("Kinetica", "Каждый щелчок в виде — следующая точка пути цели, на высоте цели над местом щелчка. "
+                                   "Путь идёт от цели через точки по порядку. Esc или эта кнопка — конец"));
+    connect(pathClicks_, &QPushButton::toggled, this, &SceneBuilder::pathClicksToggled);
+    auto* clear = new QPushButton(uiText("Kinetica", "Очистить"));
+    clear->setObjectName("goalPathClear");
+    clear->setToolTip(uiText("Kinetica", "Убрать все точки пути: цель стоит на месте"));
+    connect(clear, &QPushButton::clicked, this, [this] { setGoalPath({}, false); });
+    pathRow->addWidget(pathClicks_, 1), pathRow->addWidget(clear);
+    path->addLayout(pathRow);
+    auto* how = new QHBoxLayout;
+    const auto flag = [&](QCheckBox*& box, const char* name, const QString& text, const QString& tip) {
+        box = new QCheckBox(text);
+        box->setObjectName(name), box->setToolTip(tip);
+        how->addWidget(box);
+    };
+    flag(pathLoop_, "goalPathLoop", uiText("Kinetica", "По кругу"), uiText("Kinetica", "После последней точки — назад к началу и снова"));
+    flag(pathSmooth_, "goalPathSmooth", uiText("Kinetica", "Плавно"), uiText("Kinetica", "Гладкая кривая через точки с постоянной скоростью, без углов"));
+    flag(pathFace_, "goalPathFace", uiText("Kinetica", "Курс по ходу"),
+         uiText("Kinetica", "Перёд цели (+x) поворачивается вдоль пути в каждой точке, как курс машины или дрона"));
+    for (QCheckBox* box : {pathLoop_, pathSmooth_})
+        connect(box, &QCheckBox::toggled, this, [this] { if (const Entity* g = entityById(selectedId_)) setGoalPath(g->path, true); });
+    connect(pathFace_, &QCheckBox::toggled, this, [this] { if (const Entity* g = entityById(selectedId_)) setGoalPath(g->path, false); });
+    path->addLayout(how);
+    pathBox_->setVisible(false);
+    f->addRow(pathBox_);
     // The solver's formula and its rounds are a researcher's: folded under «Подробно» (they were the first thing a newcomer
     // saw on clicking the goal).
     ikMore_ = new QPushButton(uiText("Kinetica", "Подробно: решатель IK ▸"));
@@ -381,7 +535,7 @@ ComponentCard* SceneBuilder::componentCard(QVBoxLayout* col, RoleIcon role) {
 Entity* SceneBuilder::masterById(uint32_t id) { return entityById(id) ? entityById(masterOf(id)) : nullptr; }
 
 FieldForm* SceneBuilder::shapeFields(ComponentCard* card, FieldForm* SceneBuilder::*slot) {
-    this->*slot = new FieldForm([this, slot](bool click) { commitSelected(this->*slot, shapeDraft_, [this](uint32_t id) { return masterById(id); }, click); });
+    this->*slot = new FieldForm([this, slot](bool click) { commitSelected(this->*slot, shapeDraft_, [this](uint32_t id) { return masterById(id); }, &SceneGraph::entities, click); });
     card->body()->addWidget(this->*slot);
     return this->*slot;
 }
@@ -395,21 +549,38 @@ Vec3Row* SceneBuilder::vectorField(QFormLayout* f, const QString& label, double 
 
 void SceneBuilder::buildMaterialCards(QVBoxLayout* col) {
     ComponentCard* rigid = componentCard(col, RoleIcon::Rigid);
-    noCollider_ = new InlineBanner;
-    rigid->body()->addWidget(noCollider_);
+    looseBody_ = new InlineBanner;
+    looseBody_->setObjectName("looseBody");
+    rigid->body()->addWidget(looseBody_);
     RigidRole* r = &shapeDraft_.rigid;
-    shapeFields(rigid, &SceneBuilder::rigidFields_)->number(uiText("Kinetica", "Плотность, кг/м³"), 1, 30000, 50, 0, r->density).name("rigidDensity")
-        .number(uiText("Kinetica", "Масса, кг"), 0, 100000, 0.1, 3, r->mass).name("rigidMass")
+    // A multi-edit writes to every master. Offer a property only if it applies to the whole selection.
+    const auto allBodies = [this](auto accepts) {
+        return std::all_of(selection_.begin(), selection_.end(), [&](uint32_t id) {
+            const auto* e = masterById(id);
+            return e && accepts(e->rigid);
+        });
+    };
+    const auto massApplies = [allBodies] { return allBodies([](const RigidRole& body) { return body.dynamic(); }); };
+    const auto velocityApplies = [allBodies] { return allBodies([](const RigidRole& body) { return !body.fixed; }); };
+    shapeFields(rigid, &SceneBuilder::rigidFields_)->number(uiText("Kinetica", "Плотность, кг/м³"), 1, 30000, 50, 0, r->density).name("rigidDensity").shown(massApplies)
+        .number(uiText("Kinetica", "Масса, кг"), 0, 100000, 0.1, 3, r->mass).name("rigidMass").shown(massApplies)
         .tip(uiText("Kinetica", "0 — масса из плотности и объёма формы. Своё число — тело весит столько, какой бы ни была форма."))
+        .number(uiText("Kinetica", "Топливо, кг"), 0, 1e7, 1, 2, r->propellant).name("rigidPropellant").shown(massApplies)
+        .tip(uiText("Kinetica", "Топливо на борту сверх массы тела: при «Пуске» тело весит с ним, его жгут силы-двигатели с удельным импульсом"))
         .number(uiText("Kinetica", "Трение"), 0, 2, 0.05, 2, r->friction)
         .number(uiText("Kinetica", "Упругость удара"), 0, 1, 0.05, 2, r->restitution)
-        .choice(uiText("Kinetica", "Тело"), {uiText("Kinetica", "динамическое"), uiText("Kinetica", "кинематическое"), uiText("Kinetica", "статическое")},
+        .choice(uiText("Kinetica", "Тело"), [] {
+                    std::vector<FieldForm::Option> choices;
+                    for (const auto& motion : kBodyMotions)
+                        choices.push_back({uiText("Kinetica", motion.label), double(choices.size()), QIcon(motion.iconPath)});
+                    return choices;
+                },
                 [r] { return r->fixed ? 2.0 : r->kinematic ? 1.0 : 0.0; },
                 [r](double kind) { r->fixed = kind == 2, r->kinematic = kind == 1; }).name("rigidBodyKind")
         .tip(uiText("Kinetica", "Динамическое двигает физика: оно падает и сталкивается. Кинематическое движется как задано — своей "
                                 "скоростью или секвенцией — и толкает других, а его не толкает ничто. Статическое стоит: стена, стол."))
-        .vector(uiText("Kinetica", "Скорость, м/с"), -100, 100, 0.5, 2, r->velocity)
-        .vector(uiText("Kinetica", "Вращение, рад/с"), -200, 200, 0.5, 2, r->angularVelocity);
+        .vector(uiText("Kinetica", "Скорость, м/с"), -100, 100, 0.5, 2, r->velocity).shown(velocityApplies)
+        .vector(uiText("Kinetica", "Вращение, рад/с"), -200, 200, 0.5, 2, r->angularVelocity).shown(velocityApplies);
 }
 
 // What the body collides with, apart from what it looks like: Авто - the geometry itself - or a kind fitted to the geometry or sized by hand. Choosing it never
@@ -422,7 +593,7 @@ void SceneBuilder::buildColliderCard(QVBoxLayout* col) {
     // convex parts: asked for, or a moving body's mesh - how many at most, how far each may stand out
     const auto movingMesh = [this, c] { return c->kind == ColliderKind::ConvexParts || (c->kind == ColliderKind::Mesh && shapeDraft_.rigid.enabled && !shapeDraft_.rigid.fixed); };
     std::vector<FieldForm::Tile> kinds;
-    for (ColliderKind k : kColliderTiles) kinds.push_back({colliderIcon(k, 24), {}, uiText("Kinetica", kColliderTips[int(k)])}); // eight fit a narrow panel
+    for (ColliderKind k : kColliderTiles) kinds.push_back({colliderIcon(k, 24), {}, colliderTip(k)}); // eight fit a narrow panel
     ComponentCard* card = componentCard(col, RoleIcon::Collider);
     shapeFields(card, &SceneBuilder::colliderFields_)->note([] { return QString(uiText("Kinetica", "чем тело сталкивается; виден зелёным каркасом")); }).name("roleRowLabel")
         .tip(uiText("Kinetica", "Геометрия — то, что видно; коллайдер — то, чем тело ударяется о других.\n"
@@ -535,9 +706,7 @@ void SceneBuilder::fillInspector() {
     const bool goal = own && isHandle(*own);
     object_->setObject(shown);
     showPlaceRows(o->id); // selected from the tree too, not only after an edit
-    sizeRow_->setVisible(shapes);
     shapePart_->setVisible(shapes);
-    roleBar_->setVisible(shapes && !goal);
     addComponent_->setVisible(!goal);
     textureTitle_->setVisible(!goal), texture_->setVisible(!goal);
     if (shapes) {
@@ -552,7 +721,6 @@ void SceneBuilder::fillInspector() {
         size_->setValue(shown.size);
         opacity_->setValue(shown.opacity);
         fillDetails();
-        roleBar_->setRoles(shown);
     }
     fillManyCards(*o);
     fillLightCards(*o);
@@ -595,6 +763,29 @@ void SceneBuilder::fillDetails() {
     const auto master = [this](uint32_t id) { return masterById(id); };
     fillSelected(rigidFields_, shapeDraft_, master);
     fillSelected(colliderFields_, shapeDraft_, master);
+    // A free body with no collider falls through everything (assembly_check's no_collider): said in its card with the
+    // one click that fixes it - a newcomer added the body and the collider in two passes through the menu, 12 calls.
+    if (looseBody_) {
+        ke::Value found = ke::Value::map();
+        std::string error;
+        bool loose = false;
+        if (selection_.size() == 1 && ke::findSceneOp("assembly_check")->query(graph_, ke::Value::map(), found, error))
+            for (const ke::Value& p : found["problems"].items())
+                loose = loose || (p["kind"].text("") == "no_collider" && uint32_t(p["id"].number(0)) == masterOf(selection_.front()));
+        if (loose)
+            looseBody_->showMessage(uiText("Kinetica", "Без коллайдера тело упадёт сквозь пол и всё остальное"), uiText("Kinetica", "Добавить коллайдер"),
+                                    [this] { setRoleOfSelected(RoleIcon::Collider, true); });
+        else
+            looseBody_->clearMessage();
+    }
+    // A mass of 0 is the shape's volume times the density: the field says what that is, not «0,000» (a tester read a
+    // body of 1.4 kg as weighing nothing). A model's volume is known only at Play.
+    if (auto* mass = rigidFields_ ? rigidFields_->findChild<QDoubleSpinBox*>("rigidMass") : nullptr; mass && mass->specialValueText() != "—") {
+        const Entity* e = selection_.size() == 1 ? masterById(selection_.front()) : nullptr;
+        mass->setSpecialValueText(!e ? uiText("Kinetica", "из плотности")
+                                     : e->shape == ShapeKind::Mesh ? uiText("Kinetica", "из плотности · при «Пуске»")
+                                                                   : QString(uiText("Kinetica", "из плотности · %1 кг")).arg(mass->locale().toString(double(ke::bodyMass(*e)), 'g', 3)));
+    }
 }
 
 // The geometry's widgets into the entity; its components' numbers are their cards' (shapeFields).
@@ -628,13 +819,22 @@ void SceneBuilder::refreshList() {
     list_->clear();
     std::map<uint32_t, QTreeWidgetItem*> rows;
     std::map<uint32_t, uint32_t> under; // row id -> the row it hangs under
+    static const QIcon faintUnlocked = [] { // the Outliner's way: the exception (locked) is what stands out
+        QPixmap pm(36, 36);
+        pm.setDevicePixelRatio(2.0);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setOpacity(0.28);
+        controlIcon(ControlIcon::Unlocked, 18).paint(&p, QRect(0, 0, 18, 18));
+        return QIcon(pm);
+    }();
     auto row = [&](const SceneObject& o, const QIcon& icon, const QString& text) {
         auto* item = new QTreeWidgetItem;
         item->setText(0, text);
         item->setIcon(0, icon);
         item->setData(0, Qt::UserRole, o.id);
         item->setIcon(1, controlIcon(o.visible ? ControlIcon::Visible : ControlIcon::Hidden, 18));
-        item->setIcon(2, controlIcon(o.locked ? ControlIcon::Locked : ControlIcon::Unlocked, 18));
+        item->setIcon(2, o.locked ? controlIcon(ControlIcon::Locked, 18) : faintUnlocked); // an open lock is the usual: barely there
         item->setToolTip(1, uiText("Kinetica", "Видимость"));
         item->setToolTip(2, uiText("Kinetica", "Замок: мышь не выделяет и не двигает"));
         if (!o.visible) item->setForeground(0, QColor(120, 124, 132)); // hidden: greyed
@@ -645,10 +845,25 @@ void SceneBuilder::refreshList() {
     std::set<uint32_t> masters; // shapes that instances share
     for (const Entity& e : graph_.entities)
         if (masterOf(e.id) != e.id) masters.insert(masterOf(e.id));
+    const QIcon componentIcon = list_->style()->standardIcon(QStyle::SP_FileIcon);
     for (const Entity& e : graph_.entities) {
         const Entity r = resolveInstance(graph_, e);
         const bool linked = masterOf(e.id) != e.id || masters.count(e.id);
         row(e, shapeIcon(r.shape, 22), (linked ? "⧉ " : "") + rolesText(r) + (isHiddenTemplate(e) ? uiText("Kinetica", " (образец массива)") : ""));
+        if (!isHandle(r)) {
+            for (const PluginComponent& component : r.components) {
+                const QJsonObject schema = componentType(component.type);
+                const QString type = QString::fromStdString(component.type);
+                auto* item = new QTreeWidgetItem(rows.at(e.id));
+                item->setData(0, kPluginComponentRole, type);
+                item->setIcon(0, componentIcon);
+                const QString source = schema.value("source_file").toString();
+                const QString label = schema.isEmpty() ? type + uiText("Kinetica", " — нет плагина") : schema.value("label").toString(type);
+                item->setText(0, source.isEmpty() ? label : label + " (" + QFileInfo(source).fileName() + ")"); // its file at its name: «Висение (plugin.py)»
+                const QString hint = uiText("Kinetica", "Правый щелчок — действия с компонентом");
+                item->setToolTip(0, (source.isEmpty() ? type : source) + '\n' + hint);
+            }
+        }
     }
     for (const ArrayObject& a : graph_.arrays) {
         const ObjectIcon icon = a.pattern == ArrayPattern::Grid ? ObjectIcon::ArrayGrid : a.pattern == ArrayPattern::Circle ? ObjectIcon::ArrayCircle : ObjectIcon::ArrayLine;
@@ -667,22 +882,43 @@ void SceneBuilder::refreshList() {
         else list_->addTopLevelItem(item);
     }
     addDeviceRows();
+    refreshCodeEditorShortcuts();
     list_->expandAll();
+    applyListFilter();
     syncListSelection();
     filling_ = wasFilling;
+}
+
+void SceneBuilder::applyListFilter() {
+    const QString words = listFilter_ ? listFilter_->text().trimmed() : QString();
+    std::function<bool(QTreeWidgetItem*)> keep = [&](QTreeWidgetItem* row) { // a row stays when it or a child matches
+        bool any = words.isEmpty() || row->text(0).contains(words, Qt::CaseInsensitive);
+        for (int k = 0; k < row->childCount(); ++k) any = keep(row->child(k)) || any;
+        row->setHidden(!any);
+        return any;
+    };
+    for (int k = 0; k < list_->topLevelItemCount(); ++k) keep(list_->topLevelItem(k));
+}
+
+void SceneBuilder::refreshCodeEditorShortcuts() {
+    const QSignalBlocker quiet(list_);
+    CodeEditorShortcut shortcut;
+    for (QTreeWidgetItemIterator it(list_); *it; ++it) {
+        auto* row = *it;
+        const QString type = row->data(0, kPluginComponentRole).toString();
+        if (type.isEmpty() || componentType(type.toStdString()).value("source_file").toString().isEmpty()) continue;
+        if (shortcut.icon.isNull()) shortcut = codeEditorShortcut();
+        const QString source = componentType(type.toStdString()).value("source_file").toString();
+        row->setIcon(0, sourceFileIcon(list_->style()->standardIcon(QStyle::SP_FileIcon), shortcut.icon)); // one icon: the file and its editor's mark
+        row->setToolTip(0, source + '\n' + QString(uiText("Kinetica", "Щелчок — открыть в %1; правый щелчок — действия с компонентом")).arg(shortcut.label));
+    }
 }
 
 // Only the components the object has get a card; the rigid card warns when there is no collider.
 void SceneBuilder::refreshSections() {
     const std::vector<RoleIcon> all = commonRoles();
     for (int k = 0; k < int(RoleIcon::Count); ++k) cards_[k]->setVisible(std::find(all.begin(), all.end(), RoleIcon(k)) != all.end());
-    const Entity* e = selectedEntity() ? entityById(masterOf(selectedId_)) : nullptr;
-    if (!e || selection_.size() > 1 || !e->rigid.enabled || e->collider.enabled) {
-        noCollider_->clearMessage();
-        return;
-    }
-    noCollider_->showMessage(uiText("Kinetica", "Без коллайдера тело провалится сквозь всё."), uiText("Kinetica", "Добавить коллайдер"),
-                             [this] { toggleRole(RoleIcon::Collider); });
+
 }
 
 // The icon and name of the active object - or "3 объекта" -, and the components all of them have.
@@ -708,7 +944,7 @@ void SceneBuilder::refreshHeader() {
     }
     const bool shapes = e && selectedEntities().size() == selection_.size();
     if (chips->count() == 0 && shapes) chips->addWidget(new QLabel(selection_.size() > 1 ? uiText("Kinetica", "общих компонентов нет — правка идёт всем сразу")
-                                                                                            : uiText("Kinetica", "только геометрия — добавьте компонент")));
+                                                                                            : uiText("Kinetica", "Геометрия")));
     else if (chips->count() == 0)
         chips->addWidget(new QLabel(groupById(o->id)    ? uiText("Kinetica", "группа")
                                     : arrayById(o->id)  ? uiText("Kinetica", "массив копий")
@@ -734,4 +970,156 @@ void SceneBuilder::assignImage(uint32_t id, const QString& file) {
     if (!editing() || !e || e->locked) return;
     select(id);
     texture_->assignImage(file);
+}
+
+// The eye or the lock pressed in the scene list switches at once and leaves the selection as it was, as an outliner's toggles do:
+// were the press to select the row first, the list would be rebuilt under the mouse and the click that was to switch them lost -
+// a locked object could not be unlocked there.
+bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
+    const QEvent::Type type = event->type();
+    if (watched == list_) { // the keys of the list itself (the name being typed has its own field)
+        const bool key = type == QEvent::KeyPress || type == QEvent::ShortcutOverride; // Esc while dragging is the drag's, not the window's
+        const int k = key ? static_cast<QKeyEvent*>(event)->key() : 0;
+        if (k == Qt::Key_Escape && !listDragged_.empty()) return event->accept(), type == QEvent::KeyPress ? (endListDrag(), true) : true;
+        if (k == Qt::Key_F2 && selectedId_ && type == QEvent::KeyPress) return startRename(selectedId_), true;
+        return false;
+    }
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease)
+        return false;
+    const auto* m = static_cast<QMouseEvent*>(event);
+    const QPoint at = m->position().toPoint();
+    switch (type) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick: {
+        listKeys_ = m->modifiers();
+        const QModelIndex index = list_->indexAt(at);
+        const uint32_t id = index.isValid() ? index.siblingAtColumn(0).data(Qt::UserRole).toUInt() : 0;
+        listPress_ = m->button() == Qt::LeftButton && index.column() == 0 && objectById(id) && !objectById(id)->locked ? at : QPoint(-1, -1);
+        if (m->button() != Qt::LeftButton || (index.column() != 1 && index.column() != 2) || !objectById(id)) return false;
+        index.column() == 1 ? toggleVisible(id) : toggleLocked(id);
+        return true;
+    }
+    case QEvent::MouseMove:
+        if (!(m->buttons() & Qt::LeftButton) || listPress_.x() < 0) return false;
+        if (listDragged_.empty()) { // past the drag distance: the selected rows go, or the pressed one alone
+            if ((at - listPress_).manhattanLength() < QApplication::startDragDistance()) return false;
+            const uint32_t id = list_->indexAt(listPress_).siblingAtColumn(0).data(Qt::UserRole).toUInt();
+            listDragged_ = isSelected(id) ? selectionRoots() : ke::topmost(graph_, {id});
+            if (listDragged_.empty()) return listPress_ = QPoint(-1, -1), false;
+        }
+        listDragTo(at);
+        return true;
+    case QEvent::MouseButtonRelease: {
+        listPress_ = QPoint(-1, -1);
+        if (listDragged_.empty()) return false;
+        QRect mark;
+        const std::vector<uint32_t> dragged = listDragged_;
+        endListDrag();
+        const QScopedValueRollback<bool> picking(listPicking_, true); // the list stays in front with what was dropped selected
+        if (list_->viewport()->rect().contains(at)) hangUnder(dragged, listDropParent(at, mark)); // let go outside: nothing
+        return true; // not a click on the row it was dropped on
+    }
+    default:
+        return false;
+    }
+}
+
+uint32_t SceneBuilder::listDropParent(const QPoint& at, QRect& mark) const {
+    const int width = list_->viewport()->width();
+    const QTreeWidgetItem* row = list_->itemAt(at);
+    if (!row) { // below the rows: back to the root, a line under the last one
+        const QTreeWidgetItem* last = list_->topLevelItem(list_->topLevelItemCount() - 1);
+        while (last && last->childCount()) last = last->child(last->childCount() - 1);
+        mark = QRect(0, last ? list_->visualItemRect(last).bottom() : 0, width, 2);
+        return 0;
+    }
+    if (row->data(0, kPluginComponentRole).isValid()) {
+        const auto* owner = row->parent();
+        const QRect r = list_->visualItemRect(owner);
+        mark = QRect(0, r.top(), width, r.height());
+        return owner->data(0, Qt::UserRole).toUInt();
+    }
+    const uint32_t id = row->data(0, Qt::UserRole).toUInt();
+    const QRect r = list_->visualItemRect(row);
+    const int edge = r.height() / 4;
+    if (at.y() > r.top() + edge && at.y() < r.bottom() - edge) return mark = QRect(0, r.top(), width, r.height()), id; // onto it: under it
+    mark = QRect(r.left(), at.y() <= r.top() + edge ? r.top() - 1 : r.bottom(), width - r.left(), 2); // at its edge: beside it
+    const SceneObject* o = object(id);
+    return o ? o->parent : 0;
+}
+
+void SceneBuilder::listDragTo(const QPoint& at) {
+    QRect mark;
+    const uint32_t parent = listDropParent(at, mark);
+    const bool inside = list_->viewport()->rect().contains(at);
+    const ke::Hang hang = ke::canHang(graph_, listDragged_, parent);
+    const bool can = inside && hang == ke::Hang::Yes;
+    const QColor c = list_->palette().color(QPalette::Highlight);
+    dropMark_->setStyleSheet(mark.height() > 2 ? QString("border: 2px solid %1; border-radius: 3px;").arg(c.name()) : QString("background: %1;").arg(c.name()));
+    dropMark_->setGeometry(mark);
+    dropMark_->setVisible(can);
+    list_->viewport()->setCursor(can ? Qt::DragMoveCursor : inside ? Qt::ForbiddenCursor : Qt::ArrowCursor);
+    const uint32_t now = can ? parent : inside ? UINT32_MAX - 1 - uint32_t(hang) : UINT32_MAX; // outside the list: let go - nothing
+    if (std::exchange(dropParent_, now) == now) return;
+    const QString what = listDragged_.size() == 1 ? objectTitle(listDragged_[0]) : uiCount(int(listDragged_.size()), UiCount::Object);
+    emit statusMessage(now == UINT32_MAX ? uiText("Kinetica", "Отпустите здесь — ничего не изменится") : hang == ke::Hang::SensorOffBody   ? uiText("Kinetica", "Сюда нельзя: датчик ставится на тело или сустав")
+                       : hang == ke::Hang::OntoJointOrSensor ? uiText("Kinetica", "Сюда нельзя: в сустав и в датчик кладётся только датчик")
+                       : !can                             ? uiText("Kinetica", "Сюда нельзя: объект не кладётся внутрь себя или того, что в нём")
+                       : parent ? QString(uiText("Kinetica", "Отпустите — «%1» будет внутри «%2»")).arg(what, objectTitle(parent))
+                                : QString(uiText("Kinetica", "Отпустите — «%1» в корне сцены")).arg(what));
+}
+
+void SceneBuilder::endListDrag() {
+    listDragged_.clear();
+    dropParent_ = UINT32_MAX;
+    dropMark_->hide();
+    list_->viewport()->unsetCursor();
+}
+
+void SceneBuilder::startRename(uint32_t id) {
+    const SceneObject* o = object(id);
+    if (!o || o->locked) return;
+    for (QTreeWidgetItemIterator it(list_); *it; ++it)
+        if ((*it)->data(0, Qt::UserRole).toUInt() == id) {
+            const QSignalBlocker quiet(list_); // the bare name to edit, not the row's words (« — rigid»)
+            (*it)->setFlags((*it)->flags() | Qt::ItemIsEditable);
+            (*it)->setText(0, QString::fromStdString(o->name));
+            renaming_ = id;
+            list_->editItem(*it, 0);
+            return;
+        }
+}
+
+// The row's name typed (F2): the same edit as scene_set line name - in the journal and the console, a joint's too.
+bool SceneBuilder::rename(uint32_t id, const QString& name) {
+    const ke::JointObject* joint = ke::findJoint(graph_, id);
+    const SceneObject* o = objectById(id);
+    const std::string was = joint ? joint->name : o ? o->name : std::string();
+    if ((!o && !joint) || name.isEmpty() || was == name.toStdString()) return refreshList(), false;
+    flushCode();
+    remember();
+    coreEdit([&](SceneGraph& g) { ke::renameObject(g, id, name.toStdString()); return 0; });
+    const QJsonObject args{{"id", int(id)}, {"line", "name"}, {"values", QJsonArray{name}}};
+    codeAction("scene_set", "ed." + ApiConsole::pythonCall("scene_set", args), args, false);
+    refreshList();
+    fillInspector();
+    applyEdit(id);
+    return true;
+}
+
+bool SceneBuilder::hangUnder(const std::vector<uint32_t>& ids, uint32_t parent) {
+    const std::vector<uint32_t> roots = ke::topmost(graph_, ids);
+    if (roots.empty() || ke::canHang(graph_, roots, parent) != ke::Hang::Yes ||
+        std::all_of(roots.begin(), roots.end(), [&](uint32_t id) { return object(id)->parent == parent; })) return false;
+    QStringList named;
+    for (uint32_t id : roots) named << QString::number(id);
+    flushCode();
+    remember();
+    coreEdit([&](SceneGraph& g) { ke::setParent(g, roots, parent); return 0; });
+    refreshList();
+    setSelection(roots, roots.back());
+    applyEdit(0);
+    codeAction("scene_set_parent", QString("ed.scene_set_parent(ids=[%1], parent=%2)").arg(named.join(", ")).arg(parent),
+               {{"ids", jsonIds(roots)}, {"parent", int(parent)}}, false);
+    return true;
 }

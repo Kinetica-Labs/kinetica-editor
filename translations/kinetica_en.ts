@@ -3,6 +3,21 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message><source>Коллайдер у %1 из %2</source><translation>Collider on %1 of %2</translation></message>
+    <message><source>Твёрдое тело у %1 из %2</source><translation>Rigid body on %1 of %2</translation></message>
+    <message><source> · разные формы</source><translation> · mixed shapes</translation></message>
+    <message><source> · разные типы движения</source><translation> · mixed motion types</translation></message>
+    <message><source>Твёрдое тело для сустава</source><translation>Rigid body for joint</translation></message>
+    <message><source>%1 · %2%5 · опора %3 · наклон оси %4° — щелчок ставит как показано, протяжка задаёт размер</source><translation>%1 · %2%5 · anchor %3 · axis tilt %4° — click to place the preview, drag to set the size</translation></message>
+    <message><source>Для следующей фигуры</source><translation>For the next shape</translation></message>
+    <message><source>Для «%1»</source><translation>For “%1”</translation></message>
+    <message><source>Для выделенных фигур</source><translation>For the selected shapes</translation></message>
+    <message><source>Динамическое — движет физика</source><translation>Dynamic — moved by physics</translation></message>
+    <message><source>Кинематическое — заданное движение</source><translation>Kinematic — prescribed motion</translation></message>
+    <message><source>Статическое — неподвижно</source><translation>Static — stays in place</translation></message>
+    <message><source>Без коллайдера</source><translation>No collider</translation></message>
+    <message><source>Без твёрдого тела</source><translation>No rigid body</translation></message>
+    <message><source>При рисовании — компонент новой фигуры. Вне рисования — компонент выделенных фигур.</source><translation>While drawing, choose a component for the new shape. Otherwise, change the selected shapes.</translation></message>
     <message>
         <location filename="../editor/ApiConsole.cpp" line="124"/>
         <source>нужно имя операции: ed.scene_list()</source>
@@ -738,6 +753,11 @@ The picture is being prepared…</translation>
         <translation>Connected: </translation>
     </message>
     <message>
+        <location filename="../editor/JointTool.cpp" line="402"/>
+        <source> · следующий — щелчок, Esc — выйти</source>
+        <translation> · the next - a click, Esc - leave</translation>
+    </message>
+    <message>
         <location filename="../editor/MagnetController.cpp" line="241"/>
         <source>Магнит: </source>
         <translation>Magnet: </translation>
@@ -820,11 +840,6 @@ The picture is being prepared…</translation>
         <location filename="../editor/MainWindow.cpp" line="191"/>
         <source>Прервать скрипт, который сейчас идёт: всё, что он успел сделать, отменяется</source>
         <translation>Interrupt the script that is running: everything it has done is undone</translation>
-    </message>
-    <message>
-        <location filename="../editor/MainWindow.cpp" line="194"/>
-        <source>Скриншот…</source>
-        <translation>Screenshot…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="197"/>
@@ -983,6 +998,41 @@ The picture is being prepared…</translation>
         <translation>Lock</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Переименовать</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: датчик ставится на тело или сустав</source>
+        <translation>Not here: a sensor goes onto a body or a joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: в сустав и в датчик кладётся только датчик</source>
+        <translation>Not here: only a sensor goes into a joint or a sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Сюда нельзя: объект не кладётся внутрь себя или того, что в нём</source>
+        <translation>Not here: an object goes neither inside itself nor inside what is in it</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите — «%1» будет внутри «%2»</source>
+        <translation>Release: “%1” goes inside “%2”</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите — «%1» в корне сцены</source>
+        <translation>Release: “%1” at the scene's root</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Отпустите здесь — ничего не изменится</source>
+        <translation>Release here: nothing changes</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindow.cpp" line="407"/>
         <source>Инструменты</source>
         <translation>Tools</translation>
@@ -1081,8 +1131,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="495"/>
-        <source>Метки редактора: суставы и их связи, датчики, свет, камеры, гизмо, обводка выбранного, каркасы коллайдеров — показать или скрыть (Shift+Alt+Z); все три глаза закрыты — вид как в кадре камеры</source>
-        <translation>Editor marks: joints and their ties, sensors, lights, cameras, the gizmo, the selection&apos;s outline, collider wireframes - show or hide (Shift+Alt+Z); all three eyes closed - the view as a camera films it</translation>
+        <source>Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры</source>
+        <translation>Editor marks: joints and their ties, sensors, lights, cameras, the selection&apos;s outline, collider wireframes - show or hide (the gizmo stays: it is for the hand); all three eyes closed - the view as a camera films it</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="532"/>
@@ -1317,14 +1367,9 @@ The picture is being prepared…</translation>
         <translation>Could not write the file.</translation>
     </message>
     <message>
-        <location filename="../editor/MainWindow.cpp" line="835"/>
-        <source>Сохранить скриншот</source>
-        <translation>Save Screenshot</translation>
-    </message>
-    <message>
-        <location filename="../editor/MainWindow.cpp" line="844"/>
-        <source>&lt;h3&gt;Управление&lt;/h3&gt;&lt;b&gt;Пробел&lt;/b&gt; — пуск/пауза (над секвенсором — проиграть и остановить секвенцию, как в видеоредакторе), &lt;b&gt;Shift+пробел&lt;/b&gt; — стоп, &lt;b&gt;.&lt;/b&gt; — шаг, &lt;b&gt;F&lt;/b&gt; — показать выбранное, &lt;b&gt;Ctrl+K&lt;/b&gt; — найти команду.&lt;br&gt;Камера: &lt;b&gt;зажатое колесо&lt;/b&gt; — вращение, &lt;b&gt;Shift+колесо&lt;/b&gt; или ПКМ — сдвиг, прокрутка — масштаб (схема — в «Вид → Управление»).&lt;br&gt;В правке: &lt;b&gt;щелчок&lt;/b&gt; — выбрать (ещё щелчок там же — то, что глубже: датчик, деталь внутри), &lt;b&gt;тяните тело&lt;/b&gt; при инструменте «Перемещение» — едет по полу, стрелки гизмо — по оси.&lt;br&gt;Добавить в сцену — меню «Сцена»: фигура, свет, камера, датчик, сочленение между двумя выбранными (движется выбранное последним).&lt;br&gt;&lt;b&gt;ЛКМ&lt;/b&gt; во время игры — рука мыши: тело тянется к курсору пружиной.&lt;br&gt;Рука UR5e: &lt;b&gt;W S A D&lt;/b&gt; — по полу, &lt;b&gt;R F&lt;/b&gt; — вверх-вниз, &lt;b&gt;Z X&lt;/b&gt; — поворот, &lt;b&gt;пробел&lt;/b&gt; — схват; или щёлкните предмет и нажмите «Рука — к этому предмету» справа.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Мир робота&lt;/h3&gt;Твёрдые тела и суставы считает движок Box3D. Серво и мотор постоянного тока — код робота: момент на звенья на каждом подшаге. Обратная связь по суставам — через модели энкодеров; истинные позы и углы движка видят только графики и Лаборатория.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Свои команды — плагины&lt;/h3&gt;«Плагины → Новый плагин…» создаёт файл plugin.py с готовой командой: она сразу становится кнопкой в «Плагины», строкой в Ctrl+K, вызовом в консоли и инструментом для ИИ-агента. Сохраните файл — плагин перезапустится. Каждое действие окна видно строкой Python в «Консоли API» — с неё и начинают свою команду. Подробно — docs/plugins.md.</source>
-        <translation>&lt;h3&gt;Controls&lt;/h3&gt;&lt;b&gt;Space&lt;/b&gt; — play or pause (over the Sequencer, toggle sequence preview), &lt;b&gt;Shift+Space&lt;/b&gt; — stop, &lt;b&gt;.&lt;/b&gt; — step one frame, &lt;b&gt;F&lt;/b&gt; — frame the selection, &lt;b&gt;Ctrl+K&lt;/b&gt; — find a command.&lt;br&gt;Camera: &lt;b&gt;middle-drag&lt;/b&gt; to orbit, &lt;b&gt;Shift+middle-drag&lt;/b&gt; or right-drag to pan, and scroll to zoom. See View → Controls for other control schemes.&lt;br&gt;In Edit mode, &lt;b&gt;click&lt;/b&gt; to select. Click again in the same spot to pick an item farther back, such as a sensor or an enclosed part. With Move active, &lt;b&gt;drag a body&lt;/b&gt; along the floor or drag a gizmo arrow to constrain movement to its axis.&lt;br&gt;Add shapes, lights, cameras, and sensors from the Scene menu. Creating a joint between two selected objects moves the one selected last.&lt;br&gt;While playing, hold the &lt;b&gt;left mouse button&lt;/b&gt; to pull a body toward the cursor with a spring.&lt;br&gt;UR5e arm: &lt;b&gt;W S A D&lt;/b&gt; move along the floor, &lt;b&gt;R F&lt;/b&gt; move up and down, &lt;b&gt;Z X&lt;/b&gt; rotate, and &lt;b&gt;Space&lt;/b&gt; operates the gripper. You can also select an object and use “Move Arm to This Object” in the inspector.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Robot World&lt;/h3&gt;Box3D simulates rigid bodies and joints. The robot code applies torque from servos and DC motors at each substep. Joint feedback comes from encoder models. Ground-truth poses and angles are visible in Plots and the Laboratory.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Custom Commands and Plugins&lt;/h3&gt;Plugins → New Plugin… creates a plugin.py file with a command that appears in the Plugins menu, Ctrl+K, the API Console, and the agent&apos;s tools. Save the file to reload the plugin. The API Console shows editor actions as Python calls you can reuse in your own commands. See docs/plugins.md for details.</translation>
+        <location filename="../editor/MainWindow.cpp" line="841"/>
+        <source>&lt;h3&gt;Управление&lt;/h3&gt;Все клавиши и мышь — «Справка → Клавиши» (&lt;b&gt;?&lt;/b&gt;); &lt;b&gt;Ctrl+K&lt;/b&gt; — найти команду по названию.&lt;br&gt;В правке: &lt;b&gt;щелчок&lt;/b&gt; — выбрать (ещё щелчок там же — то, что глубже: датчик, деталь внутри), &lt;b&gt;тяните тело&lt;/b&gt; при инструменте «Перемещение» — едет по полу, стрелки гизмо — по оси.&lt;br&gt;Добавить в сцену — меню «Сцена»: фигура, свет, камера, датчик, сочленение между двумя выбранными (движется выбранное последним).&lt;br&gt;&lt;b&gt;ЛКМ&lt;/b&gt; во время игры — рука мыши: тело тянется к курсору пружиной.&lt;br&gt;Рука UR5e: &lt;b&gt;W S A D&lt;/b&gt; — по полу, &lt;b&gt;R F&lt;/b&gt; — вверх-вниз, &lt;b&gt;Z X&lt;/b&gt; — поворот, &lt;b&gt;пробел&lt;/b&gt; — схват; или щёлкните предмет и нажмите «Рука — к этому предмету» справа.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Мир робота&lt;/h3&gt;Твёрдые тела и суставы считает движок Box3D. Серво и мотор постоянного тока — код робота: момент на звенья на каждом подшаге. Обратная связь по суставам — через модели энкодеров; истинные позы и углы движка видят только графики и Лаборатория.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Свои команды — плагины&lt;/h3&gt;«Плагины → Новый плагин…» создаёт файл plugin.py с готовой командой: она сразу становится кнопкой в «Плагины», строкой в Ctrl+K, вызовом в консоли и инструментом для ИИ-агента. Сохраните файл — плагин перезапустится. Каждое действие окна видно строкой Python в «Консоли API» — с неё и начинают свою команду. Подробно — docs/plugins.md.</source>
+        <translation>&lt;h3&gt;Controls&lt;/h3&gt;Every key and the mouse — Help → Keys (&lt;b&gt;?&lt;/b&gt;); &lt;b&gt;Ctrl+K&lt;/b&gt; — find a command by its name.&lt;br&gt;In Edit mode, &lt;b&gt;click&lt;/b&gt; to select. Click again in the same spot to pick an item farther back, such as a sensor or an enclosed part. With Move active, &lt;b&gt;drag a body&lt;/b&gt; along the floor or drag a gizmo arrow to constrain movement to its axis.&lt;br&gt;Add shapes, lights, cameras, and sensors from the Scene menu. Creating a joint between two selected objects moves the one selected last.&lt;br&gt;While playing, hold the &lt;b&gt;left mouse button&lt;/b&gt; to pull a body toward the cursor with a spring.&lt;br&gt;UR5e arm: &lt;b&gt;W S A D&lt;/b&gt; move along the floor, &lt;b&gt;R F&lt;/b&gt; move up and down, &lt;b&gt;Z X&lt;/b&gt; rotate, and &lt;b&gt;Space&lt;/b&gt; operates the gripper. You can also select an object and use “Move Arm to This Object” in the inspector.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Robot World&lt;/h3&gt;Box3D simulates rigid bodies and joints. The robot code applies torque from servos and DC motors at each substep. Joint feedback comes from encoder models. Ground-truth poses and angles are visible in Plots and the Laboratory.&lt;br&gt;&lt;br&gt;&lt;h3&gt;Custom Commands and Plugins&lt;/h3&gt;Plugins → New Plugin… creates a plugin.py file with a command that appears in the Plugins menu, Ctrl+K, the API Console, and the agent&apos;s tools. Save the file to reload the plugin. The API Console shows editor actions as Python calls you can reuse in your own commands. See docs/plugins.md for details.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="871"/>
@@ -1336,6 +1381,34 @@ The picture is being prepared…</translation>
         <location filename="../editor/MainWindowApi.cpp" line="69"/>
         <source>Консоль API</source>
         <translation>API Console</translation>
+    </message>
+    <message>
+        <source>Терминал</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <source>
+ориентация от старта: крен %1°, тангаж %2°, курс %3°</source>
+        <translation>
+orientation from the start: roll %1°, pitch %2°, heading %3°</translation>
+    </message>
+    <message>
+        <source>
+ориентация: неподвижный старт, %1 с</source>
+        <translation>
+orientation: the still start, %1 s</translation>
+    </message>
+    <message>
+        <source>Оболочка этого окна: в ней Python, скрипты и агент сразу работают с этим редактором</source>
+        <translation>This window's shell: Python, scripts and an agent run in it work with this editor right away</translation>
+    </message>
+    <message>
+        <source>[процесс завершён, код %1 - Enter: новый]</source>
+        <translation>[process ended, code %1 - Enter: a new one]</translation>
+    </message>
+    <message>
+        <source>Терминал на Windows ещё не готов: псевдоконсоль ConPTY - следующий шаг</source>
+        <translation>The terminal is not ready on Windows yet: the ConPTY pseudo-console is the next step</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowApi.cpp" line="71"/>
@@ -2292,8 +2365,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="225"/>
-        <source>Дальше: «Датчик ▾» — глаза и чувство силы руке; «Примеры» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
-        <translation>Add vision or force sensing from Sensor ▾, or open another scene from Examples. View → API Console shows each action as a Python call.</translation>
+        <source>Дальше: «Датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
+        <translation>Add vision or force sensing from Sensor ▾, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="62"/>
@@ -2322,8 +2395,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="129"/>
-        <source>Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Только форма — роль плитками справа</source>
-        <translation>Create a cube, sphere, cylinder, cone, plane or imported mesh. Add components in the inspector.</translation>
+        <source>Создать фигуру: куб, сфера, цилиндр, конус, плоскость или модель из файла. Физические компоненты задают кнопки рядом</source>
+        <translation>Create a box, sphere, cylinder, cone, plane or imported model. Choose physics components using the adjacent buttons.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="169"/>
@@ -2845,8 +2918,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="334"/>
-        <source>нет Python: </source>
-        <translation>Python not found: </translation>
+        <source>нет программы: </source>
+        <translation>program not found: </translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="335"/>
@@ -2971,9 +3044,80 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="808"/>
-        <source>Открыть plugin.py</source>
-        <translation>Open plugin.py</translation>
+        <source>Открыть код плагина</source>
+        <translation>Open the plugin's code</translation>
     </message>
+    <message><source>Редактор кода…</source><translation>Code Editor…</translation></message>
+    <message><source>СОЗДАТЬ</source><translation>CREATE</translation></message>
+    <message><source>РАЗМЕСТИТЬ</source><translation>PLACE</translation></message>
+    <message><source>ФИЗИКА</source><translation>PHYSICS</translation></message>
+    <message><source>СОЕДИНИТЬ</source><translation>CONNECT</translation></message>
+    <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
+    <message><source>ЗАПУСК</source><translation>RUN</translation></message>
+    <message><source>КАДР</source><translation>FRAME</translation></message>
+    <message><source>Сделать родителем остальных</source><translation>Make Parent of the Others</translation></message>
+    <message><source>Отвязать от родителя</source><translation>Clear Parent</translation></message>
+    <message><source>Клавиши</source><translation>Keys</translation></message>
+    <message><source>Найти: команда или клавиша…</source><translation>Find: a command or a key…</translation></message>
+    <message><source>Команда</source><translation>Command</translation></message>
+    <message><source>Клавиша</source><translation>Key</translation></message>
+    <message><source>Панели и инструменты</source><translation>Panels and Tools</translation></message>
+    <message><source>Мышь в 3D-виде (схема — «Вид → Управление»)</source><translation>Mouse in the 3D View (scheme: «View → Controls»)</translation></message>
+    <message><source>Выбрать; ещё щелчок там же — то, что глубже</source><translation>Select; another click there - what is deeper</translation></message>
+    <message><source>ЛКМ</source><translation>LMB</translation></message>
+    <message><source>Ctrl+ЛКМ</source><translation>Ctrl+LMB</translation></message>
+    <message><source>Добавить к выбору / убрать из него</source><translation>Add to the selection / take out of it</translation></message>
+    <message><source>Во время игры: тянуть тело пружиной</source><translation>During Play: pull a body by a spring</translation></message>
+    <message><source>Родитель: выделите детали, а родителя — последним (Ctrl+щелчок), и нажмите P</source><translation>Parent: select the children, the parent last (Ctrl+click), and press P</translation></message>
+    <message><source>Так нельзя: под себя, под своего ребёнка или датчик не на тело</source><translation>Not allowed: under itself, under its own child, or a sensor not onto a body</translation></message>
+    <message><source>Отвязать: выделенное уже в корне сцены</source><translation>Clear parent: the selection is already at the scene's root</translation></message>
+    <message><source>Кнопка скрипта сработала; что он напечатал — во вкладке «Консоль API» внизу</source><translation>The script's button ran; what it printed is in the API Console tab below</translation></message>
+    <message><source>Редактор кода</source><translation>Code Editor</translation></message>
+    <message><source>Найденные на компьютере — или имя, путь к программе. Пустое поле — VS Code.</source><translation>Found on this computer — or a program's name or path. Empty — VS Code.</translation></message>
+    <message><source>Открыть %1</source><translation>Open %1</translation></message>
+    <message><source>Открыть в %1</source><translation>Open in %1</translation></message>
+    <message><source>Скопировать путь к файлу</source><translation>Copy File Path</translation></message>
+    <message><source>Параметры компонента</source><translation>Component Settings</translation></message>
+    <message><source>Правый щелчок — действия с компонентом</source><translation>Right-click for component actions</translation></message>
+    <message><source>«%1» не поднимет: нужно %2 Н·м, привод даёт %3</source><translation>“%1” will not lift it: needs %2 N·m, the drive gives %3</translation></message>
+    <message><source>Новый скрипт…</source><translation>New script…</translation></message>
+    <message><source>Свой код на этом объекте: файл &lt;имя&gt;.py с start, tick и stop — он сразу на объекте и открыт в редакторе кода</source><translation>Your own code on this object: a file &lt;name&gt;.py with start, tick and stop — put on the object and opened in the code editor</translation></message>
+    <message><source>Новый скрипт</source><translation>New script</translation></message>
+    <message><source>Имя компонента, например «Качание»</source><translation>The component's name, for example “Swing”</translation></message>
+    <message><source>Качание</source><translation>Swing</translation></message>
+    <message><source>Скрипт на объекте: </source><translation>Script on the object: </translation></message>
+    <message><source> — сохраните файл, и он перезапустится</source><translation> — save the file and it restarts</translation></message>
+    <message><source>«%1» легче соседа в %2 раз — на «Пуске» его швырнёт</source><translation>“%1” is %2 times lighter than its neighbour — on Play it is thrown about</translation></message>
+    <message><source>из плотности</source><translation>from density</translation></message>
+    <message><source>из плотности · при «Пуске»</source><translation>from density · known at Play</translation></message>
+    <message><source>из плотности · %1 кг</source><translation>from density · %1 kg</translation></message>
+    <message><source>Без коллайдера тело упадёт сквозь пол и всё остальное</source><translation>With no collider the body falls through the floor and everything else</translation></message>
+    <message><source>Скрипт на Rust собирается — в первый раз до минуты; карточка появится сама</source><translation>The Rust script is being built — up to a minute the first time; its card will appear by itself</translation></message>
+    <message><source>«%1» крутится не вокруг своей оси (%2°) — не покатится</source><translation>«%1» turns off its own axis (%2°) — it will not roll</translation></message>
+    <message><source>Модель больше 50 единиц — прочитана в миллиметрах (×0,001); другой размер — поле «Размер»</source><translation>The model is over 50 units — read in millimetres (×0.001); another size — the «Size» field</translation></message>
+    <message><source>«%1»: не выбрано — %2; выберите в карточке</source><translation>«%1»: not chosen — %2; choose it in its card</translation></message>
+    <message><source>не выбрано в карточке: %1. Подробно: %2</source><translation>not chosen in its card: %1. In detail: %2</translation></message>
+    <message><source>Найти по имени…</source><translation>Find by name…</translation></message>
+    <message><source>Мотор без питания (0 В, нет драйвера) — на «Пуске» стоит</source><translation>The motor has no power (0 V, no driver) — it stands still at Play</translation></message>
+    <message><source> · скорость %1 °/с</source><translation> · speed %1 °/s</translation></message>
+    <message><source> · скорость %1 м/с</source><translation> · speed %1 m/s</translation></message>
+    <message><source> (задана %1 °/с)</source><translation> (asked %1 °/s)</translation></message>
+    <message><source> (задана %1 м/с)</source><translation> (asked %1 m/s)</translation></message>
+    <message><source>не число</source><translation>not a number</translation></message>
+    <message><source>«%1» — поле без единиц, только число</source><translation>“%1” — this field takes a plain number, no unit</translation></message>
+    <message><source>«%1» — не единица поля (%2): %3</source><translation>“%1” is not a unit of this field (%2): %3</translation></message>
+    <message><source>%1 — вне поля: от %2 до %3</source><translation>%1 is outside the field: from %2 to %3</translation></message>
+    <message><source>«%1» без коллайдера — на «Пуске» упадёт сквозь всё</source><translation>“%1” has no collider — on Play it falls through everything</translation></message>
+    <message><source>Скрипт</source><translation>Script</translation></message>
+    <message><source>Свой код на выделенном объекте, на выбранном языке: он сразу на объекте и открыт в редакторе кода</source><translation>Your own code on the selected object, in the language you pick: put on the object and opened in the code editor</translation></message>
+    <message><source>Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»</source><translation>Script: select an object first — click it in the view or in the Scene tree</translation></message>
+    <message><source>Пуск: двигаться нечему — ни одно тело не твёрдое. Выделите фигуру и нажмите Tab (или «Твёрдое тело»)</source><translation>Play: nothing can move — no body is rigid. Select a shape and press Tab (or Rigid body)</translation></message>
+    <message><source>Сразу, готового размера, на свободном месте; нарисовать мышью своего размера — «Фигура ▾» на панели</source><translation>At once, of its ready size, on a free spot; to draw it your size with the mouse - «Shape ▾» on the bar</translation></message>
+    <message><source>Ctrl — соединить там, где стоят, ничего не двигая</source><translation>Ctrl - join them where they stand, moving nothing</translation></message>
+    <message><source>Запуск без человека: «%1» не открыт</source><translation>Unattended run: “%1” not opened</translation></message>
+    <message><source>Файл исходного кода не найден: %1</source><translation>Source file not found: %1</translation></message>
+    <message><source>Не удалось создать рабочую область VS Code.</source><translation>Could not create the VS Code workspace.</translation></message>
+    <message><source>Не удалось запустить редактор кода «%1». Проверьте «Настройки → Редактор кода».</source><translation>Could not start the code editor “%1”. Check Settings → Code Editor.</translation></message>
     <message>
         <location filename="../editor/PluginHost.cpp" line="854"/>
         <source>Плагин «%1» перезапущен за %2 мс</source>
@@ -4027,6 +4171,111 @@ Situation battery: motor without power</translation>
         <translation>Stiffness</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Путь: точки кликом</source>
+        <translation>Path: points by clicks</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Каждый щелчок в виде — следующая точка пути цели, на высоте цели над местом щелчка. Путь идёт от цели через точки по порядку. Esc или эта кнопка — конец</source>
+        <translation>Each click in the view is the goal path's next point, at the goal's height over the spot clicked. The path runs from the goal through the points in order. Esc or this button ends</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Убрать все точки пути: цель стоит на месте</source>
+        <translation>Remove all the path's points: the goal stays where it is</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>По кругу</source>
+        <translation>Loop</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>После последней точки — назад к началу и снова</source>
+        <translation>After the last point - back to the start and round again</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Плавно</source>
+        <translation>Smooth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Гладкая кривая через точки с постоянной скоростью, без углов</source>
+        <translation>A smooth curve through the points at a constant speed, no corners</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Курс по ходу</source>
+        <translation>Face travel</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="0"/>
+        <source>Перёд цели (+x) поворачивается вдоль пути в каждой точке, как курс машины или дрона</source>
+        <translation>The goal's front (+x) turns along the path at every point, like a car's or a drone's heading</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="0"/>
+        <source>Путь цели: щелчок — следующая точка на высоте цели</source>
+        <translation>Goal path: a click is the next point at the goal's height</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>Заполнить по именам: %1</source>
+        <translation>Fill by names: %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>Пустое поле-объект берёт объект с тем же именем, что у поля («Тяга 1»), а нет такого — единственный объект этого вида на этом теле. Одна правка, один шаг отмены</source>
+        <translation>An empty object field takes the object named as the field («Thrust 1»), or else the only object of its kind on this body. One edit, one undo step</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilder.cpp" line="0"/>
+        <source>Пуск без выбранного: %1 — компонент так не работает</source>
+        <translation>Play with nothing chosen for: %1 - the component cannot work so</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderComponents.cpp" line="0"/>
+        <source>«%1» на «%2»: «%3»</source>
+        <translation>«%1» on «%2»: «%3»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель: выберите последнее звено руки или подвижное тело</source>
+        <translation>Goal: select an arm's last link or a moving body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель тела: его регулятор (компонент плагина) ведёт тело к кубу; путь — «Путь: точки кликом»</source>
+        <translation>The body's goal: its controller (a plugin's component) leads the body to the cube; a path - «Path: points by clicks»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Цель — куб, к которому тело ведёт его регулятор</source>
+        <translation>Goal - a cube its controller leads the body to</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSelection.cpp" line="0"/>
+        <source>Прозрачный куб-цель в позе тела: регулятор тела (компонент плагина) ведёт его к кубу. У куба в карточке — «Путь: точки кликом»</source>
+        <translation>A see-through goal cube at the body's pose: the body's controller (a plugin's component) leads it to the cube. The cube's card has «Path: points by clicks»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Покой</source>
+        <translation>Rest</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Своя пружина с демпфером по степени свободы, как у амортизатора: тянет к точке покоя без команды</source>
+        <translation>The freedom's own spring with a damper, as a shock absorber's: it pulls toward its rest with no command</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
+        <source>Где пружина не нагружена; амортизатор ставит её на провис под весом, чтобы тело стояло, где нарисовано</source>
+        <translation>Where the spring is unloaded; a shock absorber sets it by the sag under the weight, so the body stands where it is drawn</translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="152"/>
         <source> Н·м/рад</source>
         <translation> N·m/rad</translation>
@@ -4126,7 +4375,7 @@ Situation battery: motor without power</translation>
         <source>
 момент мотора %1 Н·м</source>
         <translation>
-motor moment %1 N·mm</translation>
+motor torque %1 N·m</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="204"/>
@@ -4914,11 +5163,6 @@ or create one from the toolbar.</translation>
         <translation>”&quot;: target 10 cm above it. Lower - F, close the grip - space, raise - R</translation>
     </message>
     <message>
-        <location filename="../editor/SceneBuilderSelection.cpp" line="513"/>
-        <source>Цель IK: выберите последнее звено руки — то, что висит на сочленении</source>
-        <translation>Purpose IK: Select the last link of your hand, which hangs on the joint</translation>
-    </message>
-    <message>
         <location filename="../editor/SceneBuilderSelection.cpp" line="521"/>
         <source>Тяните и вращайте цель гизмо — рука идёт за ней (во время игры — моторами)</source>
         <translation>Pull and rotate the gizmo target - the hand goes after it (during the game - with motors)</translation>
@@ -4952,6 +5196,106 @@ or create one from the toolbar.</translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="41"/>
         <source>Лидар</source>
         <translation>Lidar</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Оптический поток</source>
+        <translation>Optical flow</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Скорость над полом</source>
+        <translation>Speed over the floor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Оптический поток смотрит вниз из нижней грани: как быстро бежит пол, рад/с; умножьте на высоту — скорость</source>
+        <translation>The optical flow sensor looks down out of the bottom face: how fast the floor runs by, rad/s; times the height - the speed</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv</source>
+        <translation>A flow camera on the body's bottom face, as on a drone: how fast the floor runs under it; the model from data/sensors/optical_flow.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS</source>
+        <translation>A flow camera on the bottom face, as on a drone: how fast the floor runs under it - with the height it gives the speed without GPS</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>потока нет: поверхность ближе или дальше, чем видит, или скользит быстрее предела</source>
+        <translation>no flow: the surface is nearer or farther than it sees, or slides faster than its limit</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>поток </source>
+        <translation>flow </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> рад/с · качество </source>
+        <translation> rad/s · quality </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> рад/с</source>
+        <translation> rad/s</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Быстрее не успевает</source>
+        <translation>Fastest it follows</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Шум потока (1σ)</source>
+        <translation>Flow noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Кадров в секунду</source>
+        <translation>Frames a second</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Угол сустава</source>
+        <translation>Joint angle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Наклон и вращение</source>
+        <translation>Tilt and turn</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Расстояние до препятствия</source>
+        <translation>Distance to an obstacle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Сила нажатия</source>
+        <translation>Pressing force</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Сила и момент в суставе</source>
+        <translation>Force and torque in a joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Усилие мотора</source>
+        <translation>Motor effort</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Картинка и глубина</source>
+        <translation>Picture and depth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Что вокруг</source>
+        <translation>What is around</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="67"/>
@@ -5452,12 +5796,12 @@ Sample </translation>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="61"/>
         <source>▶ в Пуске</source>
-        <translation>▶ In Play</translation>
+        <translation>▶ During Play</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="63"/>
         <source>в Пуске</source>
-        <translation>In Play</translation>
+        <translation>During Play</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSequence.cpp" line="55"/>
@@ -5522,8 +5866,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="73"/>
-        <source>Записать физику: сцена играет, каждое свободное тело пишется каждый кадр; ещё раз или «Стоп» — запись становится новой секвенцией «Запись N»</source>
-        <translation>Record physics: the scene plays, each free body is written every frame; once again or &quot;Stop&quot; - the record becomes a new sequence &quot;Write N ”</translation>
+        <source>Записать физику: сцена играет, каждое свободное тело пишется каждый кадр; ещё раз или «Стоп» — запись становится новой секвенцией «Запись N». Та же кнопка, что «● Запись» на верхней панели</source>
+        <translation>Record physics: the scene plays, each free body is written every frame; once again or &quot;Stop&quot; - the record becomes a new sequence &quot;Recording N&quot;. The same button as ● Record on the top bar</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="75"/>
@@ -5604,7 +5948,7 @@ Sample </translation>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="494"/>
         <source>нет секвенций</source>
-        <translation>No seq.</translation>
+        <translation>No sequences</translation>
     </message>
     <message>
         <location filename="../editor/SequencerPanel.cpp" line="259"/>
@@ -5623,7 +5967,7 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SequencerTimeline.cpp" line="303"/>
-        <source>Выделите объект и нажмите «◆ Ключ» (I): секвенция запомнит, где он стоит в момент бегунка. Передвиньте бегунок, переставьте объект, ещё ключ — между ключами он поедет сам. Или «▶● Запись» сверху: физика станет секвенцией.</source>
+        <source>Выделите объект и нажмите «◆ Ключ» (I): секвенция запомнит, где он стоит в момент бегунка. Передвиньте бегунок, переставьте объект, ещё ключ — между ключами он поедет сам. Или «● Запись» сверху: физика станет секвенцией.</source>
         <translation>Select an object and press ◆ Key (I) to store its pose at the playhead. Move the playhead, reposition the object, and add another key. Its pose interpolates between keys. Use Record in the toolbar to capture the simulation as a sequence.</translation>
     </message>
     <message>
@@ -5954,7 +6298,7 @@ Sample </translation>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="613"/>
         <source>ЛКМ по телу: схватить и тащить · </source>
-        <translation>LCD on the body: grab and drag · </translation>
+        <translation>LMB on a body: grab and drag · </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="615"/>
@@ -6073,34 +6417,9 @@ Sample </translation>
         <translation> · F: frame</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="603"/>
-        <source>высота </source>
-        <translation>height </translation>
-    </message>
-    <message>
         <location filename="../editor/ViewportTools.cpp" line="608"/>
         <source>° к горизонту</source>
         <translation>° from horizontal</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="609"/>
-        <source>, до цели </source>
-        <translation>before the target </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="611"/>
-        <source>радиус </source>
-        <translation>radius </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="612"/>
-        <source>, высота </source>
-        <translation>, height </translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="623"/>
-        <source>щёлкните место на полу или на теле</source>
-        <translation>Click a place on the floor or body</translation>
     </message>
     <message>
         <location filename="../editor/ViewportTools.cpp" line="629"/>
@@ -6108,62 +6427,7 @@ Sample </translation>
         <translation>radius</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="629"/>
-        <source>противоположный угол</source>
-        <translation>opposite corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="630"/>
-        <source>высота — ведите мышь вверх</source>
-        <translation>height - lead the mouse upwards</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>цель — наведите на объект или точку</source>
-        <translation>Objective: Point to an object or point</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>куда смотрит — наведите на точку</source>
-        <translation>Where you look, point to the spot</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="631"/>
-        <source>куда светит — наведите на точку</source>
-        <translation>Where it shines - point to the dot</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="633"/>
-        <source>, щелчок — готово</source>
-        <translation>, click - done</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="633"/>
-        <source>, щелчок — дальше</source>
-        <translation>, click on</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="636"/>
-        <source>%1 · шаг %2/%3 %4 · %5</source>
-        <translation>%1 · step %2/%3 %4 · %5</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Esc — выход</source>
-        <translation> · Esc - the exit</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Backspace — шаг назад · Esc — отмена</source>
-        <translation> · Backspace – a step back · Esc – Cancellation</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="639"/>
-        <source> · Ctrl — сетка 5 см</source>
-        <translation> · Ctrl - grid 5 cm</translation>
-    </message>
-    <message>
-        <location filename="../editor/WorldPanel.cpp" line="24"/>
+        <location filename="../editor/WorldPanel.cpp" line="23"/>
         <source>Физика мира</source>
         <translation>World Physics</translation>
     </message>
@@ -6601,6 +6865,183 @@ Sample </translation>
         <location filename="../src/scene/SensorSpec.cpp" line="61"/>
         <source>Точность (3σ)</source>
         <translation>Precision (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="62"/>
+        <source>И от дальности (3σ)</source>
+        <translation>Plus of the range (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="34"/>
+        <source>Задержка</source>
+        <translation>Latency</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="34"/>
+        <source>Перекрёстная чувствительность, ±</source>
+        <translation>Cross-axis sensitivity, ±</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр</source>
+        <translation>Barometer</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Высота по давлению</source>
+        <translation>Height by pressure</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Диапазон: от</source>
+        <translation>Range: from</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Диапазон: до</source>
+        <translation>Range: to</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Шум (1σ)</source>
+        <translation>Noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Абсолютная точность, ± (3σ)</source>
+        <translation>Absolute accuracy, ± (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>давление </source>
+        <translation>pressure </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> Па · истина </source>
+        <translation> Pa · truth </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source> Па (стандартная атмосфера)</source>
+        <translation> Pa (standard atmosphere)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv</source>
+        <translation>A barometer on top of the body: the air pressure at its height, standard atmosphere; model from data/sensors/barometer.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр</source>
+        <translation>A barometer on top of the body: the air pressure at its height - a drone's or a rocket's height without GPS, about −12 Pa per metre</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Где на Земле</source>
+        <translation>Where on Earth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность в плане (CEP 50%)</source>
+        <translation>Horizontal accuracy (CEP 50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность по высоте (50%)</source>
+        <translation>Vertical accuracy (50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность скорости (50%)</source>
+        <translation>Velocity accuracy (50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Время корреляции ошибки</source>
+        <translation>Error correlation time</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Первый фикс (холодный старт)</source>
+        <translation>First fix (cold start)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>фикс %1° с. ш., %2° в. д., %3 м · скорость %4 м/с
+ошибка %5 м от истины</source>
+        <translation>fix %1° N, %2° E, %3 m · speed %4 m/s
+error %5 m from the truth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv</source>
+        <translation>A GNSS receiver on top of the body: latitude, longitude, height and speed with its own error; the first fix takes time; model from data/sensors/gnss.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Приёмник GNSS на верх тела: где он на Земле и как быстро едет — ошибка в метрах блуждает медленно, первый фикс через полминуты</source>
+        <translation>A GNSS receiver on top of the body: where it is on Earth and how fast it goes - its error of metres wanders slowly, the first fix comes in half a minute</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо, кг</source>
+        <translation>Propellant, kg</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо на борту сверх массы тела: при «Пуске» тело весит с ним, его жгут силы-двигатели с удельным импульсом</source>
+        <translation>Propellant on board besides the body's mass: at Play the body weighs with it; engine forces with a specific impulse burn it</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Удельный импульс, с</source>
+        <translation>Specific impulse, s</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Двигатель ракеты: каждый ньютон тяги за секунду сжигает 1 / (Isp·g₀) кг топлива; бак пуст — тяги нет. 0 — топлива не тратит</source>
+        <translation>A rocket engine: each newton of thrust for a second burns 1 / (Isp·g₀) kg of propellant; an empty tank - no thrust. 0 - it burns none</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Топливо из</source>
+        <translation>Propellant from</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Своего тела</source>
+        <translation>Its own body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="170"/>
+        <source>Из чьего бака: сопло на карданном шарнире жжёт топливо ступени</source>
+        <translation>Whose tank: a nozzle on a gimbal burns the stage's propellant</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: частота (0 - нет)</source>
+        <translation>Magnetometer: rate (0 - none)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: диапазон, ±</source>
+        <translation>Magnetometer: range, ±</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: разрядность</source>
+        <translation>Magnetometer: bits</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: шум (1σ)</source>
+        <translation>Magnetometer: noise (1σ)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="35"/>
+        <source>Магнитометр: смещение нуля, ±</source>
+        <translation>Magnetometer: zero offset, ±</translation>
     </message>
     <message>
         <location filename="../src/scene/SensorSpec.cpp" line="40"/>
@@ -7268,54 +7709,29 @@ Sample </translation>
         <translation>a layout&apos;s name - without «/» and «\»</translation>
     </message>
     <message>
-        <location filename="../editor/ViewportTools.cpp" line="624"/>
-        <source>щелчок — готовый шар 0.2 м, или тяните радиус от центра</source>
-        <translation>click - a ready 0.2 m ball, or drag its radius from the centre</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="625"/>
-        <source>щелчок — готовая плоскость 1 м, или тяните от угла</source>
-        <translation>click - a ready 1 m plane, or drag from a corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="626"/>
-        <source>щелчок — готовая фигура 0.2 м, или тяните радиус от центра</source>
-        <translation>click - a ready 0.2 m shape, or drag its radius from the centre</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="627"/>
-        <source>щелчок — готовая фигура 0.2 м, или тяните основание от угла</source>
-        <translation>click - a ready 0.2 m shape, or drag its base from a corner</translation>
-    </message>
-    <message>
-        <location filename="../editor/ViewportTools.cpp" line="640"/>
-        <source> · Shift — ставить подряд</source>
-        <translation> · Shift - one more</translation>
-    </message>
-    <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="146"/>
-        <source>Куб: щелчок — готовый куб 0,2 м; протяжка — основание, щелчок — высота; Shift — ставить подряд</source>
-        <translation>Cube: click - a ready 0.2 m cube; drag - its base, click - its height; Shift - one more</translation>
+        <source>Куб: щелчок или протяжка — основание, щелчок — высота; двойной щелчок — готовый куб 0,2 м; размер можно набрать и Enter; Shift — ставить подряд</source>
+        <translation>Cube: click or drag - its base, click - its height; double click - a ready 0.2 m cube; a size may be typed, Enter; Shift - one more</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="147"/>
-        <source>Шар: щелчок — готовый шар 0,2 м; протяжка от центра — радиус</source>
-        <translation>Sphere: click - a ready 0.2 m ball; drag from the centre - its radius</translation>
+        <source>Шар: щелчок или протяжка от центра — радиус; двойной щелчок — готовый шар 0,2 м</source>
+        <translation>Sphere: click or drag from the centre - its radius; double click - a ready 0.2 m ball</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="148"/>
-        <source>Цилиндр: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота</source>
-        <translation>Cylinder: click - a ready 0.2 m one; drag from the centre - its radius, click - its height</translation>
+        <source>Цилиндр: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м</source>
+        <translation>Cylinder: click or drag from the centre - its radius, click - its height; double click - a ready 0.2 m one</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="149"/>
-        <source>Конус: щелчок — готовый 0,2 м; протяжка от центра — радиус, щелчок — высота</source>
-        <translation>Cone: click - a ready 0.2 m one; drag from the centre - its radius, click - its height</translation>
+        <source>Конус: щелчок или протяжка от центра — радиус, щелчок — высота; двойной щелчок — готовый 0,2 м</source>
+        <translation>Cone: click or drag from the centre - its radius, click - its height; double click - a ready 0.2 m one</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="150"/>
-        <source>Плоскость: щелчок — готовая 1 м; протяжка — от угла до угла</source>
-        <translation>Plane: click - a ready 1 m one; drag - from corner to corner</translation>
+        <source>Плоскость: щелчок или протяжка — от угла до угла; двойной щелчок — готовая 1 м</source>
+        <translation>Plane: click or drag - from corner to corner; double click - a ready 1 m one</translation>
     </message>
     <message>
         <location filename="../editor/RoleBar.cpp" line="79"/>
@@ -7431,8 +7847,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="45"/>
-        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две стоящие детали.&lt;br&gt;Наведите: центр грани — вал, ребро — петля, угол — шар; призрак показывает движение.&lt;br&gt;Щелчок — место оси, щелчок по второй детали — готово (движется меньшая).&lt;br&gt;0–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки, Shift — ещё один, Esc</source>
-        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two standing parts.&lt;br&gt;Hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; the ghost shows the motion.&lt;br&gt;Click - the axis&apos;s place, click the other part - done (the smaller moves).&lt;br&gt;0-7 kind, A axis, Tab flip, M which moves, Ctrl no snap, Shift - one more, Esc</translation>
+        <source>&lt;b&gt;Сустав&lt;/b&gt;: соединить две детали.&lt;br&gt;Выделите две и выберите вид — сустав встанет, где они сходятся; Enter — готово, щелчок по одной из них — туда.&lt;br&gt;Или наведите: центр грани — вал, ребро — петля, угол — шар; щелчок — ось, щелчок по второй детали — готово.&lt;br&gt;1–7 вид, A ось, Tab перевернуть, M кто движется, Ctrl без привязки; инструмент остаётся включённым — Esc.&lt;br&gt;Мотор, пружина и пределы — в карточке сустава: выделите его в дереве или в виде</source>
+        <translation>&lt;b&gt;Joint&lt;/b&gt;: join two parts.&lt;br&gt;Select two and choose the kind - the joint stands where they meet; Enter - done, a click on one of them - there.&lt;br&gt;Or hover: a face&apos;s centre - a shaft, an edge - a hinge, a corner - a ball; click - the axis, click the other part - done.&lt;br&gt;1-7 kind, A axis, Tab flip, M which moves, Ctrl no snap; the tool stays on - Esc.&lt;br&gt;The motor, the spring and the limits are on the joint's card: select it in the tree or in the view</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="51"/>
@@ -7446,8 +7862,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="52"/>
-        <source>2  Ползун — скользит</source>
-        <translation>2  Slider - slides</translation>
+        <source>2  Ползун — скользит; с пружиной в карточке — амортизатор</source>
+        <translation>2  Slider - slides; with a spring in its card - a shock absorber</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="53"/>
@@ -7466,8 +7882,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="100"/>
-        <source>Сустав: наведите на грань — центр, ребро или угол подскажут вид</source>
-        <translation>Joint: hover a face - its centre, edge or corner suggests the kind</translation>
+        <source>Сустав: наведите на грань — центр, ребро или угол подскажут вид; или выделите две детали и включите</source>
+        <translation>Joint: hover a face - its centre, edge or corner suggests the kind; or select two parts and turn it on</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="34"/>
@@ -7491,8 +7907,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="468"/>
-        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–7 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
-        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-7 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
+        <source>Сустав, шаг 1/2 · %1: щёлкните — здесь будет ось · 0–8 вид, A ось, Tab, Ctrl без привязки, Esc выход</source>
+        <translation>Joint, step 1/2 · %1: click - the axis goes here · 0-8 kind, A axis, Tab, Ctrl no snap, Esc out</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="469"/>
@@ -7513,6 +7929,11 @@ Sample </translation>
         <location filename="../editor/JointTool.cpp" line="247"/>
         <source>«%1» — не тело: станет неподвижной опорой</source>
         <translation>«%1» is no body: becomes a fixed base</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="252"/>
+        <source>«%1» — не тело: станет телом, свободным</source>
+        <translation>«%1» is no body: becomes a free body</translation>
     </message>
     <message>
         <location filename="../editor/JointTool.cpp" line="252"/>
@@ -7597,11 +8018,6 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <translation>2/2 · click - «%1» comes here, face to face, and joins</translation>
     </message>
     <message>
-        <location filename="../editor/JointTool.cpp" line="260"/>
-        <source>в Пуске: «%1» повиснет на пружине, просев на 1,6 см, и будет пружинить</source>
-        <translation>in Play: «%1» hangs on the spring, sagging 1.6 cm, and bounces</translation>
-    </message>
-    <message>
         <location filename="../editor/SceneBuilderJoints.cpp" line="133"/>
         <source>Указать в виде…</source>
         <translation>Pick in the view…</translation>
@@ -7682,6 +8098,987 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/TrackChart.cpp" line="400"/>
         <source>сейчас</source>
         <translation>now</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый глаз</source>
+        <translation>Left eye</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Правый глаз</source>
+        <translation>Right eye</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Глубина, м (оценка матчера)</source>
+        <translation>Depth, m (the matcher's estimate)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Считать</source>
+        <translation>Compute</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Пара рисуется и сопоставляется несколько раз в секунду, пока панель открыта</source>
+        <translation>The pair is drawn and matched several times a second while the panel is open</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала глубины: синий - этот предел, красный - дальний</source>
+        <translation>The depth scale: blue is this limit, red the far one</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала:</source>
+        <translation>Scale:</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>В сцене нет стереокамеры. Нажмите «＋ Камера»: она встанет туда, где вы смотрите.</source>
+        <translation>No stereo camera in the scene. Press «+ Camera»: it stands where you are looking.</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>картинку не удалось нарисовать</source>
+        <translation>the picture could not be drawn</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>ни один матчер не собран (нужен OpenCV)</source>
+        <translation>no matcher is built in (OpenCV is needed)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9</source>
+        <translation>Sensor #%1, %2×%3, f = %4 px, baseline %5 cm. Pair drawn in %6 ms, matched in %7 ms (%8)%9</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Стерео</source>
+        <translation>Stereo</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый и правый глаз стереокамеры сцены и глубина, найденная по ним, тепловой картой</source>
+        <translation>The left and right eye of the scene's stereo camera and the depth found from them as a heat map</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стереокамера встала на грань, обращённую к виду: база и угол — в карточке, кадры и глубина — во вкладке «Стерео»</source>
+        <translation>The stereo camera stands on the face that looks at the view: its baseline and angle are in the card, its pictures and depth in the «Stereo» tab</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»</source>
+        <translation>A stereo camera with its housing on the face that looks at the view: two eyes with a baseline and a field of view; their pictures and the depth found from them are in the «Stereo» tab</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра</source>
+        <translation>Who computes the depth from the pair: an algorithm or a neural network; the list is the core's table of matchers</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Модель…</source>
+        <translation>Model…</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению</source>
+        <translation>The network's file (.engine for TensorRT): the engine for it is chosen by the extension</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Файл нейросети</source>
+        <translation>Network file</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)</source>
+        <translation>Models (*.engine *.plan *.onnx *.xml);;All files (*)</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Стереокамера стоит там, где вид, и смотрит на предметы сцены; кадры и глубина - во вкладке «Стерео»</source>
+        <translation>The stereo camera stands where the view is and looks at the things of the scene; its pictures and depth are in the «Stereo» tab</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>＋ Камера</source>
+        <translation>+ Camera</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид</source>
+        <translation>Place a stereo camera: on the selected body (its face toward the view) or, with nothing selected, where the view stands</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Чем запускать нейросеть: движок инференса (по умолчанию - тот, что читает файл модели); список - движки, собранные в программу</source>
+        <translation>What runs the network: the inference engine (by default the one that reads the model file); the list is the engines built into the program</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Движок: авто</source>
+        <translation>Engine: auto</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Картинка и глубина…</source>
+        <translation>Picture and depth…</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает</source>
+        <translation>Open the «Stereo» panel on this camera: the left and right pictures and the depth found from them; the choice of who computes it, and on what engine, is there too</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>%1 к/с</source>
+        <translation>%1 fps</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Кадры глаз</source>
+        <translation>Eye pictures</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Показать левый и правый кадры над глубиной. Сети они нужны всегда, смотреть их не обязательно</source>
+        <translation>Show the left and right pictures above the depth. The network always needs them; looking at them is optional</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Датчик №%1, всё на видеокарте: сеть %2×%3, f = %4 px, база %5 см. Выдача команд %6 мс (%7)%8</source>
+        <translation>Sensor #%1, all on the GPU: network %2×%3, f = %4 px, baseline %5 cm. Commands issued in %6 ms (%7)%8</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>К датчику</source>
+        <translation>Go to the sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью</source>
+        <translation>Bring the view to this sensor (the same as F): it is small and sits on a part, a mouse cannot get to it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Быстро</source>
+        <translation>Quick</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Сцена как она есть: самое лёгкое для видеокарты</source>
+        <translation>The scene as it is: the lightest for the card</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Красиво</source>
+        <translation>Beautiful</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Каркас</source>
+        <translation>Wireframe</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="1"/>
+        <source>Щелчок — открыть в %1; правый щелчок — действия с компонентом</source>
+        <translation>Click - open in %1; right click - the component's actions</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Только рёбра тел, без заливки: видно, что внутри и позади, - как Wireframe в Blender и 3ds Max. Ещё раз Alt+Z - назад</source>
+        <translation>The bodies' edges only, no fill: what is inside and behind shows - as Wireframe in Blender and 3ds Max. Alt+Z again - back</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Те же кадры через цепочку шейдеров: тень в складках, свечение вокруг бликов, гладкие края. Несколько миллисекунд видеокарты сверху</source>
+        <translation>The same frames through a chain of shaders: shade in the creases, a glow round highlights, smooth edges. A few milliseconds of the card more</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок «точно»…</source>
+        <translation>Traced picture…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Вид, нарисованный лучами: мягкие тени, отражения в линзах и на блестящем. Секунды на кадр, окно не ждёт; в живой вид не идёт</source>
+        <translation>The view drawn by tracing rays: soft shadows, reflections in lenses and on polished parts. Seconds a frame, the window does not wait; not for the live view</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок «точно»</source>
+        <translation>Traced picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Считаю снимок «точно»…</source>
+        <translation>Tracing the picture…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Снимок готов за %1 с: %2</source>
+        <translation>Picture ready in %1 s: %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Авто</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Шкала каждой камеры - по тому, что она видит (запястная смотрит на 0,2-0,5 м, стойка - на 1-6 м). Выключено: одна шкала для всех, её пределы - справа</source>
+        <translation>Each camera's scale follows what it sees (a wrist camera looks at 0.2-0.5 m, a stand's at 1-6 m). Off: one scale for all, its limits to the right</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Скриншот</source>
+        <translation>Screenshot</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Вид как на экране…</source>
+        <translation>View as on screen…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>3D-вид с метками, надписями и гизмо, как он сейчас стоит</source>
+        <translation>The 3D view with its marks, labels and gizmo, as it stands now</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Окно целиком…</source>
+        <translation>Whole window…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Всё окно: панели, графики, секвенсор</source>
+        <translation>The whole window: panels, plots, the Sequencer</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Ширина:</source>
+        <translation>Width:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Качество:</source>
+        <translation>Quality:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Черновик: 8 лучей на пиксель</source>
+        <translation>Draft: 8 rays per pixel</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Обычное: 32 луча</source>
+        <translation>Normal: 32 rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Чистое: 128 лучей</source>
+        <translation>Clean: 128 rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Лучи считаются на потоках пула, окно не ждёт. Чем шире и чище снимок, тем дольше счёт.</source>
+        <translation>The rays are traced on the thread pool, the window does not wait. The wider and cleaner the picture, the longer it takes.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадр стереокамеры</source>
+        <translation>A stereo camera&apos;s frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Сохранить кадр…</source>
+        <translation>Save the frame…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Плашка «Агент управляет»</source>
+        <translation>«Agent manages the editor» plate</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже</source>
+        <translation>The orange plate over the view, the console and «[AGENT]» in the title while an agent or a script drives the editor through the API. Turn it off to record the screen: the plate will not be in the frame, and neither will the warning</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Глубина в панели «Стерео»</source>
+        <translation>Depth in the «Stereo» panel</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Камера выводит в панель «Стерео» свои кадры и найденную по ним глубину, по одному выводу на камеру. Выключите - панель её не считает</source>
+        <translation>The camera sends its pictures and the depth found from them to the «Stereo» panel, one output per camera. Turn it off and the panel does not compute it</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Глубина выключена у всех стереокамер сцены. Включите её в инспекторе камеры: «Глубина в панели «Стерео»».</source>
+        <translation>Depth is off on every stereo camera of the scene. Turn it on in the camera&apos;s inspector: «Depth in the «Stereo» panel».</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Нет стереокамеры с включённой глубиной
+(«＋ Камера» или «Глубина» в инспекторе камеры)</source>
+        <translation>No stereo camera with its depth on
+(«+ Camera», or «Depth in the «Stereo» panel» in the camera&apos;s inspector)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Вид без меток…</source>
+        <translation>View without marks…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>3D-вид без меток редактора, гизмо и плашек; сетка пола и сама сцена остаются</source>
+        <translation>The 3D view without the editor&apos;s marks, the gizmo and plates; the floor grid and the scene itself stay</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Левый и правый кадры камеры в PNG: для своей сети или проверки. Фокус и базу скажет строка состояния</source>
+        <translation>The camera&apos;s left and right pictures as PNG: for your own network or a check. The focal length and baseline are said in the status line</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Сохранено: %3_left.png и %3_right.png; фокус %1 px, база %2 см</source>
+        <translation>Saved: %3_left.png and %3_right.png; focal length %1 px, baseline %2 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Анимация…</source>
+        <translation>Animation…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Активная секвенция по кадрам в файлы frame_0001.png и дальше: лучами - точно и долго, или как в окне - быстро. Видео из них собирают потом</source>
+        <translation>The active sequence frame by frame into files frame_0001.png and on: by rays - exact and slow, or as the window draws it - fast. The video is made of them afterwards</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация</source>
+        <translation>Animation</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Нужна секвенция с ключами: поставьте их в «Секвенсоре»</source>
+        <translation>A sequence with keys is needed: set them in the Sequencer</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Папка кадров</source>
+        <translation>Frames folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Папка:</source>
+        <translation>Folder:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Лучами: точно, долго</source>
+        <translation>By rays: exact, slow</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Как в окне: быстро, размером вида</source>
+        <translation>As in the window: fast, the view&apos;s size</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Способ:</source>
+        <translation>Method:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадров в секунду:</source>
+        <translation>Frames per second:</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Не считать заново кадры, которые уже есть в папке</source>
+        <translation>Do not redo the frames already in the folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Секвенция «%1»: %2 с, %3 кадров. Лучами это секунды и минуты на кадр.</source>
+        <translation>Sequence «%1»: %2 s, %3 frames. By rays it is seconds to minutes a frame.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Считаю кадры…</source>
+        <translation>Rendering the frames…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Кадр %1 из %2</source>
+        <translation>Frame %1 of %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source> · осталось примерно %1</source>
+        <translation> · about %1 left</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 ч %2 мин</source>
+        <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 мин</source>
+        <translation>%1 min</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>%1 с</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация готова: %1 кадров в %2</source>
+        <translation>Animation done: %1 frames in %2</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowShots.cpp" line="1"/>
+        <source>Анимация остановлена: готово %1 из %2 кадров</source>
+        <translation>Animation stopped: %1 of %2 frames done</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Рендер ▾</source>
+        <translation>Render ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Для работы</source>
+        <translation>For work</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>На выход</source>
+        <translation>For output</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Рендер: %1. Как рисуется вид, пока вы работаете; ниже - снимок окна и видео: картинки для вывода лучами</source>
+        <translation>Render: %1. How the view is drawn while you work; below - a picture of the window and a video: output traced by rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>На грань</source>
+        <translation>Onto Face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>В центр грани</source>
+        <translation>Face Centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>На ребро</source>
+        <translation>On Edge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>В угол</source>
+        <translation>In Corner</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>Tab — добавить твёрдое тело</source>
+        <translation>Tab — add Rigid Body</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>следом</source>
+        <translation>carried along</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>стало телом</source>
+        <translation>made a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>стало телом, закреплено</source>
+        <translation>made a body, fixed</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>закреплено</source>
+        <translation>fixed</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>«%1» разошёлся на %2 %3</source>
+        <translation>«%1» is %2 %3 apart</translation>
+    </message>
+    <message>
+        <location filename="../editor/EditTrace.cpp" line="1"/>
+        <source>мм</source>
+        <translation>mm</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source> · так делают в %1 % случаев</source>
+        <translation> · done so %1 % of the time</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>После Tab и пуска: останется на месте</source>
+        <translation>After Tab and Play: stays where it is</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>После Tab и пуска: упадёт на %1 см</source>
+        <translation>After Tab and Play: falls %1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/NextHint.cpp" line="1"/>
+        <source>После Tab и пуска: съедет на %1 см</source>
+        <translation>After Tab and Play: slides %1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>&lt;b&gt;Магнит без сустава&lt;/b&gt;: фигура из «Фигура ▾» на теле под курсором — на точке грани, в её центре, на ребре или в углу (стрелка, 1–4).&lt;br&gt;Сначала выберите фигуру, потом включите магнит. Щелчок или протяжка — рисовать от этой точки: основание по грани, потом высоту; второй щелчок на месте — готовая; Esc — выход.&lt;br&gt;С включённым магнитом «Сила ▾» выбирает силу: щелчок кладёт её в это место тела, протяжка от грани — её величину (у поля — радиус), Tab — в другую сторону</source>
+        <translation>&lt;b&gt;A magnet with no joint&lt;/b&gt;: the shape of Shape ▾ on the body under the cursor - on a point of a face, its centre, an edge or a corner (the arrow, 1-4).&lt;br&gt;Choose the shape first, then turn the magnet on. Click or drag - draw it from this point: the base along the face, then the height; a second click on the spot - a ready one; Esc - leave.&lt;br&gt;With the magnet on, Force ▾ chooses a force: a click puts it at that place of the body, a drag off the face - its size (a field: its radius), Tab - the other way</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела — щелчок кладёт силу туда, Tab — в другую сторону, Esc — выход</source>
+        <translation>%1: point at a face of a body - a click puts the force there, Tab - the other way, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> на «%1»</source>
+        <translation> on «%1»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> · у тела нет физики: подействует, когда оно станет твёрдым</source>
+        <translation> · the body has no physics: it acts once the body is rigid</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 %2%3 · %4%5 — щелчок кладёт, %6Tab — в другую сторону, 1–4 куда, Esc выход</source>
+        <translation>%1 %2%3 · %4%5 - click puts it, %6Tab - the other way, 1-4 where, Esc leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>из грани</source>
+        <translation>out of the face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>в грань</source>
+        <translation>into the face</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>вокруг ребра</source>
+        <translation>about the edge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>вокруг нормали грани</source>
+        <translation>about the face's normal</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>из точки</source>
+        <translation>out of the point</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>к точке</source>
+        <translation>toward the point</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>Поставлено: %1 %2 — «Пуск» покажет. Щелчок — ещё, Esc — выход</source>
+        <translation>Put: %1 %2 - Play shows it. Click - one more, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>Сила: </source>
+        <translation>Force: </translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела. Щелчок или протяжка — рисовать фигуру из «Фигура ▾» отсюда, 1–4 — куда, Esc — выход</source>
+        <translation>%1: point at a face of a body. Click or drag - draw the shape of Shape ▾ from here, 1-4 - where, Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: у этой грани таких мест нет — подойдёт грань коробки или модели</source>
+        <translation>%1: this face has no such places - a face of a box or a model has</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1: наведите на грань тела</source>
+        <translation>%1: point at a face of a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 · %2%5 · опора %3 · наклон оси %4° — щелчок или протяжка рисует отсюда, 1–4 куда, Esc выход</source>
+        <translation>%1 · %2%5 · anchor %3 · the axis tilts %4° - a click or a drag draws from here, 1-4 where, Esc leaves</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>место на полу или на теле</source>
+        <translation>a spot on the floor or on a body</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>центр</source>
+        <translation>centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>центр основания</source>
+        <translation>base centre</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>угол основания</source>
+        <translation>base corner</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>основание</source>
+        <translation>base</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>цель</source>
+        <translation>target</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>куда смотрит</source>
+        <translation>where it looks</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>куда светит</source>
+        <translation>where it shines</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>, до точки </source>
+        <translation>, to the point </translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Enter — принять</source>
+        <translation>Enter - accept</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок или протяжка, двойной щелчок — сразу %1 м</source>
+        <translation>click or drag, double click - a ready %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок на том же месте — сразу %1 м</source>
+        <translation>click on the same spot - a ready %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок — готово</source>
+        <translation>click - done</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>щелчок — %1</source>
+        <translation>click - %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>0–9 Enter — размер числом</source>
+        <translation>0–9 Enter - a size in numbers</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>%1 · шаг %2/%3 %4</source>
+        <translation>%1 · step %2/%3 %4</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Backspace — стереть · Esc — отмена</source>
+        <translation>Backspace - erase · Esc - cancel</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Esc — выход</source>
+        <translation>Esc - exit</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Backspace — назад · Esc — отмена</source>
+        <translation>Backspace - back · Esc - cancel</translation>
+    </message>
+    <message>
+        <location filename="../editor/ViewportTools.cpp" line="684"/>
+        <source>Ctrl — сетка 5 см · Shift — подряд</source>
+        <translation>Ctrl - 5 cm grid · Shift - one more</translation>
+    </message>
+    <message>
+        <source>Выделенных деталей больше нет — Esc и выделите две</source>
+        <translation>The selected parts are gone - Esc and select two</translation>
+    </message>
+    <message>
+        <source>«%1» и «%2» закреплены — сустав не сдвинет ни одну; снимите «Закреплено» у одной</source>
+        <translation>«%1» and «%2» are fixed - a joint moves neither; clear «Fixed» on one</translation>
+    </message>
+    <message>
+        <source>«%1» и «%2» уже соединены суставом «%3» — второй их заклинит; выберите его, чтобы править</source>
+        <translation>«%1» and «%2» are joined already by «%3» - a second one would lock them; select it to change it</translation>
+    </message>
+    <message>
+        <source>Сустав соединяет две выделенные детали: щёлкните одну из них, Enter — где сходятся, Esc — выйти</source>
+        <translation>The joint joins the two selected parts: click one of them, Enter - where they meet, Esc - out</translation>
+    </message>
+    <message>
+        <source>где сходятся</source>
+        <translation>where they meet</translation>
+    </message>
+    <message>
+        <source>Esc — выйти</source>
+        <translation>Esc - out</translation>
+    </message>
+    <message>
+        <source>%1 · щёлкните — сустав здесь</source>
+        <translation>%1 · click - the joint here</translation>
+    </message>
+    <message>
+        <source>%1 · Enter — поставить</source>
+        <translation>%1 · Enter - put it</translation>
+    </message>
+    <message>
+        <source>или щёлкните грань, ребро или угол одной из двух</source>
+        <translation>or click a face, an edge or a corner of either</translation>
+    </message>
+    <message>
+        <source>стоят поодаль на %1 см — сустав повиснет между ними</source>
+        <translation>they stand %1 cm apart - the joint hangs between them</translation>
+    </message>
+    <message>
+        <source>1–7 вид · A ось · Tab перевернуть · M кто движется · Esc</source>
+        <translation>1-7 kind · A axis · Tab flip · M which moves · Esc</translation>
+    </message>
+    <message>
+        <source>Сустав %1 · %2: Enter — поставить, щелчок по одной из двух — туда · 1–7 вид, A ось, Tab, M, Esc</source>
+        <translation>Joint %1 · %2: Enter - put it, a click on either - there · 1-7 kind, A axis, Tab, M, Esc</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>радиус %1 м</source>
+        <translation>radius %1 m</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>%1 %2: %3 — отпустите, чтобы положить; Esc — выход</source>
+        <translation>%1 %2: %3 - release to put it; Esc - leave</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>протяжка — радиус, </source>
+        <translation>drag - the radius, </translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>протяжка — сила, </source>
+        <translation>drag - the force, </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>Направление</source>
+        <translation>Direction</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>С телом</source>
+        <translation>With body</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>По миру</source>
+        <translation>Fixed in world</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderForces.cpp" line="1"/>
+        <source>С телом — сила поворачивается вместе с телом, как двигатель на нём; по миру — держит направление, какое было при «Пуске», как ветер</source>
+        <translation>With body - the force turns with the body, as an engine on it; fixed in world - it keeps the direction it had at Play, as a wind</translation>
+    </message>
+    <message>
+        <source>Трос</source>
+        <translation>Rope</translation>
+    </message>
+    <message>
+        <source>Пружина</source>
+        <translation>Spring</translation>
+    </message>
+    <message>
+        <source>Трос между двумя точками: не пускает дальше своей длины, ближе провисает. Магнитом: от грани тела протяните к опоре или в воздух</source>
+        <translation>A rope between two points: never further apart than its length, slack when nearer. With the magnet: drag from a body's face to a support or into the air</translation>
+    </message>
+    <message>
+        <source>Пружина между двумя точками: тянет их к своей длине в покое. Магнитом: от грани тела протяните к опоре или в воздух</source>
+        <translation>A spring between two points: pulls them to its rest length. With the magnet: drag from a body's face to a support or into the air</translation>
+    </message>
+    <message>
+        <source>Гасит колебания: сила против скорости растяжения</source>
+        <translation>Damps the bouncing: a force against the speed of stretching</translation>
+    </message>
+    <message>
+        <source>Длина</source>
+        <translation>Length</translation>
+    </message>
+    <message>
+        <source>длина %1 м
+натяжение %2 Н</source>
+        <translation>length %1 m
+tension %2 N</translation>
+    </message>
+    <message>
+        <source>длина %1 м
+сила пружины %2 Н</source>
+        <translation>length %1 m
+spring force %2 N</translation>
+    </message>
+    <message>
+        <source>пружина между точками</source>
+        <translation>spring between points</translation>
+    </message>
+    <message>
+        <source>трос между точками</source>
+        <translation>rope between points</translation>
+    </message>
+    <message>
+        <source>Сила пружины на метр растяжения: F = k·(L₀ − L)</source>
+        <translation>The spring's force per metre of stretch: F = k·(L₀ − L)</translation>
+    </message>
+    <message>
+        <source>Трос не пускает точки дальше этой длины, ближе провисает; пружина тянет их к ней в покое</source>
+        <translation>A rope keeps the points no further apart than this, slack when nearer; a spring pulls them to it at rest</translation>
+    </message>
+    <message>
+        <source>%1 %2 м: «%3» — %4. Отпустите, чтобы связать; Esc — выход</source>
+        <translation>%1 %2 m: «%3» - %4. Release to tie them; Esc - leave</translation>
+    </message>
+    <message>
+        <source>%1: нажмите на грань тела и протяните к опоре — к грани другого тела или в воздух; Esc — выход</source>
+        <translation>%1: press on a body's face and drag to a support - another body's face or the air; Esc - leave</translation>
+    </message>
+    <message>
+        <source>%1 от %2 — нажмите и протяните к опоре: к грани другого тела или в воздух; 1–4 куда, Esc выход</source>
+        <translation>%1 from %2 - press and drag to a support: another body's face or the air; 1-4 where, Esc leave</translation>
+    </message>
+    <message>
+        <source>Поставлено: %1 %2 м — «Пуск» покажет. Ещё протяжка — ещё, Esc — выход%3</source>
+        <translation>Put: %1 %2 m - Play will show it. Another drag - another, Esc - leave%3</translation>
+    </message>
+    <message>
+        <source>Протяните от грани: к другому телу или в воздух — щелчок не задаёт второй точки</source>
+        <translation>Drag from the face: to another body or into the air - a click gives no second point</translation>
+    </message>
+    <message>
+        <source>точка в воздухе — держит мир</source>
+        <translation>a point in the air - the world holds it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить ▾</source>
+        <translation>Mirror ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Зеркальные копии выбранных деталей вместе с их суставами — и с теми, что держат их на кузове: одна ступица с колесом даёт другую сторону. Плоскость — через центр того, на чём они держатся</source>
+        <translation>Mirror images of the selected parts with their joints, those that hold them on the body too: one hub with its wheel makes the other side. The plane goes through the centre of what they hang on</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Слева направо (поперёк Z)</source>
+        <translation>Left to right (across Z)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Спереди назад (поперёк X)</source>
+        <translation>Front to back (across X)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Сверху вниз (поперёк Y)</source>
+        <translation>Top to bottom (across Y)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отражать можно в режиме правки — остановите сцену</source>
+        <translation>Mirroring is done in Edit - stop the scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить: выделите детали — суставы между ними отразятся вместе с ними</source>
+        <translation>Mirror: select parts — the joints between them are mirrored with them</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>Отразить: </source>
+        <translation>Mirror: </translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Все выделенные сразу</source>
+        <translation>All the selected at once</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать цепочкой — по порядку выделения, первая — опора</source>
+        <translation>Connect as a chain - in the order selected, the first the support</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать касающиеся — каждую пару, где сходятся</source>
+        <translation>Connect touching - each pair, where they meet</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Вид — отмеченный выше (★ — шарнир); держит та деталь, что уже в механизме. Один шаг отмены</source>
+        <translation>The kind ticked above (★: a hinge); the part already in a mechanism holds. One undo step</translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связано. </source>
+        <translation>Connected. </translation>
+    </message>
+    <message>
+        <location filename="../editor/JointTool.cpp" line="1"/>
+        <source>Связать: </source>
+        <translation>Connect: </translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source>сустав по месту</source>
+        <translation>a joint by the place</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> + отражение</source>
+        <translation> + mirror</translation>
+    </message>
+    <message>
+        <location filename="../editor/SurfaceMagnet.cpp" line="1"/>
+        <source> · ось %1 из 3, A — другая</source>
+        <translation> · axis %1 of 3, A - another</translation>
     </message>
 </context>
 </TS>

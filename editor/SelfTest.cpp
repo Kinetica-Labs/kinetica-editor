@@ -7,15 +7,17 @@
 #include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
 
+#include <QToolTip>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QDoubleSpinBox>
+#include <QScrollArea>
 #include <QToolBar>
 #include <QStatusBar>
-#include <QJsonDocument>
 
 #include "Gizmo.h"
 #include "MainWindow.h"
 #include "PlotChannels.h"
-#include "RoleBar.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
 #include "Viewport.h"
@@ -231,6 +233,7 @@ void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
                 same(v->snapshot()->bodies[1].pos, cube.position), "edit mode: the cube does not move (nothing is simulated)");
     b.editEntity(cube.id, [](Entity& e) { e.position.y = 1.0f; });
     clickRole(w, RoleIcon::Rigid);
+    clickRole(w, RoleIcon::Collider);
     pump(700);
     c.check(last(b).rigid.enabled && last(b).position.y == 1.0f && v->snapshot()->bodies[1].pos.y == 1.0f,
             "a rigid cube 1 m up still does not move in edit mode");
@@ -271,7 +274,7 @@ void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
 void testUndoRedo(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.createActions()[1]->trigger(); // Сфера
     clickRole(w, RoleIcon::Rigid);
-    c.check(last(b).rigid.enabled && last(b).collider.enabled, "the rigid component brings its collider along");
+    c.check(last(b).rigid.enabled && !last(b).collider.enabled, "the rigid component can be added on its own");
     const uint32_t highest = last(b).id;
     b.undoAction()->trigger();
     c.check(!last(b).rigid.enabled, "undo takes the rigid component off");
@@ -475,6 +478,14 @@ void testContextMenu(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     delete again;
     trigger(w, "toolMove");
     c.check(!v->gizmo().local() && v->gizmo().mode() == GizmoMode::Translate, "and back: world axes, the move tool");
+    const uint32_t floor = b.graph().entities.front().id; // locked: never selected, its row's right click gives it back
+    QMenu* row = mw->buildListContextMenu(floor);
+    QAction* unlock = row ? find(row, "Разблокировать") : nullptr;
+    const bool two = row && find(row, "Скрыть") && unlock && !find(row, "Удалить");
+    if (unlock) unlock->trigger();
+    delete row;
+    c.check(two && !b.graph().entities.front().locked, "the scene list's right click on the locked floor: «Скрыть» and «Разблокировать», which unlocks it");
+    b.toggleLocked(floor);
 }
 
 // The authored scene: a few shapes, a model and the robot arm of the examples, in edit mode and then playing.
@@ -687,6 +698,111 @@ void testTags(Checker& c, QMainWindow& w, SceneBuilder& b) {
     ops->runNow("selection_set", {{"ids", QJsonArray{}}});
 }
 
+// Number fields as a hand expects them (NumberFields, main.cpp), through the same calls a tester's hand makes: a click into
+// «Масса» selects its whole number, so «0.4» typed and Enter make it 0.4 (the caret where the click fell made "0,4000,000");
+// the wheel over «Плотность», which has not the keyboard, leaves its number alone (a scrolled panel turned a width to
+// -299998).
+void testNumberFieldsByHand(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    ops->runNow("scene_new", {});
+    const int id = ops->runNow("scene_add", {{"shape", "box"}, {"role", "rigid"}, {"position", QJsonArray{0, 0.5, 0}}}).value("id").toInt();
+    ops->runNow("selection_set", {{"ids", QJsonArray{id}}});
+    if (auto* tabs = w.findChild<QTabWidget*>("inspectorTabs")) tabs->setCurrentIndex(1); // the card alone, its whole height
+    pump(200);
+    auto* mass = w.findChild<QDoubleSpinBox*>("rigidMass");
+    auto* density = w.findChild<QDoubleSpinBox*>("rigidDensity");
+    if (!mass || !density || !mass->isVisible()) return c.check(false, "a body's card shows «Масса» and «Плотность»");
+    for (QWidget* p = mass->parentWidget(); p; p = p->parentWidget())
+        if (auto* scroll = qobject_cast<QScrollArea*>(p)) scroll->ensureWidgetVisible(mass, 0, 80);
+    pump(60);
+    const auto hand = [&](QWidget* f, QJsonObject call) {
+        const QPoint at = f->mapTo(&w, f->rect().center());
+        call["x"] = at.x(), call["y"] = at.y(), call["space"] = "window";
+        ops->runNow("ui_pointer", call);
+        pump(60);
+    };
+    const auto read = [&](const char* key) {
+        return ops->runNow("scene_get", {{"id", id}, {"line", "rigid"}, {"key", key}}).value("values").toArray().at(0).toDouble();
+    };
+    const double densityWas = read("density");
+    // A mass of 0 says what the density makes it, not «0,000»: the shape's volume times the density, in kg.
+    const QString derived = mass->text();
+    const QString kilos = mass->locale().toString(double(ke::bodyMass(*ke::findEntity(b.graph(), uint32_t(id)))), 'g', 3);
+    c.check(derived.contains(uiText("Kinetica", "из плотности")) && derived.contains(kilos + " " + uiText("Kinetica", "кг")),
+            ("a body's mass of 0 shows the mass its density gives: «" + derived + "»").toStdString().c_str());
+    hand(mass, {{"action", "click"}}); // the click alone selects the number, at its release - as a hand's or the bench's click comes
+    const QString selected = mass->findChild<QLineEdit*>()->selectedText(), shown = mass->text();
+    ops->runNow("ui_type", {{"text", "0.4"}});
+    ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
+    pump(100);
+    hand(density, {{"action", "wheel"}, {"notches", 3}});
+    pump(100);
+    std::printf("  a click into «Масса», «0.4» Enter: %.4g kg; the wheel over «Плотность» without the keyboard: %.4g -> %.4g kg/m3\n", read("mass"),
+                densityWas, read("density"));
+    c.check(selected == shown && std::fabs(read("mass") - 0.4) < 1e-6,
+            ("a click into a number field selects its number («" + selected + "» of «" + shown + "»): «0.4» typed and Enter make the mass 0.4 kg").toStdString().c_str());
+    c.check(read("density") == densityWas, "the wheel over a number field without the keyboard leaves its number alone");
+    { // a tab in the typed text is the Tab key, as a hand types «0.25 Tab»: the number applied, the next field has the keyboard
+        mass->clearFocus();
+        hand(mass, {{"action", "click"}});
+        const QJsonObject tabbed = ops->runNow("ui_type", {{"text", "0.25\t"}});
+        pump(60);
+        std::printf("  «0.25\\t» into «Масса»: %.4g kg, the keyboard now on %s\n", read("mass"), qPrintable(tabbed.value("focus").toString()));
+        c.check(tabbed.value("ok").toBool() && std::fabs(read("mass") - 0.25) < 1e-6 && !mass->hasFocus(),
+                "a tab inside ui_type's text is the Tab key: the number applied, the keyboard on the next field - not glued into one");
+    }
+    // A unit typed after the number is read in the field's own: «500 g» in «Масса, кг» is 0.5 kg; a foreign one («3 ft») keeps
+    // the mass and says at the field which units it takes - «7 cm» once became 7 m, the «cm» dropped.
+    const auto typeIn = [&](const char* text) {
+        mass->clearFocus(); // as after a click elsewhere: a click into a field being typed in only puts the caret
+        hand(mass, {{"action", "click"}});
+        ops->runNow("ui_type", {{"text", text}});
+        ops->runNow("ui_key", {{"key", "Return"}, {"window", true}});
+        pump(60);
+        return read("mass");
+    };
+    // Escape while typing puts the number back and leaves the field; the body stays selected (it once emptied the inspector).
+    {
+        mass->clearFocus();
+        hand(mass, {{"action", "click"}});
+        const double held = read("mass");
+        ops->runNow("ui_type", {{"text", "9"}});
+        ops->runNow("ui_key", {{"key", "Escape"}, {"window", true}});
+        pump(60);
+        c.check(read("mass") == held && !mass->hasFocus() && b.selectedId() == uint32_t(id) && !mass->text().startsWith("9"),
+                "Escape in a number field being typed puts its number back and leaves it; the scene's selection stays");
+    }
+    const double grams = typeIn("500 g"), feet = typeIn("3 ft");
+    const QString said = QToolTip::isVisible() ? QToolTip::text() : QString();
+    std::printf("  «500 g» in «Масса, кг»: %.4g kg; «3 ft»: %.4g kg, said «%s»\n", grams, feet, qPrintable(said));
+    c.check(std::fabs(grams - 0.5) < 1e-6 && std::fabs(feet - 0.5) < 1e-6 && said.contains("ft") && said.contains("g"),
+            "a number field reads a typed unit in its own (500 g is 0.5 kg) and says the units it takes when one is foreign");
+    // No field of the window has arrows - «Непрозрачность» once kept its own: every number is dragged or typed, one look.
+    QStringList arrowed;
+    for (QAbstractSpinBox* box : w.findChildren<QAbstractSpinBox*>())
+        if (box->buttonSymbols() != QAbstractSpinBox::NoButtons) arrowed << box->objectName();
+    c.check(arrowed.isEmpty(), ("no number field shows up-down arrows: " + arrowed.join(", ")).toStdString().c_str());
+    // A number dragged with the button held, as a colour grader's fields are: 40 pixels up are 10 steps, one undo step.
+    QLineEdit* line = density->findChild<QLineEdit*>();
+    const double before = read("density"), step = density->singleStep();
+    const QPoint at = line->rect().center();
+    const auto mouse = [&](QEvent::Type type, QPoint p, Qt::MouseButtons held) {
+        QMouseEvent e(type, QPointF(p), QPointF(line->mapToGlobal(p)), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, held, Qt::NoModifier);
+        QCoreApplication::sendEvent(line, &e);
+        pump(20);
+    };
+    mouse(QEvent::MouseButtonPress, at, Qt::LeftButton);
+    for (int k = 1; k <= 8; ++k) mouse(QEvent::MouseMove, at - QPoint(0, 5 * k), Qt::LeftButton);
+    mouse(QEvent::MouseButtonRelease, at - QPoint(0, 40), Qt::NoButton);
+    pump(100);
+    const double dragged = read("density");
+    ops->runNow("edit_undo", {});
+    pump(60);
+    std::printf("  «Плотность» dragged 40 px up: %.4g -> %.4g kg/m3 (a step %.4g); one undo: %.4g\n", before, dragged, step, read("density"));
+    c.check(std::fabs(dragged - (before + 10 * step)) < 1e-6 && std::fabs(read("density") - before) < 1e-6 && !density->hasFocus(),
+            "a number field dragged up 40 px with the button held: 10 steps more, one undo step brings it back, no keyboard left in it");
+}
+
 // The window's buttons as code: each action of a hand's session is its one line of the object model
 // (scene.add("box"), editor.select(...), a gizmo drag as .move(...) / .turn("y", ...), the tool shelf as
 // editor.gizmo.tool = ...); each edit one undo step; and the lines run as the operations they name make
@@ -719,8 +835,8 @@ void testWindowAsCode(Checker& c, QMainWindow& w, SceneBuilder& b) {
                                "scene_turn gizmo_set gizmo_set scene_delete scene_add_light",
             ("a hand's session, one line an action: " + names.join(" ").toStdString()).c_str());
     const QString cubeName = QString::fromStdString(ke::findObject(b.graph(), cube)->name);
-    const QString cubeRef = "scene.objects[\"" + cubeName + "\"]", copyRef = "scene.objects[\"" + cubeName + " копия\"]";
-    c.check(py.size() == 14 && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\")" && py[2] == cubeRef + ".duplicate()" &&
+    const QString cubeRef = "scene.objects[\"" + cubeName + "\"]", copyRef = py.size() > 3 ? py[3].section(".position", 0, 0) : QString(); // the copy's own name: the next free number
+    c.check(py.size() == 14 && copyRef.startsWith("scene.objects[\"Куб ") && copyRef != cubeRef && py[0] == "scene.add(\"box\")" && py[1] == cubeRef + ".roles.add(\"rigid\", independent=True)" && py[2] == cubeRef + ".duplicate()" &&
                 py[3].startsWith(copyRef + ".position = (") && py[4] == "editor.select(" + cubeRef + ", " + copyRef + ")" &&
                 py[8].startsWith(copyRef + ".move((0.25") && py[9].startsWith(copyRef + ".turn(\"y\", 28.64") &&
                 py[10] == "editor.gizmo.tool = \"rotate\"" && py[12] == copyRef + ".delete()" && py[13] == "scene.add_light(\"point\")",
@@ -790,7 +906,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
         const auto& sensors = b->sensorActions();
         c.check(energy.name == (english ? "Kinetic energy" : "Кинетическая энергия")
                     && energy.unit == (english ? "J" : "Дж") && !sensors.empty()
-                    && sensors.front()->text() == (english ? "Encoder" : "Энкодер"),
+                    && sensors.front()->text().endsWith(english ? "Encoder" : "Энкодер"),
                 "chart labels, units and sensor menus localize when read from label tables");
         c.check(ru && en && ru->isChecked() == !english && en->isChecked() == english,
                 "the current language is checked");
@@ -803,6 +919,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
     run("menu", [&] { testContextMenu(c, w, *b, v); });
     run("console", [&] { testApiConsole(c), testWindowAsCode(c, w, *b), testPythonConsole(c, w, *b); });
     run("tags", [&] { testTags(c, w, *b); });
+    run("number fields", [&] { testNumberFieldsByHand(c, w, *b); });
     run("live", [&] { testLiveEdit(c, w, *b, v); });
     run("components", [&] { c.failures += runComponentTests(w, *b, v, shotsDir); });
     run("controls", [&] { c.failures += runControlTests(w, *b, v, shotsDir); });
@@ -819,8 +936,11 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
     run("textures", [&] { c.failures += runTextureTests(w, *b, v, shotsDir); });
     run("shadows", [&] { c.failures += runShadowTests(w, *b, v, shotsDir); });
     run("goal", [&] { c.failures += runGoalTests(w, *b, v, shotsDir); });
+    run("terminal", [&] { c.failures += runTerminalTests(w); });
     run("journal", [&] { c.failures += runJournalTests(w, *b, v, shotsDir); });
     run("world", [&] { c.failures += runWorldTests(w, *b, v, shotsDir); });
+    run("stereo", [&] { c.failures += runStereoTests(w, *b, v, shotsDir); });
+    run("animation", [&] { c.failures += runAnimationTests(w, *b, v, shotsDir); });
     run("wire-parity", [&] { c.failures += runWireParityTests(); });
     run("window", [&] { c.failures += runPlayTests(w, *b, v, shotsDir); });
     run("layout", [&] { c.failures += runLayoutTests(w, *b, v, shotsDir); });

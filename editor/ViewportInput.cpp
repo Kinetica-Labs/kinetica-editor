@@ -7,6 +7,9 @@
 
 #include "SensorGlyphs.h"
 
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QLineEdit>
 #include <QApplication>
 #include <QCursor>
 #include <QGuiApplication>
@@ -131,8 +134,8 @@ void Viewport::mousePressEvent(QMouseEvent* e) {
         const Ray ray = camera_.screenRay(e->position(), size());
         uint32_t sensor = 0;
         float nearest = 1e30f, glyph = 0, t;
-        for (const ke::SensorVis& v : snap_->sensors)
-            if (sensorHit(v, ray, t) && t < nearest) nearest = t, sensor = v.id, glyph = float(v.size);
+        for (const ke::SensorVis& v : snap_->sensors) // an encoder is inside its joint: in play a press goes past it, as past the joint
+            if (v.kind != 0 && sensorHit(v, ray, t) && t < nearest) nearest = t, sensor = v.id, glyph = float(v.size);
         int body;
         Vector3 hit;
         float toHandle;
@@ -225,9 +228,14 @@ void Viewport::mouseDoubleClickEvent(QMouseEvent* e) {
 }
 
 // The keys go to the view the mouse is over: the flight's and the
-// transforms' keys work without a click into the view first.
+// transforms' keys work without a click into the view first - but never from a field being typed in: the mouse passing
+// over the view took a half-typed number's keys, and its Tab made a body rigid and its space played the scene (a tester).
 void Viewport::enterEvent(QEnterEvent* e) {
-    if (window()->isActiveWindow() && !QApplication::activePopupWidget()) setFocus(Qt::MouseFocusReason);
+    // typed and not yet applied: a field's own text the person changed (Enter or Esc settle it, and the view may have the keys)
+    const QWidget* typing = window()->focusWidget();
+    const QLineEdit* line = typing ? (qobject_cast<const QLineEdit*>(typing) ? qobject_cast<const QLineEdit*>(typing) : typing->findChild<QLineEdit*>()) : nullptr;
+    const bool field = typing && typing != this && ((line && line->isModified()) || qobject_cast<const QPlainTextEdit*>(typing) || qobject_cast<const QTextEdit*>(typing));
+    if (window()->isActiveWindow() && !QApplication::activePopupWidget() && !field) setFocus(Qt::MouseFocusReason);
     QOpenGLWidget::enterEvent(e);
 }
 
@@ -240,17 +248,18 @@ void Viewport::leaveEvent(QEvent*) {
 // ---------------------------------------------------------------------------
 namespace {
 // The magnet's keys: 1-8 a ready link, 0 back to the suggested one, A the axis, Tab flips it, M
-// mirrors, Esc out of the magnet.
+// mirrors, Enter makes «Сустав»'s joint between two selected parts, Esc out of the magnet.
 bool isMagnetKey(const QKeyEvent* k) {
     const int key = k->key();
     return (k->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier &&
            ((key >= Qt::Key_0 && key <= Qt::Key_8) || key == Qt::Key_A || key == Qt::Key_Tab || key == Qt::Key_M ||
-            key == Qt::Key_Escape);
+            key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape);
 }
 } // namespace
 
 void Viewport::keyPressEvent(QKeyEvent* e) {
     if (!toolOp_.isEmpty() && e->key() == Qt::Key_Escape) return setPluginTool({}, {});
+    if (editMode_ && createMode_ && createTool_.type(*this, e)) return updateHint(); // a size typed, Enter takes it
     if (editMode_ && createMode_ && e->key() == Qt::Key_Escape) { // the thing begun dropped; nothing begun: the mode left
         if (!createTool_.cancel(*this)) setCreateMode(false);
         return updateHint();
@@ -340,7 +349,7 @@ bool Viewport::event(QEvent* e) {
         auto* k = static_cast<QKeyEvent*>(e);
         const bool flight = rightHeld_ && rightButtonFlies(scheme_) && isFlyKey(keyByPlace(k));
         const bool magnet = editMode_ && magnetMode_ && !rightHeld_ && isMagnetKey(k);
-        const bool create = editMode_ && createMode_ && (k->key() == Qt::Key_Escape || k->key() == Qt::Key_Backspace);
+        const bool create = editMode_ && createMode_ && (k->key() == Qt::Key_Escape || k->key() == Qt::Key_Backspace || createTool_.takes(createWhat_, k));
         const bool tool = !toolOp_.isEmpty() && k->key() == Qt::Key_Escape;
         if (gizmo_.dragging() || flight || magnet || create || tool) { // X, Esc, digits, W A S D... belong to the drag, not to the window's shortcuts
             e->accept();
@@ -654,14 +663,17 @@ void Viewport::updateHint() {
 void Viewport::setMagnetMode(bool on) {
     if (on) setCreateMode(false);
     magnetMode_ = on;
-    if (!on) magnetGhost_.clear(), magnetJoint_.clear(), magnetLabel_.clear();
+    if (!on) magnetLayers_.clear(), magnetLabel_.clear();
     setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
 }
 
 void Viewport::setMagnetPreview(std::vector<float> ghost, std::vector<float> joint) {
-    magnetGhost_ = std::move(ghost);
-    magnetJoint_ = std::move(joint);
+    setMagnetLayers({{std::move(ghost), QVector4D(0.95f, 0.97f, 1.0f, 0.9f)}, {std::move(joint), kJointColour, 2.0f}});
+}
+
+void Viewport::setMagnetLayers(std::vector<LineLayer> layers) {
+    magnetLayers_ = std::move(layers);
     update();
 }
 
@@ -670,9 +682,17 @@ void Viewport::setCreateMode(bool on, const CreateWhat& what) {
     if (!on && !createMode_) return;
     createMode_ = on;
     createWhat_ = what;
+    emit creationModeChanged();
     createTool_.reset();
     if (on) gizmo_.setHover(GizmoHandle::None), setHoveredEntity(0);
     if (!magnetMode_) setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
+    updateHint();
+}
+
+void Viewport::drawFrom(const CreateWhat& what, const DrawStart& start) {
+    setCreateMode(true, what);
+    createTool_.begin(*this, start);
+    if (start.held && grabbed_ == &magnetTool_) grabbed_ = &createTool_; // the rest of this drag draws
     updateHint();
 }

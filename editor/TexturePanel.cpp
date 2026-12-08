@@ -1,5 +1,6 @@
 // One image choice/drop assigns appearance; advanced path and scale stay optional.
 #include "TexturePanel.h"
+#include "NumberField.h"
 #include "UiLanguage.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -49,7 +50,7 @@ TexturePanel::TexturePanel(QWidget* parent) : QWidget(parent) {
     advanced->setCheckable(true); advanced->setArrowType(Qt::RightArrow);
     advanced->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     auto* details = new QWidget; auto* form = new QFormLayout(details); form->setContentsMargins(0, 0, 0, 0);
-    repeats_ = new QDoubleSpinBox; repeats_->setObjectName("textureRepeats");
+    repeats_ = new NumberField; repeats_->setObjectName("textureRepeats");
     repeats_->setRange(0.001, 10000); repeats_->setDecimals(3); repeats_->setValue(8); repeats_->setSuffix(uiText("Kinetica", " / м"));
     repeats_->setToolTip(uiText("Kinetica", "Число повторений рисунка на метр; две шахматные клетки составляют один период."));
     file_ = new QLineEdit; file_->setObjectName("textureFile");

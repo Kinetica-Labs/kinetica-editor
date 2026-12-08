@@ -1,6 +1,9 @@
 // Time and the view in the API (EditorOps.h): play, pause, stop, N frames stepped, the live state and the world's
 // own operations (src/sim/WorldOps.h) put on the simulation's thread; a screenshot, framing, an agent's note in the
 // console, and every button of the window by its text (what the UI can do, a script can).
+#include "TracedFrame.h"
+
+#include <QThreadPool>
 #include "EditorOps.h"
 #include "ApiConsole.h"
 #include "EditorRuntime.h"
@@ -9,7 +12,9 @@
 #include "UiWindowSpace.h"
 #include "PlotPanel.h"
 #include "SequencerPanel.h"
+#include "scene/Animation.h"
 #include "SequencerViews.h"
+#include "StereoPanel.h"
 #include "Viewport.h"
 #include "api/Scene.h"
 #include "scene/SceneGraph.h"
@@ -20,18 +25,24 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
+#include <QDockWidget>
 #include <QMenuBar>
 #include <QDir>
+#include <QFile>
 #include <QImage>
+#include <QJsonDocument>
 #include <QJsonArray>
+#include <QLabel>
 #include <QMenu>
 #include <QMetaObject>
 #include <QPainter>
 #include <QPointer>
 #include <QTabBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QWidget>
+#include <map>
 
 using namespace ke;
 
@@ -58,12 +69,36 @@ QJsonObject worldAnswer(bool done, const Value& value, const std::string& why) {
 
 } // namespace
 
+// Where a screenshot goes: the file asked for, or a numbered one in the temporary folder.
+static QString shotFile(const QJsonObject& a) {
+    static int shots = 0;
+    return a.contains("file") ? a.value("file").toString() : QDir::tempPath() + QString("/kinetica-shot-%1-%2.png").arg(QCoreApplication::applicationPid()).arg(++shots);
+}
+
+// The 3D view as the reference render draws it (render/RayTracer.h, TracedFrame.h): the frame the view shows now and the eye the view has now, traced at the size asked on a thread
+// of the pool - the window goes on meanwhile - and the answer comes when the picture is saved.
+void EditorOps::tracedPicture(const QJsonObject& a, const QString& file, const Reply& reply) {
+    const TracedFrame job = tracedFrame(*view_, a.value("width").toInt(0), a.contains("samples") ? a.value("samples").toInt() : 16);
+    if (!job.frame) return reply(error("nothing to trace yet: the scene has not been shown"));
+    QThreadPool::globalInstance()->start([this, job, file, reply] {
+        double seconds = 0;
+        QString why;
+        const QJsonObject answer = traceToFile(job, file, &seconds, &why)
+                                       ? ok({{"file", file}, {"width", job.settings.width}, {"height", job.settings.height}, {"samples", job.settings.samples}, {"traced", true}, {"seconds", seconds}})
+                                       : error(why);
+        QMetaObject::invokeMethod(this, [reply, answer] { reply(answer); }, Qt::QueuedConnection);
+    });
+}
+
 void EditorOps::addSimOps() {
     auto mode = [this] { return ok({{"mode", modeWord(builder_->mode())}}); };
-    addSync("sim_play", "Run the scene (built from the graph)", "{}", [this, mode](const QJsonObject&) {
+    addSync("sim_play", "Run the scene (built from the graph); unset: the components' object fields that must be said and are not", "{}",
+            [this, mode](const QJsonObject&) {
         if (runtime_->stopping()) return error("runtime is stopping");
         builder_->play();
-        return mode();
+        QJsonObject r = mode();
+        if (const QStringList unset = builder_->unsetComponentFields(); !unset.isEmpty()) r.insert("unset", QJsonArray::fromStringList(unset));
+        return r;
     });
     addSync("sim_pause", "Pause it", "{}", [this, mode](const QJsonObject&) { builder_->pause(); return mode(); });
     addHostSync("sim_stop", [this, mode](const QJsonObject&) { builder_->stop(); return mode(); });
@@ -130,6 +165,16 @@ static QImage wholeWindow(QWidget* window) {
         painter.drawImage(QRectF(view->mapTo(window, QPoint(0, 0)), QSizeF(view->size())), view->grabFramebuffer());
         for (QWidget* child : view->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly))
             if (child->isVisible()) painter.drawPixmap(child->mapTo(window, QPoint(0, 0)), child->grab());
+        // What the window raised over the view (a list grown up out of a panel, «Ещё величины…») is over it in the picture
+        // too: the view's pixels went in last and hid its top - a tester read a cut list as the window's own.
+        const QRect seen(view->mapTo(window, QPoint(0, 0)), view->size());
+        bool above = false;
+        for (QObject* o : window->children()) { // stacking order: later is higher
+            auto* w = qobject_cast<QWidget*>(o);
+            if (!w || w->isWindow()) continue;
+            if (w == view || w->isAncestorOf(view)) above = true;
+            else if (above && w->isVisible() && w->geometry().intersects(seen)) painter.drawPixmap(w->pos(), w->grab());
+        }
     }
     return image;
 }
@@ -175,13 +220,14 @@ void EditorOps::addViewOps() {
                                "a picture for the documentation; marks: false - without the editor's own marks in the scene either (joints and their ties, "
                                "sensors, lights, cameras, the gizmo, the selection's outline): what a camera would film - what a plugin or an agent drew (view_draw) stays in both; view_frame {id} first puts an object in the middle of it; file: where to save it - none, a new file in the temporary folder, "
                                "named in the answer; a picture of the window answers where the view stands in it, `view` in its pixels; "
-                               "part: one part of the window - the 3D view, the top bar, the tool shelf, a panel -, cut out of the window's picture)",
+                               "part: one part of the window - the 3D view, the top bar, the tool shelf, a panel -, cut out of the window's picture; "
+                               "traced: the 3D view as the reference render draws it - by tracing rays (soft shadows, the sky in the creases, mirrors on polished parts), "
+                               "from the view's own eye, `width` across (the view's size if none), `samples` rays a pixel (16): seconds, not a frame; no marks, no overlay, "
+                               "the window's own GL frame is not what it is made from)",
             "{file?: str, window?: bool, screen?: bool, width?: int, clean?: bool, marks?: bool, "
-            "part?: 'view'|'toolbar'|'tools'|'inspector'|'sequencer'|'plots'|'console'|'laboratory'}",
+            "part?: 'view'|'toolbar'|'tools'|'inspector'|'sequencer'|'plots'|'console'|'laboratory', traced?: bool, samples?: int}",
             [this](const QJsonObject& a) {
-        static int shots = 0;
-        const QString file = a.contains("file") ? a.value("file").toString()
-                                                : QDir::tempPath() + QString("/kinetica-shot-%1-%2.png").arg(QCoreApplication::applicationPid()).arg(++shots);
+        const QString file = shotFile(a);
         if (refresh_) refresh_();
         const bool clean = a.value("clean").toBool();
         std::vector<QWidget*> over; // the bar «an agent drives» and «Смотрю через»: words over the view, out of a clean picture
@@ -190,7 +236,7 @@ void EditorOps::addViewOps() {
         const bool marks = a.value("marks").toBool(true);
         if (clean) view_->setOverlayVisible(false);
         const bool hadMarks = view_->marksVisible(); // the person's own switch (view_show marks) comes back as it was
-        if (!marks) view_->setMarksVisible(false);
+        if (!marks) view_->setMarksVisible(false), view_->setGizmoHidden(true);
         for (QWidget* w : over) w->hide();
         QWidget* part = nullptr; // one part of the window: cut out of its picture, the 3D view in it as it is drawn
         if (const QString want = a.value("part").toString(); !want.isEmpty()) {
@@ -199,7 +245,7 @@ void EditorOps::addViewOps() {
             if (!part || !part->isVisible()) {
                 for (QWidget* w : over) w->show();
                 if (clean) view_->setOverlayVisible(true);
-                if (!marks) view_->setMarksVisible(hadMarks);
+                if (!marks) view_->setMarksVisible(hadMarks), view_->setGizmoHidden(false);
                 return error("the " + want + " is not shown now: open it first (ui_trigger its tab or button)");
             }
         }
@@ -210,7 +256,7 @@ void EditorOps::addViewOps() {
             image = image.copy(QRect(int(r["x"].toDouble()), int(r["y"].toDouble()), int(r["width"].toDouble()), int(r["height"].toDouble())));
         }
         if (clean) view_->setOverlayVisible(true);
-        if (!marks) view_->setMarksVisible(hadMarks);
+        if (!marks) view_->setMarksVisible(hadMarks), view_->setGizmoHidden(false);
         for (QWidget* w : over) w->show();
         const double logical = image.width() / image.devicePixelRatio(); // the window's own pixels: the view stands in them
         if (const int width = a.value("width").toInt(); width > 0 && width < image.width())
@@ -224,10 +270,44 @@ void EditorOps::addViewOps() {
         }
         return ok(answer);
     });
+    // A traced picture takes seconds: the same op, answering when the picture is made, rather than holding the window.
+    Op& screenshot = ops_["view_screenshot"];
+    screenshot.run = [this, grab = screenshot.run](const QJsonObject& a, const Reply& reply) {
+        if (a.value("traced").toBool()) tracedPicture(a, shotFile(a), reply);
+        else grab(a, reply);
+    };
+    addSync("view_set_quality", "How the 3D view is drawn: quick (the scene as it is, the lightest), beautiful (the same through the chain of shaders: occlusion in the "
+            "creases, a glow round highlights, smooth edges - a few milliseconds of the card more) or wire (every body its edges only, no fill: what is inside "
+            "and behind shows). The window's view only: a camera's picture and sensor_frame are "
+            "never touched by it. Nothing given: only the answer. beautiful_ms: what the chain's passes took on the card last (0: not drawn that way yet)",
+            "{quality?: 'quick'|'beautiful'|'wire'}", [this](const QJsonObject& a) {
+        if (a.contains("quality")) {
+            const QString word = a.value("quality").toString();
+            static const std::map<QString, const char*> menu = {{"quick", "qualityQuick"}, {"beautiful", "qualityBeautiful"}, {"wire", "qualityWire"}};
+            const auto it = menu.find(word);
+            if (it == menu.end()) return error("quality: quick, beautiful or wire");
+            QAction* action = window_->findChild<QAction*>(it->second);
+            if (!action) return error("the window has no render quality choice");
+            action->setChecked(true); // the menu's own choice, so the window and the API never disagree
+        }
+        static const char* words[] = {"quick", "beautiful", "wire"};
+        return ok({{"quality", words[int(view_->renderQuality())]}, {"beautiful_ms", view_->beautifulMs()}});
+    });
     addSync("view_frame", "Show the object (selected), or the whole scene without an id", "{id?: int}", [this](const QJsonObject& a) {
         if (a.contains("id")) builder_->select(uint32_t(a.value("id").toInt())), builder_->frameSelected();
         else builder_->frameAll();
         return ok();
+    });
+    // The transport of the Sequencer, ▶ and ■: reachable with its panel hidden, which a recording of the bare view needs.
+    addSync("sequence_preview", "The Sequencer's preview, as its ▶ and ■: the active sequence played in the edit - its objects led along their tracks, a camera's place and "
+            "lens too, the physics off. on: true plays from the playhead (from the start when it stands at the end), false stops; reverse: back, as ◀ - "
+            "towards the start (from the end when it stands at the start); the panel may be hidden. Nothing given: only "
+            "the answer - playing, and the playhead's time, s", "{on?: bool, reverse?: bool}", [this](const QJsonObject& a) {
+        auto* panel = window_->findChild<SequencerPanel*>();
+        if (!panel) return error("the window has no Sequencer");
+        if (a.contains("on")) panel->setPreview(a.value("on").toBool(), a.value("reverse").toBool());
+        const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
+        return ok({{"playing", panel->previewing()}, {"time", q ? double(q->time) : 0.0}});
     });
     // The Sequencer's view, as the wheel, the middle button and F set it: the window's state, no change of the scene.
     addSync("sequence_frame", "The Sequencer's view, as F, the wheel and the middle button set it, answered as it stands: from, to - the "
@@ -305,6 +385,109 @@ void EditorOps::addViewOps() {
         }
         return plotsAnswer(plots);
     });
+    addSync("plots_watch", "Bodies and joints whose quantities the plots may show, measured from the next frame on, without selecting "
+            "them: objects - the entity ids of bodies (each gives <name>/speed, centre y, height, contact force ...), joints - ids of joints "
+            "(each freedom's <name>/<tx..rz> coordinate, target and effort). The scene must run (sim_play, then sim_step {frames: 1}); then "
+            "plots_get channels names the quantities and plots_show puts them on a chart. A body or joint watched once stays watched until the "
+            "scene is edited. Answers the names; unknown: ids that are no body or joint", "{objects?: [int], joints?: [int]}",
+            [this](const QJsonObject& a) {
+        if (builder_->editing()) return error("the scene is not running: sim_play first - quantities are measured from a run");
+        QJsonArray objects, joints, unknown;
+        for (const QJsonValue& v : a.value("objects").toArray()) {
+            const QString label = watchBody_ ? watchBody_(v.toInt()) : QString();
+            if (label.isEmpty()) unknown.append(v.toInt());
+            else objects.append(QJsonObject{{"id", v.toInt()}, {"name", label}});
+        }
+        for (const QJsonValue& v : a.value("joints").toArray()) {
+            const QString label = watchJoint_ ? watchJoint_(v.toInt()) : QString();
+            if (label.isEmpty()) unknown.append(v.toInt());
+            else joints.append(QJsonObject{{"id", v.toInt()}, {"name", label}});
+        }
+        return ok({{"objects", objects}, {"joints", joints}, {"unknown", unknown}});
+    });
+    addSync("sensor_frame", "A stereo camera's pair as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
+            "picture and the right as PNG files (the sensor's width and height, its baseline between the two lenses), and what a matcher needs "
+            "with them: two ideal pinholes, already rectified - fx, fy, cx, cy (pixels, OpenCV's: the top left pixel's centre is 0, 0; focal_px is fx), "
+            "baseline_m, fov_deg, and the left eye's pose in the world (left_position, left_rotation [w, x, y, z]: its x the optical axis, y to the "
+            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a stereo sensor "
+            "(scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
+            "the renderer's true depth of every pixel (<file>_depth.f32: float32, metres along the optical axis, rows from the top, 0: nothing "
+            "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
+            "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
+            "temporary folder). samples: odd, 1..7 (1) - each picture drawn samples x samples times finer and a pixel the mean of its block in "
+            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres",
+            "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
+        const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+        const int id = a.value("sensor").toInt();
+        const ke::SensorVis* found = nullptr;
+        if (frame)
+            for (const ke::SensorVis& s : frame->sensors)
+                if (int(s.id) == id && s.kind == 6) found = &s;
+        if (!found) return error(QString("no stereo sensor %1 in the scene (scene_list kind sensor names them)").arg(id));
+        const ke::SensorVis& s = *found;
+        QImage left, right;
+        std::vector<float> depth, rightDepth;
+        const bool truth = a.value("truth").toBool(false);
+        const int samples = a.value("samples").toInt(1);
+        if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
+        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
+            return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
+        static int counter = 0;
+        const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
+        const double fx = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), B = double(s.baseline);
+        const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
+        QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
+                        {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
+                        {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
+                        {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
+        if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);
+        if (truth) {
+            const int w = s.width, h = s.height;
+            std::vector<float> disparity(depth.size(), 0.0f);
+            QImage seen(w, h, QImage::Format_Grayscale8);
+            seen.fill(0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const float z = depth[size_t(y) * size_t(w) + size_t(x)];
+                    if (z <= 0) continue;
+                    const double d = fx * B / z, at = x - d; // where the right eye sees the same point: the same row, d pixels to the left
+                    disparity[size_t(y) * size_t(w) + size_t(x)] = float(d);
+                    const int x0 = int(std::floor(at));
+                    bool visible = false; // the right eye's nearest surface there is this one (either pixel about the point, within 1 % or 5 mm)
+                    for (int xr = x0; xr <= x0 + 1; ++xr)
+                        if (xr >= 0 && xr < w) {
+                            const float zr = rightDepth[size_t(y) * size_t(w) + size_t(xr)];
+                            visible = visible || (zr > 0 && std::abs(zr - z) < std::max(0.005f, 0.01f * z));
+                        }
+                    if (visible && at >= -0.5 && at <= w - 0.5) seen.scanLine(y)[x] = 255;
+                }
+            const auto writeFloats = [](const QString& file, const std::vector<float>& v) {
+                QFile f(file);
+                return f.open(QIODevice::WriteOnly) && f.write(reinterpret_cast<const char*>(v.data()), qint64(v.size() * sizeof(float))) == qint64(v.size() * sizeof(float));
+            };
+            if (!writeFloats(base + "_depth.f32", depth) || !writeFloats(base + "_disparity.f32", disparity) || !seen.save(base + "_seen.png"))
+                return error("could not write the truth: " + base);
+            out["depth"] = base + "_depth.f32", out["disparity"] = base + "_disparity.f32", out["seen"] = base + "_seen.png";
+        }
+        QFile camera(base + "_camera.json");
+        if (!camera.open(QIODevice::WriteOnly) || camera.write(QJsonDocument(out).toJson()) < 0) return error("could not write " + base + "_camera.json");
+        out["camera"] = base + "_camera.json";
+        return ok(out);
+    });
+    addSync("sensor_watch", "The «Стерео» panel, live: what the scene's stereo cameras see and the depth a matcher finds from it, the pair read back the way the "
+            "window draws its frames - no files, the window never waits for it; a camera shows on it when its output is on (scene word depth). on: open "
+            "it (true) or close it; truth: beside the depth the renderer's true depth of the left eye and where the estimate is off by more than 2 % - "
+            "for the one who verifies, never a robot's input. Answers on, truth, fps (passes shown a second) and within: of the last pass with the "
+            "truth, the share of estimated pixels within 2 % of it (-1: none yet)",
+            "{on?: bool, truth?: bool}", [this](const QJsonObject& a) {
+        auto* panel = window_->findChild<StereoPanel*>();
+        auto* dock = window_->findChild<QDockWidget*>("stereoDock");
+        if (!panel || !dock) return error("the window has no «Стерео» panel");
+        if (a.contains("truth")) panel->showTruth(a.value("truth").toBool());
+        if (a.value("on").toBool(true)) dock->show(), dock->raise();
+        else dock->hide();
+        return ok({{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"fps", panel->fps()}, {"within", panel->within()}});
+    });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {
         auto* plots = window_->findChild<PlotPanel*>();
         if (!plots) return error("the window has no plots");
@@ -332,8 +515,8 @@ void EditorOps::addViewOps() {
     addSync("view_show", "What the view shows besides the scene, by kind: cards - what plugins and "
                          "agents stand in the frame (view_draw: a step's card, a title, an object's glow); labels - what they stand in "
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "
-                         "own marks (joints and their ties, sensors, lights, cameras, the gizmo, the selection's outline, colliders' "
-                         "wireframes): off, the view is what a camera would film. The ruler and motion paths always shown. The tool "
+                         "own marks (joints and their ties, sensors, lights, cameras, the selection's outline, colliders' "
+                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's). The ruler and motion paths always shown. The tool "
                          "shelf's three eyes. Answers what shows",
             "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool}", [this](const QJsonObject& a) {
         if (a.contains("drawings")) view_->setCardsShown(a.value("drawings").toBool()), view_->setLabelsShown(a.value("drawings").toBool());
@@ -397,17 +580,58 @@ void EditorOps::addViewOps() {
                     out.append(placed(entry(bar->tabText(k), bar->objectName(), bar->isTabEnabled(k), QJsonValue(bar->currentIndex() == k)), bar, bar->tabRect(k)));
         return ok({{"actions", out}});
     });
-    addSync("ui_trigger", "Press a button or a menu item by its text or name (as ui_actions lists them), a plain panel button "
-            "by its text or tooltip, or a visible tab by its text", "{text: str}", [this](const QJsonObject& a) {
-        const QString want = a.value("text").toString();
-        if (want.isEmpty()) return error("text: the button's, item's or tab's words or name (ui_actions lists them)"); // "" begins every tooltip
-        for (QAction* act : window_->findChildren<QAction*>())
-            if (act->isEnabled() && (act->text().remove('&') == want || act->objectName() == want)) return act->trigger(), ok();
-        for (QAbstractButton* b : window_->findChildren<QAbstractButton*>())
-            if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want)))
-                return b->click(), ok();
-        return activateVisibleTab(window_, want);
+    // A press that opens a dialog waiting for words (a name of a new script) answers at once with the dialog's question -
+    // the caller types the answer (ui_type) and confirms it (ui_key Enter), as a person does; the press itself returns
+    // only when the dialog closes. A tester waited on such a press for ever.
+    add("ui_trigger", "Press a button or a menu item by its text or name (as ui_actions lists them), a plain panel button "
+            "by its text or tooltip, or a visible tab by its text. A press that opens a dialog answers dialog {title, text}: "
+            "type the answer with ui_type, confirm with ui_key Enter (Escape cancels)", "{text: str}",
+        [this](const QJsonObject& a, const Reply& reply) {
+        auto answered = std::make_shared<bool>(false);
+        const auto answer = [reply, answered](const QJsonObject& r) {
+            if (!std::exchange(*answered, true)) reply(r);
+        };
+        QPointer<QTimer> watch = new QTimer(window_);
+        watch->setInterval(30);
+        connect(watch, &QTimer::timeout, window_, [answer, watch] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            QStringList words;
+            for (const QLabel* l : dialog->findChildren<QLabel*>())
+                if (l->isVisible() && !l->text().isEmpty()) words << l->text();
+            answer(ok({{"dialog", QJsonObject{{"title", dialog->windowTitle()}, {"text", words.join(" ")}}}}));
+            watch->deleteLater();
+        });
+        watch->start();
+        const QJsonObject pressed = pressOrOpen(a.value("text").toString());
+        if (watch) watch->deleteLater();
+        answer(pressed);
     });
+}
+
+QJsonObject EditorOps::pressOrOpen(const QString& want) {
+    if (want.isEmpty()) return error("text: the button's, item's or tab's words or name (ui_actions lists them)"); // "" begins every tooltip
+    // A label such as Cylinder belongs to both Shape and Collider. The open menu owns the choice.
+    if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+        for (QAction* item : menu->actions())
+            if (item->isEnabled() && !item->isSeparator() && !item->menu() &&
+                (item->text().remove('&') == want || item->objectName() == want)) {
+                menu->close();
+                item->trigger();
+                return ok();
+            }
+    }
+    for (QAction* act : window_->findChildren<QAction*>())
+        if (act->isEnabled() && (act->text().remove('&') == want || act->objectName() == want)) return act->trigger(), ok();
+    for (QAbstractButton* b : window_->findChildren<QAbstractButton*>())
+        if (b->isEnabled() && b->isVisible() && (b->text().remove('&') == want || b->objectName() == want || b->toolTip().startsWith(want))) {
+            if (auto* tool = qobject_cast<QToolButton*>(b); tool && tool->menu() && tool->popupMode() == QToolButton::InstantPopup) {
+                tool->menu()->popup(tool->mapToGlobal(QPoint(0, tool->height())));
+                return ok();
+            }
+            return b->click(), ok();
+        }
+    return activateVisibleTab(window_, want);
 }
 
 // Bulk stepping is cancelled between frames by the runtime's independent atomic epoch.

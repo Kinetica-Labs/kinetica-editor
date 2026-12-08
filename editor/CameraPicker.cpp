@@ -10,7 +10,7 @@
 #include <QLabel>
 
 // Where the list sits in the view: under the two lines of the scene's name and caption.
-static constexpr int kLeft = 10, kTop = 52;
+static constexpr int kLeft = 10, kTop = 70; // under the scene's name, its time and the gripper's line (y 60): never over them
 
 CameraPicker::CameraPicker(QWidget* view) : QObject(view) {
     // 1. A rounded, half-transparent frame on top of the view, like the big ▶ ⏸ ■ buttons.

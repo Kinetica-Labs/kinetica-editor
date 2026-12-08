@@ -191,7 +191,7 @@ const day = d => `${d.slice(8)}.${d.slice(5, 7)}`;
     <b>${name}: ${n} ${unit}</b><span class="why">${why}</span></div>`);
 });
 const w = P.week;
-[[fmt(P.files), "файлов в репозитории"], [fmt(P.code_lines), "строк кода"], [fmt(P.doc_lines), "строк документов"],
+[[fmt(P.file_count), "файлов в репозитории"], [fmt(P.code_lines), "строк кода"], [fmt(P.doc_lines), "строк документов"],
  [String(P.code_gzip_ratio).replace(".", ","), "сжатие кода gzip (норма 0,25–0,3)"],
  ["1 : " + (w.added / Math.max(1, w.deleted)).toFixed(1).replace(".", ","), `удалено к добавленному за ${w.days} дней`]].forEach(([v, k]) =>
   $("stats").insertAdjacentHTML("beforeend", `<div class="stat"><span class="v">${v}</span><span class="k">${k}</span></div>`));

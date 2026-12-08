@@ -22,19 +22,19 @@ struct JointVis {
     bool grounded = false;
     Vector3 reference{1.0_r, 0.0_r, 0.0_r};
     Real angle = 0;          // hinge [rad]
-    bool servo = false;      // its main freedom driven by a servo: then `target` is where it is sent [rad or m]
-    Real target = 0;
     bool limited = false;
     Real lower = 0, upper = 0;
     Real size = 0.05_r;
-    // The generic joint as a gizmo (JointModel.h): both frames in the world, and per freedom (travel
-    // x y z, turn x y z of frame b) its motion, limits, coordinate now and whether driven.
-    bool generic = false;
+    // Both frames in the world, and per freedom (travel x y z, turn x y z of frame b) its motion, limits, coordinate now,
+    // whether driven, and a servo's target: what the glyph is drawn from (editor/JointGlyphs.h).
     Quaternion frameA{}, frameB{};
     JointMotion motion[6] = {JointMotion::Locked, JointMotion::Locked, JointMotion::Locked,
                              JointMotion::Locked, JointMotion::Locked, JointMotion::Locked};
     Real lowers[6] = {0, 0, 0, 0, 0, 0}, uppers[6] = {0, 0, 0, 0, 0, 0}, coordinates[6] = {0, 0, 0, 0, 0, 0};
     bool driven[6] = {false, false, false, false, false, false};
+    bool servo[6] = {false, false, false, false, false, false};
+    Real targets[6] = {0, 0, 0, 0, 0, 0};
+    bool held = true; // in play: the engine holds it (false: it has no joint of this kind - the links go free)
 };
 
 // The sensors (SensorObject) as glyphs: an encoder's ring about its axis, an IMU's chip and axes, a
@@ -47,6 +47,8 @@ struct SensorVis {
     Real reading = 0;           // an encoder's turn [rad] or travel [m]; a sonar's distance (-1: no echo)
     Real size = 0.03_r;         // the glyph's scale [m]
     Real fovDeg = 0, baseline = 0, aspect = 0; // a stereo camera: its horizontal field of view, the distance between its lenses, height / width
+    int width = 0, height = 0;  // ... and the pixels of each picture it takes
+    Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
 };

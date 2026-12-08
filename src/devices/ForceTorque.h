@@ -21,6 +21,7 @@ struct ForceTorqueSpec {
     double forceRangeN = 50, torqueRangeNm = 10;         // each axis
     double forcePrecisionN = 3.5, torquePrecisionNm = 0.2; // the noise of a sample (3 sigma)
     double forceAccuracyN = 4.0, torqueAccuracyNm = 0.3;   // the unit's offset (3 sigma)
+    double latencyMs = 0;                                  // a sample leaves this late (whole samples)
 };
 
 // Two channels of the signal chain (Signal.h) on one clock: force and torque, each with its noise per sample, its

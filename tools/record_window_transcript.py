@@ -20,7 +20,6 @@ are written to and read from (a temporary one here).
 import argparse
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
@@ -166,6 +165,9 @@ TRANSCRIPT = [
     R("scene_tag with no ids and a selection: the window fills ids from the selection", "scene_tag", {"tag": "probe"},
       window_only=True, filled=["ids"], by_design=NO_SELECTION),
     R("scene_list of the tag: which objects the selection carried", "scene_list", {"tag": "probe"}, window_only=True, filled=["ids"]),
+    R("scene_set_parent: the light (17) under the chassis (7), where it stands (the window selects it)", "scene_set_parent", {"ids": [17], "parent": 7}),
+    R("scene_set_parent of the chassis under its own child: refused", "scene_set_parent", {"ids": [7], "parent": 17}),
+    R("scene_set_parent: the light back at the root", "scene_set_parent", {"ids": [17], "parent": 0}),
     R("selection_set of nothing again", "selection_set", {"ids": []}, window_only=True),
     R("scene_tag with no ids and nothing selected: refused by the operation itself", "scene_tag", {"tag": "probe2"},
       window_only=True, filled=["ids"], by_design=NO_SELECTION),
@@ -176,6 +178,8 @@ TRANSCRIPT = [
       by_design=NO_SELECTION),
     R("an empty list of ids given: refused with the same text as no ids", "scene_tag", {"ids": [], "tag": "probe3"}),
     R("scene_duplicate with an empty list of ids", "scene_duplicate", {"ids": []}),
+    R("scene_mirror across a zero normal: refused", "scene_mirror", {"ids": [2], "normal": [0, 0, 0]}),
+    R("assembly_connect with one shape: refused", "assembly_connect", {"ids": [2]}),
     R("scene_group with no ids and nothing selected", "scene_group", window_only=True, filled=["ids"], by_design=NO_SELECTION),
 
     # --- ids in odd forms (an operation that takes ids; the tag is harmless) -------------------------------------------------------
@@ -422,8 +426,13 @@ TRANSCRIPT = [
     R("the view follows the box", "view_follow", {"body": 27}, window_only=True),
     R("the numbers over the view off (the frame's times and the machine's renderer masked)", "view_hud", {"on": False},
       mask=["fps", "gpu_ms", "gpu_shadow_ms", "paint_ms", "renderer"], window_only=True),
+    R("the «Стерео» panel closed, its truth off (its passes a second and the share within 2 % masked: the machine's)", "sensor_watch",
+      {"on": False, "truth": False}, mask=["fps", "within"], window_only=True),
     R("a note in the API console", "console_note", {"text": "запись"}, window_only=True),
     R("a plugin that is not there: refused", "plugin_reload", {"name": "no_such_plugin"}, window_only=True),
+    R("a lamp given its name", "scene_add_light", {"kind": "point", "at": [1, 2, 0], "name": "Фара"}),
+    R("a camera given its name", "scene_add_camera", {"eye": [2, 1, 2], "target": [0, 0, 0], "name": "Камера борта"}),
+    R("the lights and the cameras by their names", "scene_list", {"kind": "light"}),
     R("the runtime's limits set (the lease's clock masked)", "runtime_configure", {"max_fps": 60}, mask=["idle_ms", "lease_remaining_ms"], window_only=True),
     R("the lease renewed", "runtime_keepalive", mask=["idle_ms", "lease_remaining_ms"], window_only=True),
     R("the runtime's state", "runtime_status", mask=["idle_ms", "lease_remaining_ms", "hidden_idle_ms", "hidden_lease_remaining_ms"], window_only=True),

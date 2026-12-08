@@ -4,6 +4,7 @@
 // SceneBuilderLights.cpp; what it does to the bodies while the world runs is the core's (sim/RobotWorld.cpp).
 // The card writes the draft and the core judges it: a refusal comes back as the operation's status text.
 #include "SceneBuilder.h"
+#include "SceneMarkers.h"
 #include "UiLanguage.h"
 
 #include "InspectorWidgets.h"
@@ -58,7 +59,7 @@ void SceneBuilder::addForce(ForceShape shape, ForceMode mode) {
                {{"shape", shapeWord}, {"mode", modeWord}, {"at", QJsonArray{double(at.x), double(at.y), double(at.z)}}}, false);
 }
 
-// The orange points of the one selected force, in edit. The end of a directional force's arrow is its whole vector:
+// The orange points of the one selected force, in edit. The free end of a directional force's arrow (pushArrow) is its whole vector:
 // dragged, the force turns to push there and is as strong as the arrow is long (forceUnitPerMetre). A field has one
 // more on its reach, dragged along the force's own x: the radius.
 std::vector<ShapeHandle> SceneBuilder::forceHandles() {
@@ -71,8 +72,11 @@ std::vector<ShapeHandle> SceneBuilder::forceHandles() {
     ShapeHandle h;
     h.plugin = true;
     if (f->shape == ForceShape::Directional) {
+        SceneMarker m = forceMarker(graph_, *f);
+        m.position = p, m.rotation = q;
+        Vector3 tail, tip;
         h.free = true, h.axis = Vector3(1, 0, 0), h.reach = 0;
-        h.centre = p + forceAxis(q) * forceArrow(graph_, *f);
+        h.centre = pushArrow(m, tail, tip) ? tail : tip; // its free end
         h.label = uiText("Kinetica", "Вектор силы");
         out.push_back(h);
     }
@@ -108,12 +112,16 @@ void SceneBuilder::onForceHandle(int index, Vector3 point, int phase) {
     Quaternion q;
     worldPose(componentGraph_, *start, p, q);
     const bool vector = start->shape == ForceShape::Directional && index == 0;
+    SceneMarker m = forceMarker(componentGraph_, *start);
+    m.position = p, m.rotation = q;
+    Vector3 tail, tip;
+    const bool in = pushArrow(m, tail, tip); // a push into its body is dragged by its tail: it pushes from the mouse to its point
     const auto drag = [&](Force& f) {
         if (!vector) {
             f.radius = std::clamp(dot(point - p, q.rotate(Vector3(1, 0, 0))), 0.05f, float(kForceMaxRadius));
             return;
         }
-        const Vector3 to = point - p;
+        const Vector3 to = in ? p - point : point - p;
         const float metres = length(to);
         if (metres < 1e-3f) return; // dropped on the force's own point: no direction
         const Vector3 from = forceAxis(q) * (start->strength < 0 ? -1.0f : 1.0f);
@@ -141,7 +149,7 @@ void SceneBuilder::buildForceCard(QVBoxLayout* col) {
     forceCard_->setToolTip(uiText("Kinetica", "Сила толкает твёрдые тела, пока мир идёт, момент крутит своё тело. Цвет — в блоке «Объект»"));
     Force* d = &forceDraft_;
     const auto impulse = [d] { return d->mode == ForceMode::Impulse; };
-    forceFields_ = new FieldForm([this](bool click) { commitSelected(forceFields_, forceDraft_, [this](uint32_t id) { return forceById(id); }, click); });
+    forceFields_ = new FieldForm([this](bool click) { commitSelected(forceFields_, forceDraft_, [this](uint32_t id) { return forceById(id); }, &SceneGraph::forces, click); });
     forceFields_->choice(uiText("Kinetica", "Форма"), QStringList{uiText("Kinetica", "Направленная"), uiText("Kinetica", "Радиальная"), uiText("Kinetica", "Момент")},
                          [d] { return double(int(d->shape)); }, [d](double v) {
                              d->shape = ForceShape(int(v));
@@ -159,6 +167,21 @@ void SceneBuilder::buildForceCard(QVBoxLayout* col) {
             return QString(impulse ? uiText("Kinetica", "Скорость, м/с") : uiText("Kinetica", "Ускорение, м/с²"));
         }).name("forceStrength");
     const auto field = [this, d] { return !forceBody(graph_, *d); }; // a field's own: a body's own force has no reach, falloff or tag
+    const auto rocket = [this, d] { return forceBody(graph_, *d) && d->mode == ForceMode::Constant && d->shape == ForceShape::Directional; };
+    forceFields_->number(uiText("Kinetica", "Удельный импульс, с"), 0, double(kForceMaxIsp), 10, 1, d->isp).shown(rocket).name("forceIsp")
+        .tip(uiText("Kinetica", "Двигатель ракеты: каждый ньютон тяги за секунду сжигает 1 / (Isp·g₀) кг топлива; бак пуст — тяги нет. 0 — топлива не тратит"));
+    forceFields_->choice(uiText("Kinetica", "Топливо из"), [this] {
+        std::vector<FieldForm::Option> out{{QString(uiText("Kinetica", "Своего тела")), 0.0}};
+        for (const Entity& e : graph_.entities)
+            if (e.rigid.enabled && e.rigid.propellant > 0) out.push_back({QString::fromStdString(e.name), double(e.id)});
+        return out;
+    }, [d] { return double(d->feed); }, [d](double v) { d->feed = uint32_t(v); }).shown([rocket, d] { return rocket() && d->isp > 0; }).name("forceFeed")
+        .tip(uiText("Kinetica", "Из чьего бака: сопло на карданном шарнире жжёт топливо ступени"));
+    forceFields_->choice(uiText("Kinetica", "Направление"), QStringList{uiText("Kinetica", "С телом"), uiText("Kinetica", "По миру")},
+                         [d] { return double(int(d->space)); }, [d](double v) { d->space = ForceSpace(int(v)); })
+        .shown([field] { return !field(); }).name("forceSpace")
+        .tip(uiText("Kinetica", "С телом — сила поворачивается вместе с телом, как двигатель на нём; по миру — держит направление, "
+                                "какое было при «Пуске», как ветер"));
     forceFields_->number(uiText("Kinetica", "Радиус, м"), 0, double(kForceMaxRadius), 0.5, 2, d->radius).shown(field).name("forceRadius")
         .tip(uiText("Kinetica", "Сила действует на тела, чьи центры внутри радиуса; 0 у направленной — на все тела"));
     forceFields_->choice(uiText("Kinetica", "Спад"), QStringList{uiText("Kinetica", "Нет"), uiText("Kinetica", "Линейный"), uiText("Kinetica", "Обратный квадрат")},

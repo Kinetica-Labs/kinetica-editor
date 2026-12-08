@@ -14,12 +14,13 @@
 
 #include "InspectorWidgets.h"
 #include "ObjectInspector.h"
-#include "RoleBar.h"
+#include "PhysicsRoleUi.h"
 
 #include <QAction>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QApplication>
+#include <QScopedValueRollback>
 #include <QCheckBox>
 #include <QFile>
 #include <QFileInfo>
@@ -34,6 +35,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 using namespace ke;
 
@@ -46,6 +48,9 @@ SceneBuilder::SceneBuilder(SimController* ctrl, QObject* parent) : QObject(paren
     buildSceneList();
     buildWorldPanel();
     connect(this, &SceneBuilder::modeChanged, this, [this] { worldPanel_->setEditable(editing()); });
+    // The sensors' items say what fits the selection whenever it changes, not only when their menu opens: an item pressed
+    // without its menu (a key, an agent's hand) once answered done and made nothing.
+    connect(this, &SceneBuilder::selectionChanged, this, &SceneBuilder::updateSensorActions);
     buildInspector();
     loadSensorCatalog();
     fillWorld();
@@ -93,6 +98,12 @@ void SceneBuilder::applyEditDuringPlay(uint32_t entityId) {
         ctrl_->post([lights, cameras](Simulation& s) {
             if (s.robot()) s.robot()->setLightsAndCameras(lights, cameras);
         }, "lights");
+    }
+    if (le.colours) {
+        const std::vector<Entity> entities = graph_.entities;
+        ctrl_->post([entities](Simulation& s) {
+            if (s.robot()) s.robot()->setColours(entities);
+        }, "colours");
     }
     if (le.forces) {
         const std::vector<Force> forces = graph_.forces;
@@ -212,16 +223,16 @@ void SceneBuilder::setRoleOfSelected(RoleIcon role, bool on) {
     QStringList lines;
     for (Entity* e : selectedEntities()) {
         ids.push_back(e->id);
-        lines << codeRefs({e->id}) + QString(".roles.%1(\"%2\")").arg(on ? "add" : "remove", roleWord(role));
+        lines << codeRefs({e->id}) + QString(".roles.%1(\"%2\"%3)").arg(on ? "add" : "remove", roleWord(role), on ? ", independent=True" : "");
     }
     flushCode();
     remember();
-    const std::string note = ke::setRoles(graph_, ids, ke::Role(int(role)), on);
+    const std::string note = ke::setRoles(graph_, ids, ke::Role(int(role)), on, true);
     if (!note.empty()) emit statusMessage(uiText("Kinetica", note.c_str()));
     fillInspector();
     refreshList();
     applyEdit(selectedId_);
-    codeAction("scene_role", lines.join("; "), {{"ids", jsonIds(ids)}, {"role", roleWord(role)}, {"on", on}}, false);
+    codeAction("scene_role", lines.join("; "), {{"ids", jsonIds(ids)}, {"role", roleWord(role)}, {"on", on}, {"independent", true}}, false);
 }
 
 
@@ -233,7 +244,11 @@ void SceneBuilder::onDetailsEdited() { applyWidgetEdit(true); }
 
 void SceneBuilder::onWorldEdited(const WorldSettings& settings) {
     if (filling_) return;
-    remember(); graph_.world = settings; fillWorld(); applyEdit(0);
+    SceneGraph before, after;
+    before.world = graph_.world;
+    after.world = settings;
+    commitInspectorFields(before, after, true);
+    fillWorld();
 }
 
 QWidget* SceneBuilder::worldPanel() const { return worldPanel_; }
@@ -242,17 +257,10 @@ QWidget* SceneBuilder::worldPanel() const { return worldPanel_; }
 void SceneBuilder::onListClicked(QTreeWidgetItem* item, int column) {
     const uint32_t id = item->data(0, Qt::UserRole).toUInt();
     if (isDevice(id)) return setSelected(id);
-    if (!objectById(id)) return;
-    if (column == 1) return toggleVisible(id);
-    if (column == 2) {
-        remember();
-        objectById(id)->locked = !objectById(id)->locked;
-        refreshList();
-        fillInspector();
-        applyEdit(id);
-        return;
-    }
-    if (QApplication::keyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) toggleSelected(id);
+    if (!objectById(id) || column != 0) return; // the eye and the lock: listToggle, at the press
+    const QScopedValueRollback<bool> picking(listPicking_, true);
+    const Qt::KeyboardModifiers keys = QApplication::keyboardModifiers() | std::exchange(listKeys_, Qt::NoModifier); // the click's own
+    if (keys & (Qt::ShiftModifier | Qt::ControlModifier)) toggleSelected(id);
     else setSelected(id);
 }
 
@@ -353,6 +361,10 @@ void SceneBuilder::play() {
     ctrl_->setEndTime(runEnd());
     setMode(Mode::Playing, was); // first: the plugins' lockstep is set on it (the frame the run starts from handed over
     ctrl_->setRunning(true);     // first), so the simulation's thread steps no frame before the controllers have it
+    if (const QStringList unset = unsetComponentFields(); !unset.isEmpty()) // it runs; what it lacks is said, not guessed at
+        emit statusMessage(QString(uiText("Kinetica", "Пуск без выбранного: %1 — компонент так не работает")).arg(unset.join("; ")));
+    else if (!graph_.entities.empty() && std::none_of(graph_.entities.begin(), graph_.entities.end(), [](const Entity& e) { return e.visible && e.rigid.dynamic(); }))
+        emit statusMessage(uiText("Kinetica", "Пуск: двигаться нечему — ни одно тело не твёрдое. Выделите фигуру и нажмите Tab (или «Твёрдое тело»)")); // a tester waited at a still cube
 }
 
 // A take's run reached its end (SimController::rangeEnded; the simulation has stopped itself on that frame): the scene
@@ -484,14 +496,18 @@ void SceneBuilder::frameObjects() {
         all.expand(box);
         if (!w.locked) mine.expand(box);
     }
+    // The lights, cameras and forces only when there is no shape: a sun high over the scene once made the robot 1 % of
+    // the view at its opening - what is framed is what is seen (Blender's and Unity's Frame).
     auto mark = [&](const SceneObject& o) {
         if (!effectivelyVisible(graph_, o) || o.locked) return;
         const Vector3 p = worldPositionOf(o.id);
         mine.expand(AABB(p - Vector3(0.3f), p + Vector3(0.3f)));
     };
-    for (const Light& l : graph_.lights) mark(l);
-    for (const Camera& c : graph_.cameras) mark(c);
-    for (const Force& f : graph_.forces) mark(f);
+    if (!mine.valid()) {
+        for (const Light& l : graph_.lights) mark(l);
+        for (const Camera& c : graph_.cameras) mark(c);
+        for (const Force& f : graph_.forces) mark(f);
+    }
     AABB box = mine.valid() ? mine : all;
     if (!box.valid()) return;
     box.lo.y = std::min(box.lo.y, 0.0f); // the floor under them is in the picture
@@ -555,6 +571,7 @@ void SceneBuilder::updateGizmoTarget() {
         const bool placed = colliderBodyPose(p, q);
         return emit gizmoTarget(placed, p + q.rotate(c.offset), q * colliderTurn(c));
     }
+    if (jointGizmoTarget()) return; // a joint: the gizmo on its frame
     const SceneObject* o = findObject(graph_, selectedId_);
     const SensorObject* sensor = sensorById(selectedId_);
     const bool onJoint = sensor && findJoint(graph_, sensor->parent); // its place is the joint's
@@ -583,8 +600,11 @@ void SceneBuilder::onSimulationSnapshot(const Frame& s) {
         return a.id == b.id && a.position.x == b.position.x && a.position.y == b.position.y && a.position.z == b.position.z &&
                a.rotation.w == b.rotation.w && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y && a.rotation.z == b.rotation.z;
     };
+    const auto sameForce = [&](const Frame::ForcePose& a, const Frame::ForcePose& b) {
+        return same(a, b) && a.strength == b.strength && a.centre.x == b.centre.x && a.centre.y == b.centre.y && a.centre.z == b.centre.z;
+    };
     const bool moved = !std::equal(s.cameras.begin(), s.cameras.end(), liveCameras_.begin(), liveCameras_.end(), same) ||
-                       !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), same);
+                       !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), sameForce);
     liveCameras_ = s.cameras;
     liveForces_ = s.forces;
     const bool fired = s.firedForces != firedForces_;
@@ -628,7 +648,9 @@ uint32_t SceneBuilder::entityOfBody(int body) const {
 // ---------------------------------------------------------------------------
 // Each hit is what a click there selects (a group before its members), each thing once, nearest first - the things one
 // sees before the sensors' glyphs: a click on a gripper chose the force-torque sensor in its flange, which a newcomer did
-// not see there (a trial). A glyph is the first only where nothing else is; a second click at the spot takes it.
+// not see there (a trial). A glyph is the first only where nothing else is; a second click at the spot takes it. A sensor
+// in a body is clicked as a grouped thing is - its body first, the sensor at the next click: a click on a housed stereo
+// camera's frustum took the eyes alone, and a drag tore them out of the housing (a trial).
 std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
     if (!editing()) return {};
     std::vector<PickHit> hits, all;
@@ -637,7 +659,7 @@ std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
     std::sort(all.begin(), all.end(), [](const PickHit& a, const PickHit& b) { return a.t < b.t; });
     std::stable_partition(all.begin(), all.end(), [this](const PickHit& h) { return sensorById(h.id) == nullptr; });
     for (PickHit h : all) {
-        h.id = sensorById(h.id) ? h.id : clickTarget(h.id);
+        h.id = clickTarget(h.id);
         if (h.id == 0 || std::any_of(hits.begin(), hits.end(), [&](const PickHit& o) { return o.id == h.id; })) continue;
         h.name = objectTitle(h.id).toStdString();
         hits.push_back(h);
@@ -678,6 +700,7 @@ void SceneBuilder::newScene() {
     refreshView();
     frameObjects();
     codeAction("scene_new", "scene.new()", {}, false);
+    emit sceneFileChanged({});
 }
 
 bool SceneBuilder::openFile(const QString& path, QString& error) {
@@ -707,6 +730,7 @@ bool SceneBuilder::openFile(const QString& path, QString& error) {
     refreshView();
     frameObjects();
     const QString file = QFileInfo(path).absoluteFilePath();
+    emit sceneFileChanged(file);
     codeAction("scene_open", "scene.open(" + QString::fromUtf8(QJsonDocument(QJsonArray{file}).toJson(QJsonDocument::Compact)).mid(1).chopped(1) + ")",
                {{"file", file}}, false);
     return true;
@@ -726,6 +750,7 @@ bool SceneBuilder::restoreRestartSnapshot(const QJsonObject& snapshot, QString& 
     if (!restoreSnapshot(snapshot.value("scene").toString(), snapshot.value("base").toString(),
                          uint32_t(snapshot.value("next_id").toDouble()), error)) return false;
     fileName_ = snapshot.value("file").toString();
+    if (!fileName_.isEmpty()) emit sceneFileChanged(snapshot.value("base").toString() + "/" + fileName_);
     for (const QJsonValue& id : snapshot.value("selection").toArray()) {
         const auto n = uint32_t(id.toDouble());
         if (findObject(graph_, n) || isDevice(n)) selection_.push_back(n);
@@ -760,13 +785,14 @@ bool SceneBuilder::restoreSnapshot(const QString& text, const QString& baseDirec
 
 // Into another folder ("Save as"), the models' and textures' relative paths are written from there (rebaseFiles).
 // Written whole or not at all: a failed save leaves the old file as it was.
-bool SceneBuilder::saveFile(const QString& path, QString& error) const {
+bool SceneBuilder::saveFile(const QString& path, QString& error) {
     SceneGraph saved = graph_;
     rebaseFiles(saved, QFileInfo(path).absolutePath().toStdString());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return error = f.errorString(), false;
     f.write(QString::fromStdString(saved.save()).toUtf8());
     if (!f.commit()) return error = f.errorString(), false;
+    emit sceneSaved(QFileInfo(path).absoluteFilePath());
     return true;
 }
 
