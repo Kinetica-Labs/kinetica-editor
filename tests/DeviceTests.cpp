@@ -8,10 +8,12 @@
 
 #include "devices/Attitude.h"
 #include "devices/Encoder.h"
+#include "devices/ForceTorque.h"
 #include "devices/Imu.h"
 #include "devices/Lidar.h"
 #include "devices/Sonar.h"
 
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 
@@ -130,6 +132,69 @@ void testImuAttitude() {
     std::printf("  at rest after the turn, an MPU-6050's gyroscope %.4f rad/s, less its estimated offset %.4f rad/s\n", rawLeft, rateLeft);
     CHECK(rawLeft > 0.05 && rateLeft < 0.2 * rawLeft && idealRateLeft < 0.01,
           "its rate less the offset %f rad/s (ideal %f) at rest, the gyroscope %f", rateLeft, idealRateLeft, rawLeft);
+}
+
+// The signal chain to the bit: an MPU-6050 with its errors and a force-torque sensor, 3 s of a moving truth, every sample's
+// bits hashed (FNV-1a). The number is what the chain gave when it was one class (Channel3, 2026-12-08): splitting it into
+// stages must not move a bit - a scene's sensors read the same as before.
+constexpr uint64_t kSignalChainBits = 0x1ef511c3032a9457ULL; // of the float build (ke::Real float); the double build's bits are its own
+void testSignalChainBits() {
+    uint64_t hash = 1469598103934665603ULL;
+    const auto mix = [&hash](const Vector3& v) {
+        for (int k = 0; k < 3; ++k) {
+            const Real x = v[k];
+            unsigned char bytes[sizeof(Real)];
+            std::memcpy(bytes, &x, sizeof(Real));
+            for (unsigned char b : bytes) hash = (hash ^ b) * 1099511628211ULL;
+        }
+    };
+    Imu imu(ImuSpec(), 11, true);
+    ForceTorque ft(ForceTorqueSpec(), 12, true);
+    for (int64_t t = 1000000; t <= 3000000000LL; t += 1000000) {
+        const Real s = Real(double(t) * 1e-9);
+        imu.run(t, Vector3(ke::sin(3 * s), 9.8_r + ke::cos(s), 25 * ke::sin(s)), Vector3(ke::sin(7 * s), 6 * ke::cos(2 * s), 0.1_r * s));
+        ft.run(t, Vector3(40 * ke::sin(s), 70 * ke::cos(3 * s), 2), Vector3(ke::sin(5 * s), 0.5_r, 12 * ke::sin(s)));
+        mix(imu.accel()), mix(imu.gyro()), mix(ft.force()), mix(ft.torque());
+    }
+    std::printf("  the chain's bits over 3 s: an MPU-6050 and a force-torque sensor with their errors, hash %016llx\n", (unsigned long long)hash);
+    CHECK(sizeof(Real) != 4 || hash == kSignalChainBits, "the signal chain's bits moved: %016llx", (unsigned long long)hash);
+}
+
+// The two stages a datasheet's numbers switch on, each against its law. Latency 5 ms at 1 kHz: sample k reads what the
+// chain without it read at k - 5, to the bit (the first sample held until then). Drift 0.02 per sqrt(s), 300 units for
+// 100 s at 100 Hz with no noise: the offset's spread sigma sqrt(T) - 0.1 at 25 s, 0.2 at 100 s, within 10 %.
+void testSignalChainStages() {
+    ChannelSpec plain;
+    plain.noiseSigma = 0.3;
+    ChannelSpec late = plain;
+    late.latency = 0.005;
+    Channel3 now(plain), later(late);
+    Random a(5), b(5);
+    std::vector<double> read, readLate;
+    for (int k = 0; k < 200; ++k) {
+        const Vector3 truth(ke::sin(Real(k) * 0.1_r), Real(k), 0);
+        read.push_back(double(now.sample(truth, &a)[0])), readLate.push_back(double(later.sample(truth, &b)[0]));
+    }
+    bool delayed = true;
+    for (int k = 0; k < 200; ++k) delayed = delayed && readLate[size_t(k)] == read[size_t(std::max(0, k - 5))];
+    ChannelSpec drifting;
+    drifting.rateHz = 100, drifting.driftDensity = 0.02;
+    double s25 = 0, s100 = 0;
+    const int units = 300;
+    for (int u = 0; u < units; ++u) {
+        Channel3 ch(drifting);
+        Random r(uint32_t(100 + u));
+        for (int k = 1; k <= 10000; ++k) {
+            const double x = double(ch.sample(Vector3(0.0_r), &r)[0]);
+            if (k == 2500) s25 += x * x;
+            if (k == 10000) s100 += x * x;
+        }
+    }
+    s25 = std::sqrt(s25 / units), s100 = std::sqrt(s100 / units);
+    std::printf("  latency 5 ms at 1 kHz: sample k is the plain chain's k - 5 to the bit: %s; drift 0.02/sqrt(s): spread %.4f at 25 s "
+                "(0.1), %.4f at 100 s (0.2)\n", delayed ? "yes" : "no", s25, s100);
+    CHECK(delayed, "a latency of 5 samples does not read the plain chain 5 samples late");
+    CHECK(std::fabs(s25 / 0.1 - 1) < 0.1 && std::fabs(s100 / 0.2 - 1) < 0.1, "the drift's spread %f at 25 s, %f at 100 s: not 0.02 sqrt(T)", s25, s100);
 }
 
 void testImuNoise() {

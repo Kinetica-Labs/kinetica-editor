@@ -8,11 +8,16 @@
 // is: the unit's sensitivity and offset (drawn once from the seed, the datasheet's tolerance as 3 sigma), white noise
 // (a density per sqrt(Hz) - sigma = density sqrt(f / 2), the band up to Nyquist - or a sigma per sample), a first-order
 // low-pass of the bandwidth (y += a (x - y), a = 1 - e^{-2 pi B / f}), the full scale +-range (the reading held there,
-// `saturated` says so), the counts of a step (rounded, the word one count short of +range).
+// `saturated` says so), the counts of a step (rounded, the word one count short of +range). Two more on when their
+// number is: the offset's drift - a random walk before the noise - and the latency - whole samples after the filter.
+// Each draws only when on: a chain without them gives the bits it always gave. A random dropout is not a stage: of 41
+// datasheets read (2026-12-08) none gives its chance - a loss comes of a condition (a weak return, a magnet too far).
 #include "core/Random.h"
 #include "math/Vector3.h"
 
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace ke {
 
@@ -40,24 +45,34 @@ struct ChannelSpec {
     double bandwidthHz = 0;     // 0: no filter
     double range = 0;           // +-, 0: none
     double step = 0;            // a count, 0: not counted
+    double driftDensity = 0;    // the offset's random walk per sqrt(s): after T its sigma is density sqrt(T)
+    double latency = 0;         // s, whole samples of the clock: a reading leaves that late
+};
+
+// A stage of the chain: one sample of n values through it, in place, the axes in order; its numbers and its memory
+// are its own. A chain is a list of stages in the datasheet's order - a device a recipe of them, not a class.
+class Stage {
+public:
+    virtual ~Stage() = default;
+    virtual void apply(double* x, int n, Random* noise) = 0; // `noise` null: none drawn
+    virtual bool saturated() const { return false; }        // the last sample was held at its full scale
 };
 
 class Channel3 {
 public:
-    explicit Channel3(const ChannelSpec& spec) : spec_(spec) {}
+    explicit Channel3(const ChannelSpec& spec);
     void drawOffset(Random& r); // the unit's own, once
     void drawScale(Random& r);
-    // One sample of the true value; `noise` null: none drawn.
+    // One sample of the true value: the unit's sensitivity and offset, then the stages.
     Vector3 sample(const Vector3& truth, Random* noise);
-    bool saturated() const { return saturated_; }
+    bool saturated() const;
     const ChannelSpec& spec() const { return spec_; }
 
     Vector3 offset{0.0_r}, scale{1.0_r};
 
 private:
     ChannelSpec spec_;
-    double state_[3] = {};
-    bool saturated_ = false;
+    std::vector<std::unique_ptr<Stage>> stages_; // those of the spec's numbers that are on, in order
 };
 
 } // namespace ke

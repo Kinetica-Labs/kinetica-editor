@@ -56,6 +56,8 @@ int main() {
     run("devices: a quadrature encoder counts floor(theta 4N / 2 pi), its edges timed to the nanosecond", testEncoderQuadrature);
     run("devices: an IMU's rate, full scale, counts and filter from its datasheet", testImuSpec);
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
+    run("devices: the signal chain to the bit - an IMU and a force-torque sensor with their errors, as the one-class chain gave", testSignalChainBits);
+    run("devices: the chain's latency and drift against their laws", testSignalChainStages);
     run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);

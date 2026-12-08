@@ -64,6 +64,8 @@ void testStereoDepthAndColours();
 void testEncoderQuadrature();
 void testImuSpec();
 void testImuNoise();
+void testSignalChainBits();
+void testSignalChainStages();
 void testImuAttitude();
 void testSensorDatasheet();
 void testSonarNoise();
