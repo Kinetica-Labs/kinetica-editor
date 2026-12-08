@@ -134,8 +134,8 @@ void Viewport::mousePressEvent(QMouseEvent* e) {
         const Ray ray = camera_.screenRay(e->position(), size());
         uint32_t sensor = 0;
         float nearest = 1e30f, glyph = 0, t;
-        for (const ke::SensorVis& v : snap_->sensors)
-            if (sensorHit(v, ray, t) && t < nearest) nearest = t, sensor = v.id, glyph = float(v.size);
+        for (const ke::SensorVis& v : snap_->sensors) // an encoder is inside its joint: in play a press goes past it, as past the joint
+            if (v.kind != 0 && sensorHit(v, ray, t) && t < nearest) nearest = t, sensor = v.id, glyph = float(v.size);
         int body;
         Vector3 hit;
         float toHandle;

@@ -486,6 +486,14 @@ def origin(element, frame):
     ET.SubElement(element, "origin", xyz=" ".join(clean(x) for x in p), rpy=" ".join(clean(x) for x in roll_pitch_yaw(r)))
 
 
+def materials_of(mesh):
+    """The .mtl files an OBJ names (mtllib), as paths beside it; none for another format."""
+    if not mesh.lower().endswith(".obj"):
+        return []
+    with open(mesh, encoding="utf-8", errors="replace") as f:
+        return [os.path.join(os.path.dirname(mesh), w[1]) for w in (line.split() for line in f) if w[:1] == ["mtllib"] and len(w) > 1]
+
+
 def save(scene, path):
     """The scene's rigid bodies and joints as one URDF robot; meshes copied beside the file. Nothing in the scene changes."""
     ed = scene.ed
@@ -493,6 +501,7 @@ def save(scene, path):
     folder = os.path.dirname(os.path.abspath(path))
     notes = set()
     objects = {o["id"]: o for o in ed.scene_list()["objects"]}
+    home = ed.scene_get().get("folder") or os.getcwd()  # a mesh's path is written from the scene file's folder
     lines, raw = {}, {}
 
     def read(i):
@@ -552,6 +561,7 @@ def save(scene, path):
             geometry, volume = ("cylinder", {"radius": word(size[0] / 2), "length": word(size[1])}), math.pi * (size[0] / 2) ** 2 * size[1]
         elif kind == "mesh":
             source = shape[shape.index("file") + 1]
+            source = source if os.path.isabs(source) else os.path.join(home, source)
             if os.path.isfile(source):
                 lo, hi, closed = read_mesh(source)
                 k = max(size) / (max(hi[m] - lo[m] for m in range(3)) or 1.0)  # the editor scales a mesh so its largest side is the size's
@@ -562,6 +572,10 @@ def save(scene, path):
                 if os.path.abspath(source) != os.path.abspath(target):
                     with open(source, "rb") as f, open(target, "wb") as out:
                         out.write(f.read())
+                    for library in materials_of(source):  # an OBJ's colours: its .mtl beside it, where it names it
+                        if os.path.isfile(library):
+                            with open(library, "rb") as f, open(os.path.join(meshes, os.path.basename(library)), "wb") as out:
+                                out.write(f.read())
                 geometry, volume = ("mesh", {"filename": f"{stem}-meshes/{os.path.basename(source)}", "scale": " ".join([word(k)] * 3)}), closed * k ** 3
             else:
                 notes.add(f"нет файла сетки {os.path.basename(source)}")
