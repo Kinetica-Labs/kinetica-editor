@@ -403,6 +403,9 @@ class Guidance:
         self.specific_direction = (0., 0., 1.)
         self.integral = [0., 0., 0.]
         self.collective, self.distance = TRIM, 0.
+        # The path's own velocity and acceleration, fed forward (a = a* + Kp e + Kv (v* - v)): without them the frame
+        # trails a moving cube by Kv v*/Kp (13 cm at 0.18 m/s) and swings wide of every turn.
+        self.previous_target, self.reference_velocity, self.reference_acceleration = None, (0., 0., 0.), (0., 0., 0.)
 
     def observe(self, position, velocity, dt, measured_heading=None):
         # An ideal external pose tracker. Only its scalar heading aids the IMU attitude estimate.
@@ -422,11 +425,20 @@ class Guidance:
         self.next_read -= dt
         if reference is not None:
             self.target = reference["position"]
+            if self.previous_target is not None and dt > 0:
+                blend = -math.expm1(-dt/.05)
+                velocity = tuple((t-old)/dt for t,old in zip(self.target,self.previous_target))
+                self.reference_acceleration = tuple(a + blend*((v-old)/dt - a) for a,v,old in
+                                                    zip(self.reference_acceleration,velocity,self.reference_velocity))
+                self.reference_velocity = tuple(old + blend*(v-old) for old,v in zip(self.reference_velocity,velocity))
+            self.previous_target = self.target
             requested = heading(editor_turn(reference["rotation"]))
             if requested is not None:
                 self.heading = requested
             self.next_read = 0.0
-        elif self.goal and self.next_read <= 1e-8:
+        else:  # a cube moved by hand: a point to hold, no path to lead
+            self.previous_target, self.reference_velocity, self.reference_acceleration = None, (0., 0., 0.), (0., 0., 0.)
+        if reference is None and self.goal and self.next_read <= 1e-8:
             self.next_read = 1/30
             try:
                 # Read both authored fields in one request while the person moves or turns the handle.
@@ -446,12 +458,13 @@ class Guidance:
         self.distance = math.hypot(*error)
         if stand.calibrated_s < CALIBRATION_S:
             return
-        # a* = Kp (p* - p) - Kv v. Integrate only near the target to trim a steady tilt bias.
+        # a = a* + Kp (p* - p) + Kv (v* - v). Integrate only near the target to trim a steady tilt bias.
         for i, e in enumerate(error):
             if abs(e) < .07 and abs(self.velocity[i]) < .065:
                 self.integral[i] = max(-.12, min(.12, self.integral[i] + .85*e*dt))
-        ax,ay,az = [kp*e-kv*v+trim for kp,kv,e,v,trim in
-                    zip((5.5,7.,5.5),(4.,4.3,4.),error,self.velocity,self.integral)]
+        ax,ay,az = [a_ref+kp*e+kv*(v_ref-v)+trim for kp,kv,e,v,trim,v_ref,a_ref in
+                    zip((5.5,7.,5.5),(4.,4.3,4.),error,self.velocity,self.integral,
+                        self.reference_velocity,self.reference_acceleration)]
         up = GRAVITY + max(-3.5, min(4., ay))
         scale = max(1., math.hypot(ax,az)/(up*self.max_slope))
         ax,az = ax/scale,az/scale
