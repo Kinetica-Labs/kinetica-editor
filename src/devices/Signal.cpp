@@ -118,10 +118,20 @@ void Channel3::drawScale(Random& r) {
     for (int k = 0; k < 3; ++k) scale[k] = Real(1 + r.normal() * spec_.scaleSigma);
 }
 
+// Row by row, the other two axes in order.
+void Channel3::drawCross(Random& r) {
+    if (spec_.crossSigma <= 0) return;
+    for (int k = 0; k < 3; ++k)
+        for (int j = 0; j < 3; ++j) cross[k][j] = j == k ? 0.0_r : Real(r.normal() * spec_.crossSigma);
+}
+
 // The draws go x, y, z.
 Vector3 Channel3::sample(const Vector3& truth, Random* noise) {
+    Vector3 t = truth;
+    if (spec_.crossSigma > 0)
+        for (int k = 0; k < 3; ++k) t[k] = truth[k] + dot(cross[k], truth);
     double x[3];
-    for (int k = 0; k < 3; ++k) x[k] = double(scale[k] * truth[k] + offset[k]);
+    for (int k = 0; k < 3; ++k) x[k] = double(scale[k] * t[k] + offset[k]);
     for (const std::unique_ptr<Stage>& s : stages_) s->apply(x, 3, noise);
     return Vector3(Real(x[0]), Real(x[1]), Real(x[2]));
 }

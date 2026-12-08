@@ -5,7 +5,8 @@
 // an IMU two channels of three axes, a force-torque sensor two - and its datasheet the numbers of the stages.
 //
 // A channel of three axes takes the true value at each sample of its clock through the stages, each on when its number
-// is: the unit's sensitivity and offset (drawn once from the seed, the datasheet's tolerance as 3 sigma), white noise
+// is: the axes' shares of each other (cross-axis sensitivity - the axes not quite square, ±% of the datasheet as 3
+// sigma), the unit's sensitivity and offset (drawn once from the seed, the datasheet's tolerance as 3 sigma), white noise
 // (a density per sqrt(Hz) - sigma = density sqrt(f / 2), the band up to Nyquist - or a sigma per sample), a first-order
 // low-pass of the bandwidth (y += a (x - y), a = 1 - e^{-2 pi B / f}), the full scale +-range (the reading held there,
 // `saturated` says so), the counts of a step (rounded, the word one count short of +range). Two more on when their
@@ -39,6 +40,7 @@ private:
 struct ChannelSpec {
     double rateHz = 1000;       // the clock's: the noise's band, the filter's step
     double scaleSigma = 0;      // of the unit's sensitivity, a fraction
+    double crossSigma = 0;      // of an axis's share of each other axis (cross-axis sensitivity), a fraction
     double offsetSigma = 0;     // of the unit's offset
     double noiseDensity = 0;    // per sqrt(Hz); or
     double noiseSigma = 0;      // per sample
@@ -63,12 +65,14 @@ public:
     explicit Channel3(const ChannelSpec& spec);
     void drawOffset(Random& r); // the unit's own, once
     void drawScale(Random& r);
-    // One sample of the true value: the unit's sensitivity and offset, then the stages.
+    void drawCross(Random& r);  // none drawn without crossSigma
+    // One sample of the true value: the axes' shares of each other, the unit's sensitivity and offset, then the stages.
     Vector3 sample(const Vector3& truth, Random* noise);
     bool saturated() const;
     const ChannelSpec& spec() const { return spec_; }
 
     Vector3 offset{0.0_r}, scale{1.0_r};
+    Vector3 cross[3] = {Vector3(0.0_r), Vector3(0.0_r), Vector3(0.0_r)}; // axis k reads cross[k][j] of axis j (j != k)
 
 private:
     ChannelSpec spec_;

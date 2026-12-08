@@ -6877,6 +6877,11 @@ Sample </translation>
         <translation>Latency</translation>
     </message>
     <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="34"/>
+        <source>Перекрёстная чувствительность, ±</source>
+        <translation>Cross-axis sensitivity, ±</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="40"/>
         <source>Цикл измерения</source>
         <translation>Measurement cycle</translation>

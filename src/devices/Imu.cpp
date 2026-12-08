@@ -14,6 +14,7 @@ ChannelSpec channel(const ImuSpec& s, double range, double density, double offse
     ChannelSpec c;
     c.rateHz = s.rateHz;
     c.scaleSigma = s.scaleErrorPct / 300;
+    c.crossSigma = s.crossAxisPct / 300;
     c.offsetSigma = offset / 3;
     c.noiseDensity = density;
     c.bandwidthHz = s.bandwidthHz;
@@ -25,7 +26,7 @@ ChannelSpec channel(const ImuSpec& s, double range, double density, double offse
 
 } // namespace
 
-// The unit's draws: the gyroscope's offsets, the accelerometer's, then their sensitivities.
+// The unit's draws: the gyroscope's offsets, the accelerometer's, then their sensitivities, then their cross-axis shares.
 Imu::Imu(const ImuSpec& spec, uint32_t seed, bool noise)
     : spec_(spec), random_(seed), noise_(noise), clock_(spec.rateHz),
       accelCh_(channel(spec, spec.accelRangeG * kG, spec.accelNoiseUg * 1e-6 * kG, spec.accelOffsetMg * 1e-3 * kG)),
@@ -35,6 +36,8 @@ Imu::Imu(const ImuSpec& spec, uint32_t seed, bool noise)
     accelCh_.drawOffset(random_);
     gyroCh_.drawScale(random_);
     accelCh_.drawScale(random_);
+    gyroCh_.drawCross(random_);
+    accelCh_.drawCross(random_);
 }
 
 void Imu::run(int64_t untilNs, const Vector3& force, const Vector3& rate) {

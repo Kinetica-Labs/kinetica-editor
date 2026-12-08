@@ -18,6 +18,7 @@ struct ImuSpec {
     double accelNoiseUg = 400, gyroNoiseDps = 0.005;       // noise density, per sqrt(Hz)
     double accelOffsetMg = 50, gyroOffsetDps = 20;         // initial offsets, +- (3 sigma)
     double scaleErrorPct = 3;                              // sensitivity, +- % (3 sigma)
+    double crossAxisPct = 0;                               // an axis's share of each other, +- % (3 sigma)
     double latencyMs = 0;                                  // a sample leaves this late (whole samples)
 };
 

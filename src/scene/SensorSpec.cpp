@@ -31,6 +31,7 @@ const std::vector<Field> kImu = {
     num("accel_offset_mg", "m[g]", 0, 1000, 5, 1, 50, KE_UI_LABEL("Kinetica", "Смещение нуля акселерометра, ±")),
     num("gyro_offset_dps", "deg/s", 0, 100, 0.5, 2, 20, KE_UI_LABEL("Kinetica", "Смещение нуля гироскопа, ±")),
     num("scale_error_pct", "%", 0, 50, 0.5, 2, 3, KE_UI_LABEL("Kinetica", "Ошибка чувствительности, ±")),
+    num("cross_axis_pct", "%", 0, 50, 0.5, 2, 0, KE_UI_LABEL("Kinetica", "Перекрёстная чувствительность, ±")),
     num("latency_ms", "ms", 0, 1000, 1, 2, 0, KE_UI_LABEL("Kinetica", "Задержка")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kSonar = {
@@ -119,7 +120,7 @@ Real specValue(const SensorObject& s, const std::string& key) {
 ImuSpec imuSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {v("rate_hz"), v("bandwidth_hz"), v("accel_range_g"), v("gyro_range_dps"), int(v("bits")), v("accel_noise_ug_rthz"),
-            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct"), v("latency_ms")};
+            v("gyro_noise_dps_rthz"), v("accel_offset_mg"), v("gyro_offset_dps"), v("scale_error_pct"), v("cross_axis_pct"), v("latency_ms")};
 }
 
 SonarSpec sonarSpec(const SensorObject& s) {

@@ -197,6 +197,28 @@ void testSignalChainStages() {
     CHECK(std::fabs(s25 / 0.1 - 1) < 0.1 && std::fabs(s100 / 0.2 - 1) < 0.1, "the drift's spread %f at 25 s, %f at 100 s: not 0.02 sqrt(T)", s25, s100);
 }
 
+// Cross-axis sensitivity as a datasheet gives it (MPU-6050: ±2 %, 3 sigma): 4000 units, a true 1 along x read with no
+// noise - y and z read each unit's share of x, their spread 2 % / 3 within 4 %, the x axis itself 1 to the bit.
+void testImuCrossAxis() {
+    ChannelSpec spec;
+    spec.crossSigma = 0.02 / 3;
+    double sq = 0;
+    bool xExact = true;
+    const int units = 4000;
+    for (int u = 0; u < units; ++u) {
+        Channel3 ch(spec);
+        Random r(uint32_t(1000 + u));
+        ch.drawCross(r);
+        const Vector3 v = ch.sample(Vector3(1, 0, 0), nullptr);
+        sq += double(v.y) * double(v.y) + double(v.z) * double(v.z);
+        xExact = xExact && v.x == 1.0_r;
+    }
+    const double sd = std::sqrt(sq / (2 * units));
+    std::printf("  cross-axis ±2 %% (3 sigma), 4000 units: the other axes' share of x spreads %.5f (%.5f); x reads 1 exactly: %s\n", sd, 0.02 / 3,
+                xExact ? "yes" : "no");
+    CHECK(std::fabs(sd / (0.02 / 3) - 1) < 0.04 && xExact, "the cross-axis share spreads %f, not 2 %% / 3", sd);
+}
+
 void testImuNoise() {
     const double g = 9.80665, deg = kPiD / 180;
     const ImuSpec spec;

@@ -655,7 +655,7 @@ by Kinetica X, newer than this program (Y)…».
 | `ignores` | часть | метки того, с чем у коллайдера нет контакта | stable |  |
 | `image` | texture | картинка из файла | stable |  |
 | `impulse` | effect | толчок - один раз | stable |  |
-| `imu` | датчик | инерциальный: акселерометр и гироскоп; паспорт среди прочего `latency_ms` - задержка выдачи | stable |  |
+| `imu` | датчик | инерциальный: акселерометр и гироскоп; паспорт среди прочего `latency_ms` - задержка выдачи, `cross_axis_pct` - доля каждой оси в других (±, 3σ) | stable |  |
 | `inertia` | rigid | тензор инерции: диагональ и произведения, кг·м² | stable |  |
 | `instance` | object | копия чьего шаблона | stable |  |
 | `intensity` | kind | яркость света | stable |  |
