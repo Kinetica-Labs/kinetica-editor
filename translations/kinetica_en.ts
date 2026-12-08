@@ -6867,6 +6867,16 @@ Sample </translation>
         <translation>Precision (3σ)</translation>
     </message>
     <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="62"/>
+        <source>И от дальности (3σ)</source>
+        <translation>Plus of the range (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../src/scene/SensorSpec.cpp" line="34"/>
+        <source>Задержка</source>
+        <translation>Latency</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="40"/>
         <source>Цикл измерения</source>
         <translation>Measurement cycle</translation>

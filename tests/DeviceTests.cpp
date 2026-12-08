@@ -233,6 +233,27 @@ void testImuNoise() {
 // twice); a 2 x 2 grid over 90 degrees has its rays on the field's corners; one ray looks along x. A ray reads -1 out
 // of range and with no surface; without noise the distance to the millimetre; with noise 3 sigma of the accuracy,
 // rounded to whole millimetres, the same for one seed.
+// A lidar's noise grows with the range as its datasheet says: 3 sigma = accuracy_mm + accuracy_pct of the range. A TFmini-S
+// (0.75 %, sigma 0.25 % of the range by its table): 20 000 reads at 2 and at 8 m, the spread 5 and 20 mm within 3 %; with
+// 15 mm added, the spread at 8 m sqrt-free: (15 + 60) / 3 = 25 mm.
+void testLidarNoiseOfRange() {
+    const auto spread = [](double mm, double pct, double range) {
+        LidarSpec s;
+        s.accuracyMm = mm, s.accuracyPct = pct, s.maxM = 12;
+        Lidar lidar(s, 3, true);
+        double sum = 0, sq = 0;
+        for (int k = 0; k < 20000; ++k) {
+            const double e = lidar.read(range) - range;
+            sum += e, sq += e * e;
+        }
+        return std::sqrt(sq / 20000 - (sum / 20000) * (sum / 20000)) * 1000;
+    };
+    const double at2 = spread(0, 0.75, 2), at8 = spread(0, 0.75, 8), both = spread(15, 0.75, 8);
+    std::printf("  a lidar's sigma of the range: 0.75 %% (3 sigma) - %.2f mm at 2 m (5), %.2f mm at 8 m (20); plus 15 mm - %.2f mm at 8 m (25)\n", at2, at8, both);
+    CHECK(std::fabs(at2 / 5 - 1) < 0.03 && std::fabs(at8 / 20 - 1) < 0.03 && std::fabs(both / 25 - 1) < 0.03,
+          "the spread %f, %f, %f mm: not (mm + pct of the range) / 3", at2, at8, both);
+}
+
 void testLidarPattern() {
     LidarSpec ring;
     ring.raysH = 4, ring.fovHDeg = 360;

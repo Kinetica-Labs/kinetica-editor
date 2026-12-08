@@ -3,7 +3,8 @@
 // scene/SensorSpec.h): a pattern of rays sent out of the sensor at once - one beam, a ring, a sphere, a narrow grid -
 // set by how many rays and how wide a field across each axis, and a scan of them `rate_hz` times a second. Each ray
 // reads the distance to the first surface it meets, at any angle to it (light scatters off matte surfaces), from
-// min to max; the stated accuracy is 3 sigma of a normal error, the distance then rounded to the millimetre. A ray
+// min to max; the stated accuracy - millimetres plus a share of the range, as a time-of-flight or triangulating
+// datasheet gives it - is 3 sigma of a normal error, the distance then rounded to the millimetre. A ray
 // with no surface in range reads -1. Mirrors, glass, a weak return at a grazing angle and the time a rotating head
 // takes over one scan are not modelled: the whole scan is taken at one instant.
 // Where the rays meet surfaces is the physics' - the probe of the running world (sim/LiveSensors.cpp) casts them.
@@ -23,6 +24,7 @@ struct LidarSpec {
     double fovHDeg = 0, fovVDeg = 0;
     double minM = 0.05, maxM = 12;
     double accuracyMm = 30; // 3 sigma
+    double accuracyPct = 0; // and of the range, % (3 sigma): sigma grows with the distance
     double rateHz = 10;     // scans a second
 };
 

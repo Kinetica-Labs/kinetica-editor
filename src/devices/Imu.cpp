@@ -19,6 +19,7 @@ ChannelSpec channel(const ImuSpec& s, double range, double density, double offse
     c.bandwidthHz = s.bandwidthHz;
     c.range = range;
     c.step = range / std::ldexp(1.0, std::clamp(s.bits, 2, 32) - 1);
+    c.latency = s.latencyMs * 1e-3;
     return c;
 }
 

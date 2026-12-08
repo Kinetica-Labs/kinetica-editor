@@ -58,6 +58,7 @@ int main() {
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
     run("devices: the signal chain to the bit - an IMU and a force-torque sensor with their errors, as the one-class chain gave", testSignalChainBits);
     run("devices: the chain's latency and drift against their laws", testSignalChainStages);
+    run("devices: a lidar's noise grows with the range - millimetres plus a share of it", testLidarNoiseOfRange);
     run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);

@@ -655,7 +655,7 @@ by Kinetica X, newer than this program (Y)…».
 | `ignores` | часть | метки того, с чем у коллайдера нет контакта | stable |  |
 | `image` | texture | картинка из файла | stable |  |
 | `impulse` | effect | толчок - один раз | stable |  |
-| `imu` | датчик | инерциальный: акселерометр и гироскоп | stable |  |
+| `imu` | датчик | инерциальный: акселерометр и гироскоп; паспорт среди прочего `latency_ms` - задержка выдачи | stable |  |
 | `inertia` | rigid | тензор инерции: диагональ и произведения, кг·м² | stable |  |
 | `instance` | object | копия чьего шаблона | stable |  |
 | `intensity` | kind | яркость света | stable |  |
@@ -674,7 +674,7 @@ by Kinetica X, newer than this program (Y)…».
 | `left` | bind | левая кнопка мыши | stable |  |
 | `left_stick` | bind | левый стик геймпада | stable |  |
 | `lens` | часть | объектив камеры | stable |  |
-| `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик | stable  |  |
+| `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик; точность `accuracy_mm` плюс `accuracy_pct` от дальности | stable  |  |
 | `optical_flow` | датчик | оптический поток (как у дронов): как быстро поверхность бежит по его виду, рад/с; паспорт `min_m`, `max_m`, `max_rad_s`, `rate_hz`, `noise_rad_s` | testing |  |
 | `lift` | action | ведёт цель вверх и вниз | stable |  |
 | `light` | строка | свет | stable |  |
@@ -792,7 +792,7 @@ by Kinetica X, newer than this program (Y)…».
 | `wheel` | строка | колесо | stable |  |
 | `width` | stereo; tyre | ширина кадра, пикселей; у шины - ширина, м | stable |  |
 | `world` | строка; effect: значение space | мир: тяжесть, размер, время проигрывания; у силы тела - держит направление мира, какое было при пуске | stable |  |
-| `wrench` | датчик | датчик силы и момента | stable |  |
+| `wrench` | датчик | датчик силы и момента; паспорт среди прочего `latency_ms` - задержка выдачи | stable |  |
 
 ## 10. Пакет Python
 

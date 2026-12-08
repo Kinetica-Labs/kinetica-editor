@@ -66,6 +66,7 @@ void testImuSpec();
 void testImuNoise();
 void testSignalChainBits();
 void testSignalChainStages();
+void testLidarNoiseOfRange();
 void testImuAttitude();
 void testSensorDatasheet();
 void testSonarNoise();
