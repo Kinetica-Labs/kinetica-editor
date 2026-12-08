@@ -30,8 +30,7 @@ python3 tools/op_algebra.py                                            # зак�
 CI проверяет абляцию `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
 вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; Box3D, OpenCV,
 TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugins/physics/box3d/`, `plugins/vision/opencv`,
-`plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`; заголовки kinetica-physics - только в
-его фасаде `KpFacade.cpp`. Закон, которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не
+`plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`. Закон, которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не
 считается; выполнился - падает. Словарь ищется подстрокой без учёта регистра - и в комментариях,
 справке операций, докстрингах: «smoke test», «cloth» роняют CI.
 

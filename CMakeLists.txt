@@ -51,20 +51,7 @@ add_library(vterm STATIC
 target_include_directories(vterm PUBLIC extern/libvterm/include PRIVATE extern/libvterm/src)
 set_target_properties(vterm PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 
-# kinetica-physics builds only its library, and only its facade sees the engine's headers: they are named as ours
-# (<math/Quaternion.h>), so the facade is a library of its own between the two (plugins/physics/kinetica/KpFacade.h).
 find_package(Threads REQUIRED)
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/kinetica-physics/src/CMakeLists.txt")
-  message(FATAL_ERROR "extern/kinetica-physics is empty: git submodule update --init")
-endif()
-add_subdirectory(extern/kinetica-physics/src ${CMAKE_CURRENT_BINARY_DIR}/kinetica-physics)
-if(MSVC) # its flags are GCC's and Clang's (MSVC stops at -Wextra); its sources and headers are UTF-8; a lambda of it reads
-  # a constexpr it does not capture (the standard lambda processor, /Zc:lambda, allows it); a builtin it calls (KpMsvc.h)
-  set_target_properties(kinetica-physics PROPERTIES INTERFACE_COMPILE_OPTIONS "/utf-8"
-    COMPILE_OPTIONS "/utf-8;/Zc:lambda;/FI${CMAKE_CURRENT_SOURCE_DIR}/plugins/physics/kinetica/KpMsvc.h")
-endif()
-add_library(ke_kp_facade STATIC plugins/physics/kinetica/KpFacade.h plugins/physics/kinetica/KpFacade.cpp)
-target_link_libraries(ke_kp_facade PRIVATE kinetica-physics)
 
 # ---------------------------------------------------------------------------
 # kecore: standard C++17 and the physics engine only - never Qt (it must build and run headless).
@@ -122,7 +109,6 @@ add_library(kecore STATIC
   src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
-  plugins/physics/kinetica/KineticaWorld.cpp
   src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
@@ -136,10 +122,10 @@ add_library(kecore STATIC
 # ke/Config.h: the options that change the core's types, one header for the library and its programs.
 configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
 target_include_directories(kecore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d ke_kp_facade)
+target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d)
 get_target_property(KE_CORE_LIBS kecore LINK_LIBRARIES)
 string(REGEX REPLACE "\\$<LINK_ONLY:([^>]*)>" "\\1" KE_CORE_LIBS "${KE_CORE_LIBS}")
-if(NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d;ke_kp_facade")
+if(NOT KE_CORE_LIBS STREQUAL "Threads::Threads;box3d::box3d")
   message(FATAL_ERROR "kecore must depend on the C++ standard library and the physics engines only, got: ${KE_CORE_LIBS}")
 endif()
 # The stereo matchers (plugins/vision): the table is always built; the matcher on OpenCV joins it when CMake finds OpenCV with the
