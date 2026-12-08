@@ -19,9 +19,12 @@ struct PhysicsSettings {
     bool sleeping = true;          // bodies at rest stop being simulated until something touches them
     bool continuous = true;        // fast bodies do not pass through static ones
     Real linearDamping = 0, angularDamping = 0; // every body's, 1/s
+    bool gpu = false;              // on the graphics card, where the engine can (physicsGpuEngines()); else the processor
 };
 
 // The physics engines built in, by the word a scene names one with; the first is the default (plugins/physics/Engines.cpp).
 const std::vector<std::string>& physicsEngines();
+// Those of them this build can run on the graphics card (the physics line's key gpu); the rest ignore the key.
+const std::vector<std::string>& physicsGpuEngines();
 
 } // namespace ke

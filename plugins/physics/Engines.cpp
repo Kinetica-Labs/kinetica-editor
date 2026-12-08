@@ -24,6 +24,7 @@ namespace {
 struct Engine {
     const char* word;
     std::unique_ptr<PhysicsWorld> (*make)(const PhysicsSettings&, const Vector3&, int threads);
+    bool gpu = false; // this build can run it on the graphics card (PhysicsSettings::gpu)
 };
 
 const Engine kEngines[] = {
@@ -33,7 +34,11 @@ const Engine kEngines[] = {
     {"mujoco", makeMujocoWorld},
 #endif
 #ifdef KE_HAVE_PHYSX
+#ifdef KE_HAVE_PHYSX_GPU
+    {"physx", makePhysxWorld, true},
+#else
     {"physx", makePhysxWorld},
+#endif
 #endif
 };
 
@@ -43,6 +48,15 @@ const std::vector<std::string>& physicsEngines() {
     static const std::vector<std::string> words = [] {
         std::vector<std::string> out;
         for (const Engine& e : kEngines) out.push_back(e.word);
+        return out;
+    }();
+    return words;
+}
+
+const std::vector<std::string>& physicsGpuEngines() {
+    static const std::vector<std::string> words = [] {
+        std::vector<std::string> out;
+        for (const Engine& e : kEngines) if (e.gpu) out.push_back(e.word);
         return out;
     }();
     return words;

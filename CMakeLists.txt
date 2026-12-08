@@ -154,8 +154,9 @@ if(KE_PHYSX_LIB_DIR)
   target_include_directories(kecore PRIVATE extern/physx/physx/include)
   target_compile_definitions(kecore PUBLIC KE_HAVE_PHYSX PRIVATE PX_PHYSX_STATIC_LIB PX_SUPPORT_PVD=0)
   set(KE_PHYSX_CUDA "")
-  if(EXISTS "${KE_PHYSX_LIB_DIR}/libPhysXCudaContextManager_static.a") # a build with the GPU projects: KE_PHYSX_GPU=1 runs on the card
+  if(EXISTS "${KE_PHYSX_LIB_DIR}/libPhysXCudaContextManager_static.a") # a build with the GPU projects: the physics line's gpu 1 runs on the card
     set(KE_PHYSX_CUDA "${KE_PHYSX_LIB_DIR}/libPhysXCudaContextManager_static.a")
+    target_compile_definitions(kecore PRIVATE KE_HAVE_PHYSX_GPU) # «На видеокарте» in the world panel (physicsGpuEngines)
   endif()
   target_link_libraries(kecore PRIVATE -Wl,--start-group ${KE_PHYSX_CUDA}
     "${KE_PHYSX_LIB_DIR}/libPhysXExtensions_static.a" "${KE_PHYSX_LIB_DIR}/libPhysX_static.a" "${KE_PHYSX_LIB_DIR}/libPhysXPvdSDK_static.a"

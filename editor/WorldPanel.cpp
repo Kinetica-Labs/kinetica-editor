@@ -94,6 +94,25 @@ void WorldPanel::buildEngine() {
     });
     writers_.push_back({engine, [engine](WorldSettings& w) { w.physics.engine = engine->currentIndex() > 0 ? engine->currentText().toStdString() : ""; }});
     connect(engine, &QComboBox::currentIndexChanged, this, &WorldPanel::changed);
+    // Processor or graphics card: open only for an engine this build runs on the card (physicsGpuEngines); the flag is kept
+    // in the scene either way, and an engine without a card ignores it.
+    auto* gpu = new QCheckBox; gpu->setObjectName("physicsGpu");
+    row(s, uiText("Kinetica", "На видеокарте"), gpu,
+        uiText("Kinetica", "Считать физику на видеокарте, если движок это умеет. Видеокарта выигрывает на тысячах тел; на десятках "
+                           "она медленнее процессора. Действует со следующего «Пуска»."),
+        uiText("Kinetica", "gpu cuda видеокарта процессор cpu"));
+    const auto canGpu = [engine] {
+        const auto& gpus = physicsGpuEngines();
+        return std::find(gpus.begin(), gpus.end(), engine->currentText().toStdString()) != gpus.end();
+    };
+    const auto offer = [gpu, canGpu] {
+        gpu->setEnabled(canGpu());
+        gpu->setToolTip(gpu->isEnabled() ? QString() : uiText("Kinetica", "Этот движок в этой сборке считает только на процессоре."));
+    };
+    readers_.push_back([gpu, offer](const WorldSettings& w) { gpu->setChecked(w.physics.gpu); offer(); });
+    writers_.push_back({gpu, [gpu](WorldSettings& w) { w.physics.gpu = gpu->isChecked(); }});
+    connect(engine, &QComboBox::currentIndexChanged, this, offer);
+    connect(gpu, &QCheckBox::toggled, this, &WorldPanel::changed);
 }
 
 void WorldPanel::buildGravity() {

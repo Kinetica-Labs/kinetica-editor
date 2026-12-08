@@ -402,6 +402,7 @@
 | `encoder` | энкодер | stable |  |
 | `engine` | движок, на котором играет мир: имя и версия (sim_state) | testing |  |
 | `engines` | физические движки этой сборки, первый - по умолчанию (world_get) | testing |  |
+| `gpu_engines` | движки этой сборки, умеющие считать на видеокарте: им ключ `gpu` строки physics (world_get) | testing |  |
 | `error` | почему не вышло - текст для человека; есть, когда ok - false | stable |  |
 | `face` | грань формы: +x, -x, +y, -y, +z, -z | stable |  |
 | `file` | путь к файлу | stable |  |
@@ -652,6 +653,7 @@ by Kinetica X, newer than this program (Y)…».
 | `gamepad` | bind | геймпад | stable |  |
 | `glued` | часть | группа склеена: двигается целиком | stable |  |
 | `goal` | часть | цель обратной кинематики: чей эффектор | stable |  |
+| `gpu` | physics | считать на видеокарте, где движок умеет (gpu_engines); нет слова - на процессоре | testing |  |
 | `gravity` | world | ускорение тяжести [x, y, z], м/с² | stable |  |
 | `gravity_scale` | rigid | доля тяжести, что действует на тело | stable |  |
 | `grid` | pattern | копии сеткой | stable |  |

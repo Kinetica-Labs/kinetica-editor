@@ -423,6 +423,17 @@ void testSceneApiHyperOperations() {
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,
           "a file naming an engine not built in is refused with the list: %s", foreignError.c_str());
+    // On the graphics card: world_get names the engines that can; the key gpu is written only when on (older files read the
+    // same) and survives a round trip.
+    CHECK(worldNow["gpu_engines"].type() == Value::Type::List && worldNow["text"].text("").find("gpu") == std::string::npos,
+          "world_get lists the engines that can run on the card; the processor writes no word");
+    const Value onCard = call(scene, "world_set", R"({"line": "physics", "key": "gpu", "values": [1]})");
+    SceneGraph carded;
+    std::string cardError;
+    CHECK(onCard["ok"].truth() && carded.load(scene.graph().save(), cardError) && carded.world.physics.gpu &&
+              scene.graph().save().find(" gpu 1\n") != std::string::npos,
+          "gpu 1 in the physics line survives a round trip: %s %s", onCard["error"].text("").c_str(), cardError.c_str());
+    call(scene, "world_set", R"({"line": "physics", "key": "gpu", "values": [0]})");
     // An example studied before one's own is built: the ready car in words, its shock absorbers and its motors' drivers,
     // and the scene as it was; an assembly that is not there is refused, naming those there are.
     const size_t objects = scene.graph().entities.size();

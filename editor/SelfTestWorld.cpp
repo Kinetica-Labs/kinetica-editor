@@ -52,6 +52,18 @@ int runWorldTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& d
     for (int i = 0; engine && i < engine->count(); ++i) offered << engine->itemText(i);
     c.check(engine && engine->isVisible() && offered == built && engine->currentIndex() == 0,
             "«Движок» offers the engines built in, the default first and chosen");
+    auto* gpu = panel->findChild<QCheckBox*>("physicsGpu");
+    c.check(gpu && !gpu->isEnabled() && !gpu->isChecked(), "«На видеокарте» is closed for the default engine, which runs on the processor only");
+    if (gpu && !physicsGpuEngines().empty()) { // a build whose engine runs on the card: the box opens for it and is saved with the scene
+        engine->setCurrentText(QString::fromStdString(physicsGpuEngines()[0])); pump(50);
+        gpu->click(); pump(100);
+        SceneBuilder* builder = &b;
+        SceneGraph saved; std::string why;
+        c.check(gpu->isEnabled() && saved.load(builder->graph().save(), why) && saved.world.physics.gpu &&
+                    saved.world.physics.engine == physicsGpuEngines()[0],
+                "«На видеокарте» opens for an engine that can, and the scene keeps it (gpu 1)");
+        gpu->click(); engine->setCurrentIndex(0); pump(100);
+    }
     panel->findChild<QPushButton*>("gravityPreset1")->click(); pump(100);
     c.check(b.graph().world.physics.engine.empty(), "an edit of the world writes no engine word: the default is named by none");
     c.check(std::fabs(b.graph().world.gravity.y + 1.62f) < 1e-6f, "Moon preset writes actual gravity to the scene graph");

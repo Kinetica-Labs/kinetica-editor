@@ -4,7 +4,7 @@
 // and actor 1 our a; a slider's motor is a D6 joint's drive (PhysX's prismatic joint has none); the mouse's hand is a D6
 // joint from the world's frame at the target to the body; forces last the whole step, so they are put again every substep;
 // marks and ignores travel in the shapes' filter data (63 bits of ignores: the last bit says "a group asks"), and a pair of
-// one group is killed by the filter callback. The scene runs on the CPU; KE_PHYSX_GPU=1 puts rigid dynamics and broad
+// one group is killed by the filter callback. The scene runs on the CPU; the physics line's gpu 1 puts rigid dynamics and broad
 // phase on the CUDA device when the GPU libraries are found (then the bits are no longer reproducible: the contract says so).
 
 #include "physics/PhysicsWorld.h"
@@ -71,7 +71,7 @@ public:
         desc.solverType = PxSolverType::eTGS;
         desc.flags |= PxSceneFlag::eENABLE_PCM | PxSceneFlag::eENABLE_ENHANCED_DETERMINISM | PxSceneFlag::eENABLE_STABILIZATION;
         desc.kineKineFilteringMode = desc.staticKineFilteringMode = PxPairFilteringMode::eKEEP; // a kinematic body touches what it meets, as Box3D's does
-        if (const char* gpu = std::getenv("KE_PHYSX_GPU"); gpu && std::atoi(gpu) > 0) {
+        if (settings.gpu) { // «На видеокарте» (the physics line's gpu); without a card or its driver the scene stays on the CPU
             PxCudaContextManagerDesc cuda;
             cudaManager_ = PxCreateCudaContextManager(*base().foundation, cuda);
             if (cudaManager_ && cudaManager_->contextIsValid()) {

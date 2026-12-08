@@ -542,7 +542,7 @@ static std::string physicsText(const PhysicsSettings& p) {
     o << "physics " << (p.engine.empty() ? "" : "engine " + p.engine + " ") << "substeps " << p.substeps << " contact_hertz " << num(p.contactHertz) << " contact_damping " << num(p.contactDamping)
       << " joint_hertz " << num(p.jointHertz) << " joint_damping " << num(p.jointDamping) << " sleeping " << (p.sleeping ? 1 : 0)
       << " continuous " << (p.continuous ? 1 : 0) << " linear_damping " << num(p.linearDamping) << " angular_damping "
-      << num(p.angularDamping) << "\n";
+      << num(p.angularDamping) << (p.gpu ? " gpu 1" : "") << "\n"; // written only when on: older files read the same
     return o.str();
 }
 
@@ -708,6 +708,7 @@ static const Key<PhysicsSettings> kPhysicsKeys[] = {
     {"continuous", "flag", "", flag<PhysicsSettings, &PhysicsSettings::continuous>},
     {"linear_damping", "number 0..100", "1/s", [](LineReader& r, PhysicsSettings& p, std::string&) { return within(r, p.linearDamping, 0, 100); }},
     {"angular_damping", "number 0..100", "1/s", [](LineReader& r, PhysicsSettings& p, std::string&) { return within(r, p.angularDamping, 0, 100); }},
+    {"gpu", "flag: on the graphics card, for one of world_get's gpu_engines; others ignore it", "", flag<PhysicsSettings, &PhysicsSettings::gpu>},
 };
 static const Key<SceneObject> kObjectKeys[] = {
     {"id", "id", "", whole<SceneObject, &SceneObject::id>},

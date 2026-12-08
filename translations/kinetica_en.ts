@@ -6462,6 +6462,26 @@ Sample </translation>
         <translation>Physics engine</translation>
     </message>
     <message>
+        <location filename="../editor/WorldPanel.cpp" line="96"/>
+        <source>На видеокарте</source>
+        <translation>On the graphics card</translation>
+    </message>
+    <message>
+        <location filename="../editor/WorldPanel.cpp" line="96"/>
+        <source>Считать физику на видеокарте, если движок это умеет. Видеокарта выигрывает на тысячах тел; на десятках она медленнее процессора. Действует со следующего «Пуска».</source>
+        <translation>Run the physics on the graphics card, if the engine can. The card wins with thousands of bodies; with tens it is slower than the processor. Takes effect at the next Play.</translation>
+    </message>
+    <message>
+        <location filename="../editor/WorldPanel.cpp" line="96"/>
+        <source>gpu cuda видеокарта процессор cpu</source>
+        <translation>gpu cuda graphics card processor cpu</translation>
+    </message>
+    <message>
+        <location filename="../editor/WorldPanel.cpp" line="96"/>
+        <source>Этот движок в этой сборке считает только на процессоре.</source>
+        <translation>This engine runs on the processor only in this build.</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="90"/>
         <source>Движок твёрдых тел, на котором играет сцена. У каждого свои сильные стороны: сравните на своей сцене.</source>
         <translation>The rigid-body engine the scene plays on. Each has its own strengths: compare them on your scene.</translation>
