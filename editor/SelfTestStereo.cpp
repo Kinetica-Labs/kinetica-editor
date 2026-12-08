@@ -571,6 +571,20 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
                 "seen by both %ld, the left edge unseen %ld\n", counted, worst * 1000, counted ? sum / double(counted) * 1000 : 0.0, worstD, seenCount, edge);
     c.check(counted > 200000 && worst < 3e-4, "every pixel's true depth is where its ray through K (fx, cx, cy off the centre) meets the wall or the floor, within 0.3 mm");
     c.check(worstD < 1e-3 && seenCount > 0.9 * double(counted) && edge > 1000, "the disparity is fx B / Z; the left eye's leftmost columns, beyond the right eye's frame, are not seen by both");
-    for (const char* end : {"_left.png", "_right.png", "_depth.f32", "_disparity.f32", "_seen.png", "_camera.json"}) QFile::remove(pin + end);
+    // A pixel as its area: drawn 3 x 3 finer and gathered, the edges are the mean of what the pixel covers, and the truth stays the pixels' centres
+    // (within the ray check's 0.3 mm: the finer depth buffer rounds a little otherwise).
+    const QJsonObject fine = call("sensor_frame", {{"sensor", lens}, {"truth", true}, {"file", pin + "-fine"}, {"samples", 3}});
+    const std::vector<float> Zfine = floats(fine.value("depth").toString());
+    const QImage sharp = QImage(shot.value("left").toString()).convertToFormat(QImage::Format_Grayscale8), soft = QImage(fine.value("left").toString()).convertToFormat(QImage::Format_Grayscale8);
+    double depthGap = Zfine.size() == Z.size() ? 0 : 1, between = 0;
+    for (size_t i = 0; i < Z.size() && i < Zfine.size(); ++i) depthGap = std::max(depthGap, double(std::fabs(Zfine[i] - Z[i])));
+    long levels = 0; // grey levels a pixel takes in the fine picture and in neither neighbour's of the sharp one: the mean of a mixed pixel
+    for (int v = 1; v < 359 && !soft.isNull() && !sharp.isNull(); ++v)
+        for (int u = 1; u < 639; ++u) between += std::abs(int(soft.constScanLine(v)[u]) - int(sharp.constScanLine(v)[u])), ++levels;
+    std::printf("  3 x 3 samples a pixel: the truth moved at most %.3g mm, the picture %.2f grey levels a pixel on average\n", depthGap * 1000, levels ? between / double(levels) : 0.0);
+    c.check(fine.value("ok").toBool() && fine.value("samples").toInt() == 3 && soft.size() == sharp.size() && depthGap < 3e-4 && between > 0.2,
+            "samples 3: the picture is the pixels' areas gathered, the size and the true depth at the pixels' centres the same as one sample's");
+    for (const QString& prefix : {pin, pin + "-fine"})
+        for (const char* end : {"_left.png", "_right.png", "_depth.f32", "_disparity.f32", "_seen.png", "_camera.json"}) QFile::remove(prefix + end);
     return c.failures;
 }

@@ -20,15 +20,44 @@ QMatrix4x4 Viewport::stereoLens(const ke::SensorVis& s, int w, int h) {
     return lens;
 }
 
-bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth, std::vector<float>* rightDepth) {
-    if (s.kind != 6 || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_) return false;
+// A picture drawn k times finer, back to its own size: each pixel the mean of its k x k block in linear light (the renderer's sRGB is a 2.2 power, mesh.frag);
+// a depth, the block's centre sample - k odd, so it is the pixel's own centre.
+static void gatherPixels(int k, int w, int h, QImage& picture, std::vector<float>* depth) {
+    if (k == 1) return;
+    static float linear[256];
+    if (linear[255] == 0.0f)
+        for (int i = 0; i < 256; ++i) linear[i] = std::pow(float(i) / 255.0f, 2.2f);
+    QImage out(w, h, QImage::Format_RGB888);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            for (int c = 0; c < 3; ++c) {
+                float sum = 0;
+                for (int j = 0; j < k; ++j) {
+                    const uchar* row = picture.constScanLine(y * k + j) + size_t(x) * k * 3 + c;
+                    for (int i = 0; i < k; ++i) sum += linear[row[i * 3]];
+                }
+                out.scanLine(y)[x * 3 + c] = uchar(std::lround(255.0f * std::pow(sum / float(k * k), 1.0f / 2.2f)));
+            }
+    picture = out;
+    if (depth) {
+        std::vector<float> centres(size_t(w) * size_t(h));
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) centres[size_t(y) * w + x] = (*depth)[size_t(y * k + k / 2) * size_t(w * k) + size_t(x * k + k / 2)];
+        *depth = std::move(centres);
+    }
+}
+
+bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth, std::vector<float>* rightDepth, int samples) {
+    if (s.kind != 6 || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_ || samples < 1 || samples % 2 == 0) return false;
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
-    const QMatrix4x4 lens = stereoLens(s, s.width, s.height);
+    const int k = samples, W = s.width * k, H = s.height * k;
+    const QMatrix4x4 lens = stereoLens(s, W, H); // the same K, k times finer: fx k, (c + 0.5) k - 0.5
     makeCurrent();
     prepareScene(); // once for the pair: the shadow maps and the meshes are the same for both eyes
-    left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, lens, s.width, s.height, leftDepth);
-    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, s.width, s.height, rightDepth);
+    left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, lens, W, H, leftDepth);
+    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, W, H, rightDepth);
+    gatherPixels(k, s.width, s.height, left, leftDepth), gatherPixels(k, s.width, s.height, right, rightDepth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
     return !left.isNull() && !right.isNull();

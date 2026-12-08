@@ -412,8 +412,9 @@ void EditorOps::addViewOps() {
             "the renderer's true depth of every pixel (<file>_depth.f32: float32, metres along the optical axis, rows from the top, 0: nothing "
             "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
             "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
-            "temporary folder)",
-            "{sensor: int, truth?: bool, file?: str}", [this](const QJsonObject& a) {
+            "temporary folder). samples: odd, 1..7 (1) - each picture drawn samples x samples times finer and a pixel the mean of its block in "
+            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres",
+            "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
         const ke::SensorVis* found = nullptr;
@@ -425,14 +426,16 @@ void EditorOps::addViewOps() {
         QImage left, right;
         std::vector<float> depth, rightDepth;
         const bool truth = a.value("truth").toBool(false);
-        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr))
+        const int samples = a.value("samples").toInt(1);
+        if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
+        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
         const double fx = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), B = double(s.baseline);
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
         QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
-                        {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)},
+                        {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
                         {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
         if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);

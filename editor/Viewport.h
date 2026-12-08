@@ -75,7 +75,10 @@ public:
     QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
                      std::vector<float>* depth = nullptr);
     // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's.
-    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr);
+    // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
+    // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
+    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr,
+                      int samples = 1);
     // A stereo camera's lens as a w x h picture sees it: its focal and principal point (Visuals.h) scaled to that width, a pinhole's frustum
     // whose pixel u, v is where OpenCV's is (u = fx X / Z + cx, the top left pixel's centre 0, 0) - a camera's K, not a field of view about the centre.
     static QMatrix4x4 stereoLens(const ke::SensorVis& sensor, int w, int h);

@@ -846,8 +846,7 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
     view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
     const QMatrix4x4& proj = lens;
     applySceneLights(view);
-    drawFloor(proj * view);
-    drawBodies(view, proj);
+    drawBodies(view, proj); // the editor's floor grid is a mark of the editor, not of the world: a camera does not film it
     drawSeeThrough(view, proj);
     glBindVertexArray(0);
     glUseProgram(0);

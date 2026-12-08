@@ -253,7 +253,7 @@
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
 | `resume`               | `bool`   | не делать заново кадры, чьи файлы уже есть (`sequence_render`)                                                                   | testing  |            |
 | `reverse`              | `bool`   | назад: просмотр секвенции от бегунка к началу                                                                                   | stable   |            |
-| `samples`              | `int`    | лучей на пиксель у снимка «точно»: больше - тише шум и дольше счёт (`view_screenshot`)                                          | stable   |            |
+| `samples`              | `int`    | отсчётов на пиксель: у снимка «точно» - лучей (больше - тише шум и дольше счёт, `view_screenshot`); у `sensor_frame` - на сторону пикселя, нечётное 1..7 | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
 | `quality`              | `str`    | как рисуется вид: quick (быстро, как есть), beautiful (красиво: цепочка шейдеров) или wire (каркас: только рёбра) (`view_set_quality`)| testing  |            |
 | `quaternion`           | `[4]`    | поворот кватернионом [w, x, y, z]                                                                                               | stable   |            |
@@ -508,6 +508,7 @@
 | `rotation` | поворот углами Эйлера [x, y, z], градусы | stable |  |
 | `sample_ns` | время отсчёта датчика, нс; -1 - отсчёта не было | stable |  |
 | `samples` | лучей на пиксель у снимка «точно» - `view_screenshot` | stable |  |
+| `samples` | отсчётов на сторону пикселя у кадра стереокамеры - `sensor_frame` | testing |  |
 | `schema` | JSON Schema аргументов операции - слова внутри по стандарту JSON Schema | stable |  |
 | `sensor` | датчик, который сделала операция - id | stable |  |
 | `sensors` | датчики и их показания | stable |  |
