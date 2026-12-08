@@ -47,6 +47,7 @@
 #include <QDir>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
@@ -624,12 +625,23 @@ void MainWindow::buildSceneBuilderDock() {
     split->setStretchFactor(0, 1), split->setStretchFactor(1, 2);
     split->setSizes({300, 600}); // the card two thirds: a tester scrolled it in its 270 px under a 400 px tree
     under->layout()->addWidget(card);
+    sceneTab_ = split, objectTab_ = alone, worldTab_ = scrolled(builder_->worldPanel());
+    split->setProperty("tabKey", "scene"), alone->setProperty("tabKey", "object"), worldTab_->setProperty("tabKey", "world");
     inspectorTabs_->addTab(split, panelIcon(PanelIcon::Scene), uiText("Kinetica", "Сцена"));
     inspectorTabs_->addTab(alone, panelIcon(PanelIcon::Object), uiText("Kinetica", "Объект"));
-    connect(inspectorTabs_, &QTabWidget::currentChanged, this, [under, alone, card](int tab) {
-        if (tab == 0 || tab == 1) (tab == 0 ? under : alone)->layout()->addWidget(card);
+    connect(inspectorTabs_, &QTabWidget::currentChanged, this, [this, under, alone, card](int tab) {
+        if (QWidget* shown = inspectorTabs_->widget(tab); shown == sceneTab_ || shown == objectTab_) (shown == sceneTab_ ? under : alone)->layout()->addWidget(card);
     });
-    inspectorTabs_->addTab(scrolled(builder_->worldPanel()), panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
+    inspectorTabs_->addTab(worldTab_, panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
+    // The tabs are dragged to the order the person wants (a plugin's panel first, say) and keep it the next time.
+    inspectorTabs_->setMovable(true);
+    connect(inspectorTabs_->tabBar(), &QTabBar::tabMoved, this, [this] {
+        if (orderingTabs_) return;
+        QStringList keys;
+        for (int i = 0; i < inspectorTabs_->count(); ++i) keys << inspectorTabs_->widget(i)->property("tabKey").toString();
+        QSettings().setValue("ui/inspectorTabs", keys);
+    });
+    restoreTabOrder();
     inspectorTabs_->setTabToolTip(0, uiText("Kinetica", "Все объекты сцены"));
     inspectorTabs_->setTabToolTip(2, uiText("Kinetica", "Физика всей сцены: гравитация, шаг, контакты, суставы"));
     inspectorTabs_->setTabToolTip(1, uiText("Kinetica", "Выбранный объект: где стоит, как выглядит и что умеет"));
@@ -737,7 +749,7 @@ void MainWindow::connectSceneBuilder() {
     if (auto* list = findChild<QTreeWidget*>("sceneList")) { // its right click: the row's object (a locked one is never selected)
         connect(list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* row, int column) { // opens its card
             const ke::SceneObject* o = builder_->object(row->data(0, Qt::UserRole).toUInt());
-            if (column == 0 && o && !o->locked) inspectorTabs_->setCurrentIndex(1);
+            if (column == 0 && o && !o->locked) inspectorTabs_->setCurrentWidget(objectTab_);
         });
         list->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(list, &QWidget::customContextMenuRequested, this, [this, list](const QPoint& at) {
@@ -763,7 +775,7 @@ void MainWindow::connectSceneBuilder() {
         view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
         // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
         // («Сцена» shows the card under the tree: it stays)
-        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentIndex() != 0) inspectorTabs_->setCurrentIndex(1);
+        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_) inspectorTabs_->setCurrentWidget(objectTab_);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);

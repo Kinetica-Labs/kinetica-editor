@@ -457,7 +457,7 @@ void MainWindow::addWorldPhysicsAction() {
     auto* physicsAction = new QAction(uiText("Kinetica", "Физика мира…"), this); physicsAction->setObjectName("worldPhysics");
     connect(physicsAction, &QAction::triggered, this, [this] {
         auto* dock = findChild<QDockWidget*>("inspectorDock"); dock->show(); dock->raise();
-        inspectorTabs_->setCurrentIndex(2);
+        inspectorTabs_->setCurrentWidget(worldTab_);
     });
     physicsAction->setToolTip(uiText("Kinetica", "Физика мира: гравитация, шаг и подшаги, контакты, жёсткость суставов — вкладка «Мир» инспектора"));
     menuBar()->findChild<QMenu*>("simulationMenu")->addAction(physicsAction);

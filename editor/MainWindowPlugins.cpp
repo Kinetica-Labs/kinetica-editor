@@ -21,6 +21,8 @@
 
 #include <QDockWidget>
 #include <QScrollArea>
+#include <QSettings>
+#include <QTabBar>
 #include <QTabWidget>
 
 #include <QDesktopServices>
@@ -103,6 +105,24 @@ void MainWindow::syncControllers() {
     });
 }
 
+// The inspector's tabs in the order the person left them (ui/inspectorTabs: their keys): those named there first, as
+// there, the rest after them as they came. A plugin's tab comes when the plugin starts: placed then.
+void MainWindow::restoreTabOrder() {
+    const QStringList keys = QSettings().value("ui/inspectorTabs").toStringList();
+    if (keys.isEmpty()) return;
+    QWidget* current = inspectorTabs_->currentWidget();
+    orderingTabs_ = true;
+    int place = 0;
+    for (const QString& key : keys)
+        for (int i = place; i < inspectorTabs_->count(); ++i)
+            if (inspectorTabs_->widget(i)->property("tabKey").toString() == key) {
+                inspectorTabs_->tabBar()->moveTab(i, place++);
+                break;
+            }
+    orderingTabs_ = false;
+    inspectorTabs_->setCurrentWidget(current);
+}
+
 void MainWindow::buildPlugins() {
     auto* menu = new QMenu(uiText("Kinetica", "&Плагины"), this);
     menu->setObjectName("pluginsMenu");
@@ -122,7 +142,10 @@ void MainWindow::buildPlugins() {
                 scroll->deleteLater();
             }
         if (!add) return;
-        inspectorTabs_->addTab(scrolled(panel), panel->title());
+        QWidget* tab = scrolled(panel);
+        tab->setProperty("tabKey", "plugin:" + panel->title());
+        inspectorTabs_->addTab(tab, panel->title());
+        restoreTabOrder();
     });
     connect(builder_, &SceneBuilder::sceneFileChanged, plugins_, &PluginHost::setSceneFile); // the scene's scripts follow it
     connect(builder_, &SceneBuilder::sceneSaved, plugins_, &PluginHost::sceneSaved);
