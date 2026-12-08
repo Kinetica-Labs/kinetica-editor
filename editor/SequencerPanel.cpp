@@ -68,6 +68,13 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     play_ = button("▶", uiText("Kinetica", "Просмотр: проиграть секвенцию в правке, объекты едут по дорожкам. Пробел над секвенсором — проиграть и "
                                  "остановить, бегунок остаётся, где остановили"), "sequencerPlay", true);
     loop_ = button("↻", uiText("Kinetica", "Петля: после последнего ключа — сначала"), "sequencerLoop", true);
+    // The playback's speed, as 3ds Max's Time Configuration has it: the sequence's own (sequence_set speed), in ▶ and the preview.
+    speed_ = new QComboBox(this);
+    speed_->setObjectName("sequencerSpeed");
+    speed_->setToolTip(uiText("Kinetica", "Скорость воспроизведения: ×½ — вдвое медленнее, ×2 — вдвое быстрее; в просмотре и в Пуске"));
+    for (const auto& [words, value] : {std::pair<const char*, double>{"×¼", 0.25}, {"×½", 0.5}, {"×1", 1}, {"×2", 2}, {"×4", 4}})
+        speed_->addItem(QString::fromUtf8(words), value);
+    bar->addWidget(speed_);
     key_ = button(uiText("Kinetica", "◆ Ключ"), uiText("Kinetica", "Ключ выделенных объектов в момент бегунка: где они стоят сейчас (I)"), "sequencerKey");
     autoKey_ = button(uiText("Kinetica", "◈ Автоключ"), uiText("Kinetica", "Пока включён: сдвинули или повернули объект или поменяли число в инспекторе (цвет, свет, цель сервопривода) - ключ ставится на бегунке сам; у того, у чего ключей ещё не было, - и в 0 с, каким оно было. Выключен - ключ ставит только «◆ Ключ»"), "sequencerAutoKey", true);
     connect(autoKey_, &QToolButton::toggled, this, [this](bool on) { builder_->watchHands(on); autoKey_->setStyleSheet(on ? "QToolButton { color: #ff6a5a; font-weight: bold; }" : QString()); });
@@ -150,7 +157,7 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     connect(previewTimer_, &QTimer::timeout, this, [this] {
         const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
         const double length = q ? double(q->length()) : 0;
-        double t = previewFrom_ + double(previewClock_.nsecsElapsed()) * 1e-9;
+        double t = previewFrom_ + double(previewClock_.nsecsElapsed()) * 1e-9 * (q ? double(q->speed) : 1.0);
         if (q && q->loop && length > 0) t = std::fmod(t, length);
         const bool end = !q || (!q->loop && t >= length);
         scrubTime_ = std::min(t, length);
@@ -165,6 +172,10 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     connect(play_, &QToolButton::toggled, this, &SequencerPanel::togglePreview);
     for (QWidget* view : {static_cast<QWidget*>(timeline_), static_cast<QWidget*>(curvesView_)}) view->installEventFilter(this);
     connect(loop_, &QToolButton::clicked, this, [this](bool on) { run("sequence_set", QJsonObject{{"loop", on}}); });
+    connect(speed_, qOverload<int>(&QComboBox::activated), this, [this](int k) {
+        if (previewing()) previewFrom_ = scrubTime_, previewClock_.start(); // the preview goes on from where it is, at the new pace
+        run("sequence_set", QJsonObject{{"speed", speed_->itemData(k).toDouble()}});
+    });
     connect(plays_, &QToolButton::clicked, this, [this](bool on) { run("sequence_set", QJsonObject{{"play", on}}); });
     connect(key_, &QToolButton::clicked, this, &SequencerPanel::keySelected);
     connect(record_, &QToolButton::clicked, this, [this](bool on) {
@@ -482,6 +493,7 @@ void SequencerPanel::setPlayTime(double time) {
     if (builder_->editing()) return;
     const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
     if (!ops_->recording() && !(q && q->play)) time = 0;
+    else if (!ops_->recording()) time *= double(q->speed); // the sequence's own time: at ×2 the playhead runs twice the world's
     liveTime_ = playTime_ = time;
     time_->setText(QString(uiText("Kinetica", "%1 / %2 с")).arg(QLocale().toString(double(time), 'f', 2), QLocale().toString(q ? double(q->length()) : 0.0, 'f', 2)));
     timeline_->update(), curvesView_->update();
@@ -504,10 +516,14 @@ void SequencerPanel::sync() {
     for (QToolButton* b : {add_, start_, key_}) b->setEnabled(editing);
     play_->setEnabled(editing && active && !active->tracks.empty());
     loop_->setEnabled(editing && active);
+    speed_->setEnabled(editing && active);
     plays_->setEnabled(editing && active);
     {
-        const QSignalBlocker hush(loop_), quiet(record_), still(plays_);
+        const QSignalBlocker hush(loop_), quiet(record_), still(plays_), calm(speed_);
         loop_->setChecked(active && active->loop);
+        const int pace = speed_->findData(active ? double(active->speed) : 1.0);
+        if (pace < 0 && active) speed_->addItem("×" + QString::number(double(active->speed), 'g', 3), double(active->speed)); // set by a script
+        speed_->setCurrentIndex(speed_->findData(active ? double(active->speed) : 1.0));
         plays_->setChecked(active && active->play);
         record_->setChecked(ops_->recording());
     }

@@ -18,6 +18,7 @@
 #include "SequencerViews.h"
 #include "scene/Animation.h"
 
+#include <QComboBox>
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
@@ -528,6 +529,25 @@ int runSequencerTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     std::printf("  Space over the timeline: taken from «Пуск» %s, plays %s; Space again: stopped at %.2f s, the scene in edit %s\n",
                 taken ? "yes" : "no", started ? "yes" : "no", stoppedAt, b.editing() ? "yes" : "no");
     c.check(started && stopped, "Space over the Sequencer plays its sequence and stops it where it is; the scene stays in edit");
+
+    // «×2» in the bar: the sequence's speed, the preview runs twice as fast (3ds Max's Time Configuration, Unreal's play rate).
+    auto* pace = w.findChild<QComboBox*>("sequencerSpeed");
+    clickAt(0);
+    const int twice = pace ? pace->findData(2.0) : -1;
+    if (pace && twice >= 0) pace->setCurrentIndex(twice), emit pace->activated(twice);
+    pump(60);
+    const double stored = double(activeSequence(b.graph())->speed);
+    space();
+    pump(400);
+    space();
+    pump(60);
+    const double fast = double(activeSequence(b.graph())->time);
+    dynamic_cast<MainWindow&>(w).operators()->run("sequence_set", QJsonObject{{"speed", 1}}, [](const QJsonObject&) {}, "ui");
+    pump(60);
+    const bool normal = pace && pace->currentData().toDouble() == 1.0;
+    std::printf("  «×2»: the sequence's speed %.2f; the preview for 0.4 s reached %.2f s; speed 1 by the API, the switch reads ×1 %s\n",
+                stored, fast, normal ? "yes" : "no");
+    c.check(stored == 2 && fast > 0.6 && normal, "«×2» plays the preview twice as fast; the switch follows sequence_set speed");
 
     // In play the world plays the sequence: the playhead follows its time.
     clickAt(0);

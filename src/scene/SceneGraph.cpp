@@ -257,7 +257,8 @@ static void saveObjectHead(std::ostringstream& o, const char* kind, const SceneO
 // A sequence: the object head, its clip line, then each track - its object, then its keys, by time.
 static void saveSequence(std::ostringstream& o, const SequenceObject& q) {
     saveObjectHead(o, "sequence", q);
-    o << "  clip time " << num(q.time) << " loop " << (q.loop ? 1 : 0) << " active " << (q.active ? 1 : 0) << " play " << (q.play ? 1 : 0) << "\n";
+    o << "  clip time " << num(q.time) << " loop " << (q.loop ? 1 : 0) << " active " << (q.active ? 1 : 0) << " play " << (q.play ? 1 : 0)
+      << (q.speed != 1 ? " speed " + num(q.speed) : std::string()) << "\n"; // as keyed: the file as before
     for (const SequenceTrack& t : q.tracks) {
         o << "  track object " << t.object << "\n";
         for (const AnimKey& k : t.keys) {
@@ -940,6 +941,9 @@ static const Key<SequenceObject> kClipKeys[] = {
     {"loop", "flag", "", flag<SequenceObject, &SequenceObject::loop>},
     {"active", "flag: the Sequencer's", "", flag<SequenceObject, &SequenceObject::active>},
     {"play", "flag: ▶ plays it", "", flag<SequenceObject, &SequenceObject::play>},
+    {"speed", "number > 0: its time against the clock's, 1 as keyed", "", [](LineReader& r, SequenceObject& q, std::string& why) {
+         return r.number(q.speed) && (q.speed > 0 || (why = "speed - a number above 0: 1 plays as keyed, 2 twice as fast", false));
+     }},
 };
 static const Key<AnimKey> kKeyKeys[] = {
     {"time", "number, after the track's last key", "s", number<AnimKey, &AnimKey::time>},

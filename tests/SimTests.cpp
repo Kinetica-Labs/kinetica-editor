@@ -1129,6 +1129,34 @@ void testSimSequence() {
     CHECK(std::fabs(speed - 1) < 1e-3, "the pusher's speed channel reads %f m/s, it goes 1 m/s", speed);
 }
 
+// The same pusher's sequence at speed 2 (its time twice the clock's, as 3ds Max's 2x or Unreal's play rate): at 0.5 s of the
+// run it stands at 1 m, at 1 s at 2 m - the keys' poses, sooner; the speed goes into the file and comes back, 1 is not written.
+void testSimSequenceSpeed() {
+    SceneGraph g;
+    g.entities.push_back(solid(1, "Толкатель", {0.2_r, 0.2_r, 0.4_r}, {0, 0.1_r, 0}, false));
+    SequenceObject q;
+    q.id = 10, q.name = "Толчок", q.active = true, q.speed = 2;
+    q.tracks.push_back({1, {{0, {0, 0.1_r, 0}, Vector3(0.0_r)}, {2, {2, 0.1_r, 0}, Vector3(0.0_r)}}});
+    g.sequences.push_back(q);
+    const std::string text = g.save();
+    SceneGraph back;
+    std::string why;
+    CHECK(text.find(" speed 2") != std::string::npos && back.load(text, why) && back.sequences.size() == 1 && back.sequences[0].speed == 2,
+          "the sequence's speed goes into the file and comes back: %s", why.c_str());
+    g.sequences[0].speed = 1;
+    CHECK(g.save().find(" speed ") == std::string::npos, "speed 1 - as keyed - is not written: the files of before stay as they were");
+    g.sequences[0].speed = 2;
+    Simulation s;
+    s.load(g);
+    const auto x = [&s] { return s.physics()->state(s.robot()->bodyOf(1)).position.x; };
+    while (s.time() < 0.5_r - 1e-6_r) s.stepFrame();
+    const Real half = x();
+    while (s.time() < 1 - 1e-6_r) s.stepFrame();
+    const Real end = x();
+    std::printf("  the pusher's sequence at speed 2 (0 -> 2 m in 2 s as keyed): at 0.5 s %.4f m, at 1 s %.4f m\n", double(half), double(end));
+    CHECK(std::fabs(half - 1) < 1e-3_r && std::fabs(end - 2) < 1e-3_r, "at speed 2 the pusher is where the keys have it at twice the run's time");
+}
+
 // A take of a run (RobotWorld::startRecording, the Sequencer's record): a box thrown sideways off 1 m falls, lands and
 // slides; a fixed post stands. Recorded 1.5 s, the take has one track - the box's, the post never moved - thinned to far
 // fewer keys than frames, and its keys give every frame's pose back within 0.5 mm. Put into the scene as the active

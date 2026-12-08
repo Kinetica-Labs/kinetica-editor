@@ -125,6 +125,7 @@ void testSimSensors();
 void testOpticalFlow();
 void testSimLidar();
 void testSimSequence();
+void testSimSequenceSpeed();
 void testSimRecording();
 void testSimRecordingArm();
 void testSimKeyedCamera();

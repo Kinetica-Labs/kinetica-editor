@@ -72,6 +72,7 @@
 | Метки, надписи и карточки поверх вида | `view_show` | три глаза на полке инструментов | `toolDrawings` `toolLabels` `toolMarks` |
 | Плашка производительности | `view_hud` | `F3`, «Вид» | `actionHud` |
 | Просмотр секвенции | `sequence_preview` | ▶ и ■ секвенсора | `sequencerPlay` |
+| Скорость воспроизведения | `sequence_set` `speed` | ×¼ ×½ ×1 ×2 ×4 секвенсора — в просмотре и в Пуске | `sequencerSpeed` |
 | Стереокамера | `assembly_camera` | «＋ Камера» в панели; «Датчик» ▸ «Стереокамера» | `stereoAdd` `addSensor6` |
 | Глубина камеры - выход, один на камеру | `scene_set` (`depth`) | карточка камеры в инспекторе | `sensorDepthOn` `sensorDepth` |
 | Кадры камеры в файл | `sensor_frame` | панель «Стерео» ▸ «Сохранить кадр…» | `stereoSave` `actionStereo` |

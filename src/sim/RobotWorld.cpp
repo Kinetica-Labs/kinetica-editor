@@ -625,11 +625,12 @@ std::unordered_set<uint32_t> RobotWorld::animatedEntities(const SceneGraph& g) {
     return out;
 }
 
-// Every animated body led over the next h to where the active sequence has it at `time` (posed_: the graph there).
+// Every animated body led over the next h to where the active sequence has it at the clock's `time` - its own time that
+// times its speed (posed_: the graph there).
 void RobotWorld::leadAnimation(PhysicsWorld& physics, Real time, Real h) {
     SequenceObject* sequence = playingSequence(posed_);
     if (!sequence) return;
-    seekSequence(posed_, *sequence, time);
+    seekSequence(posed_, *sequence, time * sequence->speed);
     for (const auto& [id, body] : animated_) {
         const SceneObject* o = findObject(posed_, id);
         Vector3 p;
@@ -646,7 +647,7 @@ void RobotWorld::leadAnimation(PhysicsWorld& physics, Real time, Real h) {
 void RobotWorld::playFields(PhysicsWorld& physics) {
     const SequenceObject* q = playingSequence(graph_);
     if (!q || q->fields.empty()) return;
-    const Real time = Real(double(clockNs_) * 1e-9), length = q->length();
+    const Real time = Real(double(clockNs_) * 1e-9) * q->speed, length = q->length();
     std::vector<Real> values;
     std::string ignored;
     for (const FieldTrack& t : q->fields) {
@@ -872,7 +873,7 @@ SequenceObject RobotWorld::takeRecording(const std::string& name) {
 }
 
 void RobotWorld::readPoses(const PhysicsWorld& physics) {
-    if (SequenceObject* q = playingSequence(live_)) seekSequence(live_, *q, Real(double(clockNs_) * 1e-9)); // lights, cameras, shapes it moves
+    if (SequenceObject* q = playingSequence(live_)) seekSequence(live_, *q, Real(double(clockNs_) * 1e-9) * q->speed); // lights, cameras, shapes it moves
     for (Entity& e : live_.entities) {
         const int b = bodyOf(e.id);
         if (b < 0 || !physics.alive(b)) continue;

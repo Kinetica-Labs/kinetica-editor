@@ -83,6 +83,7 @@ private:
     EditorOps* ops_;
     SceneBuilder* builder_;
     QComboBox* sequences_ = nullptr;
+    QComboBox* speed_ = nullptr; // the playback's speed: the active sequence's
     QToolButton *add_ = nullptr, *start_ = nullptr, *play_ = nullptr, *loop_ = nullptr, *key_ = nullptr, *autoKey_ = nullptr, *record_ = nullptr, *plays_ = nullptr,
                 *curves_ = nullptr;
     QLineEdit* filter_ = nullptr;

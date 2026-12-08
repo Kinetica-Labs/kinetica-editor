@@ -487,6 +487,7 @@ struct SequenceObject : SceneObject {
     bool loop = false;
     bool active = false;        // the Sequencer's (one at most)
     bool play = true;           // ▶ plays it when it is the active one: its bodies led along their tracks
+    Real speed = 1;             // its time against the clock's, ▶ and the preview alike: 0.5 half as fast, 2 twice (> 0)
     Real length() const;        // the last key's time of any track (0: none)
 };
 
