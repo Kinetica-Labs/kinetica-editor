@@ -97,7 +97,7 @@ SDK, этой проводкой пользоваться не должен.
 
 У каждого плагина рядом с `plugin.py` — `README.md`: первая строка `# Название (\`папка\`)`, затем что он делает,
 его команды и компоненты; общий `README.md` папки плагинов ведёт к ним. Проверка: `tools/test_plugin_sdk.py`
-(`test_every_plugin_has_a_passport`), в kinetica-plugins — `test_passport.py` (там же каталог `i18n/en.json`).
+(`test_every_plugin_has_a_passport`; у плагинов примеров - и каталог `i18n/en.json`), в kinetica-plugins — `test_passport.py` (там же каталог `i18n/en.json`).
 
 ### Перевод
 

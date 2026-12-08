@@ -158,6 +158,9 @@ class PluginSdk(unittest.TestCase):
                 with self.subTest(plugin=name), open(os.path.join(d, "README.md"), encoding="utf-8") as f:
                     first = f.readline()
                     self.assertTrue(first.startswith("# ") and f"`{name}`" in first, first)
+                if folder != "plugins":  # an example's words are a person's: English beside them (its catalog)
+                    with self.subTest(plugin=name, catalog=True), open(os.path.join(d, "i18n", "en.json"), encoding="utf-8") as f:
+                        self.assertIsInstance(json.load(f), dict)
         self.assertGreaterEqual(found, 7)
 
     def test_command_registered(self):
