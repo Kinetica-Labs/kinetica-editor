@@ -648,7 +648,9 @@ uint32_t SceneBuilder::entityOfBody(int body) const {
 // ---------------------------------------------------------------------------
 // Each hit is what a click there selects (a group before its members), each thing once, nearest first - the things one
 // sees before the sensors' glyphs: a click on a gripper chose the force-torque sensor in its flange, which a newcomer did
-// not see there (a trial). A glyph is the first only where nothing else is; a second click at the spot takes it.
+// not see there (a trial). A glyph is the first only where nothing else is; a second click at the spot takes it. A sensor
+// in a body is clicked as a grouped thing is - its body first, the sensor at the next click: a click on a housed stereo
+// camera's frustum took the eyes alone, and a drag tore them out of the housing (a trial).
 std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
     if (!editing()) return {};
     std::vector<PickHit> hits, all;
@@ -657,7 +659,7 @@ std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
     std::sort(all.begin(), all.end(), [](const PickHit& a, const PickHit& b) { return a.t < b.t; });
     std::stable_partition(all.begin(), all.end(), [this](const PickHit& h) { return sensorById(h.id) == nullptr; });
     for (PickHit h : all) {
-        h.id = sensorById(h.id) ? h.id : clickTarget(h.id);
+        h.id = clickTarget(h.id);
         if (h.id == 0 || std::any_of(hits.begin(), hits.end(), [&](const PickHit& o) { return o.id == h.id; })) continue;
         h.name = objectTitle(h.id).toStdString();
         hits.push_back(h);

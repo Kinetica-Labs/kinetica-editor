@@ -70,6 +70,14 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
     box("cube", 2.5, 0.35, 0.3, 0.7, 0.7, 0.7, "stone", 6);
     const QJsonObject made = call("assembly_camera", {{"position", QJsonArray{0.0, 0.7, 0.0}}, {"look_at", QJsonArray{4.0, 0.7, 0.0}}, {"width", 640}, {"height", 384}, {"baseline", 0.12}});
     const int sensor = made.value("sensor").toInt();
+    // A click on the frustum (pickAll: a hit is what clickTarget makes of it) takes the camera's housing first, its eyes at the next click: the eyes alone were
+    // dragged out of the housing (a trial).
+    call("selection_set", {{"ids", QJsonArray{}}});
+    const uint32_t first = b.clickTarget(uint32_t(sensor));
+    call("selection_set", {{"ids", QJsonArray{made.value("housing").toInt()}}});
+    const uint32_t second = b.clickTarget(uint32_t(sensor));
+    call("selection_set", {{"ids", QJsonArray{}}});
+    c.check(first == uint32_t(made.value("housing").toInt()) && second == uint32_t(sensor), "a click on a housed camera's frustum takes its housing, the next its eyes");
     call("sim_step", {{"frames", 1}, {"state", false}});
     const QString base = QDir::temp().filePath("kinetica-selftest-stereo");
     const QJsonObject frame = call("sensor_frame", {{"sensor", sensor}, {"truth", true}, {"file", base}});
