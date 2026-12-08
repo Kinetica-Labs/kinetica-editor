@@ -89,7 +89,7 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     QString error;
     c.check(b.restoreSnapshot(QString::fromStdString(arm.save()), QString(), nextId(arm), error), ("the arm loads: " + error).toStdString().c_str());
     v->camera().lookAt(QVector3D(0.9f, 0.9f, 1.9f), QVector3D(0.1f, 0.55f, 0));
-    // The top bar: «Фигура ▾» holds the primitives and a model; «Датчик ▾» the six kinds - greyed with nothing selected,
+    // The top bar: «Фигура ▾» holds the primitives and a model; «Добавить датчик ▾» the six kinds - greyed with nothing selected,
     // all six for the hand, which hangs on a joint.
     auto* shapes = w.findChild<QToolButton*>("shapesButton");
     auto* sensors = w.findChild<QToolButton*>("sensorsButton");
@@ -100,7 +100,7 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     b.updateSensorActions();
     const bool open = std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
     c.check(shapes && shapes->menu() && shapes->menu()->actions().size() == 7 && sensors && sensors->menu() && greyed && open,
-            "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Датчик ▾», greyed until a body is selected");
+            "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Добавить датчик ▾», greyed until a body is selected");
     // Before the click, the place: the IMU's item under the cursor shows a dot on the hand's top face and a ray up from it.
     QAction* imuItem = nullptr;
     for (QAction* a : sensors ? sensors->menu()->actions() : QList<QAction*>())

@@ -899,8 +899,7 @@ void drawControllerIcon(QPainter& p) {
     for (int k = 0; k < 4; ++k) p.setBrush(buttons[k]), p.drawEllipse(at[k], 4.5, 4.5);
 }
 
-// Any sensor: a sensor's board - the chip with its legs and the window it senses through. No one device stands for all
-// of them (the sonar's two round eyes on this button read as a face), and no waves: they read as a radio sign.
+// Add sensor: a board with a sensing window and a plus in its lower-right corner.
 void drawSensorIcon(QPainter& p) {
     shadow(p, 50, 91, 40);
     const QColor board(38, 128, 96), chip(52, 58, 70), window(90, 175, 255);
@@ -929,6 +928,17 @@ void drawSensorIcon(QPainter& p) {
     p.drawEllipse(QPointF(50, 52), 8.5, 8.5);
     p.setBrush(QColor(255, 255, 255, 210));
     p.drawEllipse(QPointF(47.2, 49.2), 2, 2);
+
+    QPainterPath plus;
+    plus.moveTo(65, 76);
+    plus.lineTo(93, 76);
+    plus.moveTo(79, 62);
+    plus.lineTo(79, 90);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(39, 44, 52), 14, Qt::SolidLine, Qt::RoundCap));
+    p.drawPath(plus);
+    p.setPen(QPen(QColor(244, 247, 251), 8.5, Qt::SolidLine, Qt::RoundCap));
+    p.drawPath(plus);
 }
 
 // An optical flow sensor: its board with the lens looking down, its view's cone on the floor, and the floor's
@@ -1072,32 +1082,11 @@ void drawSceneIcon(QPainter& p, SceneIcon kind) {
 // card), the sun, shadows, a highlight and a reflection (beautiful) - and a clapper for output.
 // ---------------------------------------------------------------------------
 void drawRenderIcon(QPainter& p, RenderIcon kind) {
-    if (kind == RenderIcon::Wire) return QSvgRenderer(resourceDir("data") + "/icons/render/wireframe.svg").render(&p, QRectF(0, 0, 100, 100));
-    if (kind == RenderIcon::Quick || kind == RenderIcon::Beautiful) {
-        QSvgRenderer(resourceDir("data") + (kind == RenderIcon::Quick ? "/icons/render/quick.svg" : "/icons/render/beautiful.svg"))
-            .render(&p, QRectF(0, 0, 100, 100));
-    } else {
-        const QColor body(98, 108, 124), dark(62, 68, 80);
-        shadow(p, 50, 90, 38);
-        QLinearGradient g(QPointF(0, 40), QPointF(0, 86));
-        g.setColorAt(0, shade(body, 125));
-        g.setColorAt(1, shade(body, 70));
-        p.setPen(outline(body));
-        p.setBrush(g);
-        p.drawRoundedRect(QRectF(12, 38, 76, 48), 6, 6);
-        p.setBrush(dark);
-        p.drawRoundedRect(QRectF(10, 20, 80, 18), 4, 4);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(236, 240, 246));
-        for (int i = 0; i < 4; ++i) { // the diagonal stripes of the clapper's bar
-            const qreal x = 16 + i * 19;
-            const QPointF stripe[] = {{x, 38}, {x + 9, 38}, {x + 15, 20}, {x + 6, 20}};
-            p.drawPolygon(stripe, 4);
-        }
-        const QPointF play[] = {{42, 52}, {42, 74}, {62, 63}};
-        p.setBrush(QColor(96, 165, 250));
-        p.drawPolygon(play, 3);
-    }
+    const char* name = "animation";
+    if (kind == RenderIcon::Quick) name = "quick";
+    if (kind == RenderIcon::Beautiful) name = "beautiful";
+    if (kind == RenderIcon::Wire) name = "wireframe";
+    QSvgRenderer(resourceDir("data") + "/icons/render/" + name + ".svg").render(&p, QRectF(0, 0, 100, 100));
 }
 
 QIcon sceneIcon(SceneIcon kind, int size) {

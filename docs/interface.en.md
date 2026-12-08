@@ -170,7 +170,7 @@ The top bar — the steps of the work left to right, each group under its name: 
 
 | Buttons | What for |
 |---|---|
-| <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
+| <img src="images/ui/icons/shape.png" height="22" alt=""> Shape, <img src="images/ui/icons/light.png" height="22" alt=""> Light, <img src="images/ui/icons/camera.png" height="22" alt=""> Camera, <img src="images/ui/icons/sensor.png" height="22" alt=""> Add sensor, <img src="images/ui/icons/force.png" height="22" alt=""> Force | add to the scene |
 | Joint | join two standing parts: an edge - a hinge along it, a face's centre - a shaft, a corner - a ball |
 | Onto Face ▾ | draw a shape on the body under the cursor in the steps of Shape ▾ - from a point of a face, its centre, an edge or a corner - no joint |
 | <img src="images/ui/icons/play.png" height="22" alt=""> Play, <img src="images/ui/icons/record.png" height="22" alt=""> Record, <img src="images/ui/icons/pause.png" height="22" alt=""> Pause, <img src="images/ui/icons/stop.png" height="22" alt=""> Stop | the scene's time |
@@ -598,12 +598,12 @@ The card shows the angle, the target and the torque after <img src="images/ui/ic
 
 ### Sensors
 
-Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Sensor. An item starts with what the sensor
+Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Add sensor. An item starts with what the sensor
 measures: «Tilt and turn — IMU», «Distance to an obstacle — Sonar», «What is around — Lidar», «Pressing force — Touch»; on a
 joint «Joint angle — Encoder», «Force and torque in a joint», «Motor effort». While the cursor is on an item, the view shows where
 the sensor will sit (a dot) and which way it will look (a ray).
 
-![The Sensor menu](images/ui/en/sensor-menu.png)
+![The Add sensor menu](images/ui/en/sensor-menu.png)
 
 A sensor has a datasheet: a model from the table and its numbers - range, beam angle, accuracy, noise.
 
@@ -635,7 +635,7 @@ about 25 s) it honestly reads nothing; its error of metres wanders slowly, as a 
 NEO-M9N, ZED-F9P and ZED-F9P RTK (centimetres) from the u-blox datasheets.
 
 **Stereo camera** - two lenses on one baseline: put on a face of a body or free where you look («+ Camera» in the Stereo panel, the
-Sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
+Add sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
 View → Stereo shows a row for every camera with that box on - its left and right pictures and the depth found from them as a heat map;
 a camera without it has no row and no depth is computed. «Save the frame…» in the panel writes the camera's left and right pictures as PNG, and the status line says its focal length and baseline. Who computes the depth - an algorithm or a neural network - is chosen at the panel's top.
 

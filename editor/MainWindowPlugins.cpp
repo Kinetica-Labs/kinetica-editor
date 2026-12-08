@@ -5,6 +5,7 @@
 #include "MainWindow.h"
 #include "CodeEditor.h"
 #include "UiLanguage.h"
+#include "Icons.h"
 
 #include "ApiConsole.h"
 #include "EditorOps.h"
@@ -16,10 +17,14 @@
 #include "RunHooks.h"
 #include "sim/WorldOps.h"
 #include <QPointer>
+#include <algorithm>
 #include "SceneBuilder.h"
 #include "SimController.h"
 
 #include <QDockWidget>
+#include <QHBoxLayout>
+#include <QListWidget>
+#include <QStackedWidget>
 #include <QScrollArea>
 #include <QSettings>
 #include <QTabBar>
@@ -108,7 +113,9 @@ void MainWindow::syncControllers() {
 // The inspector's tabs in the order the person left them (ui/inspectorTabs: their keys): those named there first, as
 // there, the rest after them as they came. A plugin's tab comes when the plugin starts: placed then.
 void MainWindow::restoreTabOrder() {
-    const QStringList keys = QSettings().value("ui/inspectorTabs").toStringList();
+    QStringList keys;
+    for (const QString& key : QSettings().value("ui/inspectorTabs").toStringList()) // a key of the old per-plugin tabs: the one tab
+        if (const QString k = key.startsWith("plugin:") ? QString("plugins") : key; !keys.contains(k)) keys << k;
     if (keys.isEmpty()) return;
     QWidget* current = inspectorTabs_->currentWidget();
     orderingTabs_ = true;
@@ -123,6 +130,50 @@ void MainWindow::restoreTabOrder() {
     inspectorTabs_->setCurrentWidget(current);
 }
 
+// The plugins' panels share one inspector tab, «Плагины»: their titles in a column on the left, the chosen one's panel on
+// the right - ten plugins are one tab, not ten (docs/contracts/ui.md). The choice is remembered (ui/pluginPanel); the tab
+// comes with the first panel and goes with the last.
+void MainWindow::placePluginPanel(PluginPanel* panel, bool add) {
+    for (int i = 0; pluginPages_ && i < pluginPages_->count(); ++i)
+        if (auto* scroll = qobject_cast<QScrollArea*>(pluginPages_->widget(i)); scroll && scroll->widget() == panel) {
+            scroll->takeWidget();
+            pluginPages_->removeWidget(scroll);
+            delete pluginList_->takeItem(i);
+            scroll->deleteLater();
+        }
+    if (!add) {
+        if (pluginsTab_ && pluginPages_->count() == 0) inspectorTabs_->removeTab(inspectorTabs_->indexOf(pluginsTab_)), pluginsTab_->deleteLater(), pluginsTab_ = nullptr, pluginList_ = nullptr, pluginPages_ = nullptr;
+        return;
+    }
+    if (!pluginsTab_) {
+        pluginsTab_ = new QWidget; pluginsTab_->setObjectName("pluginsTab"); pluginsTab_->setProperty("tabKey", "plugins");
+        auto* row = new QHBoxLayout(pluginsTab_); row->setContentsMargins(0, 0, 0, 0); row->setSpacing(0);
+        pluginList_ = new QListWidget; pluginList_->setObjectName("pluginList");
+        pluginList_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        pluginPages_ = new QStackedWidget; pluginPages_->setObjectName("pluginPages");
+        row->addWidget(pluginList_); row->addWidget(pluginPages_, 1);
+        connect(pluginList_, &QListWidget::currentRowChanged, this, [this](int i) {
+            if (i < 0 || !pluginPages_) return;
+            pluginPages_->setCurrentIndex(i);
+            if (!orderingTabs_) QSettings().setValue("ui/pluginPanel", pluginList_->item(i)->text());
+        });
+        inspectorTabs_->addTab(pluginsTab_, svgIcon("panels/plugins", 16), uiText("Kinetica", "Плагины"));
+        inspectorTabs_->setTabToolTip(inspectorTabs_->indexOf(pluginsTab_), uiText("Kinetica", "Панели плагинов: выберите плагин слева"));
+        restoreTabOrder();
+    }
+    pluginPages_->addWidget(scrolled(panel));
+    pluginList_->addItem(panel->title());
+    int widest = 0;
+    for (int i = 0; i < pluginList_->count(); ++i) widest = std::max(widest, pluginList_->fontMetrics().horizontalAdvance(pluginList_->item(i)->text()));
+    pluginList_->setFixedWidth(std::min(widest + 28, 180)); // the titles whole, the panel the rest
+    const QString chosen = QSettings().value("ui/pluginPanel").toString();
+    if (pluginList_->currentRow() < 0 || panel->title() == chosen) {
+        orderingTabs_ = true; // the window's own choice: not written back as the person's
+        pluginList_->setCurrentRow(pluginList_->count() - 1);
+        orderingTabs_ = false;
+    }
+}
+
 void MainWindow::buildPlugins() {
     auto* menu = new QMenu(uiText("Kinetica", "&Плагины"), this);
     menu->setObjectName("pluginsMenu");
@@ -135,17 +186,7 @@ void MainWindow::buildPlugins() {
         // before the panel goes; its «Графики» button opens them, as F9 does.
         if (plots_) plots_->showPluginCharts(QString::number(quintptr(panel)), panel->title(), add ? panel->sharedCharts() : std::vector<SharedChart>());
         if (add) panel->onCharts([this] { showDock("resultsDock"); if (auto* dock = findChild<QDockWidget*>("resultsDock")) dock->raise(); });
-        for (int i = 0; i < inspectorTabs_->count(); ++i)
-            if (auto* scroll = qobject_cast<QScrollArea*>(inspectorTabs_->widget(i)); scroll && scroll->widget() == panel) {
-                scroll->takeWidget();
-                inspectorTabs_->removeTab(i);
-                scroll->deleteLater();
-            }
-        if (!add) return;
-        QWidget* tab = scrolled(panel);
-        tab->setProperty("tabKey", "plugin:" + panel->title());
-        inspectorTabs_->addTab(tab, panel->title());
-        restoreTabOrder();
+        placePluginPanel(panel, add);
     });
     connect(builder_, &SceneBuilder::sceneFileChanged, plugins_, &PluginHost::setSceneFile); // the scene's scripts follow it
     connect(builder_, &SceneBuilder::sceneSaved, plugins_, &PluginHost::sceneSaved);

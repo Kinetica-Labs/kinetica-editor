@@ -520,7 +520,7 @@ class ui:
 
     @staticmethod
     def panel(title, *children, place="right"):
-        """The plugin's panel: a tab of the inspector. `place` is kept ("bottom" too) and means the same: the window's
+        """The plugin's panel: a page of the inspector's one «Плагины» tab, picked by its title in the tab's list. `place` is kept ("bottom" too) and means the same: the window's
         first level - its docked panels - is the person's, not a plugin's (docs/contracts/ui.md)."""
         global _panel
         _panel = {"kind": "panel", "title": title, "place": place, "children": list(children)}

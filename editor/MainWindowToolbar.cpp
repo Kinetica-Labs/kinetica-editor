@@ -652,12 +652,12 @@ void MainWindow::addLightButtons(QToolBar* tb) {
     createButtons_.push_back(cameras);
 }
 
-// "Датчик ▾": a sensor has no shape of its own - it is put on the selected shape (a face toward the view) or on the
+// "Добавить датчик ▾": a sensor has no shape of its own - it is put on the selected shape (a face toward the view) or on the
 // joint the shape hangs on, as a property.
 void MainWindow::addSensorButton(QToolBar* tb) {
     auto* sensors = new QToolButton;
     sensors->setObjectName("sensorsButton");
-    sensors->setText(uiText("Kinetica", "Датчик ▾"));
+    sensors->setText(uiText("Kinetica", "Добавить датчик ▾"));
     sensors->setIcon(deviceIcon(DeviceIcon::Sensor, 48));
     sensors->setIconSize(tb->iconSize());
     sensors->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);

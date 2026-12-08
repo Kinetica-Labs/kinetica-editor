@@ -380,7 +380,7 @@ def light_force(c):
 
 @film
 def magnet(c):
-    """«Магнит»: over a face its ghost, a click - a link on a hinge; once more on the new link; «Датчик ▾» -> a sensor on it."""
+    """«Магнит»: over a face its ghost, a click - a link on a hinge; once more on the new link; «Добавить датчик ▾» -> a sensor on it."""
     studio(c)
     base = c.ed.scene_add(shape="box", position=[0, 0.25, 0], size=[0.5, 0.5, 0.5], role="rigid", fixed=True)["id"]
     c.ed.selection_set(ids=[base])

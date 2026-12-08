@@ -609,7 +609,7 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
     pump(200);
     const QString fourth = mw->firstMinuteText();
     std::printf("  then: «%s…» / «%s…» / «%s…»\n", qPrintable(second.left(40)), qPrintable(third.left(40)), qPrintable(fourth.left(40)));
-    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Датчик") &&
+    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Добавить датчик ▾") &&
                 QSettings().value("hints/firstMinuteDone").toBool(),
             "the bubble leads: the arm's keys and ■, the playhead over the take, what is next");
     if (auto* close = w.findChild<FirstStartHint*>()) emit close->closeClicked();
