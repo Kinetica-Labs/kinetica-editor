@@ -10,7 +10,8 @@ Vector3 OpticalFlow::read(const Vector3& slide, double distance, int& quality) {
     if (distance < spec_.minM || distance > spec_.maxM || fast > spec_.maxRadS) return quality = 0, Vector3(0.0_r);
     quality = 255;
     if (!noise_) return Vector3(0.0_r, slide.y, slide.z);
-    return Vector3(0.0_r, slide.y + Real(random_.normal() * spec_.noiseRadS), slide.z + Real(random_.normal() * spec_.noiseRadS));
+    const Real y = slide.y + Real(random_.normal() * spec_.noiseRadS); // y drawn first: in one call's arguments the order is the compiler's
+    return Vector3(0.0_r, y, slide.z + Real(random_.normal() * spec_.noiseRadS));
 }
 
 } // namespace ke

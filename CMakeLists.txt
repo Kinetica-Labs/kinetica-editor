@@ -14,6 +14,12 @@ project(KineticaEditor VERSION 0.3.1 LANGUAGES C CXX)
 #   cmake --build build -j && build/ke_tests
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# One result on any compiler: a fused multiply-add rounds a * b + c once where the code rounds twice, and GCC and Clang
+# fuse wherever the target has the instruction (Apple Silicon always) - CI's Linux and macOS builds read every sensor a
+# bit apart from the local one. MSVC does not fuse at its default /fp:precise.
+if(NOT MSVC)
+  add_compile_options(-ffp-contract=off)
+endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -189,9 +195,6 @@ if(MSVC)
   target_compile_definitions(kecore PUBLIC _CRT_SECURE_NO_WARNINGS) # std::getenv and std::fopen are standard C++, not "unsafe"
 else()
   target_compile_options(kecore PRIVATE -Wall -Wextra -Wno-unused-parameter)
-  # ke::sin and the others give the same bits in every build: Dekker's exact product inside breaks
-  # under a fused multiply-add.
-  set_source_files_properties(src/math/ElementaryFunctions.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
 # ---------------------------------------------------------------------------
