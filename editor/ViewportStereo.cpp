@@ -9,15 +9,26 @@
 #include <cmath>
 #include <cstring>
 
-bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth) {
+QMatrix4x4 Viewport::stereoLens(const ke::SensorVis& s, int w, int h) {
+    // The sensor's own K (fx = fy: square pixels; fx from its horizontal field of view), scaled about the centre to a w x h picture.
+    const double k = double(w) / double(s.width), fx = 0.5 * double(s.width) / std::tan(double(s.fovDeg) * M_PI / 360.0) * k;
+    const double cx = (w - 1) / 2.0 + (double(s.cx) - (s.width - 1) / 2.0) * k, cy = (h - 1) / 2.0 + (double(s.cy) - (s.height - 1) / 2.0) * k;
+    // OpenCV's pixel u is GL's window x - 0.5: the picture's left edge is u = -0.5, its right w - 0.5; its top v = -0.5 looks up (+y in the eye's frame).
+    const double n = kEyeNear;
+    QMatrix4x4 lens;
+    lens.frustum(float(n * (-0.5 - cx) / fx), float(n * (w - 0.5 - cx) / fx), float(-n * (h - 0.5 - cy) / fx), float(n * (cy + 0.5) / fx), kEyeNear, kEyeFar);
+    return lens;
+}
+
+bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right, std::vector<float>* leftDepth, std::vector<float>* rightDepth) {
     if (s.kind != 6 || s.width <= 0 || s.height <= 0 || !glOk_ || !snap_) return false;
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
-    const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(s.aspect)) * 180.0f / float(M_PI);
+    const QMatrix4x4 lens = stereoLens(s, s.width, s.height);
     makeCurrent();
     prepareScene(); // once for the pair: the shadow maps and the meshes are the same for both eyes
-    left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, leftDepth);
-    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, vfov, s.width, s.height, nullptr);
+    left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, lens, s.width, s.height, leftDepth);
+    right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, s.width, s.height, rightDepth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
     return !left.isNull() && !right.isNull();
@@ -78,7 +89,7 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
     // The horizontal field of view stays the lens's; the vertical one follows the network's own shape (square pixels).
-    const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(in.height) / float(in.width)) * 180.0f / float(M_PI);
+    const QMatrix4x4 lens = stereoLens(s, in.width, in.height);
     makeCurrent();
     if (gpuFence_) { // the last pass still on the card: this one waits for the next frame, the queue does not grow
         const GLenum waited = glClientWaitSync(gpuFence_, GL_SYNC_FLUSH_COMMANDS_BIT, 0);
@@ -94,7 +105,7 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
     ensureGpuPair(in.width, in.height);
     const ke::Vector3 eyes[2] = {s.position + toLeft * (s.baseline / 2), s.position - toLeft * (s.baseline / 2)};
     for (int e = 0; e < 2; ++e) {
-        paintEye(eyes[e], ahead, up, vfov, in.width, in.height);
+        paintEye(eyes[e], ahead, up, lens, in.width, in.height);
         glBindFramebuffer(GL_FRAMEBUFFER, gpuPair_.inputFbo[e]);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_BLEND);
@@ -192,9 +203,9 @@ void Viewport::stepLivePair() {
     }
     const ke::Matrix3x3 R = s.rotation.toMatrix3x3();
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
-    const float vfov = 2.0f * std::atan(std::tan(float(s.fovDeg) * float(M_PI) / 360.0f) * float(s.aspect)) * 180.0f / float(M_PI);
+    const QMatrix4x4 lens = stereoLens(s, p.width, p.height);
     for (int e = 0; e < 2; ++e) {
-        paintEye(s.position + toLeft * ((e == 0 ? 0.5f : -0.5f) * float(s.baseline)), ahead, up, vfov, p.width, p.height);
+        paintEye(s.position + toLeft * ((e == 0 ? 0.5f : -0.5f) * float(s.baseline)), ahead, up, lens, p.width, p.height);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, p.buffer[e]);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, p.width, p.height, GL_RGB, GL_UNSIGNED_BYTE, nullptr); // into the buffer: the call returns at once

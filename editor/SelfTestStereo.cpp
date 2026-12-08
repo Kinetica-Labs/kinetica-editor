@@ -525,5 +525,52 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
     w.findChild<QDockWidget*>("stereoDock")->hide(); // the panels that follow start from a closed one
     pump(50);
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
+    // The lens is a camera's K, not a field of view about the centre: DEPZ Minima's rectified eye (640 x 360, fx 705.2459 px - 48.81 degrees -,
+    // the principal point off the centre at 322.95, 182.03) looks at a floor and a wall turned 40 degrees, and the true depth of every pixel is the
+    // one its ray through K meets: u = fx X / Z + cx, the top left pixel's centre 0, 0. A principal point 0.1 px off moves the wall's depth 0.4 mm.
+    b.newScene();
+    pump(50);
+    box("floor", 3, -0.1, 0, 8, 0.2, 8, "stone", 10);
+    const double turn = 40 * M_PI / 180;
+    call("scene_put", {{"block", QString("entity \"wall\"\n  object id 0 visible 1 locked 0\n  shape box size 0.1 4 6 position 3 2 0 rotation 0 40 0 color 0.8 0.8 0.8\n"
+                                          "  texture kind speckle repeats 8 file \"\"\nend\n")}});
+    const double fx = 705.2459, cx = 322.95, cy = 182.03, B = 0.060676, height = 0.5;
+    const int lens = call("assembly_camera", {{"position", QJsonArray{0.0, height, 0.0}}, {"look_at", QJsonArray{4.0, height, 0.0}}, {"housed", false}, {"width", 640}, {"height", 360},
+                                              {"fov", 2 * std::atan(320 / fx) * 180 / M_PI}, {"baseline", B}}).value("sensor").toInt();
+    const QString text = call("scene_get", {{"id", lens}}).value("text").toString();
+    call("scene_put", {{"block", QString(text).replace("projector 1", "projector 0 cx 322.95 cy 182.03")}});
+    call("sim_step", {{"frames", 1}, {"state", false}});
+    const QString pin = QDir::temp().filePath("kinetica-selftest-pinhole");
+    const QJsonObject shot = call("sensor_frame", {{"sensor", lens}, {"truth", true}, {"file", pin}});
+    c.check(std::fabs(shot.value("fx").toDouble() - fx) < 1e-3 && std::fabs(shot.value("cx").toDouble() - cx) < 1e-4 && std::fabs(shot.value("cy").toDouble() - cy) < 1e-4 &&
+                QFileInfo(shot.value("camera").toString()).size() > 0 && QString(text).contains("projector 1") && !QString(text).contains(" cx "),
+            "sensor_frame answers the camera's K - fx from the field of view, cx and cy as the scene has them - and writes it to _camera.json");
+    const auto floats = [](const QString& file) {
+        QFile f(file);
+        const QByteArray bytes = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        return std::vector<float>(reinterpret_cast<const float*>(bytes.constData()), reinterpret_cast<const float*>(bytes.constData()) + bytes.size() / int(sizeof(float)));
+    };
+    const std::vector<float> Z = floats(shot.value("depth").toString()), D = floats(shot.value("disparity").toString());
+    const QImage seen = QImage(shot.value("seen").toString()).convertToFormat(QImage::Format_Grayscale8);
+    const double nx = std::cos(turn), nz = -std::sin(turn), wall = nx * (3 - 0.05 * nx) + nz * (0 - 0.05 * nz); // the wall's front: n . X = wall
+    double worst = 0, sum = 0, worstD = 0;
+    long counted = 0, seenCount = 0, edge = 0;
+    if (Z.size() == size_t(640 * 360) && D.size() == Z.size() && seen.width() == 640)
+        for (int v = 0; v < 360; ++v)
+            for (int u = 0; u < 640; ++u) {
+                const double dy = -(v - cy) / fx, dz = (u - cx) / fx, ox = 0, oy = height, oz = -B / 2; // the ray of the left eye's pixel, its forward part 1
+                const double tWall = (wall - nx * ox - nz * oz) / (nx + nz * dz), tFloor = dy < 0 ? -oy / dy : 1e9;
+                if (std::fabs(tWall - tFloor) < 0.05) continue; // where the two meet a pixel may be either
+                const double expected = std::min(tWall, tFloor), z = Z[size_t(v) * 640 + size_t(u)];
+                if (expected > 50) continue;
+                worst = std::max(worst, std::fabs(z - expected)), sum += std::fabs(z - expected), ++counted;
+                worstD = std::max(worstD, std::fabs(D[size_t(v) * 640 + size_t(u)] - fx * B / z));
+                seenCount += seen.constScanLine(v)[u] != 0, edge += u < 8 && seen.constScanLine(v)[u] == 0;
+            }
+    std::printf("  the pinhole K: %ld pixels, depth against the ray through K worst %.3f mm, mean %.4f mm; disparity file against fx B / Z worst %.2g px; "
+                "seen by both %ld, the left edge unseen %ld\n", counted, worst * 1000, counted ? sum / double(counted) * 1000 : 0.0, worstD, seenCount, edge);
+    c.check(counted > 200000 && worst < 3e-4, "every pixel's true depth is where its ray through K (fx, cx, cy off the centre) meets the wall or the floor, within 0.3 mm");
+    c.check(worstD < 1e-3 && seenCount > 0.9 * double(counted) && edge > 1000, "the disparity is fx B / Z; the left eye's leftmost columns, beyond the right eye's frame, are not seen by both");
+    for (const char* end : {"_left.png", "_right.png", "_depth.f32", "_disparity.f32", "_seen.png", "_camera.json"}) QFile::remove(pin + end);
     return c.failures;
 }

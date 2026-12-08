@@ -26,7 +26,9 @@
 #include <QDialog>
 #include <QMenuBar>
 #include <QDir>
+#include <QFile>
 #include <QImage>
+#include <QJsonDocument>
 #include <QJsonArray>
 #include <QLabel>
 #include <QMenu>
@@ -403,9 +405,14 @@ void EditorOps::addViewOps() {
     });
     addSync("sensor_frame", "A stereo camera's pair as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
             "picture and the right as PNG files (the sensor's width and height, its baseline between the two lenses), and what a matcher needs "
-            "with them: focal_px (pixels), baseline_m, fov_deg. `sensor`: the id of a stereo sensor (scene_list kind sensor). truth: true also writes "
-            "the renderer's true distance of every pixel of the left picture (float32, metres along the camera's axis, rows from the top, 0: nothing "
-            "drawn) - for the one who verifies, never for a robot's input. file: where to put them (prefix; none: the temporary folder)",
+            "with them: two ideal pinholes, already rectified - fx, fy, cx, cy (pixels, OpenCV's: the top left pixel's centre is 0, 0; focal_px is fx), "
+            "baseline_m, fov_deg, and the left eye's pose in the world (left_position, left_rotation [w, x, y, z]: its x the optical axis, y to the "
+            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a stereo sensor "
+            "(scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
+            "the renderer's true depth of every pixel (<file>_depth.f32: float32, metres along the optical axis, rows from the top, 0: nothing "
+            "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
+            "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
+            "temporary folder)",
             "{sensor: int, truth?: bool, file?: str}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
@@ -414,21 +421,52 @@ void EditorOps::addViewOps() {
             for (const ke::SensorVis& s : frame->sensors)
                 if (int(s.id) == id && s.kind == 6) found = &s;
         if (!found) return error(QString("no stereo sensor %1 in the scene (scene_list kind sensor names them)").arg(id));
+        const ke::SensorVis& s = *found;
         QImage left, right;
-        std::vector<float> depth;
+        std::vector<float> depth, rightDepth;
         const bool truth = a.value("truth").toBool(false);
-        if (!view_->renderStereo(*found, left, right, truth ? &depth : nullptr)) return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
+        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr))
+            return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
-        QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", found->width}, {"height", found->height},
-                        {"baseline_m", double(found->baseline)}, {"fov_deg", double(found->fovDeg)},
-                        {"focal_px", 0.5 * found->width / std::tan(double(found->fovDeg) * M_PI / 360.0)}};
+        const double fx = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), B = double(s.baseline);
+        const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
+        QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
+                        {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)},
+                        {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
+                        {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
         if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);
         if (truth) {
-            QFile f(base + "_depth.f32");
-            if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(depth.data()), qint64(depth.size() * sizeof(float))) < 0) return error("could not write the depth: " + base);
-            out["depth"] = base + "_depth.f32";
+            const int w = s.width, h = s.height;
+            std::vector<float> disparity(depth.size(), 0.0f);
+            QImage seen(w, h, QImage::Format_Grayscale8);
+            seen.fill(0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const float z = depth[size_t(y) * size_t(w) + size_t(x)];
+                    if (z <= 0) continue;
+                    const double d = fx * B / z, at = x - d; // where the right eye sees the same point: the same row, d pixels to the left
+                    disparity[size_t(y) * size_t(w) + size_t(x)] = float(d);
+                    const int x0 = int(std::floor(at));
+                    bool visible = false; // the right eye's nearest surface there is this one (either pixel about the point, within 1 % or 5 mm)
+                    for (int xr = x0; xr <= x0 + 1; ++xr)
+                        if (xr >= 0 && xr < w) {
+                            const float zr = rightDepth[size_t(y) * size_t(w) + size_t(xr)];
+                            visible = visible || (zr > 0 && std::abs(zr - z) < std::max(0.005f, 0.01f * z));
+                        }
+                    if (visible && at >= -0.5 && at <= w - 0.5) seen.scanLine(y)[x] = 255;
+                }
+            const auto writeFloats = [](const QString& file, const std::vector<float>& v) {
+                QFile f(file);
+                return f.open(QIODevice::WriteOnly) && f.write(reinterpret_cast<const char*>(v.data()), qint64(v.size() * sizeof(float))) == qint64(v.size() * sizeof(float));
+            };
+            if (!writeFloats(base + "_depth.f32", depth) || !writeFloats(base + "_disparity.f32", disparity) || !seen.save(base + "_seen.png"))
+                return error("could not write the truth: " + base);
+            out["depth"] = base + "_depth.f32", out["disparity"] = base + "_disparity.f32", out["seen"] = base + "_seen.png";
         }
+        QFile camera(base + "_camera.json");
+        if (!camera.open(QIODevice::WriteOnly) || camera.write(QJsonDocument(out).toJson()) < 0) return error("could not write " + base + "_camera.json");
+        out["camera"] = base + "_camera.json";
         return ok(out);
     });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {

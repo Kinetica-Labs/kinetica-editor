@@ -74,8 +74,12 @@ public:
     // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
     QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
                      std::vector<float>* depth = nullptr);
-    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; `leftDepth` as renderEye's.
-    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr);
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's.
+    bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr);
+    // A stereo camera's lens as a w x h picture sees it: its focal and principal point (Visuals.h) scaled to that width, a pinhole's frustum
+    // whose pixel u, v is where OpenCV's is (u = fx X / Z + cx, the top left pixel's centre 0, 0) - a camera's K, not a field of view about the centre.
+    static QMatrix4x4 stereoLens(const ke::SensorVis& sensor, int w, int h);
+    static constexpr float kEyeNear = 0.05f, kEyeFar = 60.0f; // an eye's depth range, m: the true depth reads 0 beyond it
     // The pair the live panel's way: asked for here, drawn by the next frame of the window (both eyes into buffers the card fills while the window goes on) and collected by a later one when
     // the card is through (a whole pair in one call stops the window's thread on the card: each read of a picture waits for every command before it, the window's own frame among them).
     // It comes by `stereoPair` with the ticket of the request, rows from the top, and the window's thread's time over it, ms; empty pictures when it could not be drawn.
@@ -464,10 +468,10 @@ private:
     void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
     // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
-    QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth);
+    QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth);
     std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
     std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
-    void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h); // into eyeTarget_
+    void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h); // into eyeTarget_; lens: the projection
     // The GPU-resident pair's targets (renderStereoOnGpu), kept: the network's input planes of each eye and the answer, with the shader that fills them.
     struct GpuPair {
         int width = 0, height = 0;

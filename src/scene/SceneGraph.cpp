@@ -516,6 +516,8 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     if (s.kind == SensorKind::Stereo) {
         o << "  stereo width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " baseline " << num(s.baseline) << " projector "
           << (s.projector ? 1 : 0) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << (s.depth ? "" : " depth 0"); // the word only for an output turned off
+        if (s.cx >= 0) o << " cx " << num(s.cx); // the words only for a principal point set off the centre
+        if (s.cy >= 0) o << " cy " << num(s.cy);
         o << "\nend\n";
         return;
     }
@@ -884,6 +886,8 @@ static const Key<SensorObject> kStereoKeys[] = {
     {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
     {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
     {"baseline", "number above 0", "m", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.baseline) && s.baseline > 0; }},
+    {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
+    {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
     {"projector", "flag", "", flag<SensorObject, &SensorObject::projector>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},

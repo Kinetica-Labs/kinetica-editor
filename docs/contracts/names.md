@@ -612,6 +612,8 @@ by Kinetica X, newer than this program (Y)…».
 | `convex_parts` | collider | коллайдер из выпуклых частей геометрии: тело движется или стоит | testing |  |
 | `count` | pattern | копий по x, y, z | stable |  |
 | `cutoff` | cells | напряжение отсечки банки, В | stable |  |
+| `cx` | stereo | главная точка по горизонтали, px от центра левого верхнего пикселя (как в OpenCV); нет слова - центр кадра (w - 1) / 2 | testing |  |
+| `cy` | stereo | главная точка по вертикали, px от центра верхнего пикселя; нет слова - центр кадра (h - 1) / 2 | testing |  |
 | `cylinder` | shape, collider | цилиндр | stable |  |
 | `damping` | drive, spring | демпфирование, Н·м·с/рад или Н·с/м | stable |  |
 | `dcmotor` | часть | мотор постоянного тока | stable |  |
@@ -640,7 +642,7 @@ by Kinetica X, newer than this program (Y)…».
 | `fixed` | rigid | тело стоит на месте | stable |  |
 | `flip` | dcmotor | мотор колеса крутит в обратную сторону | stable |  |
 | `force` | строка; drive | сила сцены; у привода - предельная сила или момент, Н или Н·м | stable |  |
-| `fov` | lens, stereo | угол обзора по вертикали, градусы | stable |  |
+| `fov` | lens, stereo | угол обзора, градусы: у камеры вида - по вертикали, у стереокамеры - по горизонтали (фокус fx = w / 2 / tan(fov / 2)) | stable |  |
 | `frame_a` | link | поворот осей сустава в теле a, градусы | stable |  |
 | `frame_b` | link | поворот осей сустава в теле b, градусы | stable |  |
 | `free` | часть | свободная степень сустава | stable |  |

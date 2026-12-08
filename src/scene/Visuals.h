@@ -48,6 +48,7 @@ struct SensorVis {
     Real size = 0.03_r;         // the glyph's scale [m]
     Real fovDeg = 0, baseline = 0, aspect = 0; // a stereo camera: its horizontal field of view, the distance between its lenses, height / width
     int width = 0, height = 0;  // ... and the pixels of each picture it takes
+    Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
 };

@@ -834,7 +834,7 @@ void Viewport::prepareScene() {
     if (slotKinds != meshSlots_) buildMeshShader(slotKinds);
 }
 
-void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h) {
+void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h) {
     if (!eyeTarget_ || eyeTarget_->width() != w || eyeTarget_->height() != h) { // the target is kept: a pass does not allocate one
         QOpenGLFramebufferObjectFormat format;
         format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
@@ -842,10 +842,9 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
     }
     eyeTarget_->bind();
     beginFrameSized(w, h);
-    constexpr float kNear = 0.05f, kFar = 60.0f;
-    QMatrix4x4 view, proj;
+    QMatrix4x4 view;
     view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
-    proj.perspective(verticalFovDeg, float(w) / float(h), kNear, kFar);
+    const QMatrix4x4& proj = lens;
     applySceneLights(view);
     drawFloor(proj * view);
     drawBodies(view, proj);
@@ -854,9 +853,9 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
     glUseProgram(0);
 }
 
-QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
-    paintEye(eye, forward, up, verticalFovDeg, w, h);
-    constexpr float kNear = 0.05f, kFar = 60.0f;
+QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth) {
+    paintEye(eye, forward, up, lens, w, h);
+    constexpr float kNear = kEyeNear, kFar = kEyeFar;
     QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
@@ -880,7 +879,9 @@ QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, c
     if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
     makeCurrent();
     prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
-    const QImage picture = drawEye(eye, forward, up, verticalFovDeg, w, h, depth);
+    QMatrix4x4 lens;
+    lens.perspective(verticalFovDeg, float(w) / float(h), kEyeNear, kEyeFar);
+    const QImage picture = drawEye(eye, forward, up, lens, w, h, depth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
     doneCurrent();
     return picture;

@@ -412,6 +412,7 @@ struct SensorObject : SceneObject {
     int width = 320, height = 240;      // a stereo camera: its images, pixels
     Real fovDeg = 65;                   // ... its horizontal field of view
     Real baseline = 0.10_r;             // ... the distance between its two cameras, m (a ZED-like rig: 65 degrees, 10 cm)
+    Real cx = -1, cy = -1;              // ... its principal point, px from the centre of the top left pixel as OpenCV counts (below 0: the picture's centre, (w - 1) / 2)
     bool projector = true;              // ... its pattern of dots on
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
 };
