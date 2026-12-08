@@ -113,9 +113,7 @@ void MainWindow::syncControllers() {
 // The inspector's tabs in the order the person left them (ui/inspectorTabs: their keys): those named there first, as
 // there, the rest after them as they came. A plugin's tab comes when the plugin starts: placed then.
 void MainWindow::restoreTabOrder() {
-    QStringList keys;
-    for (const QString& key : QSettings().value("ui/inspectorTabs").toStringList()) // a key of the old per-plugin tabs: the one tab
-        if (const QString k = key.startsWith("plugin:") ? QString("plugins") : key; !keys.contains(k)) keys << k;
+    const QStringList keys = QSettings().value("ui/inspectorTabs").toStringList(); // an old per-plugin key matches no tab: «Плагины» stays last
     if (keys.isEmpty()) return;
     QWidget* current = inspectorTabs_->currentWidget();
     orderingTabs_ = true;
