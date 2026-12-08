@@ -4,6 +4,7 @@
 // them. Each check prints one line.
 #include "SelfTestSupport.h"
 #include "scene/SceneActions.h"
+#include <QJsonArray>
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QApplication>
@@ -182,6 +183,16 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
             "the bond: Joint, Force; across the room left, the behaviour - Sensor, Script - beside the run");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
+    // Nothing selected, every sensor grey: the menu says why at its top, no hover needed; a body selected, the line goes.
+    const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
+    const auto whyShown = [&](const QJsonArray& ids) {
+        ops->runNow("selection_set", {{"ids", ids}});
+        emit sensors->menu()->aboutToShow();
+        return why->isVisible() ? why->text() : QString();
+    };
+    const QString bare = why ? whyShown(QJsonArray()) : QString(), onBody = why ? whyShown(QJsonArray{int(id)}) : QString("-");
+    c.check(bare.startsWith("Выберите одно тело") && onBody.isEmpty(),
+            qPrintable("nothing selected, the sensor menu's top line says why its items are grey («" + bare + "»); a body selected, no such line («" + onBody + "»)"));
     ops->runNow("ui_trigger", {{"text", "toolCollider"}});
     c.check(collider->menu()->isVisible() && b.graph().save() == before && b.undoTaken() == steps, "opening the contact menu leaves the wheel alone");
     ops->runNow("ui_trigger", {{"text", cylinder->text()}});

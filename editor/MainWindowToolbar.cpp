@@ -669,6 +669,9 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     icons->setParent(menu);
     menu->setStyle(icons);
     const std::vector<QAction*>& kinds = builder_->sensorActions();
+    // Why every item is grey, in the menu itself: a tooltip needs a hover, and a finger on a tablet has none.
+    QAction* why = menu->addSection(QString());
+    why->setObjectName("sensorsWhy");
     menu->addSection(uiText("Kinetica", "На тело"));
     for (int k : {1, 8, 2, 7, 6, 3}) // IMU, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
@@ -676,6 +679,12 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     for (int k : {0, 4, 5}) // encoder, wrench, effort
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     connect(menu, &QMenu::aboutToShow, builder_, &SceneBuilder::updateSensorActions);
+    connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none is on
+        const std::vector<QAction*>& kinds = builder_->sensorActions();
+        const bool none = std::none_of(kinds.begin(), kinds.end(), [](QAction* a) { return a->isEnabled(); });
+        why->setText(none && !kinds.empty() ? kinds.front()->toolTip() : QString());
+        why->setVisible(none);
+    });
     // Before the click, the place: the item under the cursor shows in the view where it will sit and which way it looks.
     connect(menu, &QMenu::hovered, this, [this](QAction* a) {
         view_->clearDrawings("ghost:sensor");
