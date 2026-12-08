@@ -419,6 +419,18 @@ void testSceneApiHyperOperations() {
           "a scene names its engine in the physics line: %s", named["error"].text("").c_str());
     CHECK(!other["ok"].truth() && other["error"].text("").find("box3d") != std::string::npos && scene.graph().world.physics.engine == "box3d",
           "an engine not built in is refused, naming those there are: %s", other["error"].text("").c_str());
+    // The scene's plugins: world_set line plugins names them in the line 'plugins', world_get reads them back, a file keeps them; a
+    // name that is no folder's is refused, and none named writes no line.
+    const Value named2 = call(scene, "world_set", R"({"line": "plugins", "values": ["chess", "textures", "chess"]})");
+    const Value badPlugin = call(scene, "world_set", R"({"line": "plugins", "values": ["Шахматы"]})");
+    SceneGraph withPlugins;
+    std::string pluginsError;
+    CHECK(named2["ok"].truth() && call(scene, "world_get", "{}")["plugins"].items().size() == 2 &&
+              scene.graph().save().find("\nplugins chess textures\n") != std::string::npos && !badPlugin["ok"].truth() &&
+              withPlugins.load(scene.graph().save(), pluginsError) && withPlugins.world.plugins.size() == 2,
+          "world_set line plugins names the scene's plugins in its line 'plugins', once each; world_get reads them; a wrong name is refused: %s", pluginsError.c_str());
+    call(scene, "world_set", R"({"line": "plugins", "values": []})");
+    CHECK(scene.graph().save().find("\nplugins") == std::string::npos, "a scene naming no plugin writes no line 'plugins'");
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,

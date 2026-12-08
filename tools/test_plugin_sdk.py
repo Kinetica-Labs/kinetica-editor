@@ -145,6 +145,21 @@ class PluginSdk(unittest.TestCase):
         plugin._start("again")
         self.assertEqual(ran, ["the scene"])
 
+    def test_every_plugin_has_a_passport(self):
+        # docs/contracts/editor-plugin.md, «Паспорт»: the editor's and the examples' plugins each say what they are
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        found = 0
+        for folder in ("plugins", os.path.join("examples", "plugins")):
+            for name in sorted(os.listdir(os.path.join(root, folder))):
+                d = os.path.join(root, folder, name)
+                if not (os.path.isfile(os.path.join(d, "plugin.py")) or os.path.isfile(os.path.join(d, "Cargo.toml"))):
+                    continue
+                found += 1
+                with self.subTest(plugin=name), open(os.path.join(d, "README.md"), encoding="utf-8") as f:
+                    first = f.readline()
+                    self.assertTrue(first.startswith("# ") and f"`{name}`" in first, first)
+        self.assertGreaterEqual(found, 7)
+
     def test_command_registered(self):
         self.assertIn("row", plugin._commands)
         self.assertEqual(plugin._commands["row"]["label"], "Ряд")

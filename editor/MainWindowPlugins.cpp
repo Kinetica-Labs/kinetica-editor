@@ -273,6 +273,31 @@ void MainWindow::buildPlugins() {
             }, "ui");
         }, "ui");
     });
+    // The added folders' plugins this scene runs with: ticked - named by the scene (its line plugins, world_set); greyed - an object of it
+    // carries the plugin's component, so it runs while that stays.
+    auto* inScene = menu->addMenu(uiText("Kinetica", "В этой сцене"));
+    inScene->setObjectName("scenePluginsMenu");
+    inScene->setToolTipsVisible(true);
+    connect(inScene, &QMenu::aboutToShow, this, [this, inScene] {
+        inScene->clear();
+        const auto& named = builder_->graph().world.plugins;
+        for (const QString& name : plugins_->library()) {
+            const bool listed = std::find(named.begin(), named.end(), name.toStdString()) != named.end();
+            QAction* a = inScene->addAction(name);
+            a->setCheckable(true), a->setChecked(plugins_->wanted(name));
+            a->setEnabled(listed || !plugins_->wanted(name));
+            if (!a->isEnabled()) a->setToolTip(uiText("Kinetica", "Объект сцены несёт компонент этого плагина: он работает, пока компонент на месте"));
+            connect(a, &QAction::toggled, this, [this, name](bool on) {
+                QJsonArray names;
+                for (const std::string& n : builder_->graph().world.plugins) if (QString::fromStdString(n) != name) names.append(QString::fromStdString(n));
+                if (on) names.append(name);
+                ops_->run("world_set", {{"line", "plugins"}, {"values", names}}, [this](const QJsonObject& r) {
+                    if (!r.value("ok").toBool()) statusBar()->showMessage(r.value("error").toString(), 10000);
+                }, "ui");
+            });
+        }
+        if (inScene->isEmpty()) inScene->addAction(uiText("Kinetica", "Нет добавленных папок плагинов"))->setEnabled(false);
+    });
     QAction* add = menu->addAction(uiText("Kinetica", "Добавить папку плагинов…"));
     add->setObjectName("actionAddPluginFolder");
     add->setToolTip(uiText("Kinetica", "Папка, где каждая подпапка с plugin.py — плагин: например, репозиторий kinetica-plugins. Редактор запомнит её"));
@@ -280,7 +305,7 @@ void MainWindow::buildPlugins() {
         const QString dir = QFileDialog::getExistingDirectory(this, uiText("Kinetica", "Папка плагинов"), QDir::homePath());
         if (dir.isEmpty()) return;
         ops_->run("plugin_scan", {{"folder", dir}}, [this, dir](const QJsonObject& r) {
-            statusBar()->showMessage(r.value("ok").toBool() ? uiText("Kinetica", "Плагины из ") + dir + uiText("Kinetica", " запущены; папка запомнена") : r.value("error").toString(), 8000);
+            statusBar()->showMessage(r.value("ok").toBool() ? uiText("Kinetica", "Плагины из ") + dir + uiText("Kinetica", " доступны: включите нужные сцене в «Плагины → В этой сцене»; папка запомнена") : r.value("error").toString(), 8000);
         }, "ui");
     });
     QAction* folder = menu->addAction(uiText("Kinetica", "Папка моих плагинов"));

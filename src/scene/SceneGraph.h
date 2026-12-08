@@ -445,6 +445,8 @@ struct WorldSettings {
     Real recordFrom = 0;        // where a take starts, s of the world's time (record_from): before it the world runs and
                                 // nothing is kept; before `duration`, when that is set
     PhysicsSettings physics;
+    std::vector<std::string> plugins; // the plugins of the added folders this scene runs with (its line 'plugins'); a plugin
+                                      // whose component an object carries is the scene's too - the window starts no other
 };
 
 // A sequence - the Sequencer's (scene/Animation.h): an object of the scene that holds an

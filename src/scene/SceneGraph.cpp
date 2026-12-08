@@ -551,7 +551,14 @@ static std::string worldLine(const WorldSettings& w) {
            (w.recordFrom > 0 ? " record_from " + num(w.recordFrom) : "") + "\n";
 }
 
-std::string worldText(const WorldSettings& w) { return worldLine(w) + physicsText(w.physics); }
+static std::string pluginsText(const WorldSettings& w) {
+    if (w.plugins.empty()) return {};
+    std::string out = "plugins";
+    for (const std::string& p : w.plugins) out += ' ' + p;
+    return out + '\n';
+}
+
+std::string worldText(const WorldSettings& w) { return worldLine(w) + physicsText(w.physics) + pluginsText(w); }
 
 // The program that writes or reads: its version as the first line of a file names it. Words only grow
 // (docs/contracts/names.md), so a file of an older program always reads; a newer one's may hold a word this program
@@ -580,6 +587,7 @@ std::string SceneGraph::save() const {
     o << "# Kinetica scene (Kinetica " << versionText(kProgram) << ")\n";
     o << worldLine(world);
     if (physicsText(world.physics) != physicsText(PhysicsSettings{})) o << physicsText(world.physics);
+    o << pluginsText(world);
     for (const Entity& e : entities) saveEntity(o, e);
     for (const Group& g : groups) saveGroup(o, g);
     for (const ArrayObject& a : arrays) saveArray(o, a);
@@ -1290,6 +1298,16 @@ static bool readLine(const std::vector<std::string>& w, SceneGraph& g, Block& bl
         if (w[0] == "physics") {
             LineReader r(w, 1);
             return readKeys(r, g.world.physics, kPhysicsKeys, bad);
+        }
+        if (w[0] == "plugins") { // the plugins' names, as their folders are named: letters, digits, '_'
+            g.world.plugins.clear();
+            const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; };
+            for (size_t i = 1; i < w.size(); ++i) {
+                if (w[i].empty() || !std::all_of(w[i].begin(), w[i].end(), letter))
+                    return bad = "plugins: '" + w[i] + "' is no plugin's name (letters a-z, digits, '_')", false;
+                if (std::find(g.world.plugins.begin(), g.world.plugins.end(), w[i]) == g.world.plugins.end()) g.world.plugins.push_back(w[i]);
+            }
+            return true;
         }
         if (w[0] == "world") {
             LineReader r(w, 1);

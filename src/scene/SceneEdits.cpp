@@ -262,8 +262,13 @@ bool setWorldField(SceneGraph& g, const std::string& line, const std::string& ke
     std::istringstream in(getWorld(g));
     std::vector<std::string> lines;
     for (std::string l; std::getline(in, l);) lines.push_back(l);
-    if (!replaceField(lines, line, key, values)) {
-        error = "the world has no line '" + line + "' (world, physics)";
+    if (line == "plugins") { // the whole list, no key: the line written anew, or gone when empty (the reader checks the names)
+        lines.erase(std::remove_if(lines.begin(), lines.end(), [](const std::string& l) { return l.rfind("plugins", 0) == 0; }), lines.end());
+        std::string named = "plugins";
+        for (const std::string& v : values) named += ' ' + v;
+        if (!values.empty()) lines.push_back(named);
+    } else if (!replaceField(lines, line, key, values)) {
+        error = "the world has no line '" + line + "' (world, physics, plugins)";
         return false;
     }
     std::string text;

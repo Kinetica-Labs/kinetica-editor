@@ -1023,7 +1023,13 @@ void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, cons
     write(repository.path() + "/extra/plugin.py", hello);
     const QVariant remembered = QSettings().value("plugins/folders");
     const QJsonObject added = ops->runNow("plugin_scan", {{"folder", repository.path()}});
+    pump(800);
+    const bool waits = action(w, "plugin:extra_hello") == nullptr && host->library().contains("extra"); // an added folder's: not the scene's yet
+    const QString hint = ops->runNow("extra_hello", {}).value("error").toString();
+    ops->runNow("world_set", {{"line", "plugins"}, {"values", QJsonArray{"extra"}}});
     const bool extra = waitUntil([&] { return action(w, "plugin:extra_hello") != nullptr; }, 10000);
+    ops->runNow("world_set", {{"line", "plugins"}, {"values", QJsonArray{}}});
+    const bool stopped = waitUntil([&] { return action(w, "plugin:extra_hello") == nullptr; }, 10000);
     const bool kept = host->folders().contains(repository.path());
     if (remembered.isValid()) QSettings().setValue("plugins/folders", remembered); // the person's own folders, as they were
     else QSettings().remove("plugins/folders");
@@ -1035,8 +1041,10 @@ void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, cons
                 qPrintable(QJsonDocument(added.value("started").toArray()).toJson(QJsonDocument::Compact)), kept ? "yes" : "no", qPrintable(none),
                 static_cast<long long>(where.size()));
     c.check(unseen && came && looked.value("started").toArray().contains("late"), "plugin_scan starts a plugin whose folder was made while the editor runs");
-    c.check(extra && kept && added.value("started").toArray().contains("extra") && none.contains("нет папки") && where.contains(folder),
+    c.check(extra && kept && !added.value("started").toArray().contains("extra") && none.contains("нет папки") && where.contains(folder),
             "plugin_scan with a folder adds a plugins' repository and remembers it; a folder there is not is refused; plugin_list says where plugins are looked for");
+    c.check(waits && hint.contains("plugins") && extra && stopped,
+            "an added folder's plugin waits until the scene names it (its command says how), starts when named and stops when dropped");
     QDir(folder + "/late").removeRecursively();
 }
 

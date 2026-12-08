@@ -6462,6 +6462,36 @@ Sample </translation>
         <translation>The plugins' panels: pick a plugin on the left</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>В этой сцене</source>
+        <translation>In this scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>Объект сцены несёт компонент этого плагина: он работает, пока компонент на месте</source>
+        <translation>An object of the scene carries this plugin's component: it runs while the component stays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>Нет добавленных папок плагинов</source>
+        <translation>No plugin folders added</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source> доступны: включите нужные сцене в «Плагины → В этой сцене»; папка запомнена</source>
+        <translation> are available: turn on those the scene needs in «Plugins → In this scene»; the folder is remembered</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>», а эта сцена его не включила: world_set {line: &quot;plugins&quot;, values: [..., &quot;</source>
+        <translation>», and this scene has not turned it on: world_set {line: &quot;plugins&quot;, values: [..., &quot;</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>&quot;]} или «Плагины → В этой сцене»</source>
+        <translation>&quot;]} or «Plugins → In this scene»</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

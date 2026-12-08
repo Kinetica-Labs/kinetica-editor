@@ -230,13 +230,16 @@ std::vector<SceneOp> readOps() {
               "they look; the batteries - for a person or a language model building by text", "{}",
               [](const SceneGraph& g, const Value&, Value& r, std::string&) { return r.set("text", describeScene(g)), true; }),
         query("world_get", "The world's 'world' and 'physics' lines of the scene file: text, and engines - the physics engines built in, "
-              "the first the one a scene that names none runs on (physics line, key engine). With line (world, physics): values - the "
+              "the first the one a scene that names none runs on (physics line, key engine); plugins - the plugins of the added folders the scene runs with "
+              "(line plugins). With line (world, physics): values - the "
               "count words (1) after key on that line, as scene_get reads an object's (null: not there)",
               "{line?: str, key?: str, count?: int}", [](const SceneGraph& g, const Value& a, Value& r, std::string&) {
             if (a.has("line")) return r.set("values", fieldValues(getWorld(g), a)), true;
             Value engines = Value::list();
             for (const std::string& e : physicsEngines()) engines.push(Value(e));
-            return r.set("text", getWorld(g)), r.set("engines", engines), true;
+            Value plugins = Value::list();
+            for (const std::string& p : g.world.plugins) plugins.push(Value(p));
+            return r.set("text", getWorld(g)), r.set("engines", engines), r.set("plugins", plugins), true;
         }),
     };
 }
@@ -303,7 +306,9 @@ std::vector<SceneOp> coreSceneOps() {
         return r.set("id", id), id != 0;
     }));
     ops.push_back(edit("world_set", "The world's 'world' and 'physics' lines, as world_get gives them (gravity, box, the play range's end 'duration' in s - 0: none -, the take's start 'record_from' in s, before it, physics engine; a missing physics "
-                       "line: defaults) - or one 'line key values' of them, as scene_set sets an object's: line physics, key substeps",
+                       "line: defaults) - or one 'line key values' of them, as scene_set sets an object's: line physics, key substeps. Line "
+                       "plugins, no key: values - the whole list of the added folders' plugins the scene runs with (the window starts those "
+                       "and the ones whose components its objects carry, no other); none - the line goes",
                        "{text?: str, line?: str, key?: str, values?: [number|str]}", [](SceneGraph& g, const Value& a, Value&, std::string& e) {
         if (!a.has("line")) return a.has("text") ? putWorld(g, a["text"].text(""), e) : (e = "give the text, or a line with its key and values", false);
         std::vector<std::string> values;
