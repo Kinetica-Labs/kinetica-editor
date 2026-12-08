@@ -135,6 +135,25 @@ class SceneCore(unittest.TestCase):
         self.assertAlmostEqual(low, 101325 - 12.01 * 0.2, delta=0.1)  # the barometer on top of the box, at 0.2 m
         self.assertAlmostEqual(low - high, 120.0, delta=0.5)
 
+    def test_a_gnss_fix_comes_after_its_first_fix_time(self):
+        """An ideal ZED-F9P on a box 1 km north: no fix for its 0.5 s, then the box top's place and the patch's latitude -
+        1000 m north of 50.4501 N is 1000 / 111237.7 of a degree more."""
+        with ke.Scene() as scene:
+            box = scene.add("box", position=(1000, 0.1, 0), size=(0.2, 0.2, 0.2), role="collider", fixed=True)
+            gnss = box.add_gnss(model="ZED-F9P")
+            self.assertIsInstance(gnss, ke.Gnss)
+            gnss.noise = False
+            gnss.set_spec(ttff_s=0.5)
+            scene.step(12)
+            self.assertIsNone(gnss.position)
+            self.assertIn("no fix yet", gnss.problem)
+            scene.step(30)
+            self.assertEqual(gnss.problem, "")
+            self.assertAlmostEqual(gnss.position[0], 1000, delta=0.01)
+            self.assertAlmostEqual(gnss.alt, 0.2, delta=0.01)
+            self.assertAlmostEqual(gnss.lat, 50.4501 + 1000 / 111237.7, delta=2e-7)
+            self.assertAlmostEqual(gnss.lon, 30.5234, delta=1e-9)
+
     def test_a_quiet_step(self):
         """sim_step state false: the time, the frame and the frames stepped - none of the live state."""
         with ke.Scene() as scene:

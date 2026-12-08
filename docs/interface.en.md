@@ -629,6 +629,11 @@ toward magnetic north (+x) and 46 µT down. A 6-axis chip (MPU-6050) has the mag
 atmosphere (sea level at the scene's floor, about −12 Pa a metre). Models MS5611, BMP388, DPS310: noise, absolute
 accuracy, range and rate from their datasheets.
 
+**GNSS** - Where on Earth: a receiver on top of a body gives its fix - latitude, longitude, height and speed. The scene is
+a patch of the Earth by Kyiv: x to the north, z to the east, the floor at sea level. Before its first fix (a cold start,
+about 25 s) it honestly reads nothing; its error of metres wanders slowly, as a real receiver's does. Models NEO-M8N,
+NEO-M9N, ZED-F9P and ZED-F9P RTK (centimetres) from the u-blox datasheets.
+
 **Stereo camera** - two lenses on one baseline: put on a face of a body or free where you look («+ Camera» in the Stereo panel, the
 Sensor menu). The depth is the camera's own property: its inspector card has the box «Depth in the «Stereo» panel» (on at once).
 View → Stereo shows a row for every camera with that box on - its left and right pictures and the depth found from them as a heat map;

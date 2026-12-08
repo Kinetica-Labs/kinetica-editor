@@ -160,6 +160,15 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         break;
     }
     case SensorKind::Barometer: r.set("pressure", double(v.value)); break; // Pa
+    case SensorKind::Gnss: // its fix (none before the first: null): the world's place and velocity, and the place's degrees
+        if (v.count > 0) {
+            double lat, lon, alt;
+            geodetic(v.a, lat, lon, alt);
+            r.set("position", listOf(v.a)), r.set("velocity", listOf(v.b)), r.set("lat", lat), r.set("lon", lon), r.set("alt", alt);
+        } else {
+            for (const char* key : {"position", "velocity", "lat", "lon", "alt"}) r.set(key, Value());
+        }
+        break;
     case SensorKind::Stereo: break;
     }
     return r;

@@ -15,7 +15,8 @@
   overrides | text}` (`text` — блоки из `scene_get`: копия части сцены), `assembly_save {ids, name}`, `assembly_joint {a, b, type, anchor, axis}` (`hinge`, `slider`,
   `ball`, `weld`, `shock`, `cylinder`, `universal`, `planar`; `rope`, `spring` — между точками `anchor` и `to`), `assembly_actuator` (шарнир или ползун с сервоприводом), `assembly_connect {ids, type, pattern: touching|chain}` (суставы между касающимися или цепочкой),
   `assembly_drive {joint, target}`, `assembly_power` (мотор, драйвер, батарея), `assembly_wheel {target, side,
-  suspension, power}`, `assembly_sensor {target, kind, face, model}` (на тело: `imu` — у 9-осевых моделей ещё `mag`, `barometer`, `sonar`,
+  suspension, power}`, `assembly_sensor {target, kind, face, model}` (на тело: `imu` — у 9-осевых моделей ещё `mag`, `barometer`, `gnss`
+  (фикс через `ttff_s`; `position`, `lat`, `lon`, `alt`), `sonar`,
   `lidar`, `optical_flow`, `touch`, `stereo`; на сустав `{joint, kind}`: `wrench`, `effort`; энкодер — `assembly_encoder`;
   модели и поля паспорта — `sensor_models {kind}`, числа поверх модели — `sensor_spec {sensor, model, spec}`), `assembly_goal {effector}`, `assembly_path {goal,
   points, turns, loop, smooth}`, `assembly_reach`, `assembly_can_reach`, `assembly_grip`.

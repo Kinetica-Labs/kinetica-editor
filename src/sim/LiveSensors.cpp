@@ -4,6 +4,7 @@
 
 #include "devices/Attitude.h"
 #include "devices/Barometer.h"
+#include "devices/Gnss.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -100,6 +101,26 @@ public:
         Quaternion q;
         mount_.pose(physics, p, q);
         truth.value = Real(standardPressure(double(p.y)));
+        return true;
+    }
+
+private:
+    Mount mount_;
+};
+
+// A GNSS antenna's place and its velocity in the world: what the satellites' fix is of (devices/Gnss.h).
+class PlaceProbe : public SensorProbe {
+public:
+    explicit PlaceProbe(const Mount& m) : mount_(m) {}
+    bool sense(const PhysicsWorld& physics, const RobotWorld&, Real, int64_t, SensorValues& truth, std::string&) override {
+        Quaternion q;
+        mount_.pose(physics, truth.a, q);
+        truth.b = Vector3(0.0_r);
+        if (mount_.body >= 0) {
+            const BodyState s = physics.state(mount_.body);
+            truth.b = s.velocity + cross(s.angularVelocity, truth.a - s.centre);
+        }
+        truth.count = 1; // the truth always has its fix
         return true;
     }
 
@@ -313,6 +334,20 @@ private:
     Barometer baro_;
 };
 
+// Before its time to first fix it reads nothing, and says so.
+class GnssDevice : public SensorDevice {
+public:
+    GnssDevice(const GnssSpec& spec, uint32_t seed, bool noise) : gnss_(spec, seed, noise) {}
+    void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
+        gnss_.run(untilNs, truth.a, truth.b);
+        out.a = gnss_.position(), out.b = gnss_.velocity(), out.count = gnss_.samples(), out.sampleNs = gnss_.sampleNs();
+        if (!gnss_.fixed()) out.problem = "no fix yet: its first comes " + std::to_string(int(gnss_.spec().ttffS + 0.5)) + " s after the start";
+    }
+
+private:
+    Gnss gnss_;
+};
+
 class WrenchDevice : public SensorDevice {
 public:
     WrenchDevice(const ForceTorqueSpec& spec, uint32_t seed, bool noise) : ft_(spec, seed, noise) {}
@@ -445,6 +480,10 @@ std::unique_ptr<LiveSensor> makeSensor(const SensorObject& s, const SceneGraph& 
     case SensorKind::Barometer:
         probe = std::make_unique<AirProbe>(mountOf(s, g, robot));
         device = std::make_unique<BarometerDevice>(barometerSpec(s), seed, s.noise);
+        break;
+    case SensorKind::Gnss:
+        probe = std::make_unique<PlaceProbe>(mountOf(s, g, robot));
+        device = std::make_unique<GnssDevice>(gnssSpec(s), seed, s.noise);
         break;
     case SensorKind::Touch:
         probe = std::make_unique<TouchProbe>(mountOf(s, g, robot));

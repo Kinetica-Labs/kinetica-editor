@@ -8,6 +8,7 @@
 
 #include "devices/Attitude.h"
 #include "devices/Barometer.h"
+#include "devices/Gnss.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -281,6 +282,46 @@ void testBarometer() {
     CHECK(std::fabs(sea - 101325) < 0.01 && std::fabs(km - 89874.6) < 1 && std::fabs(metre + 12.01) < 0.05, "the atmosphere: %f, %f, %f", sea, km, metre);
     CHECK(std::fabs(sd / 1.2 - 1) < 0.04 && std::fabs(offsets / 50 - 1) < 0.08 && std::fabs(ideal.pressure() - truth) < 0.01 && unit.samples() == 5000,
           "an MS5611 spreads %f Pa, its units %f Pa, ideal %f off", sd, offsets, ideal.pressure() - truth);
+}
+
+void testGnss() {
+    // The patch's degrees against the series of the WGS84 degree at 50.4501 N: 111237.7 m of latitude, 71024.1 of longitude.
+    double lat0, lon0, alt0, latN, lonN, altN, latE, lonE, altE;
+    geodetic(Vector3(0.0_r), lat0, lon0, alt0);
+    geodetic(Vector3(1000, 0, 0), latN, lonN, altN);
+    geodetic(Vector3(0, 30, 1000), latE, lonE, altE);
+    const double perLat = 1000 / (latN - lat0), perLon = 1000 / (lonE - lon0);
+    // A NEO-M8N: no fix for its 26 s, then fixes at 10 Hz; an ideal one is the truth.
+    GnssSpec m8n; // CEP 2.5 m, vertical 5 m, 0.05 m/s, 60 s
+    Gnss ideal(m8n);
+    const Vector3 place(120, 15, -40), velocity(3, 0.5, -2);
+    ideal.run(25900000000LL, place, velocity);
+    const bool none = !ideal.fixed();
+    ideal.run(36000000000LL, place, velocity);
+    // 4000 units after their first fix: the share of horizontal errors inside the CEP (50%), of vertical inside 5 m (50%),
+    // the velocity's within 0.05 m/s (50%), and the error's correlation T = 60 s on (e^-1 = 0.368).
+    int inside = 0, insideV = 0, insideVel = 0;
+    double xy = 0, xx = 0, yy = 0;
+    const int units = 4000;
+    for (int u = 0; u < units; ++u) {
+        Gnss g(m8n, uint32_t(100 + u * 7919), true);
+        g.run(26000000000LL, place, velocity);
+        const Vector3 e = g.position() - place, dv = g.velocity() - velocity;
+        inside += std::sqrt(double(e.x * e.x + e.z * e.z)) < 2.5, insideV += std::fabs(double(e.y)) < 5, insideVel += std::fabs(double(dv.x)) < 0.05;
+        g.run(86000000000LL, place, velocity);
+        const double later = double((g.position() - place).x);
+        xy += double(e.x) * later, xx += double(e.x * e.x), yy += later * later;
+    }
+    const double cep = double(inside) / units, vert = double(insideV) / units, vel = double(insideVel) / units, corr = xy / std::sqrt(xx * yy);
+    std::printf("  the patch: %.1f m a degree of latitude (111237.7), %.1f of longitude (71024.1), height %.1f m; a NEO-M8N: fix at 26 s: %s, "
+                "%lld fixes in 26...36 s (101), ideal off %.6f m; 4000 units: %.3f inside the 2.5 m CEP (0.5), %.3f inside 5 m vertically (0.5), "
+                "%.3f of velocities within 0.05 m/s (0.5); the error after 60 s correlates %.3f (0.368)\n", perLat, perLon, altE,
+                none ? "none before" : "EARLY", ideal.samples(), double(length(ideal.position() - place)), cep, vert, vel, corr);
+    CHECK(std::fabs(perLat - 111237.7) < 2 && std::fabs(perLon - 71024.1) < 2 && altE == 30, "the patch: %f, %f m a degree", perLat, perLon);
+    CHECK(none && ideal.samples() == 101 && length(ideal.position() - place) < 1e-5_r && length(ideal.velocity() - velocity) < 1e-5_r,
+          "the ideal receiver: %lld fixes", ideal.samples());
+    CHECK(std::fabs(cep - 0.5) < 0.04 && std::fabs(vert - 0.5) < 0.04 && std::fabs(vel - 0.5) < 0.04 && std::fabs(corr - 0.368) < 0.06,
+          "a NEO-M8N: %f, %f, %f inside; correlation %f", cep, vert, vel, corr);
 }
 
 void testImuNoise() {

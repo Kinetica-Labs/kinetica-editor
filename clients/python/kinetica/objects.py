@@ -306,6 +306,12 @@ class Body(SceneObject):
         ground). `model`: a row of data/sensors/barometer.csv ("MS5611", "BMP388", "DPS310"); none: the table's first."""
         return self._add_sensor("barometer", "+y", model)
 
+    def add_gnss(self, model=None):
+        """A GNSS receiver on top: its fix - the world's position and velocity, and lat, lon, alt of the scene's patch about
+        Kyiv (x north, z east, y = 0 at sea level); none before its time to first fix. `model`: a row of
+        data/sensors/gnss.csv ("NEO-M8N", "NEO-M9N", "ZED-F9P", "ZED-F9P RTK"); none: the table's first."""
+        return self._add_sensor("gnss", "+y", model)
+
     def add_lidar(self, face="+x", model=None):
         """A lidar on a face (as add_sonar names them), its rays out of it - a beam, a ring, a sphere or a narrow grid as
         its datasheet has them. `model`: a row of data/sensors/lidar.csv ("RPLIDAR A1"...); none: the table's first. Its
@@ -536,6 +542,16 @@ class Barometer(Sensor):
     pressure = property(lambda self: self._reading("pressure"), doc="The air's pressure, Pa, as its datasheet reads it")
     noise = property(lambda self: self._get("barometer", "noise") == 1,
                      lambda self, v: self._set("barometer", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
+
+
+class Gnss(Sensor):
+    position = property(lambda self: self._reading("position"), doc="Its fix in the world's frame, m (None before the first fix)")
+    velocity = property(lambda self: self._reading("velocity"), doc="m/s, the world's frame (None before the first fix)")
+    lat = property(lambda self: self._reading("lat"), doc="Latitude, degrees north (None before the first fix)")
+    lon = property(lambda self: self._reading("lon"), doc="Longitude, degrees east (None before the first fix)")
+    alt = property(lambda self: self._reading("alt"), doc="Height above sea level, m (None before the first fix)")
+    noise = property(lambda self: self._get("gnss", "noise") == 1,
+                     lambda self, v: self._set("gnss", "noise", int(bool(v)), f"{self.ref}.noise = {bool(v)}"))
 
 
 class Lidar(Sensor):

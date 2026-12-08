@@ -992,6 +992,39 @@ void drawBarometerIcon(QPainter& p) {
     p.drawPolyline(QPolygonF() << QPointF(77, 23) << QPointF(86, 13) << QPointF(95, 23));
 }
 
+// A GNSS receiver: its board with the square ceramic patch antenna, and a satellite above sending its arcs down.
+void drawGnssIcon(QPainter& p) {
+    const QColor board(38, 128, 96), patch(214, 196, 150), sky(90, 175, 255), panel(70, 110, 190);
+    QLinearGradient g(QPointF(10, 58), QPointF(78, 94));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(10, 62, 68, 30), 6, 6);
+    p.setBrush(patch);
+    p.setPen(outline(patch));
+    p.drawRoundedRect(QRectF(26, 50, 36, 22), 4, 4);
+    p.setBrush(QColor(200, 160, 70));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(QPointF(44, 58), 4, 4); // its feed
+    p.setPen(QPen(sky, 4, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(Qt::NoBrush);
+    for (int k = 0; k < 3; ++k) { // the signal's arcs between them
+        const double r = 10 + 9 * k;
+        p.drawArc(QRectF(74 - r, 18 - r, 2 * r, 2 * r), 200 * 16, 50 * 16);
+    }
+    p.save();
+    p.translate(78, 16);
+    p.rotate(-30);
+    p.setPen(outline(panel));
+    p.setBrush(panel);
+    p.drawRect(QRectF(-20, -5, 13, 10)); // its panels and body
+    p.drawRect(QRectF(7, -5, 13, 10));
+    p.setBrush(QColor(220, 224, 232));
+    p.drawRoundedRect(QRectF(-6, -7, 12, 14), 2, 2);
+    p.restore();
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -1004,6 +1037,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Lidar: drawPicture(p, "lidar.png"); break;
     case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
     case DeviceIcon::Barometer: drawBarometerIcon(p); break;
+    case DeviceIcon::Gnss: drawGnssIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;

@@ -10,7 +10,8 @@
 // (a density per sqrt(Hz) - sigma = density sqrt(f / 2), the band up to Nyquist - or a sigma per sample), a first-order
 // low-pass of the bandwidth (y += a (x - y), a = 1 - e^{-2 pi B / f}), the full scale +-range (the reading held there,
 // `saturated` says so), the counts of a step (rounded, the word one count short of +range). Two more on when their
-// number is: the offset's drift - a random walk before the noise - and the latency - whole samples after the filter.
+// number is: the offset's drift - a random walk before the noise, or with a correlation time a first-order Gauss-Markov
+// process begun already settled - and the latency - whole samples after the filter.
 // Each draws only when on: a chain without them gives the bits it always gave. A random dropout is not a stage: of 41
 // datasheets read (2026-12-08) none gives its chance - a loss comes of a condition (a weak return, a magnet too far).
 #include "core/Random.h"
@@ -48,6 +49,8 @@ struct ChannelSpec {
     double range = 0;           // +-, 0: none
     double step = 0;            // a count, 0: not counted
     double driftDensity = 0;    // the offset's random walk per sqrt(s): after T its sigma is density sqrt(T)
+    double driftTime = 0;       // s, its correlation time: 0 a pure walk; else it forgets (Gauss-Markov), its sigma
+                                // settling at density sqrt(time / 2) - a GNSS fix's slow wander, a gyroscope's bias
     double latency = 0;         // s, whole samples of the clock: a reading leaves that late
 };
 

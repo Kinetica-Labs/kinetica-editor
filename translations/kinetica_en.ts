@@ -6937,6 +6937,53 @@ Sample </translation>
         <translation>A barometer on top of the body: the air pressure at its height - a drone's or a rocket's height without GPS, about −12 Pa per metre</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Где на Земле</source>
+        <translation>Where on Earth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность в плане (CEP 50%)</source>
+        <translation>Horizontal accuracy (CEP 50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность по высоте (50%)</source>
+        <translation>Vertical accuracy (50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Точность скорости (50%)</source>
+        <translation>Velocity accuracy (50%)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Время корреляции ошибки</source>
+        <translation>Error correlation time</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Первый фикс (холодный старт)</source>
+        <translation>First fix (cold start)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>фикс %1° с. ш., %2° в. д., %3 м · скорость %4 м/с
+ошибка %5 м от истины</source>
+        <translation>fix %1° N, %2° E, %3 m · speed %4 m/s
+error %5 m from the truth</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv</source>
+        <translation>A GNSS receiver on top of the body: latitude, longitude, height and speed with its own error; the first fix takes time; model from data/sensors/gnss.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
+        <source>Приёмник GNSS на верх тела: где он на Земле и как быстро едет — ошибка в метрах блуждает медленно, первый фикс через полминуты</source>
+        <translation>A GNSS receiver on top of the body: where it is on Earth and how fast it goes - its error of metres wanders slowly, the first fix comes in half a minute</translation>
+    </message>
+    <message>
         <location filename="../src/scene/SensorSpec.cpp" line="35"/>
         <source>Магнитометр: частота (0 - нет)</source>
         <translation>Magnetometer: rate (0 - none)</translation>

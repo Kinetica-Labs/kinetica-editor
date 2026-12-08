@@ -673,7 +673,7 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     QAction* why = menu->addSection(QString());
     why->setObjectName("sensorsWhy");
     menu->addSection(uiText("Kinetica", "На тело"));
-    for (int k : {1, 9, 8, 2, 7, 6, 3}) // IMU, barometer, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
+    for (int k : {1, 10, 9, 8, 2, 7, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     menu->addSection(uiText("Kinetica", "На сочленение тела"));
     for (int k : {0, 4, 5}) // encoder, wrench, effort

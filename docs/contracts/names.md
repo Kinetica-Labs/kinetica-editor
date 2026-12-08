@@ -358,6 +358,7 @@
 | `accel` | ускорение по осям датчика, м/с² | stable |  |
 | `accepted` | мир принял толчок | stable |  |
 | `actions` | имена действий контроллера | stable |  |
+| `alt` | высота фикса GNSS над уровнем моря, м | testing |  |
 | `anchor` | точка мира, где сустав или привод держит тела, м | stable |  |
 | `angle` | угол сустава, рад | stable |  |
 | `angular_velocity` | угловая скорость [x, y, z], рад/с - слово всех стандартов 3D | stable |  |
@@ -438,6 +439,7 @@
 | `keys` | ключи строки описи `[{word, form, unit}]` | stable |  |
 | `kind` | вид: строки сцены, датчика, операции | stable |  |
 | `kinds` | виды блоков описи `[{kind, parts}]` | stable |  |
+| `lat` | широта фикса GNSS, градусы к северу | testing |  |
 | `lead` | что стоит в строке между её первым словом и ключами: вид формы, имя степени | stable |  |
 | `lease_active` | аренда идёт: хозяин ждёт вызовов | stable |  |
 | `lease_remaining_ms` | сколько осталось до конца аренды, мс | stable |  |
@@ -446,6 +448,7 @@
 | `limits` | пределы хозяина: кадров в секунду, фоновых задач, ожидания и прочего | stable |  |
 | `lines` | строки: слова строк файла сцены | stable |  |
 | `local` | гизмо в осях объекта, а не мира | stable |  |
+| `lon` | долгота фикса GNSS, градусы к востоку | testing |  |
 | `lower` | нижний предел главной степени свободы, рад или м | stable |  |
 | `lowers` | нижние пределы шести степеней свободы, рад или м | stable |  |
 | `mag` | магнитное поле по осям датчика, Тл (у IMU с магнитометром; у истины - всегда) | testing |  |
@@ -679,6 +682,7 @@ by Kinetica X, newer than this program (Y)…».
 | `lidar` | датчик | лидар: лучи по паспорту (`rays_h`, `fov_h_deg`, `rays_v`, `fov_v_deg`) - луч, круг, сфера, фонарик; точность `accuracy_mm` плюс `accuracy_pct` от дальности | stable  |  |
 | `optical_flow` | датчик | оптический поток (как у дронов): как быстро поверхность бежит по его виду, рад/с; паспорт `min_m`, `max_m`, `max_rad_s`, `rate_hz`, `noise_rad_s` | testing |  |
 | `barometer` | датчик | барометр: давление воздуха его высоты (стандартная атмосфера), Па; паспорт `rate_hz`, `min_pa`, `max_pa`, `noise_pa`, `offset_pa` | testing |  |
+| `gnss` | датчик | приёмник GNSS: фикс - место и скорость в мире, широта, долгота, высота; паспорт `rate_hz`, `h_acc_m` (CEP 50%), `v_acc_m`, `vel_acc_m_s`, `corr_s`, `ttff_s` | testing |  |
 | `lift` | action | ведёт цель вверх и вниз | stable |  |
 | `light` | строка | свет | stable |  |
 | `limit` | часть; bridge | ограниченная степень сустава; у драйвера - предел тока, А | stable |  |
@@ -813,6 +817,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Body.add_imu` | IMU на грань - `assembly_sensor` | stable |
 | `Body.add_lidar` | лидар на грань - `assembly_sensor` | stable  |
 | `Body.add_barometer` | барометр на верх тела - `assembly_sensor` | testing |
+| `Body.add_gnss` | приёмник GNSS на верх тела - `assembly_sensor` | testing |
 | `Body.add_sonar` | дальномер на грань - `assembly_sensor` | stable |
 | `Body.add_touch` | датчик касания на грань - `assembly_sensor` | stable |
 | `Body.add_wheel` | колесо - `assembly_wheel` | stable |
@@ -968,6 +973,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Lidar` | лидар: лучи по паспорту, дальность каждого | stable  |
 | `OpticalFlow` | оптический поток: `flow` - скольжение поверхности по виду, рад/с, `quality` | testing |
 | `Barometer` | барометр: `pressure` - давление воздуха его высоты, Па | testing |
+| `Gnss` | приёмник GNSS: `position`, `velocity`, `lat`, `lon`, `alt` (None до первого фикса) | testing |
 | `Touch` | датчик касания | stable |
 | `tr` | слово плагина на языке окна: его перевод из каталога плагина `i18n/<язык>.json`, иначе само слово | stable  |
 | `ui` | панель плагина как данные | stable |

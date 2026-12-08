@@ -13,16 +13,24 @@ SampleClock::SampleClock(double rateHz) : periodNs_(std::max<int64_t>(1, std::ll
 namespace {
 
 // The offset's drift: each axis walks by sigma per sample (density sqrt(1 / f)), drawn in order before the noise.
+// With a correlation time T it forgets as it walks: w = a w + sigma_step n, a = e^{-dt / T}, sigma_step = s sqrt(1 - a^2),
+// its settled sigma s = density sqrt(T / 2) - the first sample drawn already settled, at s.
 class Drift : public Stage {
 public:
-    explicit Drift(double sigma) : sigma_(sigma) {}
+    Drift(double sigma, double keep, double settled) : sigma_(sigma), keep_(keep), settled_(settled) {}
     void apply(double* x, int n, Random* noise) override {
-        walk_.resize(size_t(n));
-        for (int k = 0; k < n; ++k) x[k] += noise ? walk_[size_t(k)] += noise->normal() * sigma_ : 0;
+        if (!noise) return;
+        const bool first = walk_.empty();
+        if (first) walk_.assign(size_t(n), 0.0);
+        for (int k = 0; k < n; ++k) {
+            double& w = walk_[size_t(k)];
+            w = first && settled_ > 0 ? noise->normal() * settled_ : keep_ * w + noise->normal() * sigma_;
+            x[k] += w;
+        }
     }
 
 private:
-    double sigma_;
+    double sigma_, keep_, settled_;
     std::vector<double> walk_;
 };
 
@@ -99,7 +107,12 @@ private:
 // The filter always: a = 1 without a bandwidth passes the sample through, as the one-class chain did.
 Channel3::Channel3(const ChannelSpec& spec) : spec_(spec) {
     const double f = spec.rateHz, sigma = spec.noiseSigma + spec.noiseDensity * std::sqrt(f / 2);
-    if (spec.driftDensity > 0) stages_.push_back(std::make_unique<Drift>(spec.driftDensity * std::sqrt(1 / f)));
+    if (spec.driftDensity > 0 && spec.driftTime > 0) {
+        const double keep = ke::exp(-1 / (f * spec.driftTime)), settled = spec.driftDensity * std::sqrt(spec.driftTime / 2);
+        stages_.push_back(std::make_unique<Drift>(settled * std::sqrt(1 - keep * keep), keep, settled));
+    } else if (spec.driftDensity > 0) {
+        stages_.push_back(std::make_unique<Drift>(spec.driftDensity * std::sqrt(1 / f), 1, 0));
+    }
     stages_.push_back(std::make_unique<WhiteNoise>(sigma));
     stages_.push_back(std::make_unique<LowPass>(spec.bandwidthHz > 0 ? 1 - ke::exp(-2 * 3.14159265358979323846 * spec.bandwidthHz / f) : 1));
     if (const long long late = std::llround(spec.latency * f); late > 0) stages_.push_back(std::make_unique<Delay>(int(late)));
