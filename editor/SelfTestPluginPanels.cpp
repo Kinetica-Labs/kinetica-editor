@@ -15,6 +15,9 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
+#include <QTabWidget>
+#include <QStackedWidget>
+#include <QListWidget>
 #include <QDockWidget>
 #include <QFile>
 #include <QJsonArray>
@@ -115,6 +118,15 @@ def count(scene, dt, sensors):
     std::printf("  the window's panels with the plugin: %s (before: %s)\n", qPrintable(firstLevel(w).join(' ')), qPrintable(before.join(' ')));
     c.check(firstLevel(w) == before && dock && dock->objectName() == "inspectorDock",
             "a plugin's panel - asked for the bottom too - is a tab of the inspector: the window's panels stay as they were");
+    auto* inspector = w.findChild<QTabWidget*>("inspectorTabs");
+    auto* list = w.findChild<QListWidget*>("pluginList");
+    auto* pages = w.findChild<QStackedWidget*>("pluginPages");
+    QWidget* pluginsTab = w.findChild<QWidget*>("pluginsTab");
+    const int listed = list ? int(list->findItems("Счётчик", Qt::MatchExactly).size()) : 0;
+    if (list && listed) list->setCurrentRow(list->row(list->findItems("Счётчик", Qt::MatchExactly).front()));
+    c.check(inspector && pluginsTab && inspector->indexOf(pluginsTab) >= 0 && inspector->tabText(inspector->indexOf(pluginsTab)) == "Плагины" && listed == 1 &&
+                pages && panel && pages->currentWidget()->isAncestorOf(panel) && pages->count() == list->count(),
+            "every plugin's panel is in one inspector tab «Плагины»: its title in the list, chosen - its panel beside");
     c.check(panel && panel->findChildren<TrackChart*>().isEmpty() && button && button->text().contains("Время кадра"),
             "the panel draws no chart: one «Графики ▸» button names its charts");
     if (button) button->click();
@@ -208,6 +220,8 @@ def count(scene, dt, sensors):
     if (results && before.contains("resultsDock-")) results->hide(); // as it was: the button opened it
     pump(50);
     c.check(firstLevel(w) == before, "the plugin gone, the window's panels are as they were before it");
+    auto* left = w.findChild<QListWidget*>("pluginList");
+    c.check(!left || left->findItems("Счётчик", Qt::MatchExactly).isEmpty(), "the plugin gone, its title leaves the «Плагины» list");
 }
 
 // A plugin's words in the window's language (docs/contracts/editor-plugin.md, «Перевод»): its catalog

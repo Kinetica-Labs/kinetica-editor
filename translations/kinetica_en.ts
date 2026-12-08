@@ -6457,6 +6457,11 @@ Sample </translation>
         <translation>No matching settings. Clear the search or try another term.</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="133"/>
+        <source>Панели плагинов: выберите плагин слева</source>
+        <translation>The plugins' panels: pick a plugin on the left</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

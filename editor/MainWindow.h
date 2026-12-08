@@ -250,10 +250,14 @@ private:
 
     QAction* graphsAct_ = nullptr;
     QAction* collidersAct_ = nullptr; // every object's collider as a green wireframe, not only the selected one's
-    class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект" | "Мир" | the plugins' panels - the person orders them
+    class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект" | "Мир" | "Плагины" - the person orders them
     QWidget* sceneTab_ = nullptr;               // the inspector's own tabs, found by themselves, not by their place
     QWidget* objectTab_ = nullptr;
     QWidget* worldTab_ = nullptr;
+    QWidget* pluginsTab_ = nullptr;             // «Плагины»: every plugin's panel, one at a time - there while a plugin has one
+    class QListWidget* pluginList_ = nullptr;   // its left column: the panels by their titles
+    class QStackedWidget* pluginPages_ = nullptr; // its right: the chosen panel
+    void placePluginPanel(class PluginPanel* panel, bool add);
     bool orderingTabs_ = false;                 // restoreTabOrder at work: its moves are not the person's
     void restoreTabOrder();                     // the inspector's tabs in the order the person dragged them to (QSettings)
     class QToolButton* playPauseButton_ = nullptr;

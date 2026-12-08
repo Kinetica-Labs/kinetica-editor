@@ -989,7 +989,7 @@ by Kinetica X, newer than this program (Y)…».
 | `ui.choice` | выбор из слов | stable |
 | `ui.label` | надпись | stable |
 | `ui.number` | поле числа | stable |
-| `ui.panel` | панель плагина: вкладка инспектора (`place` принимается любой: первый уровень окна - не плагина, `ui.md`) | stable |
+| `ui.panel` | панель плагина: страница вкладки инспектора «Плагины» (`place` принимается любой: первый уровень окна - не плагина, `ui.md`) | stable |
 | `ui.row` | строка панели | stable |
 | `ui.section` | раздел панели | stable |
 | `ui.slider` | ползунок | stable |
