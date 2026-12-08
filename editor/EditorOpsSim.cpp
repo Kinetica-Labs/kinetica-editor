@@ -14,6 +14,7 @@
 #include "SequencerPanel.h"
 #include "scene/Animation.h"
 #include "SequencerViews.h"
+#include "StereoPanel.h"
 #include "Viewport.h"
 #include "api/Scene.h"
 #include "scene/SceneGraph.h"
@@ -24,6 +25,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
+#include <QDockWidget>
 #include <QMenuBar>
 #include <QDir>
 #include <QFile>
@@ -471,6 +473,20 @@ void EditorOps::addViewOps() {
         if (!camera.open(QIODevice::WriteOnly) || camera.write(QJsonDocument(out).toJson()) < 0) return error("could not write " + base + "_camera.json");
         out["camera"] = base + "_camera.json";
         return ok(out);
+    });
+    addSync("sensor_watch", "The «Стерео» panel, live: what the scene's stereo cameras see and the depth a matcher finds from it, the pair read back the way the "
+            "window draws its frames - no files, the window never waits for it; a camera shows on it when its output is on (scene word depth). on: open "
+            "it (true) or close it; truth: beside the depth the renderer's true depth of the left eye and where the estimate is off by more than 2 % - "
+            "for the one who verifies, never a robot's input. Answers on, truth, fps (passes shown a second) and within: of the last pass with the "
+            "truth, the share of estimated pixels within 2 % of it (-1: none yet)",
+            "{on?: bool, truth?: bool}", [this](const QJsonObject& a) {
+        auto* panel = window_->findChild<StereoPanel*>();
+        auto* dock = window_->findChild<QDockWidget*>("stereoDock");
+        if (!panel || !dock) return error("the window has no «Стерео» panel");
+        if (a.contains("truth")) panel->showTruth(a.value("truth").toBool());
+        if (a.value("on").toBool(true)) dock->show(), dock->raise();
+        else dock->hide();
+        return ok({{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"fps", panel->fps()}, {"within", panel->within()}});
     });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {
         auto* plots = window_->findChild<PlotPanel*>();

@@ -333,7 +333,7 @@
 
 ### testing
 
-`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 
@@ -409,7 +409,7 @@
 | `follow_body` | тело, за которым идёт камера вида (0: ни за каким) | stable |  |
 | `force` | сила, Н | stable |  |
 | `found` | ассистент установлен на этом компьютере (`assistant_list`) | testing |  |
-| `fps` | кадров в секунду вида | stable |  |
+| `fps` | кадров в секунду вида; у `sensor_watch` - проходов панели «Стерео» в секунду | stable |  |
 | `frame_a` | рамка сустава на первом теле, кватернион [w, x, y, z] | stable |  |
 | `frame_b` | рамка сустава на втором теле, кватернион [w, x, y, z] | stable |  |
 | `from` | объект, от которого идёт связь; у `sequence_frame` - начало показанного времени, с | stable |  |
@@ -534,7 +534,7 @@
 | `traced` | снимок сделан «точно»: лучами - `view_screenshot` | stable |  |
 | `total` | всего кадров анимации - `sequence_render` | testing |  |
 | `travel` | ход сустава, м или рад | stable |  |
-| `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления | stable |  |
+| `truth` | истинные значения из физики рядом с показанием - для проверок, не для управления; у `sensor_watch` - показана ли истина в панели «Стерео» | stable |  |
 | `type` | тип компонента `плагин.компонент` | stable |  |
 | `undo_steps` | сколько шагов отмены есть | stable |  |
 | `undone` | отмена сделана | stable |  |
@@ -549,6 +549,7 @@
 | `visible` | точка попала в кадр вида | stable |  |
 | `wheel` | колесо | stable |  |
 | `width` | ширина места в снимке окна, пикселей; у снимка - его ширина | stable |  |
+| `within` | доля пикселей оценки глубины в пределах 2 % от истины в последнем проходе панели «Стерео», 0..1; -1 - ещё не было (`sensor_watch`) | testing |  |
 | `word` | слово файла сцены: первое слово строки или ключ | stable |  |
 | `world` | правка изменила мир: тяжесть, физику | stable |  |
 | `x` | левый край места в снимке окна, пикселей - то, что берёт `ui_pointer` space window | stable |  |

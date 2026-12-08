@@ -176,8 +176,8 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
     return ok;
 }
 
-quint64 Viewport::requestStereo(const ke::SensorVis& sensor) {
-    livePair_.sensor = sensor, livePair_.requested = true, livePair_.ticket = ++stereoTickets_;
+quint64 Viewport::requestStereo(const ke::SensorVis& sensor, bool truth) {
+    livePair_.sensor = sensor, livePair_.requested = true, livePair_.truth = truth, livePair_.ticket = ++stereoTickets_;
     update(); // the next frame draws it
     return livePair_.ticket;
 }
@@ -206,6 +206,14 @@ void Viewport::stepLivePair() {
                 glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
             }
         }
+        p.depth.clear();
+        if (ok && p.drawnTruth) {
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, p.depthBuffer);
+            if (const auto* raw = static_cast<const float*>(glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, GLsizeiptr(p.width) * p.height * 4, GL_MAP_READ_BIT))) {
+                depthMetres(raw, p.width, p.height, p.depth);
+                glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            }
+        }
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         for (GLsync& f : p.fence) glDeleteSync(f), f = nullptr;
         p.waiting = false;
@@ -219,13 +227,14 @@ void Viewport::stepLivePair() {
     for (const ke::SensorVis& now : snap_->sensors) // the camera as the scene this frame draws has it (the scene may be a frame newer than the request): both eyes and the world agree
         if (now.id == s.id) s = now;
     if (s.kind != 6 || s.width <= 0 || s.height <= 0) return emit stereoPair(p.ticket, QImage(), QImage(), 0.0);
-    if (p.width != s.width || p.height != s.height || !p.buffer[0]) { // the buffers: three bytes a pixel, made again when the sensor's size changes
-        for (GLuint& b : p.buffer)
-            if (b) glDeleteBuffers(1, &b), b = 0;
+    if (p.width != s.width || p.height != s.height || !p.buffer[0]) { // the buffers: three bytes a pixel, the depth's four, made again when the sensor's size changes
+        for (GLuint* b : {&p.buffer[0], &p.buffer[1], &p.depthBuffer})
+            if (*b) glDeleteBuffers(1, b), *b = 0;
         glGenBuffers(2, p.buffer);
-        for (GLuint b : p.buffer) {
+        glGenBuffers(1, &p.depthBuffer);
+        for (GLuint b : {p.buffer[0], p.buffer[1], p.depthBuffer}) {
             glBindBuffer(GL_PIXEL_PACK_BUFFER, b);
-            glBufferData(GL_PIXEL_PACK_BUFFER, GLsizeiptr(s.width) * s.height * 3, nullptr, GL_STREAM_READ);
+            glBufferData(GL_PIXEL_PACK_BUFFER, GLsizeiptr(s.width) * s.height * (b == p.depthBuffer ? 4 : 3), nullptr, GL_STREAM_READ);
         }
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         p.width = s.width, p.height = s.height;
@@ -238,11 +247,15 @@ void Viewport::stepLivePair() {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, p.buffer[e]);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, p.width, p.height, GL_RGB, GL_UNSIGNED_BYTE, nullptr); // into the buffer: the call returns at once
+        if (e == 0 && p.truth) { // the left eye's depth beside it, the same way
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, p.depthBuffer);
+            glReadPixels(0, 0, p.width, p.height, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+        }
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         p.fence[e] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         eyeTarget_->release();
     }
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
-    p.waiting = true, p.drawn = p.ticket, p.ms = double(clock.nsecsElapsed()) * 1e-6;
+    p.waiting = true, p.drawn = p.ticket, p.drawnTruth = p.truth, p.ms = double(clock.nsecsElapsed()) * 1e-6;
     update(); // the frame after this one collects it, if the window would otherwise rest
 }

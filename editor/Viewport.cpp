@@ -854,7 +854,6 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
 
 QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth) {
     paintEye(eye, forward, up, lens, w, h);
-    constexpr float kNear = kEyeNear, kFar = kEyeFar;
     QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
@@ -862,16 +861,21 @@ QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, con
     if (depth) {
         std::vector<float> raw(size_t(w) * size_t(h));
         glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, raw.data());
-        depth->assign(raw.size(), 0.0f);
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)];
-                if (d >= 1.0f) continue; // nothing was drawn there but the background
-                (*depth)[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
-            }
+        depthMetres(raw.data(), w, h, *depth);
     }
     eyeTarget_->release();
     return picture;
+}
+
+void Viewport::depthMetres(const float* raw, int w, int h, std::vector<float>& out) {
+    constexpr float kNear = kEyeNear, kFar = kEyeFar;
+    out.assign(size_t(w) * size_t(h), 0.0f);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float d = raw[size_t(h - 1 - y) * size_t(w) + size_t(x)];
+            if (d >= 1.0f) continue; // nothing was drawn there but the background
+            out[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
+        }
 }
 
 QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {

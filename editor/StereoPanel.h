@@ -4,7 +4,8 @@
 // a matcher of src/devices (the first of the table: OpenCV's SGBM and WLS) gives the disparity on a worker thread, so the window is never held by
 // it; the same worker turns the disparity into a distance (Z = f B / d) and the distance into a colour on the «turbo» scale and gives the pictures the size they are painted at, so the window's
 // thread only paints them. The depth is the matcher's
-// estimate, what a robot may read; the renderer's true depth is for sensor_frame's verifier, not for this panel.
+// estimate, what a robot may read. «Истина» (off by default) adds, for the one who verifies, the renderer's true depth of the left eye - read back with the pair, the
+// same way - and where the estimate is off by more than 2 %: what the panel shows a person, never a robot's input.
 #include "devices/StereoMatcher.h"
 #include "scene/Visuals.h"
 #include "sim/Frame.h"
@@ -60,6 +61,10 @@ public:
     bool chooseMatcher(const QString& word);
     void chooseModel(const QString& file);
     void showEyes(bool on); // the two pictures above the depth (off by default)
+    void showTruth(bool on); // the true depth and the estimate's error beside the depth (off by default)
+    bool truthShown() const;
+    double fps() const { return fps_; }       // passes shown a second
+    double within() const { return within_; } // of the last pass with the truth: the share of estimated pixels within 2 % of the true depth; -1 none yet
     bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
@@ -76,6 +81,9 @@ private:
         ke::SensorVis sensor;
         double focal = 0, baseline = 0, greyMs = 0;
         QImage depth; // the depth coloured, by the worker (a pass done whole here has none yet: shown() makes it)
+        std::vector<float> truth; // the left eye's true depth (requestStereo's truth), m; empty without it
+        QImage truthDepth, error; // coloured by the worker: the truth on the depth's scale, the estimate's error
+        double within = -1, dense = 0; // estimated pixels within 2 % of the truth, of those with an estimate; estimated of those with a truth
         QSize cell;   // the size the panel paints a picture at, when it is known: the worker scales the pictures to it, the window's thread only copies them
         DepthScale scale;
     };
@@ -108,7 +116,7 @@ private:
     SceneBuilder* builder_;
     StereoView* gl_ = nullptr;
     QLabel* status_ = nullptr;
-    QCheckBox *live_ = nullptr, *eyes_ = nullptr;
+    QCheckBox *live_ = nullptr, *eyes_ = nullptr, *truth_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
     QCheckBox* fit_ = nullptr; // each camera on a scale of its own, fitted to what it sees
     QTimer* timer_ = nullptr;
@@ -128,5 +136,5 @@ private:
     Stages stages_;
     QElapsedTimer fpsClock_, gpuClock_; // gpuClock_: since the last GPU-resident pass
     int fpsPasses_ = 0;
-    double fps_ = 0;
+    double fps_ = 0, within_ = -1;
 };

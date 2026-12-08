@@ -277,6 +277,15 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         call("sim_step", {{"frames", 2}, {"state", false}});
         const bool timed = waitUntil([&] { return panel->passes() > before; }, 5000);
         c.check(timed, "the panel's timer takes a new frame and its depth comes back from the worker thread");
+        // «Истина»: the left eye's true depth comes with the live pair, the same way, and the estimate is held against it on the worker.
+        panel->showTruth(true);
+        const int beforeTruth = panel->passes();
+        call("sim_step", {{"frames", 2}, {"state", false}});
+        const bool truthTimed = waitUntil([&] { return panel->passes() > beforeTruth && panel->within() >= 0; }, 5000);
+        std::printf("  «Истина»: %.1f %% of the estimated pixels within 2 %% of the true depth\n", 100 * panel->within());
+        // The whole frame at 2 % - walls, floor, edges: measured 74 % (the box's face alone at 4 %, above: over 90 %); a truth a row off would leave a few per cent.
+        c.check(truthTimed && panel->within() > 0.6, "«Истина»: the true depth comes with the live pair, and the matcher's depth is within 2 % of it over most of the frame");
+        panel->showTruth(false);
         // Who computes it is the panel's choice: the same camera through every network of the folder that has a recipe - each a file and its recipe, no
         // code of its own (LightStereo: ImageNet-normalised, one channel; CREStereo: raw 0..255, two channels, four inputs of two sizes) - the same two colours.
         const QString folder = QDir::home().filePath("DATA-MODELS_NN");
@@ -372,7 +381,7 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
                 if (limited) std::printf("  (limited to real time)\n"); else std::printf("  (no real-time limit)\n");
             }
             if (realtime) realtime->setChecked(true);
-            c.check(rate[0] > 4, "the panel keeps up with the playing scene on the fast network (20 passes a second at most: the limiter; the floor is low for a slow integrated GPU, the NVIDIA card gives 10-16)");
+            c.check(rate[0] > 4, "the panel keeps up with the playing scene on the fast network (60 passes a second at most: the limiter; the floor is low for a slow integrated GPU, the NVIDIA card gives 10-16)");
         }
         panel->chooseEngine(QString());
         panel->chooseMatcher(QString::fromStdString(stereoMatchers().front()));

@@ -86,7 +86,9 @@ public:
     // The pair the live panel's way: asked for here, drawn by the next frame of the window (both eyes into buffers the card fills while the window goes on) and collected by a later one when
     // the card is through (a whole pair in one call stops the window's thread on the card: each read of a picture waits for every command before it, the window's own frame among them).
     // It comes by `stereoPair` with the ticket of the request, rows from the top, and the window's thread's time over it, ms; empty pictures when it could not be drawn.
-    quint64 requestStereo(const ke::SensorVis& sensor); // the ticket of the request
+    // truth: the left eye's true depth is read back with the pair, the same way (takeStereoDepth) - for the one who verifies, never for a robot's input.
+    quint64 requestStereo(const ke::SensorVis& sensor, bool truth = false); // the ticket of the request
+    std::vector<float> takeStereoDepth() { return std::move(livePair_.depth); } // the true depth of the last pair collected, m along the axis, rows from the top, 0: nothing; empty without truth
     void dropStereoRequest(); // a request not yet drawn is let go
     // The pair for a network that never leaves the GPU: both eyes drawn at the network's own size (the lens's horizontal field of view as it is), made the
     // network's input by a shader (grey, then (x * scale - mean) / deviation, three planes one under the other, rows from the picture's top) into two R32F
@@ -491,7 +493,11 @@ private:
         ke::SensorVis sensor;
         GLuint buffer[2] = {0, 0};
         GLsync fence[2] = {nullptr, nullptr};
+        bool truth = false, drawnTruth = false; // asked for / read with the pair in flight
+        GLuint depthBuffer = 0;                 // the left eye's depth, four bytes a pixel
+        std::vector<float> depth;               // the last collected, till taken
     } livePair_;
+    static void depthMetres(const float* raw, int w, int h, std::vector<float>& out); // GL's depth (rows from the bottom) to metres along the axis, rows from the top
     quint64 stereoTickets_ = 0;
     void stepLivePair();
     GLuint glVaoForNormalise_ = 0;

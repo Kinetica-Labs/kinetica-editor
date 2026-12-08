@@ -75,23 +75,60 @@ public:
     // The depth picture of a disparity on a scale (fitted to the picture first when the scale says so): the worker's job, a pass done off the window's thread.
     static QImage colourDepth(const ke::DisparityMap& d, float fb, Scale& scale) {
         if (scale.fit) fitScale(d, fb, scale);
-        if (d.width <= 0 || d.height <= 0) return QImage();
+        return colourMetres(d.width, d.height, scale, [&](size_t i) { const Real v = d.disparity[i]; return v > 0 ? fb / float(v) : 0.0f; });
+    }
+    // Metres on a scale (0: nothing there - near black): the estimate's depth and the truth's, the same colours for the same distance.
+    template <class Metres> static QImage colourMetres(int w, int h, const Scale& scale, Metres metres) {
+        if (w <= 0 || h <= 0) return QImage();
         static const std::array<QRgb, 256> table = [] {
             std::array<QRgb, 256> t{};
             for (int i = 0; i < 256; ++i) t[size_t(i)] = turboColor(i / 255.0);
             return t;
         }();
-        QImage depth(d.width, d.height, QImage::Format_RGB32);
+        QImage depth(w, h, QImage::Format_RGB32);
         const float span = std::max(scale.far - scale.near, 1e-3f);
-        for (int y = 0; y < d.height; ++y) {
+        for (int y = 0; y < h; ++y) {
             QRgb* row = reinterpret_cast<QRgb*>(depth.scanLine(y));
-            const Real* v = d.disparity.data() + size_t(y) * size_t(d.width);
-            for (int x = 0; x < d.width; ++x)
-                row[x] = v[x] <= 0 ? qRgb(15, 15, 18) : table[size_t(std::clamp(int((fb / float(v[x]) - scale.near) / span * 255.0f + 0.5f), 0, 255))];
+            for (int x = 0; x < w; ++x) {
+                const float z = metres(size_t(y) * size_t(w) + size_t(x));
+                row[x] = z <= 0 ? qRgb(15, 15, 18) : table[size_t(std::clamp(int((z - scale.near) / span * 255.0f + 0.5f), 0, 255))];
+            }
         }
         return depth;
     }
+    // Where the estimate is off: green within 2 % of the true depth, red beyond, black no estimate, grey no truth (the sky, beyond the eye's range).
+    // within: of the pixels with both, the share within 2 %; dense: of the pixels with a truth, the share with an estimate.
+    static QImage errorMap(const ke::DisparityMap& d, float fb, const std::vector<float>& truth, double& within, double& dense) {
+        within = -1, dense = 0;
+        if (d.width <= 0 || truth.size() != size_t(d.width) * size_t(d.height)) return QImage();
+        QImage out(d.width, d.height, QImage::Format_RGB32);
+        size_t good = 0, both = 0, seen = 0;
+        for (int y = 0; y < d.height; ++y) {
+            QRgb* row = reinterpret_cast<QRgb*>(out.scanLine(y));
+            for (int x = 0; x < d.width; ++x) {
+                const size_t i = size_t(y) * size_t(d.width) + size_t(x);
+                const float z = truth[i];
+                const Real v = d.disparity[i];
+                if (z <= 0) { row[x] = qRgb(60, 62, 68); continue; }
+                ++seen;
+                if (v <= 0) { row[x] = qRgb(0, 0, 0); continue; }
+                ++both;
+                const bool ok = std::abs(fb / float(v) - z) <= 0.02f * z;
+                good += ok;
+                row[x] = ok ? qRgb(60, 170, 80) : qRgb(220, 60, 50);
+            }
+        }
+        if (both) within = double(good) / double(both);
+        if (seen) dense = double(both) / double(seen);
+        return out;
+    }
     // A pass the worker has coloured: its depth picture and the scale it is on go in as they are.
+    void setTruth(uint32_t id, const QString& title, QImage truthDepth, QImage error) {
+        Item& c = item(id, title);
+        c.truthDepth = std::move(truthDepth), c.error = std::move(error);
+        refresh(c, c.aspect);
+    }
+    void setShowTruth(bool on) { showTruth_ = on, update(); }
     void setDisparity(uint32_t id, const QString& title, const ke::DisparityMap& d, double focalTimesBaseline, QImage depth, const Scale& scale) {
         Item& c = item(id, title);
         c.disparity = d, c.fb = float(focalTimesBaseline), c.depth = std::move(depth), c.near = scale.near, c.far = scale.far, c.fitted = scale.fitted;
@@ -130,12 +167,13 @@ protected:
         const int n = std::max<int>(1, int(items_.size()));
         double a = 0.5625;
         for (const Item& c : items_) a = c.aspect;
-        // A row a camera: its left eye and its depth side by side (the depth alone when the eye is off), as wide as the panel lets it; narrower only when the rows
-        // would not fit the height. No margins to fill by hand: the panel grows with the dock.
-        const int cols = showEyes_ ? 2 : 1;
+        // A camera's pictures: its left eye and its depth side by side (the depth alone when the eye is off), with the truth its true depth and the error under them, two
+        // a row; as wide as the panel lets them, narrower only when the rows would not fit the height. No margins to fill by hand: the panel grows with the dock.
+        const int pictures = (showEyes_ ? 1 : 0) + 1 + (showTruth_ ? 2 : 0);
+        const int cols = std::min(2, pictures), lines = (pictures + cols - 1) / cols;
         const int usable = W - 2 * kMargin - (cols - 1) * kGap;
-        const int fixed = n * (kTitle + kBar + kTicks + kGap) + 2 * kMargin;
-        const int cell = std::max(40, std::min(usable / cols, int((H - fixed) / (n * a))));
+        const int fixed = n * (kTitle + kBar + kTicks + kGap + (lines - 1) * kGap) + 2 * kMargin;
+        const int cell = std::max(40, std::min(usable / cols, int((H - fixed) / (n * lines * a))));
         const int ch = int(cell * a), rowW = cols * cell + (cols - 1) * kGap, x0 = (W - rowW) / 2;
         cell_ = qFuzzyCompare(devicePixelRatioF(), 1.0) ? QSize(cell, ch) : QSize();
         QFont font = p.font();
@@ -149,21 +187,30 @@ protected:
             y += ch + kTitle + kGap;
         }
         for (const Item& c : items_) {
+            const int top = y;
             y += kTitle;
             p.drawText(x0, y - 3, c.title);
-            int x = x0;
-            if (showEyes_) {
-                const QRect eye(x, y, cell, ch);
-                if (!c.left.isNull()) p.drawImage(eye, c.left);
-                x += cell + kGap;
+            const QImage none;
+            std::vector<std::pair<const QImage*, QString>> shown; // what goes in the cells, in order; a label only on the truth's two
+            if (showEyes_) shown.push_back({&c.left, QString()});
+            shown.push_back({failure_.isEmpty() ? &c.depth : &none, QString()});
+            if (showTruth_) shown.push_back({&c.truthDepth, uiText("Kinetica", "истина")}), shown.push_back({&c.error, uiText("Kinetica", "ошибка: зелёный ≤ 2 %, красный хуже")});
+            QRect depth;
+            for (size_t k = 0; k < shown.size(); ++k) {
+                const QRect at(x0 + int(k % size_t(cols)) * (cell + kGap), y + int(k / size_t(cols)) * (ch + kGap), cell, ch);
+                if (k == (showEyes_ ? 1u : 0u)) depth = at;
+                if (!shown[k].first->isNull()) p.drawImage(at, *shown[k].first);
+                if (!shown[k].second.isEmpty()) {
+                    const QRect label(at.x(), at.y(), std::min(at.width(), p.fontMetrics().horizontalAdvance(shown[k].second) + 8), 15);
+                    p.fillRect(label, QColor(0, 0, 0, 150));
+                    p.drawText(label, Qt::AlignCenter, shown[k].second);
+                }
             }
-            const QRect depth(x, y, cell, ch);
             if (firstDepth.isNull()) firstDepth = depth;
-            if (!c.depth.isNull() && failure_.isEmpty()) p.drawImage(depth, c.depth);
-            y += ch;
+            y += lines * ch + (lines - 1) * kGap;
             drawBar(p, QRect(depth.x(), y + 2, cell, kBar), c.near, c.far);
             y += kBar + kTicks + kGap;
-            c.area = QRect(x0, y - (kTitle + ch + kBar + kTicks + kGap), rowW, kTitle + ch + kBar + kTicks + kGap); // where the camera's row stands: a pass of it repaints this and no more
+            c.area = QRect(x0, top, rowW, y - top); // where the camera's row stands: a pass of it repaints this and no more
         }
         if (!failure_.isEmpty() && !firstDepth.isNull()) {
             p.setPen(QColor(240, 120, 110));
@@ -192,7 +239,7 @@ private:
     struct Item {
         uint32_t id = 0;
         QString title;
-        QImage left, right, depth;
+        QImage left, right, depth, truthDepth, error;
         ke::DisparityMap disparity;
         float fb = 1;        // f B in pixel metres: the distance of a disparity d is fb / d
         double aspect = 0.6; // height / width of its pictures
@@ -248,7 +295,7 @@ private:
     }
     std::vector<Item> items_;
     QSize cell_;
-    bool showEyes_ = false;
+    bool showEyes_ = false, showTruth_ = false;
     bool fit_ = true; // every camera on a scale of its own; off: the one fixed scale (near_, far_)
     QString failure_;
     float near_ = 0.5f, far_ = 6.0f;
@@ -340,6 +387,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(eyes_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowEyes(on), lastFrame_ = nullptr; });
     gl_->setShowEyes(true);
     row->addWidget(eyes_);
+    truth_ = new QCheckBox(uiText("Kinetica", "Истина"), this);
+    truth_->setObjectName("stereoTruth");
+    truth_->setToolTip(uiText("Kinetica", "Истинная глубина рендера и где оценка ошибается больше чем на 2 %: для проверки, роботу её не видно"));
+    connect(truth_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowTruth(on), lastFrame_ = nullptr, within_ = -1; });
+    row->addWidget(truth_);
     auto* save = new QPushButton(uiText("Kinetica", "Сохранить кадр…"), this);
     save->setObjectName("stereoSave");
     save->setIcon(svgIcon("render/save-frame", 16));
@@ -489,7 +541,7 @@ bool StereoPanel::beginPair(int sensorId, QString* why) {
     pair_.baseline = double(found->baseline);
     took(frame.get(), found->id);
     pairing_ = true;
-    pairTicket_ = view_->requestStereo(pair_.sensor);
+    pairTicket_ = view_->requestStereo(pair_.sensor, truth_->isChecked());
     return true;
 }
 
@@ -502,6 +554,7 @@ void StereoPanel::pairArrived(quint64 ticket, QImage left, QImage right, double 
         return;
     }
     pair_.left = std::move(left), pair_.right = std::move(right);
+    pair_.truth = view_->takeStereoDepth();
     renderMs_ = ms;
     gpuClock_.restart(); // the interval of the limiter in tick() counts from the end of a pass
     if (busy_) next_ = std::move(pair_);
@@ -542,6 +595,10 @@ void StereoPanel::saveClicked() {
 }
 
 void StereoPanel::showEyes(bool on) { eyes_->setChecked(on); }
+
+void StereoPanel::showTruth(bool on) { truth_->setChecked(on); }
+
+bool StereoPanel::truthShown() const { return truth_->isChecked(); }
 
 bool StereoPanel::chooseEngine(const QString& word) {
     const int i = engine_->findData(word);
@@ -620,9 +677,14 @@ void StereoPanel::matchAsync(Job job) {
         const double ms = double(clock.nsecsElapsed()) * 1e-6 - greyMs; // the matcher's own time, the grey conversion apart
         job.greyMs = greyMs;
         if (ok) { // what the window's thread would spend on the pass is done here: the depth coloured, the pictures in the format the panel paints
-            job.depth = StereoView::colourDepth(disparity, float(job.focal * job.baseline), job.scale);
+            const float fb = float(job.focal * job.baseline);
+            job.depth = StereoView::colourDepth(disparity, fb, job.scale);
+            if (!job.truth.empty()) {
+                job.truthDepth = StereoView::colourMetres(disparity.width, disparity.height, job.scale, [&](size_t i) { return job.truth[i]; });
+                job.error = StereoView::errorMap(disparity, fb, job.truth, job.within, job.dense);
+            }
             job.left = job.left.convertToFormat(QImage::Format_RGB32), job.right = job.right.convertToFormat(QImage::Format_RGB32);
-            for (QImage* picture : {&job.depth, &job.left}) // the two the panel paints, at the size it paints them: no scaling on the window's thread
+            for (QImage* picture : {&job.depth, &job.left, &job.truthDepth, &job.error}) // what the panel paints, at the size it paints it: no scaling on the window's thread
                 if (job.cell.isValid() && !picture->isNull() && picture->size() != job.cell) *picture = picture->scaled(job.cell, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
         const QString name = QString::fromStdString(matcher->name());
@@ -663,9 +725,11 @@ void StereoPanel::shown(Job& job, ke::DisparityMap disparity, double matchMs, co
     if (eyes_->isChecked()) gl_->setPair(job.sensor.id, titleOf(job.sensor.id), job.left, job.right); // the pictures go to the screen only when they are shown
     if (job.depth.isNull()) job.scale = gl_->scaleOf(job.sensor.id), job.depth = StereoView::colourDepth(disparity_, float(job.focal * job.baseline), job.scale); // a pass done whole here
     gl_->setDisparity(job.sensor.id, titleOf(job.sensor.id), disparity_, job.focal * job.baseline, std::move(job.depth), job.scale);
+    if (!job.error.isNull()) gl_->setTruth(job.sensor.id, titleOf(job.sensor.id), std::move(job.truthDepth), std::move(job.error)), within_ = job.within;
     status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
-                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ >= 1 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString()));
+                         .arg(renderMs_, 0, 'f', 1).arg(matchMs, 0, 'f', 0).arg(matcher).arg(fps_ >= 1 ? QString(". ") + QString(uiText("Kinetica", "%1 к/с")).arg(fps_, 0, 'f', 0) : QString())
+                     + (job.within >= 0 ? QString(uiText("Kinetica", ". В пределах 2 % от истины: %1 % пикселей (плотность %2 %)")).arg(100 * job.within, 0, 'f', 1).arg(100 * job.dense, 0, 'f', 0) : QString()));
     stages_.show = double(showClock.nsecsElapsed()) * 1e-6;
 }
 
@@ -681,9 +745,10 @@ void StereoPanel::tick() {
     const bool sameFrame = frame.get() == lastFrame_;
     const auto waiting = std::find_if(cameras.begin(), cameras.end(), [&](uint32_t id) { return !sameFrame || !served_.count(id); });
     if (sameFrame && (cameras.empty() || waiting == cameras.end())) return; // nothing new to look at: every camera has had this frame
-    // A pass is let go when the last was too near: not before 1/20 s (20 passes a second is what a robot needs of its depth) and not before four times what the window's thread spent on the last
-    // one - the pair costs the card two draws of the scene, and the network the card's time too, so the panel keeps to its share however many frames the scene gives.
-    if (gpuClock_.isValid() && gpuClock_.elapsed() < std::max(50.0, 4.0 * renderMs_)) return;
+    // A pass is let go when the last was too near: not before 1/60 s (a person watching sees no more; 1/20 s - what a robot needs - held the panel at 14 a second, the
+    // pair's way through the window's frames adding its own two) and not before four times what the window's thread spent on the last one - the pair costs the card two
+    // draws of the scene, and the network the card's time too, so the panel keeps to its share however many frames the scene gives.
+    if (gpuClock_.isValid() && gpuClock_.elapsed() < std::max(1000.0 / 60.0, 4.0 * renderMs_)) return;
     // The GPU-resident way is experimental: it shares OpenGL's textures with CUDA on the window's thread, and measured live (PRIME, a display on another card) it
     // stalls the window for a second at a time and once brought it down; the self-tests, with no display, run it clean. Off until it has a context and a thread of its own.
     static const bool gpuWay = qEnvironmentVariableIntValue("KE_GPU_STEREO") != 0;
