@@ -37,7 +37,8 @@ public:
     SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* parent = nullptr);
     void sync();                    // the sequences as the scene has them now
     void setPlayTime(double time);  // in play: where the world is (its newest frame)
-    void setPreview(bool on);       // the transport's ▶ and ■ (sequence_preview), the panel shown or not
+    void setPreview(bool on, bool reverse = false); // the transport's ▶, ◀ and ■ (sequence_preview), the panel shown or not
+    void stepFrame(int frames);     // the playhead a frame (1/60 s) back or ahead: ◀|, |▶, «,» «.»
     bool previewing() const;
     double atLeast() const;         // the views' span: in a run, past the world's time; the play range's end in sight
     // The views' time axis, one for the tracks and the curves: the whole sequence, or the part zoomed into - the wheel
@@ -84,6 +85,10 @@ private:
     SceneBuilder* builder_;
     QComboBox* sequences_ = nullptr;
     QComboBox* speed_ = nullptr; // the playback's speed: the active sequence's
+    QToolButton *back_ = nullptr, *stepBack_ = nullptr, *stepAhead_ = nullptr; // ◀ the preview back; ◀| |▶ a frame
+    int direction_ = 1;          // the preview's way: 1 ahead, -1 back
+    bool turnAhead_ = false;     // ▶ pressed while the preview goes back: it turns ahead rather than stops
+    void syncTransport();
     QToolButton *add_ = nullptr, *start_ = nullptr, *play_ = nullptr, *loop_ = nullptr, *key_ = nullptr, *autoKey_ = nullptr, *record_ = nullptr, *plays_ = nullptr,
                 *curves_ = nullptr;
     QLineEdit* filter_ = nullptr;

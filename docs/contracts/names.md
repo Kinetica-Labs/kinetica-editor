@@ -252,6 +252,7 @@
 | `preset`               | `str`    | имя заготовки                                                                                                                   | stable   |            |
 | `reset`                | `bool`   | вернуть обычный вид: у `plots_set` - все графики, без приближения, вживую                                                       | stable   |            |
 | `resume`               | `bool`   | не делать заново кадры, чьи файлы уже есть (`sequence_render`)                                                                   | testing  |            |
+| `reverse`              | `bool`   | назад: просмотр секвенции от бегунка к началу                                                                                   | stable   |            |
 | `samples`              | `int`    | лучей на пиксель у снимка «точно»: больше - тише шум и дольше счёт (`view_screenshot`)                                          | stable   |            |
 | `save`                 | `str`    | сохранить как есть под этим именем (`plots_set`: вид графиков)                                                                  | stable   |            |
 | `quality`              | `str`    | как рисуется вид: quick (быстро, как есть), beautiful (красиво: цепочка шейдеров) или wire (каркас: только рёбра) (`view_set_quality`)| testing  |            |

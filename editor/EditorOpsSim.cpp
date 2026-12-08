@@ -296,11 +296,12 @@ void EditorOps::addViewOps() {
     });
     // The transport of the Sequencer, ▶ and ■: reachable with its panel hidden, which a recording of the bare view needs.
     addSync("sequence_preview", "The Sequencer's preview, as its ▶ and ■: the active sequence played in the edit - its objects led along their tracks, a camera's place and "
-            "lens too, the physics off. on: true plays from the playhead (from the start when it stands at the end), false stops; the panel may be hidden. Nothing given: only "
-            "the answer - playing, and the playhead's time, s", "{on?: bool}", [this](const QJsonObject& a) {
+            "lens too, the physics off. on: true plays from the playhead (from the start when it stands at the end), false stops; reverse: back, as ◀ - "
+            "towards the start (from the end when it stands at the start); the panel may be hidden. Nothing given: only "
+            "the answer - playing, and the playhead's time, s", "{on?: bool, reverse?: bool}", [this](const QJsonObject& a) {
         auto* panel = window_->findChild<SequencerPanel*>();
         if (!panel) return error("the window has no Sequencer");
-        if (a.contains("on")) panel->setPreview(a.value("on").toBool());
+        if (a.contains("on")) panel->setPreview(a.value("on").toBool(), a.value("reverse").toBool());
         const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
         return ok({{"playing", panel->previewing()}, {"time", q ? double(q->time) : 0.0}});
     });

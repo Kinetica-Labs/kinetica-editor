@@ -549,6 +549,42 @@ int runSequencerTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
                 stored, fast, normal ? "yes" : "no");
     c.check(stored == 2 && fast > 0.6 && normal, "«×2» plays the preview twice as fast; the switch follows sequence_set speed");
 
+    // ◀| |▶ and «,» «.»: the playhead a frame (1/60 s); ◀ plays back towards the start, ▶ then turns it ahead.
+    const auto at = [&b] { return double(activeSequence(b.graph())->time); };
+    const auto press = [timeline](Qt::Key k, const char* text) {
+        QKeyEvent over(QEvent::ShortcutOverride, k, Qt::NoModifier, text);
+        over.ignore();
+        QCoreApplication::sendEvent(timeline, &over);
+        QKeyEvent down(QEvent::KeyPress, k, Qt::NoModifier, text);
+        QCoreApplication::sendEvent(timeline, &down);
+    };
+    dynamic_cast<MainWindow&>(w).operators()->run("sequence_seek", QJsonObject{{"time", 1.0}}, [](const QJsonObject&) {}, "ui");
+    pump(60);
+    auto* ahead = w.findChild<QToolButton*>("sequencerFrameAhead");
+    auto* reverse = w.findChild<QToolButton*>("sequencerReverse");
+    if (ahead) ahead->click();
+    pump(30);
+    const double stepped = at();
+    press(Qt::Key_Comma, ","), press(Qt::Key_Comma, ",");
+    pump(30);
+    const double keyed = at();
+    std::printf("  from 1 s: |▶ %.4f s, then «,» twice %.4f s\n", stepped, keyed);
+    c.check(std::fabs(stepped - (1 + 1.0 / 60)) < 1e-4 && std::fabs(keyed - (1 - 1.0 / 60)) < 1e-4, "|▶ and «,» move the playhead a frame of 1/60 s");
+    if (reverse) reverse->click();
+    pump(400);
+    const double backTime = panel->playhead();
+    const bool backOn = reverse && reverse->isChecked() && panel->previewing();
+    if (playButton) playButton->click(); // ▶ while going back: it turns ahead, does not stop
+    pump(300);
+    const double aheadTime = panel->playhead();
+    const bool turned = panel->previewing() && reverse && !reverse->isChecked();
+    if (playButton) playButton->click();
+    pump(60);
+    std::printf("  ◀ from %.3f s for 0.4 s: %.3f s (playing %s); ▶ then: turned ahead %s, at %.3f s; ▶ again stops %s\n", keyed, backTime,
+                backOn ? "yes" : "no", turned ? "yes" : "no", aheadTime, panel->previewing() ? "NO" : "yes");
+    c.check(backOn && backTime < keyed - 0.25 && turned && aheadTime > backTime + 0.15 && !panel->previewing(),
+            "◀ plays the sequence back towards the start; ▶ turns it ahead; ▶ again stops");
+
     // In play the world plays the sequence: the playhead follows its time.
     clickAt(0);
     b.play();

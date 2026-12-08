@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* parent) : QWidget(parent), ops_(ops), builder_(builder) {
     setObjectName("sequencerPanel");
@@ -65,8 +66,11 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     plays_->setProperty("short", uiText("Kinetica", "в Пуске")); // its glyph is the preview's
     start_ = button("⇤", uiText("Kinetica", "Бегунок в начало"), "sequencerStart");
     // The transport is glyphs alone, as in every timeline: its words are in the tips.
+    stepBack_ = button("◀|", uiText("Kinetica", "Кадр назад: бегунок на 1/60 с раньше (, или ←)"), "sequencerFrameBack");
+    back_ = button("◀", uiText("Kinetica", "Просмотр назад: секвенция играет от бегунка к началу; ещё раз — стоп"), "sequencerReverse", true);
     play_ = button("▶", uiText("Kinetica", "Просмотр: проиграть секвенцию в правке, объекты едут по дорожкам. Пробел над секвенсором — проиграть и "
                                  "остановить, бегунок остаётся, где остановили"), "sequencerPlay", true);
+    stepAhead_ = button("|▶", uiText("Kinetica", "Кадр вперёд: бегунок на 1/60 с позже (. или →)"), "sequencerFrameAhead");
     loop_ = button("↻", uiText("Kinetica", "Петля: после последнего ключа — сначала"), "sequencerLoop", true);
     // The playback's speed, as 3ds Max's Time Configuration has it: the sequence's own (sequence_set speed), in ▶ and the preview.
     speed_ = new QComboBox(this);
@@ -157,10 +161,10 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     connect(previewTimer_, &QTimer::timeout, this, [this] {
         const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
         const double length = q ? double(q->length()) : 0;
-        double t = previewFrom_ + double(previewClock_.nsecsElapsed()) * 1e-9 * (q ? double(q->speed) : 1.0);
-        if (q && q->loop && length > 0) t = std::fmod(t, length);
-        const bool end = !q || (!q->loop && t >= length);
-        scrubTime_ = std::min(t, length);
+        double t = previewFrom_ + direction_ * double(previewClock_.nsecsElapsed()) * 1e-9 * (q ? double(q->speed) : 1.0);
+        if (q && q->loop && length > 0) t = t - length * std::floor(t / length); // forward or back, within [0, length)
+        const bool end = !q || (!q->loop && (direction_ > 0 ? t >= length : t <= 0));
+        scrubTime_ = std::clamp(t, 0.0, length);
         builder_->previewSequence(scrubTime_);
         if (end) play_->setChecked(false), togglePreview(false);
     });
@@ -170,6 +174,10 @@ SequencerPanel::SequencerPanel(EditorOps* ops, SceneBuilder* builder, QWidget* p
     connect(add_, &QToolButton::clicked, this, [this] { run("sequence_add", QJsonObject{{"active", true}}); });
     connect(start_, &QToolButton::clicked, this, [this] { seek(0); });
     connect(play_, &QToolButton::toggled, this, &SequencerPanel::togglePreview);
+    connect(play_, &QToolButton::pressed, this, [this] { turnAhead_ = previewing() && direction_ < 0; }); // ▶ while going back: ahead
+    connect(back_, &QToolButton::clicked, this, [this](bool on) { setPreview(on, true); });
+    connect(stepBack_, &QToolButton::clicked, this, [this] { stepFrame(-1); });
+    connect(stepAhead_, &QToolButton::clicked, this, [this] { stepFrame(1); });
     for (QWidget* view : {static_cast<QWidget*>(timeline_), static_cast<QWidget*>(curvesView_)}) view->installEventFilter(this);
     connect(loop_, &QToolButton::clicked, this, [this](bool on) { run("sequence_set", QJsonObject{{"loop", on}}); });
     connect(speed_, qOverload<int>(&QComboBox::activated), this, [this](int k) {
@@ -375,21 +383,60 @@ bool SequencerPanel::eventFilter(QObject* watched, QEvent* event) {
         return true;
     }
     const bool space = key && key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier;
+    // A frame back or ahead: «,» and «.» as in 3ds Max, ← and → as in Blender
+    const int frame = !key || key->modifiers() != Qt::NoModifier ? 0
+                    : key->key() == Qt::Key_Comma || key->key() == Qt::Key_Left ? -1 : key->key() == Qt::Key_Period || key->key() == Qt::Key_Right ? 1 : 0;
+    if (frame && builder_->editing() && ke::activeSequence(builder_->graph())) {
+        event->accept();
+        if (event->type() == QEvent::KeyPress) stepFrame(frame);
+        return true;
+    }
     if (!space || !spacePlays()) return QWidget::eventFilter(watched, event);
     event->accept(); // before the window's «Пуск»
     if (event->type() == QEvent::KeyPress && !static_cast<QKeyEvent*>(event)->isAutoRepeat()) play_->toggle();
     return true;
 }
 
-void SequencerPanel::setPreview(bool on) { play_->setChecked(on); }
+// ▶ or ◀: started, or turned the other way from where the playhead is; ■ - either one again - stops.
+void SequencerPanel::setPreview(bool on, bool reverse) {
+    const int direction = reverse ? -1 : 1;
+    if (on && previewing() && direction != direction_) {
+        previewFrom_ = scrubTime_, previewClock_.start(), direction_ = direction;
+        return syncTransport();
+    }
+    direction_ = on ? direction : direction_;
+    play_->setChecked(on);
+    syncTransport();
+}
+
+// The playhead one frame of the world (1/60 s) back or ahead, on the frames' grid, within the sequence; the preview stops.
+void SequencerPanel::stepFrame(int frames) {
+    const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
+    if (!q || !builder_->editing()) return;
+    if (previewing()) setPreview(false);
+    const double now = double(q->time), frame = 1.0 / 60;
+    seek(std::clamp((std::round(now / frame) + frames) * frame, 0.0, std::max(double(q->length()), now)));
+}
+
+// ▶ and ◀ show which way the preview goes: the one playing reads ■.
+void SequencerPanel::syncTransport() {
+    const bool on = previewing();
+    const QSignalBlocker hush(back_);
+    back_->setChecked(on && direction_ < 0);
+    back_->setText(on && direction_ < 0 ? "■" : "◀");
+    play_->setText(on && direction_ > 0 ? "■" : "▶");
+}
 bool SequencerPanel::previewing() const { return previewTimer_ && previewTimer_->isActive(); }
 
 void SequencerPanel::togglePreview(bool on) {
+    if (!on && std::exchange(turnAhead_, false)) return play_->setChecked(true), setPreview(true); // turned, not stopped
     if (on == previewTimer_->isActive()) return;
     if (on) {
         const ke::SequenceObject* q = ke::activeSequence(builder_->graph());
         if (!builder_->editing() || !q || q->tracks.empty()) return play_->setChecked(false);
-        previewFrom_ = !q->loop && double(q->time) >= double(q->length()) ? 0 : double(q->time); // at the end: from the start
+        const double length = double(q->length()), at = double(q->time);
+        // at the end going ahead: from the start; at the start going back: from the end
+        previewFrom_ = q->loop ? at : direction_ > 0 ? (at >= length ? 0 : at) : (at <= 0 ? length : at);
         scrubTime_ = previewFrom_;
         builder_->beginSequencePreview();
         previewClock_.start();
@@ -399,7 +446,8 @@ void SequencerPanel::togglePreview(bool on) {
         builder_->endSequencePreview();
         seek(scrubTime_);
     }
-    play_->setText(on ? "■" : "▶"); // the transport's glyphs; the tip says what they do
+    if (!on) direction_ = 1;
+    syncTransport(); // the transport's glyphs; the tips say what they do
 }
 
 void SequencerPanel::showCurves(bool on) {
@@ -515,6 +563,8 @@ void SequencerPanel::sync() {
     sequences_->setEnabled(editing && !g.sequences.empty());
     for (QToolButton* b : {add_, start_, key_}) b->setEnabled(editing);
     play_->setEnabled(editing && active && !active->tracks.empty());
+    back_->setEnabled(play_->isEnabled());
+    for (QToolButton* b : {stepBack_, stepAhead_}) b->setEnabled(editing && active);
     loop_->setEnabled(editing && active);
     speed_->setEnabled(editing && active);
     plays_->setEnabled(editing && active);
