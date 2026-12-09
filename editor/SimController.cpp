@@ -51,7 +51,8 @@ void SimController::setLockstep(std::function<void(ke::Simulation&)> onFrame, in
         std::lock_guard<std::mutex> lk(mtx_);
         onFrame_ = std::move(onFrame);
         patienceMs_ = patienceMs;
-        awaiting_ = false;
+        awaiting_ = false, starting_ = bool(onFrame_);
+        if (onFrame_) late_ = 0; // counted a run
         if (onFrame_) // the frame the run starts from is the first one handed over: the controllers answer it before the first
             queue_.emplace_back([this](ke::Simulation&) { handOver(); }, "lockstep"); // step (a force from the first frame on)
     }
@@ -77,17 +78,28 @@ void SimController::release(uint64_t frame) {
 }
 
 void SimController::awaitControllers() {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(patienceMs_);
     std::unique_lock<std::mutex> lk(mtx_);
-    while (awaiting_ && onFrame_ && !quit_) {
-        if (!cv_.wait_until(lk, deadline, [&] { return quit_ || !awaiting_ || !queue_.empty() || !onFrame_; })) break; // too slow
+    // The frame a run starts from is answered after the controllers' start() - a plugin's imports, its components made:
+    // on a busy machine past half a second. Gone on without it, that one run differed from the rest (2 of 8 under a full
+    // load, measured): it is waited for up to ten seconds; the frames after it, the patience.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(starting_ ? std::max(patienceMs_, 10000) : patienceMs_);
+    // The queue first, every round: an answer may have come between the loop's own pass over the queue and here, its
+    // commands posted and the frame released - they still go in before this step, not a frame late. That window, a
+    // fraction of a millisecond, made two runs of one scene differ (a drone's x 0.741 against 0.773 m after 5 s).
+    for (;;) {
         std::deque<std::pair<Command, const char*>> cmds;
         cmds.swap(queue_);
-        lk.unlock();
-        for (auto& c : cmds) c.first(*sim_); // their questions answered, their commands applied before the next step
-        lk.lock();
+        if (!cmds.empty()) {
+            lk.unlock();
+            for (auto& c : cmds) c.first(*sim_); // their questions answered, their commands applied before the next step
+            lk.lock();
+            continue;
+        }
+        if (!awaiting_ || !onFrame_ || quit_) break;
+        if (!cv_.wait_until(lk, deadline, [&] { return quit_ || !awaiting_ || !queue_.empty() || !onFrame_; })) break; // too slow
     }
     if (awaiting_) ++late_, awaiting_ = false;
+    starting_ = false;
 }
 
 void SimController::stepFrames(int n, std::function<bool()> cancelled, std::function<void(ke::Simulation&, int)> after) {

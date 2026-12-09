@@ -754,6 +754,7 @@ void EditorOps::addStateOp() {
                 const auto t = ctrl_->timing();
                 state.insert("frame_timing", QJsonObject{{"frames", t.frames}, {"frame_dt_ms", t.frameDtMs}, {"commands_ms", t.commandsMs},
                                                           {"controllers_ms", t.controllersMs},
+                                                          {"controllers_late", ctrl_->late()}, // > 0: this run will not repeat itself
                                                           {"step_ms", t.stepMs}, {"step_max_ms", t.stepMaxMs}, {"publish_ms", t.publishMs},
                                                           {"commands_per_frame", t.commandsPerFrame}, {"slowest_command_ms", t.slowestCommandMs},
                                                           {"slowest_command", QString::fromStdString(t.slowestCommand)},

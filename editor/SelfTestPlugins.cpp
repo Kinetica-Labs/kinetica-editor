@@ -126,6 +126,7 @@ frames = []  # the frame each tick's encoder reading is of (the frame the run st
 @on_play
 def start(scene):
     global ticks, lifted
+    time.sleep(0.7)  # a slow start (imports, a model loaded): past the patience of a frame, not of the run's first
     ticks = 0
     lifted = False
     frames.clear()
@@ -170,7 +171,7 @@ def stop(scene):
     const float y0 = findObject(b.graph(), cube)->position.y;
     QJsonObject stepped;
     ops->run("sim_step", {{"frames", 60}}, [&stepped](const QJsonObject& r) { stepped = r; }, "ui");
-    QThread::msleep(800); // the window's thread asleep, as in a paint that waits for the screen: the frames go on without it
+    QThread::msleep(1500); // the window's thread asleep, as in a paint that waits for the screen: the frames go on without it
     const qint64 awake = QDateTime::currentMSecsSinceEpoch();
     waitUntil([&] { return !stepped.isEmpty(); }, 20000);
     QJsonObject state;
@@ -208,13 +209,16 @@ def stop(scene):
     std::printf("  %s\n", qPrintable(contactTrace));
     c.check(contactTrace.contains("'begin', 'stay', 'end'") && contactTrace.endsWith("True"), "scene contact hooks see begin/stay/end and a returned force lifts the cube");
     c.check(told && counted == "ticks 61", "the lockstep: one tick a frame - the starting one too -, before the next is stepped");
+    const int late = state.value("frame_timing").toObject().value("controllers_late").toInt(-1);
+    std::printf("  a start() of 0.7 s: frames gone on without the controllers' answer %d\n", late);
+    c.check(late == 0, "a slow start() is waited for: the run's first frame goes on with its answer (the run repeats itself)");
     c.check(frames.endsWith("True"), "sim_step's run: the ticks see the frame it starts from, then each frame once, in order");
     // ▶ as a person presses it: the same - the frame it starts from first, no frame twice, none passed (the lockstep is set
     // before the simulation's thread is let run: a run repeats exactly)
     printed.clear();
     const auto heardPlay = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
     b.play();
-    pump(500);
+    pump(1300); // the plugin's start() takes 0.7 s, waited for
     b.stop();
     const bool toldPlay = waitUntil([&] { return printed.filter("frames").size() > 0; }, 5000);
     QObject::disconnect(heardPlay);
