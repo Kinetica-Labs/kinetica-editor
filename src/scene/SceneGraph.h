@@ -416,6 +416,7 @@ struct SensorObject : SceneObject {
     bool projector = true;              // ... its pattern of dots on
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
     std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D: k1 k2 p1 p2 k3 k4 k5 k6 (devices/Lens.h); all 0 - ideal
+    Real rectify = -1;                // its picture made straight again, the crop alpha 0..1 (LensDistortion::rectified); below 0 - the raw picture
 };
 
 // A wheel as a point of its body - the fast model of a wheel module (Assembly.h): no body of

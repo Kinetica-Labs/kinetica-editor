@@ -522,6 +522,7 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
             o << " distortion";
             for (int k = 0; k < (rational ? 8 : 5); ++k) o << ' ' << num(s.distortion[size_t(k)]);
         }
+        if (s.rectify >= 0) o << " rectify " << num(s.rectify);
         o << "\nend\n";
         return;
     }
@@ -929,6 +930,8 @@ static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without w
         std::copy(d.begin(), d.end(), s.distortion.begin());
         return true;
     }},
+    {"rectify", "number 0..1: the picture made straight again, the crop - 0 every pixel valid, 1 every pixel kept; none - the raw picture", "",
+     [](LineReader& r, SensorObject& s, std::string&) { return within(r, s.rectify, 0, 1); }},
 };
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},

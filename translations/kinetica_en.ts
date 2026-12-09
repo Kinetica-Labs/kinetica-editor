@@ -95,11 +95,6 @@
         <translation>&lt;span style=&apos;color:#ff7b72&apos;&gt;✗ Could not start Python 3. Install it from python.org and add it to PATH. Enter one operation per line, for example ed.scene_list().&lt;/span&gt;</translation>
     </message>
     <message>
-        <location filename="../editor/CameraPicker.cpp" line="24"/>
-        <source>Смотрю через:</source>
-        <translation>View Through:</translation>
-    </message>
-    <message>
         <location filename="../editor/CameraPicker.cpp" line="28"/>
         <source>Через чей глаз показан вид: свободная камера редактора или одна из камер сцены. Esc — назад к виду редактора</source>
         <translation>Whose eye is the view: an editor&apos;s free camera or one of the scene cameras. Esc - back to the editor&apos;s view</translation>
@@ -6690,6 +6685,26 @@ Sample </translation>
         <location filename="../editor/Viewport.cpp" line="1010"/>
         <source>кадр камеры</source>
         <translation>camera's frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Выпрямлять кадр</source>
+        <translation>Make the picture straight</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Кадр выпрямляется обратно через модель линзы, как cv2.undistort и image_rect в ROS: прямые линии снова прямые</source>
+        <translation>The picture is made straight again through the lens model, as cv2.undistort and ROS' image_rect: straight lines are straight again</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Обрезка</source>
+        <translation>Crop</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>0 — кадр обрезан до годных пикселей: угол меньше, чёрных краёв нет; 1 — сохранены все пиксели, по краям чёрные поля</source>
+        <translation>0 - cropped to valid pixels: a smaller angle, no black edges; 1 - every pixel kept, black margins at the edges</translation>
     </message>
     <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>

@@ -419,7 +419,8 @@ void EditorOps::addViewOps() {
             "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres. A camera (one lens, kind camera) "
             "answers the same with its one picture as left, its own pose as left_position and left_rotation and baseline_m 0; no right, no seen; "
             "its lens (scene word distortion, OpenCV's D) bends the picture as the lens would, and distortion gives D: 5 numbers [k1, k2, p1, "
-            "p2, k3] (ROS' plumb_bob) or 8 with k4 k5 k6 (rational_polynomial); a pair: zeros - rectified",
+            "p2, k3] (ROS' plumb_bob) or 8 with k4 k5 k6 (rational_polynomial); a pair: zeros - rectified. A camera with rectify (crop "
+            "alpha 0..1) gives rectified too: the picture made straight again (<file>_rect.png) and its ideal camera fx fy cx cy",
             "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
@@ -437,6 +438,8 @@ void EditorOps::addViewOps() {
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
         const ke::LensDistortion lensModel{s.distortion};
+        QImage straight; // the picture made straight again (rectify): drawn from the same wide drawing by the rectified camera's K
+        ke::LensDistortion::Rectified rect;
         if (mono && !lensModel.ideal()) { // a lens that bends: drawn wider by an ideal one, each pixel of the picture taken through the lens
             const double f = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0);
             double reach[2] = {0, 0}; // how far the picture's border looks, in the ideal plane, across and down
@@ -456,6 +459,22 @@ void EditorOps::addViewOps() {
             if (!view_->renderStereo(wide, source, unused, truth ? &sourceDepth : nullptr, nullptr, samples))
                 return error("the view could not draw the picture (no OpenGL, or nothing in the scene yet)");
             source = source.convertToFormat(QImage::Format_RGB888);
+            const auto sample = [&](double su, double sv, uchar* to) { // bilinear in the wide drawing; black where it has nothing
+                if (!std::isfinite(su) || !std::isfinite(sv) || su < -1 || sv < -1 || su > wide.width || sv > wide.height) return void(std::fill_n(to, 3, uchar(0)));
+                const int u0 = std::clamp(int(std::floor(su)), 0, wide.width - 2), v0 = std::clamp(int(std::floor(sv)), 0, wide.height - 2);
+                const double a = std::clamp(su - u0, 0.0, 1.0), b = std::clamp(sv - v0, 0.0, 1.0);
+                for (int c = 0; c < 3; ++c) {
+                    const auto px = [&](int x, int y) { return double(source.constScanLine(y)[3 * x + c]); };
+                    to[c] = uchar(std::lround((1 - b) * ((1 - a) * px(u0, v0) + a * px(u0 + 1, v0)) + b * ((1 - a) * px(u0, v0 + 1) + a * px(u0 + 1, v0 + 1))));
+                }
+            };
+            if (s.rectify >= 0) {
+                rect = lensModel.rectified(s.width, s.height, ke::Real(f), s.cx, s.cy, s.rectify);
+                straight = QImage(s.width, s.height, QImage::Format_RGB888);
+                for (int v = 0; v < s.height; ++v)
+                    for (int u = 0; u < s.width; ++u)
+                        sample((u - double(rect.cx)) / double(rect.f) * f + wide.cx, (v - double(rect.cy)) / double(rect.f) * f + wide.cy, straight.scanLine(v) + 3 * u);
+            }
             left = QImage(s.width, s.height, QImage::Format_RGB888);
             if (truth) depth.assign(size_t(s.width) * size_t(s.height), 0.0f);
             for (int v = 0; v < s.height; ++v)
@@ -492,6 +511,11 @@ void EditorOps::addViewOps() {
         const bool rational = s.distortion[5] != 0 || s.distortion[6] != 0 || s.distortion[7] != 0;
         for (int k = 0; k < (rational ? 8 : 5); ++k) D.append(double(s.distortion[size_t(k)]));
         out["distortion"] = D;
+        if (mono && s.rectify >= 0) { // the straight picture beside the raw one, as ROS' image_proc gives image_rect, and its camera
+            if (straight.isNull()) straight = left, rect = {ke::Real(fx), s.cx, s.cy}; // an ideal lens: already straight
+            if (!straight.save(base + "_rect.png")) return error("could not write the straight picture: " + base);
+            out["rectified"] = QJsonObject{{"file", base + "_rect.png"}, {"fx", double(rect.f)}, {"fy", double(rect.f)}, {"cx", double(rect.cx)}, {"cy", double(rect.cy)}, {"alpha", double(s.rectify)}};
+        }
         if (mono) out.remove("right");
         if (!left.save(out["left"].toString()) || (!mono && !right.save(out["right"].toString()))) return error("could not write the pictures: " + base);
         if (truth && mono) {

@@ -7,22 +7,19 @@
 #include <QComboBox>
 #include <QFrame>
 #include <QHBoxLayout>
-#include <QLabel>
 
-// Where the list sits in the view: under the two lines of the scene's name and caption.
-static constexpr int kLeft = 10, kTop = 70; // under the scene's name, its time and the gripper's line (y 60): never over them
+// Where the list sits in the view: on the scene name's line (its baseline y 24), a gap after the name.
+static constexpr int kGap = 12, kTop = 9;
 
 CameraPicker::CameraPicker(QWidget* view) : QObject(view) {
-    // 1. A rounded, half-transparent frame on top of the view, like the big ▶ ⏸ ■ buttons.
+    // 1. A bare holder on top of the view: the list alone, small and flat as a viewport's menu in Unreal - the view is what
+    //    one looks at, the list only names whose eye it is (its tooltip says what it does).
     frame_ = new QFrame(view);
     frame_->setObjectName("cameraPicker");
     auto* row = new QHBoxLayout(frame_);
-    row->setContentsMargins(10, 4, 6, 4);
-    row->setSpacing(8);
+    row->setContentsMargins(0, 0, 0, 0);
 
-    // 2. The words, and the list itself.
-    auto* label = new QLabel(uiText("Kinetica", "Смотрю через:"));
-    row->addWidget(label);
+    // 2. The list itself.
     list_ = new QComboBox;
     list_->setObjectName("cameraPickerList");
     list_->setToolTip(uiText("Kinetica", "Через чей глаз показан вид: свободная камера редактора или одна из камер сцены. "
@@ -36,7 +33,7 @@ CameraPicker::CameraPicker(QWidget* view) : QObject(view) {
         if (!filling_) emit chosen(list_->itemData(index).toUInt());
     });
 
-    frame_->move(kLeft, kTop);
+    standBeside(100);
     showCameras({}, 0);
 }
 
@@ -45,8 +42,8 @@ void CameraPicker::showCameras(const std::vector<Choice>& cameras, uint32_t curr
     // 1. Refill the list only when the scene's cameras changed (a move of the view does not).
     if (cameras != shown_ || list_->count() == 0) {
         list_->clear();
-        list_->addItem(uiText("Kinetica", "Вид редактора"), 0u);
-        for (const Choice& c : cameras) list_->addItem(sceneIcon(SceneIcon::Camera, 16), c.name, c.cameraId);
+        list_->addItem(sceneIcon(SceneIcon::Camera, 14), uiText("Kinetica", "Вид редактора"), 0u);
+        for (const Choice& c : cameras) list_->addItem(sceneIcon(SceneIcon::Camera, 14), c.name, c.cameraId);
         shown_ = cameras;
     }
     // 2. Point at the camera the view looks through now.
@@ -56,3 +53,5 @@ void CameraPicker::showCameras(const std::vector<Choice>& cameras, uint32_t curr
     frame_->adjustSize();
     filling_ = false;
 }
+
+void CameraPicker::standBeside(int x) { frame_->move(x + kGap, kTop); }

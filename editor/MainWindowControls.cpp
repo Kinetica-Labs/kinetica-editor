@@ -230,6 +230,7 @@ void MainWindow::connectViewportControls() {
 // view switches another way (cameraView: the inspector's button, the menu, Esc), a scene is loaded.
 void MainWindow::buildCameraPicker() {
     cameraPicker_ = new CameraPicker(view_);
+    connect(view_, &Viewport::titleEnds, cameraPicker_, &CameraPicker::standBeside);
     connect(cameraPicker_, &CameraPicker::chosen, this, [this](uint32_t id) { view_->setFollow(0); builder_->lookThrough(id); });
     connect(builder_, &SceneBuilder::modeChanged, this, [this] { if (builder_->editing()) view_->followBody(0); });
     // ▶ on a scene whose panel drives a vehicle (drive value: the car's chassis): the camera follows it as a chase camera, as
@@ -273,9 +274,13 @@ void MainWindow::buildCameraPicker() {
         float frameX = 0, frameY = 0; // and its picture's half extent on the plane z = 1: the window shows nothing beyond it
         for (const ke::SensorObject& s : builder_->graph().sensors)
             if (s.id == builder_->lookingThrough() && (s.kind == ke::SensorKind::Camera || s.kind == ke::SensorKind::Stereo)) {
-                const float f = 0.5f * float(s.width) / std::tan(float(s.fovDeg) * 3.14159265f / 360.0f);
+                float f = 0.5f * float(s.width) / std::tan(float(s.fovDeg) * 3.14159265f / 360.0f);
+                const bool straight = s.kind == ke::SensorKind::Camera && s.rectify >= 0; // made straight: an ideal camera of the rectified focal length
+                if (straight)
+                    f = float(ke::LensDistortion{s.distortion}.rectified(s.width, s.height, f, s.cx >= 0 ? s.cx : ke::Real(s.width - 1) / 2,
+                                                                         s.cy >= 0 ? s.cy : ke::Real(s.height - 1) / 2, s.rectify).f);
                 frameX = 0.5f * float(s.width) / f, frameY = 0.5f * float(s.height) / f;
-                if (s.kind == ke::SensorKind::Camera)
+                if (s.kind == ke::SensorKind::Camera && !straight)
                     for (size_t k = 0; k < 8; ++k) D[k] = float(s.distortion[k]);
             }
         view_->setThroughLens(D, frameX, frameY);

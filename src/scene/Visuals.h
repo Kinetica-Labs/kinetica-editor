@@ -50,6 +50,7 @@ struct SensorVis {
     int width = 0, height = 0;  // ... and the pixels of each picture it takes
     Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
     std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D (devices/Lens.h): 0 - ideal
+    Real rectify = -1;                // its picture straightened, crop alpha 0..1; below 0 - raw
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
 };

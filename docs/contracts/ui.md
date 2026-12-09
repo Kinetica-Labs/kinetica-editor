@@ -85,7 +85,7 @@
 | Режим движения | `scene_set` | Динамическое, кинематическое, статическое, без твёрдого тела | `toolRigidBody_dynamic` `toolRigidBody_kinematic` `toolRigidBody_static` `toolRigidBody_none` |
 | Плагины добавленных папок, с которыми играет сцена: галочка - сцена их называет; серая - объект несёт компонент плагина | `world_set {line: plugins, values}` | «Плагины» ▸ «В этой сцене» | `scenePluginsMenu` |
 | Вид глазом камеры-датчика (у стерео - левым); движение вида двигает камеру | `view_through {camera}` | карточка датчика ▸ «Смотреть через камеру» | `sensorThrough` |
-| Камера-датчик в карточке: угол, кадр, главная точка, база стерео, линза D OpenCV | `scene_set {line: camera\|stereo}` | карточка датчика | `sensorFov` `sensorWidth` `sensorHeight` `sensorBaseline` `sensorCx` `sensorCy` `sensorLens_k1` |
+| Камера-датчик в карточке: угол, кадр, главная точка, база стерео, линза D OpenCV | `scene_set {line: camera\|stereo}` | карточка датчика | `sensorFov` `sensorWidth` `sensorHeight` `sensorBaseline` `sensorCx` `sensorCy` `sensorLens_k1` `sensorRectify` |
 | Углы мира через 10° поверх вида глазом камеры-датчика, изогнутые её линзой | `view_show {lens_grid}` | полка инструментов слева, своя группа: «Сетка линзы» | `toolLensGrid` |
 <!-- /ui-names -->
 

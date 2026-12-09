@@ -39,11 +39,13 @@ def board(ed, AT):
         ed.scene_set(id=i, line="shape", key="color", values=[0.03, 0.03, 0.03])
 
 
-def film(ed, folder, lens, fx, cx, cy, width, height, spread):
+def film(ed, folder, lens, fx, cx, cy, width, height, spread, rectify=None):
     """A camera of the lens on a small block; the block aimed over a grid of yaws and pitches with some roll and distance."""
     host = ed.scene_add(shape="box", position=[0, 1.0, 0], size=[0.04, 0.04, 0.04], fixed=True)["id"]
     cam = ed.assembly_sensor(target=host, kind="camera", face="+x")["id"]
     words = {"width": [width], "height": [height], "fov": [2 * math.degrees(math.atan(width / 2 / fx))], "cx": [cx], "cy": [cy], "noise": [0], "distortion": list(lens)}
+    if rectify is not None:
+        words["rectify"] = [rectify]
     for key, values in words.items():
         ed.scene_set(id=cam, line="camera", key=key, values=values)
     n = 0
@@ -58,7 +60,7 @@ def film(ed, folder, lens, fx, cx, cy, width, height, spread):
     return n
 
 
-def direct(cv2, np, folder, at, K, D):
+def direct(cv2, np, folder, at, K, D, rectified=False):
     """The plain test, no fitting: the board's inner corners are known in the world and each frame's camera pose is in its
     _camera.json (left_position, left_rotation: x the optical axis, y to the left, z up); OpenCV's own projectPoints puts the
     corners through K and the lens, and each is compared with the corner found on the editor's frame - pixels apart."""
@@ -66,13 +68,17 @@ def direct(cv2, np, folder, at, K, D):
     corners = np.array([[at - 0.001, 1.0 - (ROWS / 2 - j) * SQUARE, (i - COLS / 2) * SQUARE] for j in range(1, ROWS) for i in range(1, COLS)])
     errors = []
     for name in sorted(f for f in os.listdir(folder) if f.endswith("_left.png")):
-        grey = cv2.imread(os.path.join(folder, name), cv2.IMREAD_GRAYSCALE)
+        picture = name.replace("_left.png", "_rect.png") if rectified else name  # the straight picture: an ideal camera of its own K
+        grey = cv2.imread(os.path.join(folder, picture), cv2.IMREAD_GRAYSCALE)
         found, seen = cv2.findChessboardCorners(grey, (9, 6))
         if not found:
             continue
         seen = cv2.cornerSubPix(grey, seen, (5, 5), (-1, -1), (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 50, 1e-4)).reshape(-1, 2)
         with open(os.path.join(folder, name.replace("_left.png", "_camera.json")), encoding="utf-8") as f:
             cam = json.load(f)
+        if rectified:
+            r = cam["rectified"]
+            K, D = np.array([[r["fx"], 0, r["cx"]], [0, r["fy"], r["cy"]], [0, 0, 1]]), [0.0] * 5
         w, x, y, z = cam["left_rotation"]
         R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
                       [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
@@ -122,6 +128,7 @@ def main():
     p.add_argument("--distortion", type=float, nargs="+", default=[-0.2809, 0.0252, 0.0012, -0.0001, 0.1634], help="OpenCV's D: 5 or 8 numbers")
     p.add_argument("--width", type=int, default=640)
     p.add_argument("--height", type=int, default=480)
+    p.add_argument("--rectify", type=float, default=None, help="also check the picture made straight again, with this crop alpha 0..1")
     p.add_argument("--fx", type=float, default=532.83)
     p.add_argument("--cx", type=float, default=342.49)
     p.add_argument("--cy", type=float, default=233.86)
@@ -153,7 +160,9 @@ def main():
         a.at = at
         spread = (0.62 * math.degrees(half_h), 0.55 * math.degrees(half_v))
         with tempfile.TemporaryDirectory() as folder:
-            shots = film(ed, folder, lens, a.fx, a.cx, a.cy, a.width, a.height, spread)
+            shots = film(ed, folder, lens, a.fx, a.cx, a.cy, a.width, a.height, spread, a.rectify)
+            if a.rectify is not None:
+                straight = direct(cv2, np, folder, a.at, None, None, rectified=True)
             K_set = np.array([[a.fx, 0, a.cx], [0, a.fx, a.cy], [0, 0, 1]])
             errors = direct(cv2, np, folder, a.at, K_set, lens)
             found, rms, K, d = calibrate(cv2, np, folder, len(lens) == 8)
@@ -171,6 +180,9 @@ def main():
     print(f"board found on {found} of {shots} frames")
     print(f"DIRECT: the editor's corners against OpenCV's projectPoints through the same lens, {len(errors)} corners: median "
           f"{np.median(errors):.3f} px, 95 % {np.percentile(errors, 95):.3f} px, most {errors.max():.3f} px")
+    if a.rectify is not None:
+        print(f"RECTIFIED (alpha {a.rectify}): the straight picture's corners against an ideal camera of its own K, {len(straight)} corners: "
+              f"median {np.median(straight):.3f} px, 95 % {np.percentile(straight, 95):.3f} px, most {straight.max():.3f} px")
     print(f"calibration (a second look; with 8 numbers it is ill-posed outside the board's reach): reprojection error {rms:.3f} px")
     print("lens set      D =", " ".join(f"{x:+.4f}" for x in lens), f" fx {a.fx:.1f} cx {a.cx:.1f} cy {a.cy:.1f}")
     print("lens read back D =", " ".join(f"{x:+.4f}" for x in d), f" fx {K[0, 0]:.1f} cx {K[0, 2]:.1f} cy {K[1, 2]:.1f}")

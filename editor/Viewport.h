@@ -373,6 +373,7 @@ public:
     void setLookThrough(bool on, const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float fovDeg,
                         float nearClip, float farClip);
     bool lookingThrough() const { return lookThrough_; }
+
     bool sunShadowDrawn() const { return sunShadowDrawn_; } // the last frame had a sun's shadow map
     // Shadows are drawn for at most this many lights a frame: each costs a render pass (a lamp six).
     static constexpr int kMaxShadowLights = 4;
@@ -381,6 +382,7 @@ public:
     const std::vector<int>& lightsWithoutShadow() const { return shadowLess_; }
 
 signals:
+    void titleEnds(int x); // where the scene's name in the corner ends, when that changes: the camera list stands beside it
     void stereoPair(quint64 ticket, QImage left, QImage right, double ms); // a pair asked for by requestStereo, from a frame of the window: connect it queued
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
@@ -769,6 +771,7 @@ private:
     class QOpenGLTimeMonitor* gpuClock_[2] = {}; // two frames' marks in turn: one read while the other records
     bool gpuPending_[2] = {};
     int gpuAt_ = 0;
+    int titleEnd_ = -1;     // where the scene's name ended when last drawn (titleEnds)
     bool gpuTimed_ = false;                      // this frame records marks
     float gpuMs_ = -1, gpuShadowMs_ = -1;
 };

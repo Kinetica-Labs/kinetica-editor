@@ -500,6 +500,7 @@
 | `ranges` | дальности лучей лидара по порядку, м (-1: ничего в пределах) | stable  |  |
 | `reading` | показание датчика - в его единице | stable |  |
 | `realtime` | секунд сцены за секунду часов за последнюю секунду (0: правка) | stable |  |
+| `rectified` | кадр камеры, выпрямленный обратно, и его идеальная камера: file, fx, fy, cx, cy, alpha (sensor_frame) | testing |  |
 | `redone` | повтор сделан | stable |  |
 | `reference` | в мире направление, от которого сустав отсчитывает свой угол | stable |  |
 | `relative` | показание относительно нуля датчика | stable |  |
@@ -737,6 +738,7 @@ by Kinetica X, newer than this program (Y)…».
 | `radius` | pattern, effect, tyre | радиус, м | stable |  |
 | `range` | kind | дальность света, м | stable |  |
 | `record_from` | world | начало дубля, с времени мира; раньше `duration` | stable |  |
+| `rectify` | камера | кадр выпрямляется обратно (undistort OpenCV, image_rect ROS); число - обрезка alpha 0..1: 0 - все пиксели годные, 1 - все сохранены; нет слова - сырой кадр | testing |  |
 | `reference` | encoder | координата сустава при нулевом счёте, рад или м | stable |  |
 | `repeats` | texture | повторов на метр | stable |  |
 | `resistance` | dcmotor | сопротивление обмотки, Ом | stable |  |

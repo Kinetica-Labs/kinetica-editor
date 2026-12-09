@@ -438,6 +438,13 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     for (size_t k = 0; k < 8; ++k)
         f.number(QString(uiText("Kinetica", "Линза ")) + lensWords[k], -100, 100, 0.01, 6, [&s, k] { return s.distortion[k]; }, [&s, k](double v) { s.distortion[k] = Real(v); })
             .name(QString("sensorLens_") + lensWords[k]).shown(mono).tip(uiText("Kinetica", lensTips[k]));
+    // Its picture made straight again, as a robot's software does (undistort; ROS' image_rect): the crop alpha - 0 every pixel
+    // valid, 1 every pixel kept (black where the lens has none).
+    f.toggle(uiText("Kinetica", "Выпрямлять кадр"), [&s] { return s.rectify >= 0; }, [&s](double on) { s.rectify = on != 0 ? std::max(s.rectify, Real(0)) : Real(-1); })
+        .name("sensorRectify").shown(mono).tip(uiText("Kinetica", "Кадр выпрямляется обратно через модель линзы, как cv2.undistort и image_rect в ROS: прямые линии снова прямые"));
+    f.number(uiText("Kinetica", "Обрезка"), 0, 1, 0.05, 2, [&s] { return std::max(s.rectify, Real(0)); }, [&s](double v) { s.rectify = Real(v); })
+        .name("sensorRectifyAlpha").shown([&s] { return s.kind == SensorKind::Camera && s.rectify >= 0; })
+        .tip(uiText("Kinetica", "0 — кадр обрезан до годных пикселей: угол меньше, чёрных краёв нет; 1 — сохранены все пиксели, по краям чёрные поля"));
     // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
     f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
         .name("sensorDepthOn").shown(is({SensorKind::Stereo}))

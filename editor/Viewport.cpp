@@ -474,17 +474,27 @@ void Viewport::drawJoints(const QMatrix4x4& vp) {
 void Viewport::drawSensors(const QMatrix4x4& vp) {
     sensorWords_.clear();
     if (snap_->sensors.empty()) return;
-    SensorGlyphLines lines;
+    SensorGlyphLines lines[2]; // the others, the selected one (drawn last, full; the others dimmer while one is selected - as COLMAP)
+    bool any = false;
     for (const auto& s : snap_->sensors)
-        if (!lookThrough_ || s.id != throughSensor_) appendSensorGlyph(lines, s, s.id == selectedSensor_); // the eye looked through: not drawn
-    sensorWords_ = std::move(lines.words);
-    const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
+        if (!lookThrough_ || s.id != throughSensor_) { // the eye looked through: not drawn
+            const bool picked = s.id == selectedSensor_;
+            any = any || picked;
+            appendSensorGlyph(lines[picked], s, picked);
+        }
+    sensorWords_ = std::move(lines[1].words);
+    sensorWords_.insert(sensorWords_.end(), lines[0].words.begin(), lines[0].words.end());
     glDisable(GL_DEPTH_TEST);
-    drawLines(lines.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, 1));
-    drawLines(lines.chip, GL_LINES, vp, QVector4D(0.85f, 0.87f, 0.9f, 1));
-    for (int k = 0; k < 3; ++k) drawLines(lines.axis[k], GL_LINES, vp, axes[k]);
-    drawLines(lines.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 1));
-    drawLines(lines.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f));
+    for (int picked = 0; picked < 2; ++picked) {
+        const float a = picked || !any ? 1.0f : 0.45f;
+        const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, a}, {0.4f, 0.95f, 0.4f, a}, {0.35f, 0.6f, 1.0f, a}};
+        const SensorGlyphLines& l = lines[picked];
+        drawLines(l.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, a));
+        drawLines(l.chip, GL_LINES, vp, QVector4D(0.85f, 0.87f, 0.9f, a));
+        for (int k = 0; k < 3; ++k) drawLines(l.axis[k], GL_LINES, vp, axes[k]);
+        drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
+        drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
+    }
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -1014,7 +1024,9 @@ void Viewport::drawOverlay() {
         }
     }
     p.setPen(QColor(235, 238, 245));
-    p.drawText(14, 24, QString::fromStdString(snap_->sceneName));
+    const QString title = QString::fromStdString(snap_->sceneName);
+    p.drawText(14, 24, title);
+    if (const int end = 14 + p.fontMetrics().horizontalAdvance(title); end != titleEnd_) emit titleEnds(titleEnd_ = end);
     f.setBold(false);
     f.setPointSizeF(9);
     p.setFont(f);

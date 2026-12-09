@@ -7,6 +7,7 @@
 // (editor/EditorOpsSim.cpp, sensor_frame), its glyph draws it as Zemax's grid distortion (editor/SensorGlyphs.cpp).
 #include "math/Real.h"
 
+#include <algorithm>
 #include <array>
 
 namespace ke {
@@ -51,6 +52,36 @@ struct LensDistortion {
     bool holds(Real r) const {
         const Real h = Real(1e-3);
         return (r + h) * radial((r + h) * (r + h)) > r * radial(r * r);
+    }
+    // The picture made straight again (OpenCV's undistort, ROS' image_rect): an ideal camera of the same w x h pixels whose
+    // focal length f' and centre (cx', cy') take in, on the ideal plane, the rectangle inside every ray of the picture's
+    // border (alpha 0: all pixels valid, the corners cut) out to the one round all of them (alpha 1: every pixel kept, black
+    // where the lens has none) - as getOptimalNewCameraMatrix; square pixels, the smaller of the two scales.
+    struct Rectified {
+        Real f = 0, cx = 0, cy = 0;
+    };
+    Rectified rectified(int w, int h, Real f, Real cx, Real cy, Real alpha) const {
+        Real in[4] = {-1e9, 1e9, -1e9, 1e9}, out[4] = {1e9, -1e9, 1e9, -1e9}; // x0 x1 y0 y1: inner, outer
+        const int n = 64;
+        for (int k = 0; k <= n; ++k) {
+            const Real t = Real(k) / n;
+            const Real edge[4][2] = {{0, t * (h - 1)}, {Real(w - 1), t * (h - 1)}, {t * (w - 1), 0}, {t * (w - 1), Real(h - 1)}}; // left right top bottom
+            for (int e = 0; e < 4; ++e) {
+                Real x, y;
+                undistort((edge[e][0] - cx) / f, (edge[e][1] - cy) / f, x, y);
+                if (e == 0) in[0] = std::max(in[0], x);
+                if (e == 1) in[1] = std::min(in[1], x);
+                if (e == 2) in[2] = std::max(in[2], y);
+                if (e == 3) in[3] = std::min(in[3], y);
+                out[0] = std::min(out[0], x), out[1] = std::max(out[1], x), out[2] = std::min(out[2], y), out[3] = std::max(out[3], y);
+            }
+        }
+        Real r[4];
+        for (int k = 0; k < 4; ++k) r[k] = in[k] + alpha * (out[k] - in[k]);
+        Rectified result;
+        result.f = std::min(Real(w - 1) / (r[1] - r[0]), Real(h - 1) / (r[3] - r[2]));
+        result.cx = Real(w - 1) / 2 - result.f * (r[0] + r[1]) / 2, result.cy = Real(h - 1) / 2 - result.f * (r[2] + r[3]) / 2;
+        return result;
     }
 };
 

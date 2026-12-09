@@ -40,6 +40,8 @@ public:
 
     QComboBox* list() const { return list_; }
     QFrame* frame() const { return frame_; }
+    // Stand on the scene name's line, just after it ends at `x`: the list takes no height from the view.
+    void standBeside(int x);
 
 signals:
     void chosen(uint32_t cameraId); // the user picked this entry (0: the editor's view)
