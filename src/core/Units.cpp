@@ -1,5 +1,6 @@
 // Physical units as data (Units.h): the atoms and prefixes of the UCUM subset, the parser and the words.
 #include "core/Units.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <cctype>
@@ -92,7 +93,8 @@ bool parseUnit(const std::string& code, Unit& out, std::string& error) {
     std::string bad;
     const bool ok = components(code, [&out](const Component& c, int sign) {
         const int e = sign * c.exponent;
-        out.scale *= std::pow((c.prefix ? c.prefix->scale : 1) * c.atom->scale, e);
+        const double base = (c.prefix ? c.prefix->scale : 1) * c.atom->scale; // an integer power by products: std::pow's last bit is the library's
+        for (int k = 0; k < (e < 0 ? -e : e); ++k) out.scale = e < 0 ? out.scale / base : out.scale * base;
         for (int k = 0; k < 7; ++k) out.dimension.twice[size_t(k)] = int8_t(out.dimension.twice[size_t(k)] + e * c.atom->twice[k]);
     }, bad);
     if (!ok) error = "unit «" + code + "»: «" + bad + "» is not a unit of the subset (Units.h)";

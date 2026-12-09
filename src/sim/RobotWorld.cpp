@@ -11,6 +11,7 @@
 #include "scene/SceneActions.h"
 #include "scene/Kinematics.h"
 #include "sim/LiveSensors.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -873,7 +874,7 @@ static bool stoodStill(const std::vector<AnimKey>& samples) {
     samplePose(first, 0, false, 0, p, q0);
     for (const AnimKey& k : samples) {
         samplePose({k}, 0, false, 0, p, q);
-        if (length(k.position - samples.front().position) > 0.0005_r || std::fabs(q.w * q0.w + q.x * q0.x + q.y * q0.y + q.z * q0.z) < std::cos(0.1_r * kPi / 180))
+        if (length(k.position - samples.front().position) > 0.0005_r || std::fabs(q.w * q0.w + q.x * q0.x + q.y * q0.y + q.z * q0.z) < ke::cos(0.1_r * kPi / 180))
             return false;
     }
     return true;

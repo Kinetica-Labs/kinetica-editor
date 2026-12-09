@@ -650,8 +650,8 @@ std::vector<SceneOp> actionSceneOps() {
          "{ids, tag: str, on?: bool}", {}, tagOp, true},
         {"component_set", "A plugin's component on an object of any kind - a shape, a joint, a light - added if it has none, with these values (a number, [x, y, z], a flag, a "
                           "word); the plugin's schema says what they mean and draws its card. One undo step",
-         "{id: int, type: str, values?: {}}", {}, componentSetOp, true},
-        {"component_remove", "A plugin's component taken off an object", "{id: int, type: str}", {}, componentRemoveOp, true},
+         "{id: int, type: str, values?: {}}", {}, componentSetOp},
+        {"component_remove", "A plugin's component taken off an object", "{id: int, type: str}", {}, componentRemoveOp},
         {"component_list", "Every plugin component in the scene (of one type: <plugin>.<component>): its object and values; an instance of a "
                            "shape is a row too, with its master's values", "{type?: str}",
          componentListOp, {}, false},
@@ -666,7 +666,7 @@ std::vector<SceneOp> actionSceneOps() {
                            "the body's diagonal (0.005..0.5, 0.05); cut at once, hulls_made says how many came",
          "{id: int, kind?: 'box'|'sphere'|'capsule'|'cylinder'|'convex_parts'|'mesh', size?: [x,y,z], diameter?: m, height?: m, offset?: [x,y,z], rotation?: [x,y,z], "
          "trigger?: bool, ignores?: [str], hulls?: int, concavity?: number}",
-         {}, colliderOp, true},
+         {}, colliderOp},
         transform("scene_move", "Objects moved by a step in the world, their angles kept (the gizmo's arrows)", "{ids, by: [x,y,z]}"),
         transform("scene_turn", "Objects turned about an axis by degrees around a pivot (no pivot: the last object's centre) - the rings",
                   "{ids, axis: x|y|z|[x,y,z], degrees: number, pivot?: [x,y,z]}"),

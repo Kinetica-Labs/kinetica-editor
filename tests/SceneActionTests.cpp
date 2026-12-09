@@ -510,6 +510,10 @@ void testSceneOpsRegistry() {
     for (const SceneOp& op : sceneOps()) malformed += op.name.empty() || op.help.empty() || op.args.empty() || bool(op.query) == bool(op.edit);
     CHECK(malformed == 0 && findSceneOp("scene_add") && findSceneOp("assembly_preset") && !findSceneOp("sim_step"),
           "%d operations, each a question or an edit with its help; time stays with the clients", int(sceneOps().size()));
+    std::string idsUnread; // a client fills `ids` from its selection: an operation whose schema has no `ids` refuses the call
+    for (const SceneOp& op : sceneOps())
+        if (op.takesIds && op.args.find("ids") == std::string::npos) idsUnread += " " + op.name;
+    CHECK(idsUnread.empty(), "every operation a client gives the selection as `ids` reads them (its schema has `ids`):%s", idsUnread.c_str());
     SceneGraph g;
     Value args = Value::map(), answer = Value::map();
     std::string error;

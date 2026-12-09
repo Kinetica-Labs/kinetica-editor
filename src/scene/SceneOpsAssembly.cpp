@@ -12,6 +12,7 @@
 #include "scene/SensorSpec.h"
 #include "core/Format.h"
 #include "core/Units.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -668,7 +669,7 @@ SceneOp checkOp() {
             // A wheel hangs on its axle alone; a round part with other joints is a column, a post - its joints say how it
             // turns (a crane's boom on its cylinder column was taken for a wheel).
             if (std::count_if(g.joints.begin(), g.joints.end(), [&](const JointObject& o) { return o.a == wheel || o.b == wheel; }) > 1) continue;
-            const Real off = std::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
+            const Real off = ke::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
             if (off <= Real(10) * kPi / 180) continue;
             const Entity* e = findEntity(g, wheel);
             report("wheel_axis", j.id, wheel, "joint " + std::to_string(j.id) + " turns " + e->name + " " + format("%.0f°", double(off) * 180 / double(kPi)) +

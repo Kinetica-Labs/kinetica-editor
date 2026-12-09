@@ -3,6 +3,7 @@
 
 #include "core/Format.h"
 #include "scene/SceneEdits.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -240,7 +241,7 @@ void makeActive(SceneGraph& g, uint32_t sequence) {
 // one that breaks it is kept. A span is at most 240 samples (4 s of frames): the check stays linear in the run.
 std::vector<AnimKey> thinKeys(const std::vector<AnimKey>& s, Real metres, Real degrees) {
     if (s.size() <= 2) return s;
-    const Real cosHalf = std::cos(degrees * kPi / 360);
+    const Real cosHalf = ke::cos(degrees * kPi / 360);
     const auto holds = [&](size_t from, size_t to) {
         const std::vector<AnimKey> line{s[from], s[to]};
         for (size_t k = from + 1; k < to; ++k) {

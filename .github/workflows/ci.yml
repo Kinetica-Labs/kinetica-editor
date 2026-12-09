@@ -277,3 +277,4 @@ jobs:
           ! git grep -lIE 'NvInfer|cuda_runtime' -- src editor tests || exit 1 # TensorRT and CUDA only in plugins/infer/tensorrt
           ! git grep -lI 'openvino/' -- src editor tests || exit 1 # OpenVINO only in plugins/infer/openvino
           ! git grep -nIE '#include <Q' -- src || exit 1
+          ! git grep -nIE 'std::(sin|cos|tan|asin|acos|atan2?|exp|log|pow|hypot|cbrt)\(' -- src || exit 1 # one result on every compiler: ke:: from math/ElementaryFunctions.h
