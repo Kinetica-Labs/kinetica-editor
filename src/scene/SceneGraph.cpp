@@ -901,10 +901,17 @@ static const Key<SensorObject> kNoisyKeys[] = {
     {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
 };
+// A camera's horizontal field of view, its range said when it is out of it.
+static bool lensField(LineReader& r, SensorObject& s, std::string& why) {
+    if (!r.number(s.fovDeg)) return false;
+    if (s.fovDeg > 1 && s.fovDeg < 170) return true;
+    return why = "fov: above 1, below 170 degrees, got " + numberText(s.fovDeg), false;
+}
+
 static const Key<SensorObject> kStereoKeys[] = {
     {"width", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.width, 16, 4096); }},
     {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
-    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
+    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string& why) { return lensField(r, s, why); }},
     {"baseline", "number above 0", "m", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.baseline) && s.baseline > 0; }},
     {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
     {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
@@ -916,7 +923,7 @@ static const Key<SensorObject> kStereoKeys[] = {
 static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without what two lenses add
     {"width", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.width, 16, 4096); }},
     {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
-    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
+    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string& why) { return lensField(r, s, why); }},
     {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
     {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},

@@ -47,6 +47,19 @@ struct LensDistortion {
         const Real edge = fisheye ? fisheyeAngle(half) : Real(ke::sin(double(half)) / ke::cos(double(half)));
         return Real(0.5) * Real(width) / std::max(edge, Real(1e-6));
     }
+    // focalFor's inverse: the horizontal field [degrees] of a calibration's fx (fy the same: square pixels), within 1..170 -
+    // a pinhole's 2 atan(w/2 / f); a fisheye's angle whose bent one is w/2 / f, found by halving (its edge grows with it).
+    Real fovFor(int width, Real focal) const {
+        const double edge = 0.5 * double(width) / std::max(double(focal), 1e-6);
+        double half = 0;
+        if (!fisheye) half = ke::atan2(edge, 1.0);
+        else {
+            double lo = 0, hi = 85 * 3.14159265358979 / 180;
+            for (int k = 0; k < 60; ++k) (double(fisheyeAngle(Real(0.5 * (lo + hi)))) < edge ? lo : hi) = 0.5 * (lo + hi);
+            half = 0.5 * (lo + hi);
+        }
+        return Real(std::clamp(half * 360 / 3.14159265358979, 1.0, 170.0));
+    }
     // r^2 = x^2 + y^2, radial = (1 + k1 r^2 + k2 r^4 + k3 r^6) / (1 + k4 r^2 + k5 r^4 + k6 r^6):
     // x' = x radial + 2 p1 x y + p2 (r^2 + 2 x^2), y' = y radial + p1 (r^2 + 2 y^2) + 2 p2 x y.
     Real radial(Real r2) const {

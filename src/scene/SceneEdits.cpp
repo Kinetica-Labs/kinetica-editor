@@ -2,6 +2,7 @@
 #include "scene/Animation.h"
 #include "scene/SceneEdits.h"
 
+#include "core/Format.h"
 #include "scene/Assembly.h"
 
 #include <algorithm>
@@ -76,14 +77,23 @@ std::string writtenKey(const std::vector<LineWord>& head, const std::string& key
 }
 
 // The line with as many words after word `at` as there are values replaced by them (appended past its end).
-std::string replaceWords(const std::string& line, const std::vector<LineWord>& w, size_t at, const std::vector<std::string>& values) {
+// The keys whose count of numbers is their meaning - a lens' D of 4 is a fisheye's, of 5 a pinhole's: new numbers take the
+// whole run (a D of 4 made 3 kept the old fourth: another lens, silently). Every other key takes its first numbers only, as
+// the window writes a field it changed - a moved x alone.
+bool countIsMeaning(const std::string& key) { return key == "distortion"; }
+
+std::string replaceWords(const std::string& line, const std::vector<LineWord>& w, size_t at, const std::vector<std::string>& values, bool whole) {
     if (values.empty()) return line;
     std::string text;
     for (size_t k = 0; k < values.size(); ++k) {
         const size_t i = at + 1 + k;
         text += (k ? " " : "") + quoteIfNeeded(values[k], i < w.size() && w[i].quoted);
     }
-    const size_t first = at + 1, last = std::min(w.size(), at + 1 + values.size());
+    const auto number = [](const std::string& s) { double x; return parseNumber(s, x); }; // the file's numbers, any locale
+    size_t last = std::min(w.size(), at + 1 + values.size());
+    if (whole)
+        while (last < w.size() && !w[last].quoted && number(w[last].text)) ++last;
+    const size_t first = at + 1;
     if (first >= w.size()) return line + (values.empty() ? "" : " " + text);
     return line.substr(0, w[first].begin) + text + line.substr(w[last - 1].end);
 }
@@ -97,7 +107,7 @@ bool replaceField(std::vector<std::string>& lines, const std::string& line, cons
         if (!startsWith(w, head)) continue;
         const size_t at = keyAt(w, head.size(), key);
         if (at == w.size()) l += " " + writtenKey(head, key); // a key the line has not got: appended
-        l = replaceWords(l, w, at, values);
+        l = replaceWords(l, w, at, values, countIsMeaning(key));
         return true;
     }
     return false;

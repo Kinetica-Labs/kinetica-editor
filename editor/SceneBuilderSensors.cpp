@@ -14,6 +14,8 @@
 
 #include "devices/Attitude.h"
 
+#include <QDoubleSpinBox>
+
 #include <algorithm>
 #include <iterator>
 #include <cmath>
@@ -420,6 +422,11 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     const auto camera = is({SensorKind::Camera, SensorKind::Stereo}), mono = is({SensorKind::Camera});
     f.number(uiText("Kinetica", "Угол обзора"), 1, 169, 1, 1, [&s] { return s.fovDeg; }, [&s](double v) { s.fovDeg = Real(v); })
         .name("sensorFov").unit(QString::fromUtf8(" °")).shown(camera).tip(uiText("Kinetica", "Угол по горизонтали; по вертикали он следует из разрешения: пиксели квадратные"));
+    // The same angle as a calibration gives it: fx of K, in pixels (a tester had to turn his K into an angle by hand).
+    f.number(uiText("Kinetica", "Фокус fx = fy"), 1, 100000, 1, 1, [&s] { return s.lens.focalFor(s.width, s.fovDeg); },
+             [&s](double v) { s.fovDeg = s.lens.fovFor(s.width, Real(v)); })
+        .name("sensorFocal").unit(uiText("Kinetica", " пикс")).shown(camera)
+        .tip(uiText("Kinetica", "fx из калибровки (матрица K); пиксели квадратные - fy тот же. Меняет угол обзора: это одно и то же число"));
     f.number(uiText("Kinetica", "Ширина кадра"), 16, 4096, 16, 0, [&s] { return s.width; }, [&s](double v) { s.width = int(v); })
         .name("sensorWidth").unit(uiText("Kinetica", " пикс")).shown(camera);
     f.number(uiText("Kinetica", "Высота кадра"), 16, 4096, 16, 0, [&s] { return s.height; }, [&s](double v) { s.height = int(v); })
@@ -430,6 +437,8 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
         .name("sensorCx").unit(uiText("Kinetica", " пикс")).shown(camera).tip(uiText("Kinetica", "Куда смотрит ось линзы, от центра левого пикселя; меньше 0 — середина кадра"));
     f.number(uiText("Kinetica", "Главная точка y"), -1, 4096, 0.5, 2, [&s] { return s.cy; }, [&s](double v) { s.cy = Real(v); })
         .name("sensorCy").unit(uiText("Kinetica", " пикс")).shown(camera).tip(uiText("Kinetica", "От центра верхнего пикселя; меньше 0 — середина кадра"));
+    for (const char* axis : {"sensorCx", "sensorCy"}) // -1, the picture's middle, in words: «-1,00 px» read as a broken number
+        if (auto* box = f.findChild<QDoubleSpinBox*>(axis)) box->setProperty("ownSpecial", uiText("Kinetica", "середина кадра")), box->setSpecialValueText(uiText("Kinetica", "середина кадра"));
     const char* lensWords[8] = {"k1", "k2", "p1", "p2", "k3", "k4", "k5", "k6"};
     const char* lensTips[8] = {QT_TRANSLATE_NOOP("Kinetica", "Радиальная дисторсия при r²: меньше 0 — бочка, больше — подушка"), QT_TRANSLATE_NOOP("Kinetica", "Радиальная при r⁴"),
                                QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"), QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"),

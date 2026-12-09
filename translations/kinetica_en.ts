@@ -6907,6 +6907,21 @@ Sample </translation>
         <translation>: travel</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="433"/>
+        <source>середина кадра</source>
+        <translation>the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="424"/>
+        <source>Фокус fx = fy</source>
+        <translation>Focal fx = fy</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="424"/>
+        <source>fx из калибровки (матрица K); пиксели квадратные - fy тот же. Меняет угол обзора: это одно и то же число</source>
+        <translation>fx from a calibration (the K matrix); the pixels are square - fy is the same. It changes the field of view: they are one number</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

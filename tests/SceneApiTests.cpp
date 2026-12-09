@@ -11,6 +11,7 @@
 #include "api/kinetica.h"
 #include "core/Format.h"
 #include "core/Json.h"
+#include "scene/SceneEdits.h"
 #include "scene/SceneOps.h"
 
 #include <algorithm>
@@ -484,6 +485,24 @@ void testSceneApiHyperOperations() {
               std::fabs(double(f160 * eye.fisheyeAngle(ke::degToRad(80))) - 320) < 1e-2,
           "a fisheye lens: 4 numbers read back as one (%s), its mapping inverts (%.6f, %.6f), a ray 80 degrees off the axis (z %.4f), "
           "f = %.1f px puts 160 degrees on 640 px", fishError.c_str(), double(bx), double(by), double(sideways[2]), double(f160));
+    // The card's focal field: a calibration's fx back to the field of view - fovFor undoes focalFor, for a pinhole and a fisheye.
+    LensDistortion pin;
+    pin.D = {-0.28_r, 0.07_r, 0, 0, 0, 0, 0, 0};
+    const Real pinBack = pin.fovFor(640, pin.focalFor(640, 70)), fishBack160 = eye.fovFor(640, f160);
+    CHECK(std::fabs(double(pinBack) - 70) < 1e-3 && std::fabs(double(fishBack160) - 160) < 1e-3,
+          "fovFor does not undo focalFor: a pinhole's 70 degrees back as %f, a fisheye's 160 as %f", double(pinBack), double(fishBack160));
+    // scene_set on the lens: new numbers take the key's whole run - D of 3 over a fisheye's 4 is refused, not the old fourth kept;
+    // 5 make a pinhole's; a field of view out of range says its range.
+    SceneGraph lensed = fishBack;
+    const uint32_t lensId = lensed.sensors.back().id;
+    std::string short3, tooWide;
+    const bool refused3 = !setField(lensed, lensId, "camera", "distortion", {"-0.3", "0.1", "0.3"}, short3);
+    std::string five;
+    const bool took5 = setField(lensed, lensId, "camera", "distortion", {"-0.3", "0.1", "0", "0", "0.02"}, five) && !lensed.sensors.back().lens.fisheye &&
+                       std::fabs(double(lensed.sensors.back().lens.D[4]) - 0.02) < 1e-6;
+    const bool refusedWide = !setField(lensed, lensId, "camera", "fov", {"200"}, tooWide) && tooWide.find("below 170") != std::string::npos;
+    CHECK(refused3 && short3.find("got 3") != std::string::npos && took5 && refusedWide,
+          "scene_set on a lens: D of 3 refused (%s), D of 5 a pinhole's (%s), fov 200 refused with its range (%s)", short3.c_str(), five.c_str(), tooWide.c_str());
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,
