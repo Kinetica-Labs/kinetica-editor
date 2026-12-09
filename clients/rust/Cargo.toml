@@ -1,0 +1,7 @@
+# The core from Rust (src/lib.rs over kinetica.h), no dependencies; build.rs finds the shared library kinetica_c.
+[package]
+name = "kinetica"
+version = "0.1.0"
+edition = "2021"
+description = "Kinetica's robotics core from Rust: every operation of ops_list through the C facade kinetica.h"
+license = "MIT"

@@ -87,6 +87,11 @@ ke_free(answer);                                                    /* отве�
 ke_close(scene);
 ```
 
+Готовые привязки — Rust (`clients/rust`), C# (`clients/csharp`), Java (`clients/java`, мост JNI `kinetica_jni`): одни и
+те же `open`, `call`, `close`, ответ байт в байт как у C ([контракт](contracts/bindings.md)); первые шаги —
+`cargo run --manifest-path clients/rust/Cargo.toml --example hello`, `LD_LIBRARY_PATH=build dotnet run --project
+examples/csharp`, `java -Djava.library.path=build -cp build/java examples/java/Hello.java` (из корня репозитория).
+
 Дальше — скрипт в окне.
 
 ## Написать

@@ -95,3 +95,9 @@ CLAUDE.local.md
 # a Rust plugin's build (cargo run)
 examples/plugins/*/target/
 examples/plugins/*/Cargo.lock
+
+# The language clients' own builds (clients/rust, clients/csharp, examples/csharp)
+/clients/rust/target/
+/clients/rust/Cargo.lock
+bin/
+obj/

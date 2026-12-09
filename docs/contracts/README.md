@@ -14,6 +14,7 @@
 | [ui](ui.md) — первый уровень окна: его панели у человека, плагин публикует на второй уровень; путь для руки: у каждого умения свой элемент окна с именем | `editor/MainWindowPlugins.cpp`, `editor/PluginPanel.h`, `editor/MainWindowShots.cpp` | все плагины окна | самотесты `KE_EDITOR_TEST=plugin` и `layout` (таблица имён) |
 | [names](names.md) — имена API: соглашения, грамматика, ступени, словарь, реестр операций; только дополняется | `tests/data/ops-list.json` (ответ `ops_list`) | все операции ядра и окна | `tools/test_names.py` |
 | [operations](operations.md) — API редактора; хозяева операций: окно и сцена без окна | `src/scene/SceneOps.h`, `src/api/Scene.h` | реестр операций ядра; окно и сцена без окна — хозяева | `tests/SceneActionTests.cpp`, `tests/AssemblyTests.cpp`, `tests/SceneApiTests.cpp` |
+| [bindings](bindings.md) — ядро из любого языка: одна дверь C, одинаковые привязки | `src/api/kinetica.h` | `clients/rust`, `clients/csharp`, `clients/java`, `clients/python` | `tools/test_bindings.py` |
 
 ## Плагины: кто угодно может написать свой
 

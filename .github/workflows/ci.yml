@@ -36,6 +36,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Python - стенд испытателей, SDK плагинов, сервер MCP и ke.Scene()
         run: cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_kpkg test_agent_bench test_project_map test_op_algebra
+      - name: Ядро из Rust, C# и Java отвечает байт в байт, как из C (docs/contracts/bindings.md)
+        run: python3 tools/test_bindings.py
       - name: Окно и kinetica-core отвечают одинаково
         timeout-minutes: 10
         env:
