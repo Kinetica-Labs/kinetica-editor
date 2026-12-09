@@ -477,11 +477,11 @@ void testSceneApiHyperOperations() {
     Real fx, fy, bx, by;
     eye.distort(0.9_r, -0.7_r, fx, fy);
     eye.undistort(fx, fy, bx, by);
-    const Real side = eye.fisheyeAngle(80 * 3.14159265_r / 180);
+    const Real side = eye.fisheyeAngle(ke::degToRad(80));
     const std::array<Real, 3> sideways = eye.ray(side, 0);
     const Real f160 = eye.focalFor(640, 160);
-    CHECK(fishRead && std::fabs(double(bx - 0.9_r)) < 1e-5 && std::fabs(double(by + 0.7_r)) < 1e-5 && std::fabs(double(sideways[2]) - std::cos(80 * M_PI / 180)) < 1e-4 &&
-              std::fabs(double(f160 * eye.fisheyeAngle(80 * 3.14159265_r / 180)) - 320) < 1e-2,
+    CHECK(fishRead && std::fabs(double(bx - 0.9_r)) < 1e-5 && std::fabs(double(by + 0.7_r)) < 1e-5 && std::fabs(double(sideways[2]) - std::cos(double(ke::degToRad(80)))) < 1e-4 &&
+              std::fabs(double(f160 * eye.fisheyeAngle(ke::degToRad(80))) - 320) < 1e-2,
           "a fisheye lens: 4 numbers read back as one (%s), its mapping inverts (%.6f, %.6f), a ray 80 degrees off the axis (z %.4f), "
           "f = %.1f px puts 160 degrees on 640 px", fishError.c_str(), double(bx), double(by), double(sideways[2]), double(f160));
     SceneGraph foreign;
