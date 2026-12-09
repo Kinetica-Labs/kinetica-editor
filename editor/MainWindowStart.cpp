@@ -19,6 +19,12 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -249,6 +255,58 @@ void MainWindow::finishFirstMinute() {
 }
 
 QString MainWindow::firstMinuteText() const { return hint_ ? hint_->text() : QString(); }
+
+// An empty scene - a floor and nothing on it - is a blank page without a first step: the card in the middle of the
+// view offers the three robots in one click and the whole gallery, as a game's start screen does. It goes with the
+// first thing added; a robot opens by the same scene_open a script calls.
+void MainWindow::showStartCard() {
+    if (!startCard_) { // made once, at the start: its buttons are in the window (the UI contract names them) shown or not
+        startCard_ = new QFrame;
+        startCard_->setObjectName("startCard");
+        startCard_->setStyleSheet("#startCard { background: rgba(16, 20, 26, 230); border: 1px solid #4a5566; border-radius: 12px; }"
+                                  "#startCard QLabel { color: #e8eef4; background: transparent; }"
+                                  "#startCard QPushButton { background: #2a3240; color: #f0f4f8; border: 1px solid #4a5566; border-radius: 8px; "
+                                  "padding: 10px 18px; font-size: 12pt; }"
+                                  "#startCard QPushButton:hover { background: #34405a; border-color: #7aa7ff; }");
+        auto* column = new QVBoxLayout(startCard_);
+        column->setContentsMargins(24, 18, 24, 18);
+        column->setSpacing(12);
+        auto* title = new QLabel(uiText("Kinetica", "С чего начать?"));
+        title->setStyleSheet("font-size: 15pt; font-weight: 600;");
+        title->setAlignment(Qt::AlignCenter);
+        column->addWidget(title);
+        auto* robots = new QHBoxLayout;
+        const struct { const char* name; const char* word; const char* file; } kinds[] = {
+            {"startArm", QT_TRANSLATE_NOOP("Kinetica", "Рука UR5e"), "ur5e.kscene"},
+            {"startCar", QT_TRANSLATE_NOOP("Kinetica", "Машинка Husky"), "Husky — объезд препятствий.kscene"},
+            {"startDrone", QT_TRANSLATE_NOOP("Kinetica", "Дрон X500"), "X500 — полёт за кубом.kscene"}};
+        for (const auto& k : kinds) {
+            auto* open = new QPushButton(uiText("Kinetica", k.word));
+            open->setObjectName(k.name);
+            const QString file = scenesDir() + "/" + QString::fromUtf8(k.file);
+            connect(open, &QPushButton::clicked, this, [this, file] {
+                operators()->run("scene_open", {{"file", file}}, [](const QJsonObject&) {}, "ui");
+            });
+            robots->addWidget(open);
+        }
+        column->addLayout(robots);
+        auto* more = new QPushButton(uiText("Kinetica", "Все примеры…"));
+        more->setObjectName("startGallery");
+        more->setStyleSheet("background: transparent; border: none; color: #9fbfff; font-size: 11pt; padding: 2px;");
+        connect(more, &QPushButton::clicked, this, &MainWindow::openGallery);
+        column->addWidget(more, 0, Qt::AlignCenter);
+        auto* own = new QLabel(uiText("Kinetica", "или своё: «Фигура ▾» сверху"));
+        own->setStyleSheet("color: #8a96a4;");
+        own->setAlignment(Qt::AlignCenter);
+        column->addWidget(own);
+        auto* middle = new QGridLayout(view_); // the view's only layout: it keeps the card in the middle as the view resizes
+        middle->addWidget(startCard_, 0, 0, Qt::AlignCenter);
+    }
+    const ke::SceneGraph& g = builder_->graph();
+    const bool empty = builder_->editing() && g.entities.size() <= 1 && g.joints.empty() && g.sensors.empty() && g.lights.size() <= 2;
+    startCard_->setVisible(empty);
+    if (empty) startCard_->raise();
+}
 
 // ---------------------------------------------------------------------------
 // Примеры

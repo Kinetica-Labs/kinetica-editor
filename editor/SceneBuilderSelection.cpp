@@ -50,6 +50,7 @@ void SceneBuilder::setSelection(std::vector<uint32_t> ids, uint32_t active) {
     updateGizmoTarget();
     refreshColliderGuides();
     refreshMarkers();
+    refreshPaths(); // a goal's path is detailed while it or its robot is selected
     emit selectionChanged(selectedId_);
     scheduleCode(); // a click's selection is a line too: editor.select(...)
 }
@@ -60,7 +61,7 @@ void SceneBuilder::syncListSelection() {
         QTreeWidgetItem* item = *it;
         const uint32_t id = item->data(0, Qt::UserRole).toUInt();
         item->setSelected(isSelected(id));
-        if (id && id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        if (id && id == selectedId_) list_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate), list_->scrollToItem(item, QAbstractItemView::PositionAtCenter); // picked in the view: its row in sight, its neighbours round it
     }
 }
 
@@ -346,6 +347,9 @@ void SceneBuilder::refreshPaths() {
     auto segment = [&lines](const Vector3& a, const Vector3& b) { lines.insert(lines.end(), {a.x, a.y, a.z, 0, b.x, b.y, b.z, 0}); };
     for (const Entity& e : graph_.entities) {
         if (e.goalOf == 0 || e.path.empty()) continue;
+        // The goal or its robot selected: the path with how the goal turns along it and its points; else the line alone -
+        // a drone's route with a tick every 6 cm outweighed the drone
+        const bool detailed = isSelected(e.id) || isSelected(e.goalOf);
         Vector3 at;
         Quaternion q;
         worldPose(graph_, e, at, q);
@@ -360,11 +364,11 @@ void SceneBuilder::refreshPaths() {
             ke::pathPose(e, total * float(i - 1) / float(samples) / e.pathSpeed, a, qa);
             ke::pathPose(e, total * float(i) / float(samples) / e.pathSpeed, b, qb);
             segment(a, b);
-            for (int k = 0; i % 6 == 0 && k < 3; ++k) // a frame every 6 cm: how the goal is turned there, its y long
+            for (int k = 0; detailed && i % 6 == 0 && k < 3; ++k) // a frame every 6 cm: how the goal is turned there, its y long
                 axis = Vector3(0.0f), axis[k] = k == 1 ? 0.03f : 0.01f, segment(b, b + qb.rotate(axis));
         }
         for (size_t k = 1; samples == 0 && k < points.size(); ++k) segment(points[k - 1], points[k]);
-        for (size_t k = 0; k < e.path.size(); ++k) { // a cross turned as the goal will be there, its y long: where the hand points
+        for (size_t k = 0; detailed && k < e.path.size(); ++k) { // a cross turned as the goal will be there, its y long: where the hand points
             SceneObject o;
             o.rotationDeg = k < e.pathTurns.size() ? e.pathTurns[k] : e.rotationDeg;
             const Quaternion turn = objectRotation(o);
@@ -546,7 +550,7 @@ uint32_t SceneBuilder::goalNear(uint32_t object) const {
     uint32_t best = 0;
     float nearest = std::numeric_limits<float>::infinity();
     for (const Entity& e : graph_.entities) {
-        if (!e.goalOf) continue;
+        if (!e.goalOf || ke::ikChain(graph_, e.goalOf).empty()) continue; // an arm's goal only: a drone's flight cube is no arm
         const float d = box.valid() ? ke::length(e.position - box.center()) : 0.0f;
         if (d < nearest) nearest = d, best = e.id;
     }

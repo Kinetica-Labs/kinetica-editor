@@ -62,21 +62,22 @@ void sonarLines(SensorGlyphLines& out, const Vector3& o, const Vector3& x, const
 // A lidar: its puck as a ring about z, and its rays - faint and a metre long before it scans (its pattern, not its
 // range: a ring of 12 m rays drawn through the walls is a grey fog); scanning, bright to what each hit and faint on to
 // its full range (faint all the way: a ray that hit nothing). At most 256 of them are drawn, spread over the pattern.
-void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v) {
+void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool detailed) {
     circle(out.chip, o, axes[0], axes[1], 0.8f * s, 16);
     const std::vector<Vector3> rays = Lidar::directions(v.lidar);
     const bool scanned = v.ranges.size() == rays.size();
-    const size_t stride = std::max<size_t>(rays.size() / 256, 1);
+    // Not selected: one ray in eight of the picked one's, up to its hit only - a fan over the car hid the car
+    const size_t stride = std::max<size_t>(rays.size() / (detailed ? 256 : 32), 1);
     const float far = float(v.lidar.maxM);
     for (size_t k = 0; k < rays.size(); k += stride) {
         const Vector3 dir = axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z;
         if (!scanned) {
-            segment(out.faint, o, o + dir * std::min(far, 1.0f));
+            segment(out.faint, o, o + dir * std::min(far, detailed ? 1.0f : 4 * s)); // not scanned yet: where it looks
             continue;
         }
         const float d = float(v.ranges[k]);
         if (d > 0) segment(out.beam, o, o + dir * d);
-        segment(out.faint, o + dir * std::max(d, 0.0f), o + dir * far);
+        if (detailed) segment(out.faint, o + dir * std::max(d, 0.0f), o + dir * far);
     }
 }
 
@@ -286,6 +287,10 @@ void stereoLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3],
         const float nearPlane = std::max(0.5f * b * f / (0.5f * eye.widthPixels()), f * b / float(ke::StereoSettings{}.maxDisparity));
         const float farPlane = std::max(0.05f * f * b, 1.5f * nearPlane);
         eye.ring(0.4f * s);
+        if (!detailed) { // not selected: where it looks, a sign as long as the sensor is wide - not metres of lines over the robot
+            eye.viewPyramid(out.faint, 0, 3 * s);
+            continue;
+        }
         eye.viewPyramid(side > 0 ? out.beam : out.faint, nearPlane, farPlane);
         if (side < 0 || !detailed) continue;
         eye.anglesAndPixels(nearPlane);
@@ -306,9 +311,9 @@ void cameraLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3],
     const float farPlane = 0.01f * lens.focalPixels(), nearPlane = 0.2f * farPlane, sensorDepth = 1.3f * s;
     lens.ring(0.6f * s);
     basisArrows(out, o, axes, s);
+    if (!detailed) return lens.viewPyramid(out.faint, 0, 3 * s); // not selected: where it looks, a sign - its range and its lens when picked
     lens.viewPyramid(out.beam, nearPlane, farPlane);
-    lens.distortionGrid(sensorDepth, detailed);
-    if (!detailed) return;
+    lens.distortionGrid(sensorDepth, true);
     lens.anglesAndPixels(nearPlane);
     lens.focalLengthAndPrincipalPoint(sensorDepth);
     lens.sensorAndChiefRays(sensorDepth, nearPlane);
@@ -330,7 +335,7 @@ void appendSensorGlyph(SensorGlyphLines& out, const SensorVis& v, bool detailed)
     else if (v.kind == 3) touchLines(out, v.position, axes, s, reading);
     else if (v.kind == 6) stereoLines(out, v.position, axes, s, v, detailed);
     else if (v.kind == 11) cameraLines(out, v.position, axes, s, v, detailed);
-    else if (v.kind == 7) lidarLines(out, v.position, axes, s, v);
+    else if (v.kind == 7) lidarLines(out, v.position, axes, s, v, detailed);
     else encoderLines(out, v.position, axes[1], axes[2], s, v.kind == 5 ? 0.0f : reading); // an effort: the ring of its freedom
 }
 

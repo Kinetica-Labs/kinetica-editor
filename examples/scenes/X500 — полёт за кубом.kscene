@@ -75,7 +75,7 @@ entity "Колокол 4"
 end
 entity "Куб-цель"
   object id 30 visible 1 locked 0
-  shape box size 0.26 0.26 0.26 position 0 0.6 0 rotation 0 0 0 color 0.28 0.92 0.5 opacity 0.22
+  shape box size 0.08 0.08 0.08 position 0 0.6 0 rotation 0 0 0 color 0.28 0.92 0.5 opacity 0.35
   goal effector 3
   path speed 0.18 loop 1 smooth 1
   waypoint 0.52 0.68 -0.08 turn 0 30.2983 0
@@ -115,7 +115,12 @@ sensor "IMU 1"
   pose position -7.0833376e-05 0.058126457 -0.00014367812 rotation -90 0 0 color 0.8 0.8 0.8
   imu noise 1 seed 0
   model "MPU-6050"
-  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 mass_kg 0
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 0 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "FPV-камера"
+  object id 31 visible 1 locked 0 parent 3
+  pose position 0.113630325 0 0 rotation -100 90 -90 color 0.8 0.8 0.8
+  camera width 640 height 360 fov 160 noise 1 seed 0 distortion 0.02 -0.005 0 0
 end
 force "Тяга 1"
   object id 21 visible 1 locked 0 parent 3

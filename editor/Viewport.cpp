@@ -482,11 +482,10 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
             any = any || picked;
             appendSensorGlyph(lines[picked], s, picked);
         }
-    sensorWords_ = std::move(lines[1].words);
-    sensorWords_.insert(sensorWords_.end(), lines[0].words.begin(), lines[0].words.end());
+    sensorWords_ = std::move(lines[1].words); // numbers of the selected one only: the others' piled up over the model
     glDisable(GL_DEPTH_TEST);
     for (int picked = 0; picked < 2; ++picked) {
-        const float a = picked || !any ? 1.0f : 0.45f;
+        const float a = picked ? 1.0f : any ? 0.45f : 0.7f; // the selected full; the rest quiet, quieter beside a selected one
         const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, a}, {0.4f, 0.95f, 0.4f, a}, {0.35f, 0.6f, 1.0f, a}};
         const SensorGlyphLines& l = lines[picked];
         drawLines(l.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, a));
@@ -727,7 +726,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         glDrawArrays(GL_TRIANGLES, first, count);
     };
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1 || (b.marker && !marksVisible_)) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
+        if (!b.mesh || b.opacity < 1 || (b.marker && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
@@ -750,7 +749,7 @@ void Viewport::drawWire(const QMatrix4x4& vp) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || (b.marker && !marksVisible_)) continue;
+        if (!b.mesh || (b.marker && !marksDrawn())) continue;
         auto& [held, edges] = wireCache_[b.mesh.get()];
         if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
         const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
@@ -765,7 +764,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
     if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
-        if (b.opacity < 1 && b.mesh && (marksVisible_ || !b.marker)) seeThrough_.push_back(&b);
+        if (b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker)) seeThrough_.push_back(&b);
     if (seeThrough_.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -823,7 +822,7 @@ void Viewport::paintGL() {
         post_.finish(proj, frameTarget());
         setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
     }
-    if (marksVisible_) drawOverlays3D(vp);
+    if (marksDrawn()) drawOverlays3D(vp);
     else {
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
         if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
@@ -835,7 +834,7 @@ void Viewport::paintGL() {
     if (overlayVisible_) drawOverlay();
     else { // the view's own words are off: a plugin's or an agent's pictures are the scene's and stay
         QPainter p(this);
-        if (marksVisible_) drawJointTies(p);
+        if (marksDrawn()) drawJointTies(p);
         drawOverlayFills(p);
         drawOverlayMarks(p);
     }
@@ -1005,9 +1004,9 @@ void Viewport::drawOverlay() {
     f.setPointSizeF(10.5);
     f.setBold(true);
     p.setFont(f);
-    if (marksVisible_) drawJointTies(p);
+    if (marksDrawn()) drawJointTies(p);
     drawOverlayFills(p); // under the view's own words
-    if (marksVisible_ && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
+    if (marksDrawn() && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
         const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
         QFont small = p.font();
         small.setPointSizeF(8.5);
@@ -1043,7 +1042,7 @@ void Viewport::drawOverlay() {
         p.setPen(QColor(255, 255, 255, 150));
         p.drawText(frame.bottomLeft() + QPointF(4, -6), uiText("Kinetica", "кадр камеры"));
     }
-    if (lookThrough_ && throughSensor_ && throughGrid_) drawGraticule(p);
+    if (throughGrid_) drawGraticule(p); // an instrument of the view, whatever it looks through: straight for a pinhole (the editor's, a scene camera's), bent by a sensor's lens
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();
@@ -1302,6 +1301,7 @@ void Viewport::drawOverlayMarks(QPainter& p) {
     p.setRenderHint(QPainter::Antialiasing);
     QPointF at;
     const QFont plain = p.font();
+    std::vector<QRectF> taken; // the plates already drawn: a point's words never lie over another's
     for (const auto& [key, d] : drawings_) {
         if (!shown(key)) continue;
         p.setPen(Qt::NoPen);
@@ -1342,8 +1342,23 @@ void Viewport::drawOverlayMarks(QPainter& p) {
             box = box.united(QRectF(titleAt.x(), titleAt.y() - headingMetrics.ascent(), headingMetrics.horizontalAdvance(d.title.toUpper()) * 1.08,
                                     headingMetrics.ascent() + headingMetrics.descent()));
         const auto placed = calloutAt_.find(key);
-        const QPointF shift = placed != calloutAt_.end() ? placed->second.topLeft() - box.topLeft() : QPointF();
+        QPointF shift = placed != calloutAt_.end() ? placed->second.topLeft() - box.topLeft() : QPointF();
         box.translate(shift);
+        if (placed == calloutAt_.end() && !d.leader && d.space != Drawing::Space::Screen) {
+            // Words at a point, as a map's labels: moved down past every plate they would cover (a drone's four thrusts read
+            // as one pile); the frame's own cards and the callouts keep the places they were given
+            QRectF plate = box.adjusted(-12, -9, 14, 9);
+            for (bool moved = true; moved;) {
+                moved = false;
+                for (const QRectF& other : taken)
+                    if (other.intersects(plate)) {
+                        const qreal down = other.bottom() - plate.top() + 2;
+                        plate.translate(0, down), box.translate(0, down), shift += QPointF(0, down);
+                        moved = true;
+                    }
+            }
+            taken.push_back(plate);
+        }
         if (d.background.isValid()) { // the plate: as WebVTT's cue box, a little wider than the words
             const QRectF plate = box.adjusted(-12, -9, 14, 9);
             p.setPen(d.stroke.isValid() ? QPen(QColor(d.stroke.red(), d.stroke.green(), d.stroke.blue(), 90), 1) : QPen(Qt::NoPen)); // a glass card's edge

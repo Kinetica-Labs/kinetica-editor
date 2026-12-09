@@ -62,23 +62,30 @@ bool ControllerKeys::bound(const std::string& key) const {
     return false;
 }
 
-QString ControllerKeys::note() const {
-    if (!active_) return QString();
-    QStringList parts;
+std::vector<ControllerKeys::KeyRow> ControllerKeys::rows() const {
+    std::vector<KeyRow> rows;
+    if (!active_) return rows;
     for (const ke::ControllerObject& c : builder_->graph().controllers)
         for (const ke::ControllerAction& a : c.actions)
             for (const ke::ControlBinding& b : a.bindings) {
                 if (b.device != "keys" || b.controls.empty()) continue;
-                QStringList keys;
-                for (const std::string& k : b.controls) keys << (k == "Space" ? QString(uiText("Kinetica", "пробел")) : QString::fromStdString(k));
-                parts << keys.join(' ') + " — " + doing(a.drive);
+                KeyRow row{{}, doing(a.drive)};
+                for (const std::string& k : b.controls) row.keys << (k == "Space" ? QString(uiText("Kinetica", "пробел")) : QString::fromStdString(k));
+                rows.push_back(row);
             }
-    return parts.join(" · ") + uiText("Kinetica", " · T — клавиши окну");
+    return rows;
+}
+
+QString ControllerKeys::note() const {
+    QStringList parts;
+    for (const KeyRow& row : rows()) parts << row.keys.join(' ') + " — " + row.doing;
+    return parts.isEmpty() ? QString() : parts.join(" · ") + uiText("Kinetica", " · T — клавиши окну");
 }
 
 void ControllerKeys::setActive(bool on) {
     if (on == active_) return;
     active_ = on;
+    pressed_ = false; // on again: the card says the keys again
     held_.clear();
     send(); // let go: every value back to rest
     emit changed();
@@ -141,6 +148,7 @@ bool ControllerKeys::eventFilter(QObject* watched, QEvent* event) {
     }
     if (t == QEvent::KeyPress) {
         held_.insert(key);
+        if (!pressed_) pressed_ = true, emit changed(); // the first key: the person found them, the card goes
         for (const ke::ControllerObject& c : builder_->graph().controllers) // a toggle button flips on its press
             for (const ke::ControllerAction& a : c.actions)
                 for (const ke::ControlBinding& b : a.bindings)

@@ -2,7 +2,7 @@
 // The plots at the bottom of the window: what the scene does over time, with nothing to set up.
 //
 // Zero clicks. The first ▶ opens the plots by itself (MainWindow) and the scene's energy is drawn
-// at once: «Энергия сцены — движения, высоты, полная (Дж)» - its kinetic and potential parts and
+// at once: «Энергия сцены, Дж» - its kinetic and potential parts and
 // their sum, the mechanical energy the simulation measures (sim/Channels.h). Selecting a body - what a person does anyway to
 // look at it - adds its own charts, «Высота, м» and «Скорость, м/с», under «Объект: Куб 1»;
 // selecting nothing takes them away. An IK goal selected brings its arm's charts instead: a chart for

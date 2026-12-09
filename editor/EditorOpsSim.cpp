@@ -599,8 +599,8 @@ void EditorOps::addViewOps() {
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "
                          "own marks (joints and their ties, sensors, lights, cameras, the selection's outline, colliders' "
                          "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's). The ruler and motion paths always shown. The tool "
-                         "shelf's three eyes. lens_grid - the world's angles every 10 degrees over the view looked through a camera sensor, bent by "
-                         "its lens (the shelf's own group). Answers what shows",
+                         "shelf's three eyes. lens_grid - the world's angles every 10 degrees over the view, whatever it looks through: straight "
+                         "for the editor's view and a scene camera, bent by a camera sensor's lens (the shelf's own group). Answers what shows",
             "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool, lens_grid?: bool}", [this](const QJsonObject& a) {
         if (a.contains("drawings")) view_->setCardsShown(a.value("drawings").toBool()), view_->setLabelsShown(a.value("drawings").toBool());
         if (a.contains("cards")) view_->setCardsShown(a.value("cards").toBool());

@@ -2070,8 +2070,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowPlots.cpp" line="175"/>
-        <source>: угол и цель сервы</source>
-        <translation>: angle and purpose of the serva</translation>
+        <source>: угол</source>
+        <translation>: angle</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowPlots.cpp" line="181"/>
@@ -2690,8 +2690,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/PlotPanel.cpp" line="49"/>
-        <source>Энергия сцены — движения, высоты, полная (Дж)</source>
-        <translation>Scene Energy — Kinetic, Potential, Total (J)</translation>
+        <source>Энергия сцены, Дж</source>
+        <translation>Scene energy, J</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderPanels.cpp" line="449"/>
@@ -6730,6 +6730,71 @@ Sample </translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
         <source>, рыбий глаз</source>
         <translation>, fisheye</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="617"/>
+        <source>Прибор вида: углы мира через каждые 10° поверх того, через что вы смотрите. У вида редактора и камеры сцены линии прямые, у камеры-датчика изогнуты её линзой — где в её кадре лежит «30° вправо»</source>
+        <translation>A view instrument: the world's angles every 10° over whatever you look through. Straight for the editor's view and a scene camera, bent by a camera sensor's lens - where «30° right» lies in its picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlay.cpp" line="1"/>
+        <source>Робот ждёт ваших клавиш</source>
+        <translation>The robot waits for your keys</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlay.cpp" line="1"/>
+        <source>Нажмите любую — карточка уйдёт. T — клавиши окну.</source>
+        <translation>Press any - the card goes. T - keys to the window.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilder.cpp" line="351"/>
+        <source>Правки в игре живут до ■ Стоп.</source>
+        <translation>Edits in play last until ■ Stop.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SequencerTimeline.cpp" line="303"/>
+        <source>Пусто: выделите объект и нажмите «◆ Ключ» (I) — или «● Запись» сверху.</source>
+        <translation>Empty: select an object and press ◆ Key (I) - or ● Record above.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="436"/>
+        <source>Физику тел меняют в правке: остановите ■ Стоп</source>
+        <translation>Body physics is changed in edit: press ■ Stop</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>С чего начать?</source>
+        <translation>Where to start?</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Рука UR5e</source>
+        <translation>UR5e arm</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Машинка Husky</source>
+        <translation>Husky rover</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Дрон X500</source>
+        <translation>X500 drone</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Все примеры…</source>
+        <translation>All examples…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>или своё: «Фигура ▾» сверху</source>
+        <translation>or your own: «Shape ▾» above</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="560"/>
+        <source>Что видно поверх вида: карточки, формулы и надписи, метки редактора</source>
+        <translation>What shows over the view: cards, formulas and labels, the editor's marks</translation>
     </message>
     <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>

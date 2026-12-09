@@ -7,10 +7,12 @@
 // move the arm the same way, and the console shows it. A text field keeps its keys.
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 class EditorOps;
 class SceneBuilder;
@@ -21,7 +23,10 @@ public:
     ControllerKeys(EditorOps* ops, SceneBuilder* builder, QObject* parent = nullptr);
     void sync();                // the mode changed: on at ▶ with a panel, off at ■, every key let go
     bool active() const { return active_; }
-    QString note() const;       // what the keys do, for the simulation bar (empty: off)
+    bool waiting() const { return active_ && !pressed_; } // on, and no key of a panel pressed yet: the robot stands still
+    struct KeyRow { QStringList keys; QString doing; };   // «W S A D» - «по полу»
+    std::vector<KeyRow> rows() const; // every bound key of the scene's panels and what it does (empty: off)
+    QString note() const;       // the rows in one line, for the simulation bar (empty: off)
 
 signals:
     void changed();             // on or off
@@ -37,7 +42,7 @@ private:
 
     EditorOps* ops_;
     SceneBuilder* builder_;
-    bool active_ = false, playing_ = false;
+    bool active_ = false, playing_ = false, pressed_ = false;
     std::set<std::string> held_;
     std::map<std::string, bool> toggled_;     // "panel/action": a toggle button's state
     std::map<std::string, std::string> sent_; // "panel/action": the value sent last, as text

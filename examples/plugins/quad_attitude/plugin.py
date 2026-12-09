@@ -563,7 +563,8 @@ def control(scene, dt, sensors):
                     newtons = applied[force]["strength"]
                     # Native constant-force marks use 10 N per kg of their owning body per metre.
                     height = newtons / (10 * stand.body_mass)
-                    draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.3f} Н",
-                               object=force, space="world", size=10, colour="#e4dcfd", background=(0.07,0.08,0.12,0.85))
+                    # a quiet number at each thrust's tip, not a card: the drone is the picture, its forces its footnotes
+                    draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.2f} Н",
+                               object=force, space="world", size=8, colour="#d6cdf7", opacity=0.75)
             stand.report_s = 0.0
     return commands

@@ -432,6 +432,10 @@ void MainWindow::refreshPhysicsButtons() {
         }
         button->menu()->actions().first()->setText(heading);
         button->setEnabled(enabled);
+        // A grey button says why: physics is set in edit; its own words come back with it
+        if (!button->property("ownTip").isValid()) button->setProperty("ownTip", button->toolTip());
+        button->setToolTip(builder_->editing() ? button->property("ownTip").toString()
+                                               : QString(uiText("Kinetica", "Физику тел меняют в правке: остановите ■ Стоп")));
         button->setChecked(enabled && draw && !next.isEmpty());
         for (auto* a : button->menu()->actions()) {
             if (a->isSeparator()) continue;

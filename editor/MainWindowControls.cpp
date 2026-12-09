@@ -284,7 +284,6 @@ void MainWindow::buildCameraPicker() {
                 if (s.kind == ke::SensorKind::Camera && !straight) bends = s.lens;
             }
         view_->setThroughLens(bends, frameX, frameY);
-        if (auto* grid = findChild<QAction*>("toolLensGrid")) grid->setEnabled(!numbers.isEmpty()); // a camera sensor looked through: its angles may lie over the eye
     };
     connect(builder_, &SceneBuilder::sceneMarkers, this, follow);
     connect(builder_, &SceneBuilder::cameraView, this, follow);

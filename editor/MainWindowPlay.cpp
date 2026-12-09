@@ -77,11 +77,42 @@ void MainWindow::updateSimulationBar() {
         connect(controllerKeys_, &ControllerKeys::changed, this, &MainWindow::updateSimulationBar);
     }
     if (controllerKeys_) controllerKeys_->sync(), simulationBar_->setNote(controllerKeys_->note());
+    showKeysCard();
     const SceneBuilder::Mode m = builder_->mode();
     const bool builderPlay = m != SceneBuilder::Mode::Edit;
     view_->setPlayFrame(builderPlay);
     simulationBar_->setState(m == SceneBuilder::Mode::Playing, m == SceneBuilder::Mode::Paused, builderPlay);
     keepAct_->setEnabled(builderPlay);
+}
+
+// A robot driven by keys stands still at ▶ until a key: without a word, that looks broken. The card says the keys
+// in the middle of the view, big, as a game's first screen does, and goes at the first key; the bar keeps the line.
+void MainWindow::showKeysCard() {
+    if (!keysCard_) { // made once: the UI contract names it, shown or not
+        keysCard_ = new QLabel(view_);
+        keysCard_->setObjectName("keysCard");
+        keysCard_->setAttribute(Qt::WA_TransparentForMouseEvents); // the view under it still turns and picks
+        keysCard_->setStyleSheet("#keysCard { background: rgba(16, 20, 26, 225); border: 1px solid #7cff9a; border-radius: 10px; "
+                                 "color: #e8eef4; padding: 14px 20px; }");
+        keysCard_->hide();
+    }
+    if (!controllerKeys_ || !controllerKeys_->waiting()) return keysCard_->hide();
+    QString rows;
+    for (const ControllerKeys::KeyRow& row : controllerKeys_->rows()) {
+        QStringList caps; // each key a cap: light letters on a dark key
+        for (const QString& k : row.keys)
+            caps << "<span style='background:#3a4250; color:#ffffff; font-weight:600;'>&nbsp;" + k.toHtmlEscaped() + "&nbsp;</span>";
+        rows += "<tr><td style='padding:3px 0;'>" + caps.join("&nbsp;") + "</td><td style='padding:3px 0 3px 16px; color:#c8d2dc;'>" +
+                row.doing.toHtmlEscaped() + "</td></tr>";
+    }
+    // Two columns: the keys, then what they do - the words start in one line.
+    keysCard_->setText("<div style='font-size:15pt; font-weight:600; color:#7cff9a;'>" + QString(uiText("Kinetica", "Робот ждёт ваших клавиш")) +
+                       "</div><table cellspacing='0' style='margin-top:10px;'>" + rows + "</table><div style='margin-top:10px; color:#8a96a4;'>" +
+                       uiText("Kinetica", "Нажмите любую — карточка уйдёт. T — клавиши окну.") + "</div>");
+    keysCard_->adjustSize();
+    keysCard_->move((view_->width() - keysCard_->width()) / 2, view_->height() - keysCard_->height() - 24);
+    keysCard_->show();
+    keysCard_->raise();
 }
 
 // A frame that is all one colour: nothing was drawn (a white window). A grid of samples is enough.

@@ -265,6 +265,8 @@ private:
     QAction* playAct_ = nullptr;
     QAction* recordAct_ = nullptr; // ▶ with a take: sim_record (MainWindowPlay.cpp)
     class ControllerKeys* controllerKeys_ = nullptr; // a person's keys to the scene's panels while it plays
+    QLabel* keysCard_ = nullptr;                     // over the view at ▶: the robot waits for these keys
+    void showKeysCard();                             // shown until the first key, hidden otherwise
     class PluginHost* plugins_ = nullptr;            // plugins as processes (MainWindowPlugins.cpp)
     class ScriptRunner* scripts_ = nullptr;          // a script run once: script_run (ScriptRunner.h)
     std::unique_ptr<class RunHooks> runHooks_;       // their hooks of a run: a wire and a thread apart from this one's
@@ -306,6 +308,8 @@ private:
     std::vector<class QToolButton*> createButtons_; // shapes, model, lights, camera: first to lose captions
     std::vector<class QToolButton*> runButtons_;    // run / pause / record / stop
     class FirstStartHint* hint_ = nullptr;
+    QWidget* startCard_ = nullptr; // in the middle of an empty scene: open a robot, or all the examples
+    void showStartCard();          // shown while the scene is empty and edited
     QAction* deleteAct_ = nullptr;
     QAction* duplicateAct_ = nullptr;
     class QActionGroup* schemeGroup_ = nullptr;

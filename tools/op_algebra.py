@@ -358,7 +358,7 @@ def walk(rounds=1, limit=None):
 SCENES = ["examples/scenes/*.kscene", "data/assemblies/*.kscene", "tests/data/scene-format-*.kscene"]
 MAKING = ["entity", "light", "camera", "force", "sequence", "group", "array", "joint", "wheel", "sensor", "driver",
           "battery", "controller"]  # each after what it hangs on
-SENSORS = ("encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar")
+SENSORS = ("encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "camera")
 UNPOSED = ("joint", "battery", "driver", "controller")  # hung by what they link, not by a parent
 
 

@@ -98,7 +98,7 @@ QPointF pointOnLine(const TrackChart* v, size_t k) {
 
 // --- 1. Zero clicks -------------------------------------------------------------------------------
 
-const QString kEnergyTitle = "Энергия сцены — движения, высоты, полная (Дж)";
+const QString kEnergyTitle = "Энергия сцены, Дж";
 
 // A cube 3 m above the floor, tilted, so that it lands on an edge and tumbles: energy of every kind.
 void fallingCube(QMainWindow& w, SceneBuilder& b) {

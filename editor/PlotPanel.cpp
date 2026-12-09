@@ -46,7 +46,7 @@ const std::vector<std::string>& defaultChannels() {
 }
 
 std::vector<PlotPanel::Chart> defaultCharts() {
-    return {{uiText("Kinetica", "Энергия сцены — движения, высоты, полная (Дж)"), defaultChannels(), {}, false}};
+    return {{uiText("Kinetica", "Энергия сцены, Дж"), defaultChannels(), {}, false}};
 }
 
 // The selected object's two charts: how high it is and how fast it moves.

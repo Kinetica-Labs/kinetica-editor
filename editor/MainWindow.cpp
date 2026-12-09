@@ -44,6 +44,7 @@
 #include <QProcess>
 #include <QScrollArea>
 #include <QSplitter>
+#include <memory>
 #include <QSettings>
 #include <QDir>
 #include <QStatusBar>
@@ -79,6 +80,7 @@ MainWindow::MainWindow() {
     buildSceneBuilderDock();
     connectSceneBuilder();
     buildOperators();
+    showStartCard(); // the empty scene's card, made now: hidden until the scene is empty
     buildConsoleDock();
     buildTerminalDock();
     buildSequencerDock();
@@ -559,20 +561,35 @@ void MainWindow::buildToolShelf() {
         {Eye::Marks, "toolMarks", "marks", QT_TRANSLATE_NOOP("Kinetica", "Метки редактора"),
          QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — "
                                        "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")}};
+    // One eye on the shelf, its three switches in its menu with their words (Blender's Overlays ▾): three near-alike eyes
+    // in a column read as one icon three times, a tester could not tell them apart
+    auto* seen = new QToolButton(tb);
+    seen->setObjectName("toolSeen");
+    seen->setPopupMode(QToolButton::InstantPopup);
+    seen->setIconSize(QSize(28, 28));
+    seen->setToolTip(uiText("Kinetica", "Что видно поверх вида: карточки, формулы и надписи, метки редактора"));
+    seen->setStyleSheet("QToolButton::menu-indicator { subcontrol-position: bottom right; width: 7px; }");
+    auto* seenMenu = new QMenu(seen);
+    seenMenu->setToolTipsVisible(true);
+    seen->setMenu(seenMenu);
+    tb->addWidget(seen);
+    const auto seenIcon = [seen, seenMenu] { // the eye open while everything shows, shut when something is hidden
+        const QList<QAction*> all = seenMenu->actions();
+        seen->setIcon(controlIcon(std::all_of(all.begin(), all.end(), [](QAction* a) { return a->isChecked(); }) ? ControlIcon::Visible
+                                                                                                                  : ControlIcon::Hidden, 28));
+    };
     for (const Switch& sw : switches) {
-        QAction* a = tb->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
+        QAction* a = seenMenu->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
         a->setObjectName(sw.name);
         a->setCheckable(true);
         a->setChecked(true);
         a->setToolTip(uiText("Kinetica", sw.tip));
         const Eye kind = sw.kind;
         const QString word = sw.word;
-        connect(a, &QAction::toggled, this, [a, eye, kind](bool on) { a->setIcon(eye(on, kind)); });
-        // its state is its eye, open or shut (Blender's overlays): no tool's blue fill - it read as a fourth tool picked
-        if (QWidget* button = tb->widgetForAction(a))
-            button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
+        connect(a, &QAction::toggled, this, [a, eye, kind, seenIcon](bool on) { a->setIcon(eye(on, kind)), seenIcon(); });
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
+    seenIcon();
     // What the engine sees, a group of its own under a line: «Лаборатория» (F8), the contact points (its layer, the same box as the
     // panel's) and the colliders' wireframes - where the eye finds them, not only in «Вид» (a person looked there twice)
     tb->addSeparator();
@@ -614,9 +631,8 @@ void MainWindow::buildToolShelf() {
     QAction* lensGrid = tb->addAction(QIcon(grid), uiText("Kinetica", "Сетка линзы"));
     lensGrid->setObjectName("toolLensGrid");
     lensGrid->setCheckable(true);
-    lensGrid->setEnabled(false);
-    lensGrid->setToolTip(uiText("Kinetica", "Углы мира через каждые 10° поверх вида глазом камеры-датчика, изогнутые её линзой — где в её кадре лежит «30° вправо». "
-                                            "Открыта, пока смотрите через камеру"));
+    lensGrid->setToolTip(uiText("Kinetica", "Прибор вида: углы мира через каждые 10° поверх того, через что вы смотрите. У вида редактора и камеры сцены линии "
+                                            "прямые, у камеры-датчика изогнуты её линзой — где в её кадре лежит «30° вправо»"));
     connect(lensGrid, &QAction::triggered, this, [this](bool on) { operators()->run("view_show", {{"lens_grid", on}}, [](const QJsonObject&) {}, "ui"); });
     setTool(GizmoMode::Translate);
 }
@@ -654,6 +670,22 @@ void MainWindow::buildSceneBuilderDock() {
     split->addWidget(under);
     split->setStretchFactor(0, 1), split->setStretchFactor(1, 2);
     split->setSizes({300, 600}); // the card two thirds: a tester scrolled it in its 270 px under a 400 px tree
+    // Nothing selected, the card has nothing to say: the tree takes the height (a tester saw six rows over an empty card).
+    // Something selected: the card two thirds again. Only when that changes - a split the person dragged stays.
+    const auto fit = [split, picked = std::make_shared<int>(-1)](uint32_t id) {
+        if (*picked == int(id != 0)) return;
+        *picked = int(id != 0);
+        QTimer::singleShot(0, split, [split, id] { // after the layout: the split's height is known
+            const int total = split->height();
+            split->setSizes(id ? QList<int>{total / 3, total - total / 3} : QList<int>{total - 90, 90});
+        });
+    };
+    connect(builder_, &SceneBuilder::selectionChanged, split, fit);
+    connect(builder_, &SceneBuilder::sceneFileChanged, split, [fit] { fit(0); }); // a scene opened: nothing selected in it
+    // Another scene opened: the last run's plots were another robot's (a run's own stay after ■, to be studied)
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { if (plots_) plots_->clear(); });
+    connect(builder_, &SceneBuilder::editSnapshot, this, &MainWindow::showStartCard);
+    connect(builder_, &SceneBuilder::modeChanged, this, &MainWindow::showStartCard);
     under->layout()->addWidget(card);
     sceneTab_ = split, objectTab_ = alone, worldTab_ = scrolled(builder_->worldPanel());
     split->setProperty("tabKey", "scene"), alone->setProperty("tabKey", "object"), worldTab_->setProperty("tabKey", "world");

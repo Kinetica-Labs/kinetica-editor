@@ -289,6 +289,8 @@ public:
     void setMarksVisible(bool on) { marksVisible_ = on; update(); }
     void setGizmoHidden(bool on) { gizmoHidden_ = on; } // a picture of what a camera would film (view_screenshot marks: false): no gizmo in it either
     bool marksVisible() const { return marksVisible_; }
+    // What is drawn: the marks asked for, except in a camera sensor's eye - it films the world, as the robot sees it, not the editor's marks
+    bool marksDrawn() const { return marksVisible_ && !(lookThrough_ && throughSensor_); }
     // What plugins and agents draw over the view (view_draw), shown or hidden by kind:
     // the cards (what stands in the frame - a step's card, a title - and an object's glow) and the labels (what stands in
     // the scene - formulas, leaders, words over the parts, a plugin's lines). The editor's own (editor/, sequencer/: the
