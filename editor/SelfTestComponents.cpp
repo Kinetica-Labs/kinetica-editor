@@ -1077,6 +1077,39 @@ void testSceneFilter(Checker& c, QMainWindow& w, SceneBuilder& b) {
             "«Найти по имени…» keeps the rows whose name has the words, any case; cleared, every row again");
 }
 
+// «Связи»: the tree as a robot's chain - the chassis, under it the joint that stands on it, under that the hub it moves,
+// the hub's joint, the wheel; off, the scene as made again (an engineer read the chain only in scene_describe's words).
+void testSceneLinks(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const auto add = [ops](const char* name, double y) {
+        return ops->runNow("scene_add", {{"shape", "box"}, {"name", name}, {"role", "rigid"}, {"position", QJsonArray{0, y, 0}}, {"size", QJsonArray{0.2, 0.1, 0.2}}}).value("id").toInt();
+    };
+    const int chassis = add("Шасси", 0.5), hub = add("Ступица", 0.7), wheel = add("Колесо", 0.9);
+    const auto tie = [ops](int a, int b, double y) {
+        return ops->runNow("assembly_actuator", {{"a", a}, {"b", b}, {"axis", QJsonArray{0, 0, 1}}, {"anchor", QJsonArray{0, y, 0}}}).value("id").toInt();
+    };
+    const int steer = tie(hub, chassis, 0.6), axle = tie(wheel, hub, 0.8);
+    auto* links = w.findChild<QAction*>("sceneLinks");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    if (!links || !tree || !steer || !axle) return c.check(false, "the scene tree has «Связи», and the chain its two joints");
+    const auto parentOf = [tree](int id) {
+        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            if ((*it)->data(0, Qt::UserRole).toInt() == id) return (*it)->parent() ? (*it)->parent()->data(0, Qt::UserRole).toInt() : 0;
+        return -1;
+    };
+    links->setChecked(true);
+    pump(30);
+    const int steerOn = parentOf(steer), hubOn = parentOf(hub), axleOn = parentOf(axle), wheelOn = parentOf(wheel), chassisOn = parentOf(chassis);
+    links->setChecked(false);
+    pump(30);
+    const bool back = parentOf(hub) != steer;
+    std::printf("  «Связи»: the chassis at %d, its joint under %d, the hub under %d, the axle under %d, the wheel under %d (ids: chassis %d, "
+                "steer %d, hub %d, axle %d); off: the hub off its joint %s\n", chassisOn, steerOn, hubOn, axleOn, wheelOn, chassis, steer, hub, axle, back ? "yes" : "no");
+    c.check(chassisOn == 0 && steerOn == chassis && hubOn == steer && axleOn == hub && wheelOn == axle && back,
+            "«Связи» shows the chain - body, the joint on it, the body it moves - and off the scene as made");
+}
+
 int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     if (!shotsDir.isEmpty()) QDir().mkpath(shotsDir);
@@ -1096,6 +1129,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
     testSensorOnJoint(c, w, b);  // a scene of its own too
     testSceneFilter(c, w, b);
+    testSceneLinks(c, w, b);
     testMotorPower(c, w, b);
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);

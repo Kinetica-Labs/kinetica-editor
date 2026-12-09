@@ -517,6 +517,7 @@ private:
     void fillDeviceCards();
     // Joints as meta-objects (SceneBuilderJoints.cpp): rows in the list between the bodies they tie, a card of their own.
     ke::JointObject* jointById(uint32_t id);
+    void linkRows(const std::map<uint32_t, class QTreeWidgetItem*>& rows, std::map<uint32_t, uint32_t>& under);
     void addJointRows(std::map<uint32_t, QTreeWidgetItem*>& rows, std::map<uint32_t, uint32_t>& under);
     void buildJointCard(QVBoxLayout* body);
     void fillJointCard();
@@ -742,6 +743,7 @@ private:
     QWidget* listPanel_ = nullptr;
     QTreeWidget* list_ = nullptr;
     class QLineEdit* listFilter_ = nullptr; // «Найти по имени…» over the tree: rows whose name has it, with their parents
+    class QAction* linksView_ = nullptr;    // «Связи»: the tree as a robot's links - body, its joint, the body it moves (URDF's)
     void applyListFilter();
     class WorldPanel* worldPanel_ = nullptr;
 

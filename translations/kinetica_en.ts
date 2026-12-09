@@ -6922,6 +6922,16 @@ Sample </translation>
         <translation>fx from a calibration (the K matrix); the pixels are square - fy is the same. It changes the field of view: they are one number</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="295"/>
+        <source>Связи</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="295"/>
+        <source>Дерево как цепь робота: тело, под ним его сустав, под суставом тело, которое он двигает (как link и joint в URDF)</source>
+        <translation>The tree as a robot's chain: a body, under it its joint, under the joint the body it moves (as link and joint in URDF)</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>
