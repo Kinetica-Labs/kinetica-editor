@@ -1,5 +1,5 @@
 #pragma once
-// A stereo camera with a body of its own, as one is bought (the DEPZ of the factory cell, a ZED, a RealSense): the
+// A stereo camera with a body of its own, as one is bought (a ZED, a RealSense): the
 // housing - a model file, drawn and collided as any model, made in the camera mount's frame (+x out of the lenses, +y
 // along the baseline, +z up, the lenses on its mid-line) - and the stereo sensor its child on the lenses' axis, 1 mm
 // before the housing's front, so the two eyes see out of it, not into it. Without a model the housing is a box around

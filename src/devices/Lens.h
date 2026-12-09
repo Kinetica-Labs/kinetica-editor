@@ -1,7 +1,7 @@
 #pragma once
 // A camera's lens beyond the pinhole: OpenCV's distortion model on the normalised image plane, in OpenCV's and ROS' own
 // order D = [k1, k2, p1, p2, k3, k4, k5, k6] - five numbers are ROS' plumb_bob, eight OpenCV's rational model (a factory
-// calibration's, DEPZ Minima's): a point x = X/Z, y = Y/Z of an ideal pinhole lands at distorted(x, y) in the picture
+// calibration's): a point x = X/Z, y = Y/Z of an ideal pinhole lands at distorted(x, y) in the picture
 // (times the focal length, plus the principal point: pixels). undistort inverts it by Newton's steps. The camera that
 // carries D is scene/SceneGraph.h's SensorObject (kind camera, scene word distortion); its picture is warped by it
 // (editor/EditorOpsSim.cpp, sensor_frame), its glyph draws it as Zemax's grid distortion (editor/SensorGlyphs.cpp).

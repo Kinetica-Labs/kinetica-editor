@@ -50,7 +50,7 @@ try {
 $program = "$Dir\kinetica-windows\kinetica.exe"
 Say "Редактор: $program"
 
-# 3. The editor's plugins beside it - formulas, a step's card and the camera, chess, terrain, motors, the depz sensors:
+# 3. The editor's plugins beside it - formulas, a step's card and the camera, chess, terrain, motors, the remote:
 # a clone with its submodules (the formulas' typesetter), pulled again on the next run; a working copy of one's own is
 # left alone. No git: the archive, without the formulas' typesetter.
 $Plugins = Join-Path (Split-Path $Dir) "plugins"

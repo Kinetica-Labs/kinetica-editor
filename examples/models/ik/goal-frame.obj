@@ -1,4 +1,4 @@
-# The IK goal's frame: the twelve edges of a cube as thin square beams (examples/scenes/depz-chess.kscene).
+# The IK goal's frame: the twelve edges of a cube as thin square beams.
 v -0.50350 -0.50350 -0.50000
 v -0.50350 -0.49650 -0.50000
 v -0.49650 -0.50350 -0.50000

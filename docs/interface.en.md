@@ -621,7 +621,7 @@ sensitivity error, the axes' cross-axis sensitivity (`cross_axis_pct`), the filt
 and the word. No number - no stage. A lidar's noise grows with the range: Precision (3σ) in millimetres plus Plus of the
 range (3σ) in percent, as the TFmini and RPLIDAR datasheets state it.
 
-**Magnetometer** - part of the IMU, as in the 9-axis BNO085 and ICM-20948: their rows of the table have Magnetometer: rate,
+**Magnetometer** - part of the IMU, as in the 9-axis ICM-20948: its row of the table has Magnetometer: rate,
 and the IMU then reads `mag` too - the Earth's field in its axes, in tesla. The scene has one field, about Kyiv's: 20 µT
 toward magnetic north (+x) and 46 µT down. A 6-axis chip (MPU-6050) has the magnetometer's rate 0 - none.
 
@@ -669,7 +669,7 @@ into the scene.
 ### Plots
 
 Plots (`F9`, the «Plots» button at the top right) - all that changes over time: the scene's energy, the selected
-object's height and speed, the plugins' lines (the depz sensor, the Brain's training). On the left - «What to show»,
+object's height and speed, the plugins' lines (the Brain's training). On the left - «What to show»,
 on the right - the plots, under them - the bar with the layouts and the buttons.
 
 | I want to | How |

@@ -32,7 +32,7 @@
     "plugins": {
       "type": "string",
       "title": "Kinetica plugins folder",
-      "description": "A folder of the editor's plugins - formulas, narration, chess, the depz sensors (github.com/Kinetica-Labs/kinetica-plugins): the editor started from Claude runs them, and their commands are Claude's tools; empty: the editor's own only",
+      "description": "A folder of the editor's plugins - formulas, narration, chess, terrain (github.com/Kinetica-Labs/kinetica-plugins): the editor started from Claude runs them, and their commands are Claude's tools; empty: the editor's own only",
       "default": ""
     }
   },

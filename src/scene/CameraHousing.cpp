@@ -44,7 +44,7 @@ Quaternion facing(const Vector3& forward, const Vector3& fallback) {
     return Quaternion::fromMatrix3x3(Matrix3x3::fromColumns(x, y, cross(x, y))).normalized();
 }
 
-// "Стереокамера DEPZ 2": the housing's name and one more than the entities already called so.
+// "Стереокамера 2": the housing's name and one more than the entities already called so.
 std::string housingName(const SceneGraph& g, const std::string& name) {
     int n = 1;
     for (const Entity& e : g.entities) n += e.name.rfind(name + " ", 0) == 0;
@@ -64,7 +64,7 @@ uint32_t putHousing(SceneGraph& g, const CameraHousing& h, const Measures& m, co
     e.rigid.enabled = e.collider.enabled = true;
     e.rigid.fixed = fixed;
     e.collider.kind = ColliderKind::Box; // the housing's own box: a model's `size` is its longest side on every axis, a
-    e.collider.fitToGeometry = false;    // box fitted to that is a cube about it (a 16 cm one for DEPZ) that hits a hand
+    e.collider.fitToGeometry = false;    // box fitted to that is a cube about it (16 cm for a long stereo bar) that hits a hand
     e.collider.size = m.box.extent();    // the model is centred on its box (TriMesh::fitTo), so no offset
     return id;
 }

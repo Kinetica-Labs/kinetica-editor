@@ -454,10 +454,10 @@ void testSceneApiHyperOperations() {
               rectified.sensors.back().rectify == 0.5_r,
           "a camera's picture made straight: rectify 0.5 written and read back: %s", rectifiedError.c_str());
     const LensDistortion wide{{-0.28_r, 0.07_r, 0.001_r, -0.0005_r, 0, 0, 0, 0}};
-    const LensDistortion minima{{0.3603_r, -1.6285_r, -0.00067_r, -0.00109_r, 3.1132_r, 0.0861_r, 0.0828_r, -0.1237_r}}; // a factory's 8, rational
+    const LensDistortion rational{{0.12_r, -0.35_r, 0.0004_r, -0.0006_r, 0.4_r, 0.05_r, -0.1_r, 0.3_r}}; // eight numbers: OpenCV's rational model
     Real mx, my, ux, uy;
-    minima.distort(0.4_r, -0.3_r, mx, my);
-    minima.undistort(mx, my, ux, uy);
+    rational.distort(0.4_r, -0.3_r, mx, my);
+    rational.undistort(mx, my, ux, uy);
     Real xd, yd, x, y;
     wide.distort(0.6_r, 0.45_r, xd, yd);
     wide.undistort(xd, yd, x, y);

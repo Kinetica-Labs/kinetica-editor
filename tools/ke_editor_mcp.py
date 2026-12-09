@@ -140,7 +140,7 @@ def remote_tools():
 
 def listed():
     """The editor's operations this server offers as tools: the agent's and every running plugin's commands (named
-    <plugin>_<command>: what a plugin adds, the model can ask for - chess_move, depz_arm, narration_stage), all of them,
+    <plugin>_<command>: what a plugin adds, the model can ask for - chess_move, terrain_make, narration_stage), all of them,
     or the profile's families."""
     if FAMILIES == ["agent"]:
         plugins = tuple(p["name"] + "_" for p in editor().plugin_list()["plugins"])

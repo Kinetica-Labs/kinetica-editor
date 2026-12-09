@@ -88,7 +88,7 @@ def start(scene):
 def count(scene, dt, sensors):
     global clock
     clock += dt
-    show(clock=clock, half=clock / 2, since=100 + clock, board=clock)  # a board's own clock, 100 s ahead, as depz's
+    show(clock=clock, half=clock / 2, since=100 + clock, board=clock)  # a board's own clock, 100 s ahead, as a device's
 )py";
     write(folder + "/meter/plugin.py", file);
     host->start(true);
