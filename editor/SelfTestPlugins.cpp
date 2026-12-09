@@ -1187,6 +1187,45 @@ void testAssistants(Checker& c, QMainWindow& w, EditorOps* ops, const QString& f
     qunsetenv("KE_ASSISTANTS");
 }
 
+// Observability (constitution, article 2): the X500's controller flies by its sensors, not the engine's truth. Its cube
+// followed for 8 s with its GNSS (RTK, 7 Hz), then again with the GNSS blinded - its first fix only after 1000 s: a
+// controller that read the true pose would fly the same both times; this one loses its cube.
+void testObservability(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host) {
+    const QString scene = resourceDir("examples") + "/scenes/X500 — полёт за кубом.kscene";
+    host->start(false); // the examples' plugins too, as a person's window has them: the scene names quad_attitude
+    const auto flight = [&](bool blind) {
+        QJsonObject opened;
+        ops->run("scene_open", {{"file", scene}}, [&opened](const QJsonObject& r) { opened = r; }, "ui");
+        waitUntil([&] { return !opened.isEmpty(); }, 20000);
+        waitUntil([&] { return host->ticking(); }, 15000);
+        if (blind) ops->runNow("scene_set", {{"id", 32}, {"line", "spec"}, {"key", "ttff_s"}, {"values", QJsonArray{1000}}});
+        double sum = 0, worst = 0;
+        int counted = 0;
+        for (int k = 0; k < 16; ++k) {
+            QJsonObject state;
+            ops->run("sim_step", {{"frames", 30}}, [&state](const QJsonObject& r) { state = r; }, "ui");
+            waitUntil([&] { return !state.isEmpty(); }, 30000);
+            QJsonArray at, goal = state.value("goals").toObject().value("30").toObject().value("position").toArray();
+            for (const QJsonValue& v : state.value("shapes").toArray())
+                if (v.toObject().value("id").toInt() == 3) at = v.toObject().value("position").toArray();
+            if (k < 6 || at.size() != 3 || goal.size() != 3) continue; // the first 3 s: the IMU calibrates, the GNSS's first fix
+            const double d = std::hypot(at[0].toDouble() - goal[0].toDouble(), at[1].toDouble() - goal[1].toDouble(), at[2].toDouble() - goal[2].toDouble());
+            sum += d, worst = std::max(worst, d), ++counted;
+        }
+        b.stop();
+        pump(50);
+        return std::pair<double, double>(counted ? sum / counted : 1e9, worst);
+    };
+    const auto [seen, seenWorst] = flight(false);
+    const auto [blind, blindWorst] = flight(true);
+    std::printf("  X500 after its cube, 3..8 s: by its GNSS mean %.3f m, worst %.3f m; the GNSS blinded mean %.3f m, worst %.3f m\n", seen, seenWorst,
+                blind, blindWorst);
+    c.check(seen < 0.2 && seenWorst < 0.3, "the X500 follows its cube by its own sensors - the GNSS's fix and the IMU -, within 20 cm");
+    c.check(blind > 3 * seen && blindWorst > 0.5, "...and its GNSS blinded, it loses the cube: the controller reads its sensors, never the truth");
+    b.newScene();
+    host->start(true);
+}
+
 int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&) {
     Checker c;
     auto* host = w.findChild<PluginHost*>();
@@ -1325,6 +1364,7 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
     testAssistants(c, w, ops, dir.path());
+    testObservability(c, b, ops, host);
     { // A script being built says so in its card's place, not «не запущен»; the words go when it is up
         b.newScene();
         const uint32_t cube = uint32_t(ops->runNow("scene_add", {{"shape", "box"}}).value("id").toInt()); // not the bar's «Куб»: a mode left on draws

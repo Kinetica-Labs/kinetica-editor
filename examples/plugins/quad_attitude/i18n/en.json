@@ -32,7 +32,6 @@
   "Прозрачная цель этого корпуса. Её ориентация задаёт команду по трём осям.": "This body's transparent target. Its orientation gives the command on three axes.",
   "Регулятор": "Controller",
   "Состояние": "State",
-  "Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты, скорость и опору курса даёт идеальный внешний трекер симулятора, угловую скорость — IMU.": "Move the cube with the arrows. Set the heading with the ring about the world's Y axis. The controller handles tilt and thrust. Position, velocity and the heading reference come from the simulator's ideal external tracker, the angular rate from the IMU.",
   "Тангаж": "Pitch",
   "Тангаж, °": "Pitch, °",
   "Тяга 1 — сзади слева": "Thrust 1 — rear left",
@@ -46,5 +45,7 @@
   "Центр и курс куба": "The cube's centre and heading",
   "Н": "N",
   "м": "m",
-  "с": "s"
+  "с": "s",
+  "Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты и скорость даёт приёмник GNSS с RTK, ориентацию и курс — IMU от стартовой позы, как у PX4: регулятор не видит истину.": "Move the cube with the arrows. Set the heading with the ring about the world's Y axis. The controller handles tilt and thrust. Position and velocity come from the RTK GNSS receiver, attitude and heading from the IMU from the starting pose, as in PX4: the controller never sees the truth.",
+  "GNSS на корпусе": "GNSS on the frame"
 }

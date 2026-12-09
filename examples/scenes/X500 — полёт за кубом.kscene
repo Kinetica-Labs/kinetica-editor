@@ -11,7 +11,7 @@ entity "Рама X500"
   rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.4 center_of_mass -7.0833376e-05 0.058126457 -0.00014367812
   collider kind box fit 0 size 0.2 0.03 0.2 offset -7.0833376e-05 0.058126457 -0.00014367812 rotation 0 0 0
   component quad_attitude.attitude_hold feedback LQR goal 0 imu 29 moment_1 25 moment_2 26 moment_3 27 moment_4 28 pitch 0 roll 0 thrust_1 21 thrust_2 22 thrust_3 23 thrust_4 24 yaw 0
-  component quad_attitude.position_hold goal 30 tilt_limit 5
+  component quad_attitude.position_hold gnss 32 goal 30 tilt_limit 5
 end
 entity "Винт 1 · CW"
   object id 4 visible 1 locked 0
@@ -116,6 +116,13 @@ sensor "IMU 1"
   imu noise 1 seed 0
   model "MPU-6050"
   spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 0 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "GNSS RTK"
+  object id 32 visible 1 locked 0 parent 3
+  pose position -7.0833376e-05 0.08 -0.00014367812 rotation 0 90 90 color 0.8 0.8 0.8
+  gnss noise 1 seed 0
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
 end
 sensor "FPV-камера"
   object id 31 visible 1 locked 0 parent 3

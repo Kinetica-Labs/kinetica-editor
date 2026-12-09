@@ -28,9 +28,10 @@ class AttitudeHold:
     moment_4 = field(ref="force", label="Момент 4 — винта сзади справа")
 
 
-@component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты, скорость и опору курса даёт идеальный внешний трекер симулятора, угловую скорость — IMU.")
+@component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты и скорость даёт приёмник GNSS с RTK, ориентацию и курс — IMU от стартовой позы, как у PX4: регулятор не видит истину.")
 class PositionHold:
     goal = field(ref="entity", label="Куб назначения")
+    gnss = field(ref="gnss", label="GNSS на корпусе")
     tilt_limit = field(5.0, unit="°", range=(1., 30.), label="Предельный наклон")
 
 
@@ -319,8 +320,8 @@ class Stand:
                 self.bias_g[i] += weight * (gyro[i] - self.bias_g[i])
                 expected = GRAVITY if i == 2 else 0.0
                 self.bias_a[i] += weight * (accel[i] - expected - self.bias_a[i])
-            if self.guidance and self.guidance.measured_heading is not None:
-                self.q = from_rpy(0, 0, math.degrees(self.guidance.measured_heading))
+            if self.guidance and self.guidance.start_heading is not None:
+                self.q = from_rpy(0, 0, math.degrees(self.guidance.start_heading))
             return self.commands([starting_thrust] * 4)
 
         omega = [g-b for g, b in zip(gyro, self.bias_g)]
@@ -337,14 +338,6 @@ class Stand:
             half_angle = 0.5 * speed * elapsed
             dq = (math.cos(half_angle), *(w * math.sin(half_angle) / speed for w in rate))
             self.q = unit(mul(self.q, dq))
-        if self.guidance and self.guidance.measured_heading is not None:
-            estimate = heading(self.q)
-            if estimate is not None:
-                difference = self.guidance.measured_heading - estimate
-                correction = -math.expm1(-2.2*elapsed) * math.atan2(math.sin(difference), math.cos(difference))
-                # Correct only heading in the estimator. The rotor mixer still owns all physical motion.
-                half = .5*correction
-                self.q = unit(mul((math.cos(half), 0., 0., math.sin(half)), self.q))
 
         error = mul(conjugate(self.q), self.target)
         tx, ty, tz = self.moment(error, omega, dt)
@@ -396,7 +389,10 @@ class Guidance:
         self.max_slope = math.tan(math.radians(max(1., min(30., float(values.get("tilt_limit", 5.))))))
         self.target = None
         self.heading = 0.
-        self.measured_heading = None
+        self.gnss = int(values.get("gnss") or 0)
+        self.start_heading = None  # the frame's heading as it was placed: the IMU's yaw starts from it
+        self.fix_ns = -1
+        self.lever = (0., 0., 0.)  # the antenna from the centre of mass, in the frame's axes (PX4's EKF2_GPS_POS_*)
         self.next_read = 0.
         self.position = self.velocity = None
         self.acceleration = (0., 0., 0.)
@@ -407,9 +403,23 @@ class Guidance:
         # trails a moving cube by Kv v*/Kp (13 cm at 0.18 m/s) and swings wide of every turn.
         self.previous_target, self.reference_velocity, self.reference_acceleration = None, (0., 0., 0.), (0., 0., 0.)
 
-    def observe(self, position, velocity, dt, measured_heading=None):
-        # An ideal external pose tracker. Only its scalar heading aids the IMU attitude estimate.
-        self.measured_heading = measured_heading
+    def receive(self, fix, dt):
+        """The GNSS reading of this frame: a new fix is observed; between fixes (7 Hz) the place is carried on by
+        the last velocity - the controller never sees where the frame truly is."""
+        stamp = fix.get("sample_ns", -1)
+        if fix.get("position") is None or stamp <= 0:
+            return
+        if stamp != self.fix_ns:
+            elapsed = (stamp - self.fix_ns) / 1e9 if self.fix_ns > 0 else dt
+            # The fix is the antenna's place; the centre of mass is the lever below it. The lever stands nearly upright and
+            # the frame tilts at most tilt_limit, so it is taken unturned: 5° moves a 2 cm lever 2 mm.
+            centre = tuple(a - l for a, l in zip(fix["position"], self.lever))
+            self.fix_ns = stamp
+            self.observe(centre, fix["velocity"], elapsed)
+        elif self.position is not None:
+            self.position = tuple(p + v*dt for p, v in zip(self.position, self.velocity))
+
+    def observe(self, position, velocity, dt):
         if self.velocity is not None and dt > 0:
             blend = -math.expm1(-dt/.07)
             self.acceleration = tuple(a + blend*((v-old)/dt - a)
@@ -521,6 +531,13 @@ def start(scene):
             stand.bind_rotors(rotors)
             if owner in guidance and guidance[owner].get("goal"):
                 stand.guidance = Guidance(owner,guidance[owner])
+                stand.guidance.start_heading = heading(editor_turn(shape_field(scene, owner, "rotation")))
+                if stand.guidance.gnss:
+                    antenna = scene.ed.scene_get(id=stand.guidance.gnss, line="pose", key="position", count=3)["values"]
+                    centre = scene.ed.scene_get(id=owner, line="rigid", key="center_of_mass", count=3)["values"]
+                    stand.guidance.lever = tuple(a - c for a, c in zip(antenna, centre))
+                else:
+                    print(f"«Полёт к точке» на {owner}: нет GNSS - координатам неоткуда взяться: корпус держит только ориентацию, и его сносит")
             else:
                 stand.bind_goal(scene, owner)
             active.append(stand)
@@ -531,15 +548,12 @@ def start(scene):
 
 
 @on_tick(world=True)
-def external_position(scene, dt, bodies):
+def rotor_air(scene, dt, bodies):
+    # The air of the rotors - physics, not the controller's view: each blade's thrust and drag from its true spin.
     for stand in active:
         body = bodies.get(stand.owner)
-        if body is None:
-            continue
-        stand.read_shafts(body, bodies)
-        if stand.guidance:
-            measured_heading = heading(editor_turn(body["rotation"]))
-            stand.guidance.observe(body["position"], body["velocity"], dt, measured_heading)
+        if body is not None:
+            stand.read_shafts(body, bodies)
 
 
 @on_tick
@@ -547,6 +561,7 @@ def control(scene, dt, sensors):
     commands = {}
     for index, stand in enumerate(active):
         if stand.guidance:
+            stand.guidance.receive(sensors.get(stand.guidance.gnss, {}), dt)
             stand.guidance.update(scene, stand, dt)
         else:
             stand.update_goal(scene, dt)
