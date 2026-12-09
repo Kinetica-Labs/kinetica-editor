@@ -14,6 +14,7 @@ int main() {
     run("math: a model's own texture coordinates come with its faces", testMeshUv);
     run("math: a model's materials - its library's colours and pictures, a material a face", testMeshMaterials);
     run("math: BVH queries against brute force", testBVH);
+    run("math: toEuler undoes fromEuler - yaw, pitch, roll; straight up the roll 0", testEulerBack);
     run("json: numbers - the shortest text, the borders where the text turns to an exponent, locale-proof", testJsonNumbers);
     run("json: text - escapes, UTF-8 repair as QString::fromUtf8 does it, surrogate pairs", testJsonText);
     run("json: the writer - keys in byte order, whole numbers, null for what is not a number", testJsonWriter);
@@ -141,6 +142,7 @@ int main() {
     run("world: a mesh collider keeps its hollows - a ball rests in a channel standing or moving (convex parts), on the top of its hull", testSimMeshCollider);
     run("physics: a solid mesh cut into convex parts - an L's hulls hold its volume, its inner corner free; a box is one part", testConvexParts);
     run("sim: the active sequence - a kinematic pusher on its track pushes a box ahead of it", testSimSequence);
+    run("sim: a turned body's plots - yaw, pitch, roll give its pose back; ω by axes", testSimTurnChannels);
     run("sim: a sequence's speed - at 2 its keys come twice as soon; into the file and back, 1 not written", testSimSequenceSpeed);
     run("sim: a take - a run recorded, thinned to keys within 0.5 mm, replayed as the active sequence", testSimRecording);
     run("sim: a take records a robot's link its joint moves, and replays it kinematic", testSimRecordingArm);

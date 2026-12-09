@@ -78,6 +78,21 @@ void testPrimitives() {
     CHECK(soup.positions.size() == 8, "welded vertex count %zu", soup.positions.size());
 }
 
+// toEuler undoes fromEuler: yaw, pitch and roll back as given (the pitch within ±pi/2); straight up the roll is 0 and the
+// same turn comes back. The plots' yaw, pitch and roll of a body read it (sim/Channels.cpp).
+void testEulerBack() {
+    const Real cases[][3] = {{0.3_r, 0.2_r, 0.1_r}, {-2.5_r, -1.2_r, 3.0_r}, {3.1_r, 1.5_r, -0.7_r}, {0, 0, 0}, {1.0_r, kPi / 2, 0.4_r}};
+    for (const auto& c : cases) {
+        const Quaternion q = Quaternion::fromEuler(c[0], c[1], c[2]);
+        const Vector3 e = q.toEuler();
+        const Real turn = (Quaternion::fromEuler(e.x, e.y, e.z) * q.conjugate()).normalized().angle();
+        const bool gimbal = std::fabs(std::fabs(c[1]) - kPi / 2) < 1e-6_r;
+        CHECK(turn < 1e-5_r, "fromEuler(toEuler(q)) is %g rad off q", double(turn));
+        CHECK(gimbal ? e.z == 0 : std::fabs(e.x - c[0]) < 1e-5_r && std::fabs(e.y - c[1]) < 1e-5_r && std::fabs(e.z - c[2]) < 1e-5_r,
+              "toEuler gave %g %g %g for %g %g %g", double(e.x), double(e.y), double(e.z), double(c[0]), double(c[1]), double(c[2]));
+    }
+}
+
 void testBVH() {
     TriMesh m = primitives::sphere(0.7_r, 64, 32);
     Matrix3x3 R = Quaternion::fromEuler(0.3_r, 0.2_r, 0.1_r).toMatrix3x3();

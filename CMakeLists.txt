@@ -359,7 +359,7 @@ if(KE_TESTS)
     tests/RuntimePolicyTests.cpp
     tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp tests/RenderTests.cpp
     tests/ElectroTests.cpp
-    tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
+    tests/PhysicsTests.cpp tests/SimTests.cpp tests/SensorSimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp
     tests/ArrayTests.cpp
     tests/SceneActionTests.cpp

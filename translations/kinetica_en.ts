@@ -6802,6 +6802,111 @@ Sample </translation>
         <translation>Play - bring the scene to life</translation>
     </message>
     <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Курс, вокруг y мира</source>
+        <translation>Yaw, about the world's y</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Тангаж, вокруг своей z</source>
+        <translation>Pitch, about its own z</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Крен, вокруг своей x</source>
+        <translation>Roll, about its own x</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, x</source>
+        <translation>Angular velocity, x</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, y</source>
+        <translation>Angular velocity, y</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, z</source>
+        <translation>Angular velocity, z</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Датчик </source>
+        <translation>Sensor </translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>, истина</source>
+        <translation>, truth</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Ускорение</source>
+        <translation>Acceleration</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Гироскоп</source>
+        <translation>Gyroscope</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Ближайшее эхо (-1: нет)</source>
+        <translation>Nearest echo (-1: none)</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Лучей с эхом</source>
+        <translation>Rays with an echo</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Расстояние (-1: нет эха)</source>
+        <translation>Distance (-1: no echo)</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Сила касания</source>
+        <translation>Touch force</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Усилие сустава</source>
+        <translation>Joint effort</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Давление</source>
+        <translation>Pressure</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Счёт энкодера</source>
+        <translation>Encoder count</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Координата по счёту</source>
+        <translation>Coordinate by the count</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Па</source>
+        <translation>Pa</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>истина</source>
+        <translation>truth</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="300"/>
+        <source>: ход</source>
+        <translation>: travel</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

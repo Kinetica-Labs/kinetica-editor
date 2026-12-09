@@ -8,6 +8,7 @@ void testPrimitives();
 void testMeshUv();
 void testMeshMaterials();
 void testBVH();
+void testEulerBack();
 // JsonTests.cpp
 void testJsonNumbers();
 void testJsonText();
@@ -134,6 +135,7 @@ void testOpticalFlow();
 void testSimLidar();
 void testSimSequence();
 void testSimSequenceSpeed();
+void testSimTurnChannels();
 void testSimRecording();
 void testSimRecordingArm();
 void testSimKeyedCamera();

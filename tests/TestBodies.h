@@ -1,9 +1,11 @@
 #pragma once
-// Bodies for a test's scene, shared by the files of the running world's tests (SimTests.cpp, ForceTests.cpp,
-// ColliderTests.cpp).
+// Bodies for a test's scene, shared by the files of the running world's tests (SimTests.cpp, SensorSimTests.cpp,
+// ForceTests.cpp, ColliderTests.cpp).
 #include "TestRunner.h"
 #include "scene/SceneGraph.h"
+#include "sim/Simulation.h"
 
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -17,6 +19,13 @@ inline Entity solid(uint32_t id, const char* name, const Vector3& size, const Ve
     e.rigid.enabled = e.collider.enabled = true;
     e.rigid.fixed = fixed;
     return e;
+}
+
+// The arm of armOnPost (body of entity 2): its turn about z from the world's x [rad].
+inline Real armAngle(const Simulation& s) {
+    const BodyState a = s.physics()->state(s.robot()->bodyOf(2));
+    const Vector3 along = a.rotation.rotate(Vector3(1, 0, 0));
+    return std::atan2(along.y, along.x);
 }
 
 // A fixed post and a horizontal arm 0.4 m long on a hinge about z at the post's top, the arm's centre

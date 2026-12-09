@@ -55,14 +55,18 @@ PlotGroup groupOf(ke::ChannelGroup g) {
 PlotChannel fromSimulation(const ke::ChannelInfo& info) {
     PlotChannel c{info.id, QCoreApplication::translate("Kinetica", info.name.c_str()),
                   QCoreApplication::translate("Kinetica", info.unit.c_str()), groupOf(info.group)};
-    // The simulation sends some labels as a battery name or a joint axis followed by a label.
-    // Look up the label separately so the name and the channel's stable ID stay intact.
+    // The simulation sends some labels as a battery name or a joint axis followed by a label («rx: угол»): the label
+    // looked up apart, so the name and the channel's stable ID stay intact.
+    // A sensor's «Гироскоп, z, истина»: its parts between commas, each the dictionary's.
     if (UiLanguage::active() == "en" && c.name == QString::fromStdString(info.name)) {
-        const size_t colon = info.name.rfind(": ");
-        if (colon != std::string::npos) {
-            c.name = QString::fromStdString(info.name.substr(0, colon))
-                + QCoreApplication::translate("Kinetica", info.name.c_str() + colon);
+        QStringList parts = c.name.split(", ");
+        for (QString& part : parts) {
+            const QByteArray text = part.toUtf8();
+            const QString whole = QCoreApplication::translate("Kinetica", text.constData());
+            const qsizetype colon = text.lastIndexOf(": ");
+            part = whole != part || colon < 0 ? whole : QString::fromUtf8(text.left(colon)) + QCoreApplication::translate("Kinetica", text.constData() + colon);
         }
+        c.name = parts.join(", ");
     }
     const size_t slash = info.id.rfind('/');
     if (info.group != ke::ChannelGroup::Scene && slash != std::string::npos && !c.name.isEmpty()) {
