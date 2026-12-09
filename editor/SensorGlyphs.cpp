@@ -164,7 +164,7 @@ void stereoLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3],
 // pinhole would put it (faint) and the same grid where the lens puts it in the picture (bright) - a barrel bows its lines
 // out of the corners' way, a pincushion into them; selected, the distortion at the frame's corner in words, (r' - r) / r.
 void distortionGrid(SensorGlyphLines& out, const Vector3& lens, const Vector3 axes[3], const SensorVis& v, const Lens& l, float plane, bool detailed) {
-    const ke::LensDistortion d{v.k1, v.k2, v.k3, v.p1, v.p2};
+    const ke::LensDistortion d{v.distortion};
     if (d.ideal()) return;
     const float x0 = -float(v.cx) / l.f, x1 = (l.width - 1 - float(v.cx)) / l.f, y0 = -float(v.cy) / l.f, y1 = (l.height - 1 - float(v.cy)) / l.f;
     const auto at = [&](float x, float y, bool real) {
@@ -172,12 +172,7 @@ void distortionGrid(SensorGlyphLines& out, const Vector3& lens, const Vector3 ax
         if (real) d.distort(x, y, xd, yd);
         return lens + (axes[0] - axes[1] * float(xd) - axes[2] * float(yd)) * plane;
     };
-    // The radial model holds while a farther ray lands farther: d(r')/dr = 1 + 3 k1 r^2 + 5 k2 r^4 + 7 k3 r^6 > 0. Past that
-    // radius the polynomial folds back - no lens does that; the grid stops there instead of drawing what does not exist.
-    const auto holds = [&](float x, float y) {
-        const float r2 = x * x + y * y;
-        return 1 + r2 * (3 * float(d.k1) + r2 * (5 * float(d.k2) + r2 * 7 * float(d.k3))) > 0;
-    };
+    const auto holds = [&](float x, float y) { return d.holds(std::hypot(x, y)); }; // past a fold the grid stops: no lens folds back
     bool folds = false;
     const int lines = 6, steps = 16;
     for (const bool real : {false, true})
@@ -198,7 +193,7 @@ void distortionGrid(SensorGlyphLines& out, const Vector3& lens, const Vector3 ax
     ke::Real xd, yd;
     d.distort(x1, y1, xd, yd);
     const float r = std::hypot(x1, y1), rd = float(std::hypot(double(xd), double(yd)));
-    if (folds) return out.words.push_back({at(x1, y1, false), uiText("Kinetica", "модель линзы не держит край кадра: нужен k2")});
+    if (folds) return out.words.push_back({at(x1, y1, false), uiText("Kinetica", "модель линзы не держит край кадра")});
     out.words.push_back({at(x1, y1, true), uiText("Kinetica", "дисторсия на краю ") + QLocale().toString(double((rd - r) / r * 100), 'f', 1) + " %"});
 }
 
@@ -206,11 +201,11 @@ void distortionGrid(SensorGlyphLines& out, const Vector3& lens, const Vector3 ax
 // biconvex profile across and up with its aperture's ring - the shorter its focus against its picture, the more it bulges;
 // the sensor a rectangle `depth` behind it, the picture's size at that focus (w/f, h/f of depth), upside down as a
 // picture is; and the chief rays from the sensor's corners through the lens's centre out to the pyramid's near corners -
-// the crossing that makes the field of view. A lens that bends (k1...) bends those rays: each leaves the lens toward
+// the crossing that makes the field of view. A lens that bends (distortion) bends those rays: each leaves the lens toward
 // where its corner's pixel really looks. Its focus in words.
 void opticsLines(SensorGlyphLines& out, const Vector3& lens, const Vector3 axes[3], const SensorVis& v, const Lens& l, float nearPlane, float depth,
                  const Vector3 ray[4]) {
-    const ke::LensDistortion d{v.k1, v.k2, v.k3, v.p1, v.p2};
+    const ke::LensDistortion d{v.distortion};
     const float us[4] = {0, l.width - 1, l.width - 1, 0}, vs[4] = {0, 0, l.height - 1, l.height - 1};
     Vector3 chip[4];
     for (int k = 0; k < 4; ++k) {

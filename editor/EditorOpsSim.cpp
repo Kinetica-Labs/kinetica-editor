@@ -418,8 +418,8 @@ void EditorOps::addViewOps() {
             "temporary folder). samples: odd, 1..7 (1) - each picture drawn samples x samples times finer and a pixel the mean of its block in "
             "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres. A camera (one lens, kind camera) "
             "answers the same with its one picture as left, its own pose as left_position and left_rotation and baseline_m 0; no right, no seen; "
-            "its lens's distortion (scene words k1 k2 k3 p1 p2) bends the picture as the lens would, and distortion gives them in ROS' order "
-            "[k1, k2, p1, p2, k3] (a pair: zeros - rectified)",
+            "its lens (scene word distortion, OpenCV's D) bends the picture as the lens would, and distortion gives D: 5 numbers [k1, k2, p1, "
+            "p2, k3] (ROS' plumb_bob) or 8 with k4 k5 k6 (rational_polynomial); a pair: zeros - rectified",
             "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
@@ -436,7 +436,7 @@ void EditorOps::addViewOps() {
         const bool truth = a.value("truth").toBool(false);
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
-        const ke::LensDistortion lensModel{s.k1, s.k2, s.k3, s.p1, s.p2};
+        const ke::LensDistortion lensModel{s.distortion};
         if (mono && !lensModel.ideal()) { // a lens that bends: drawn wider by an ideal one, each pixel of the picture taken through the lens
             const double f = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0);
             double reach[2] = {0, 0}; // how far the picture's border looks, in the ideal plane, across and down
@@ -445,10 +445,11 @@ void EditorOps::addViewOps() {
                                            {0, k * (s.height - 1) / 64.0}, {s.width - 1.0, k * (s.height - 1) / 64.0}}) {
                     ke::Real x, y;
                     lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
-                    reach[0] = std::max(reach[0], std::abs(double(x))), reach[1] = std::max(reach[1], std::abs(double(y)));
+                    if (std::isfinite(double(x)) && std::isfinite(double(y))) // a border pixel the lens has no ray for is left out
+                        reach[0] = std::max(reach[0], std::abs(double(x))), reach[1] = std::max(reach[1], std::abs(double(y)));
                 }
             ke::SensorVis wide = s;
-            wide.width = std::min(4 * s.width, int(std::ceil(2 * reach[0] * f)) + 3), wide.height = std::min(4 * s.height, int(std::ceil(2 * reach[1] * f)) + 3);
+            wide.width = std::clamp(int(std::ceil(2 * reach[0] * f)) + 3, s.width, 4 * s.width), wide.height = std::clamp(int(std::ceil(2 * reach[1] * f)) + 3, s.height, 4 * s.height);
             wide.fovDeg = ke::Real(2 * std::atan(0.5 * wide.width / f) * 180 / M_PI), wide.cx = ke::Real((wide.width - 1) / 2.0), wide.cy = ke::Real((wide.height - 1) / 2.0);
             QImage source, unused;
             std::vector<float> sourceDepth;
@@ -462,6 +463,10 @@ void EditorOps::addViewOps() {
                     ke::Real x, y;
                     lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
                     const double su = double(x) * f + wide.cx, sv = double(y) * f + wide.cy; // bilinear, as a lens blurs the in-between
+                    if (!std::isfinite(su) || !std::isfinite(sv) || su < -1 || sv < -1 || su > wide.width || sv > wide.height) { // no ray: black
+                        std::fill_n(left.scanLine(v) + 3 * u, 3, uchar(0));
+                        continue;
+                    }
                     const int u0 = std::clamp(int(std::floor(su)), 0, wide.width - 2), v0 = std::clamp(int(std::floor(sv)), 0, wide.height - 2);
                     const double a = std::clamp(su - u0, 0.0, 1.0), b = std::clamp(sv - v0, 0.0, 1.0);
                     uchar* out = left.scanLine(v) + 3 * u;
@@ -469,7 +474,8 @@ void EditorOps::addViewOps() {
                         const auto px = [&](int x, int y) { return double(source.constScanLine(y)[3 * x + c]); };
                         out[c] = uchar(std::lround((1 - b) * ((1 - a) * px(u0, v0) + a * px(u0 + 1, v0)) + b * ((1 - a) * px(u0, v0 + 1) + a * px(u0 + 1, v0 + 1))));
                     }
-                    if (truth) depth[size_t(v) * size_t(s.width) + size_t(u)] = sourceDepth[size_t(std::lround(sv)) * size_t(wide.width) + size_t(std::lround(su))];
+                    if (truth) depth[size_t(v) * size_t(s.width) + size_t(u)] = sourceDepth[size_t(std::clamp(int(std::lround(sv)), 0, wide.height - 1)) * size_t(wide.width) +
+                                                                            size_t(std::clamp(int(std::lround(su)), 0, wide.width - 1))];
                 }
         } else if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
@@ -479,9 +485,13 @@ void EditorOps::addViewOps() {
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
         QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
                         {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
-                        {"distortion", QJsonArray{double(s.k1), double(s.k2), double(s.p1), double(s.p2), double(s.k3)}},
+
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
                         {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
+        QJsonArray D; // OpenCV's order; 8 only when the rational part is there
+        const bool rational = s.distortion[5] != 0 || s.distortion[6] != 0 || s.distortion[7] != 0;
+        for (int k = 0; k < (rational ? 8 : 5); ++k) D.append(double(s.distortion[size_t(k)]));
+        out["distortion"] = D;
         if (mono) out.remove("right");
         if (!left.save(out["left"].toString()) || (!mono && !right.save(out["right"].toString()))) return error("could not write the pictures: " + base);
         if (truth && mono) {

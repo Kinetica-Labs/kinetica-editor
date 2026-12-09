@@ -6553,8 +6553,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SensorGlyphs.cpp" line="170"/>
-        <source>модель линзы не держит край кадра: нужен k2</source>
-        <translation>the lens model does not hold the frame's edge: k2 is needed</translation>
+        <source>модель линзы не держит край кадра</source>
+        <translation>the lens model does not hold the frame's edge</translation>
     </message>
     <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>

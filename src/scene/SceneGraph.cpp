@@ -517,9 +517,11 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
         o << "  camera width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
         if (s.cx >= 0) o << " cx " << num(s.cx);
         if (s.cy >= 0) o << " cy " << num(s.cy);
-        const std::pair<const char*, Real> lens[] = {{"k1", s.k1}, {"k2", s.k2}, {"k3", s.k3}, {"p1", s.p1}, {"p2", s.p2}};
-        for (const auto& [word, value] : lens) // the words only for a lens that is not ideal
-            if (value != 0) o << ' ' << word << ' ' << num(value);
+        const bool rational = s.distortion[5] != 0 || s.distortion[6] != 0 || s.distortion[7] != 0;
+        if (rational || std::any_of(s.distortion.begin(), s.distortion.begin() + 5, [](Real d) { return d != 0; })) { // only a lens that bends
+            o << " distortion";
+            for (int k = 0; k < (rational ? 8 : 5); ++k) o << ' ' << num(s.distortion[size_t(k)]);
+        }
         o << "\nend\n";
         return;
     }
@@ -919,11 +921,14 @@ static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without w
     {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
-    {"k1", "number: radial distortion, r^2 (below 0 - barrel)", "", number<SensorObject, &SensorObject::k1>},
-    {"k2", "number: radial distortion, r^4", "", number<SensorObject, &SensorObject::k2>},
-    {"k3", "number: radial distortion, r^6", "", number<SensorObject, &SensorObject::k3>},
-    {"p1", "number: tangential distortion", "", number<SensorObject, &SensorObject::p1>},
-    {"p2", "number: tangential distortion", "", number<SensorObject, &SensorObject::p2>},
+    {"distortion", "5 or 8 numbers: OpenCV's D - k1 k2 p1 p2 k3 [k4 k5 k6] (ROS' plumb_bob; 8: the rational model)", "", [](LineReader& r, SensorObject& s, std::string& why) {
+        s.distortion = {};
+        std::vector<Real> d;
+        for (Real x; d.size() < 8 && r.number(x);) d.push_back(x);
+        if (d.size() != 5 && d.size() != 8) return why = "distortion: 5 numbers (k1 k2 p1 p2 k3) or 8 (and k4 k5 k6), got " + std::to_string(d.size()), false;
+        std::copy(d.begin(), d.end(), s.distortion.begin());
+        return true;
+    }},
 };
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},

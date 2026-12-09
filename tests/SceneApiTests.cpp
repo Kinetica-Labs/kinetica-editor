@@ -445,14 +445,19 @@ void testSceneApiHyperOperations() {
           "a camera sensor goes on a face and its line survives a round trip: %s %s", lens["error"].text("").c_str(), cameraError.c_str());
     // Its lens: OpenCV's distortion, written only when not ideal, and the model inverts - a point distorted and undistorted is
     // where it was (a barrel of a wide lens, to the frame's corner).
-    const Value bent = call(scene, "scene_set", ("{\"id\": " + std::to_string(lens["id"].integer()) + R"(, "line": "camera", "key": "k1", "values": [-0.28]})").c_str());
-    const LensDistortion wide{-0.28_r, 0.07_r, 0, 0.001_r, -0.0005_r};
+    const Value bent = call(scene, "scene_set", ("{\"id\": " + std::to_string(lens["id"].integer()) + R"(, "line": "camera", "key": "distortion", "values": [-0.28, 0.07, 0.001, -0.0005, 0]})").c_str());
+    const LensDistortion wide{{-0.28_r, 0.07_r, 0.001_r, -0.0005_r, 0, 0, 0, 0}};
+    const LensDistortion minima{{0.3603_r, -1.6285_r, -0.00067_r, -0.00109_r, 3.1132_r, 0.0861_r, 0.0828_r, -0.1237_r}}; // a factory's 8, rational
+    Real mx, my, ux, uy;
+    minima.distort(0.4_r, -0.3_r, mx, my);
+    minima.undistort(mx, my, ux, uy);
     Real xd, yd, x, y;
     wide.distort(0.6_r, 0.45_r, xd, yd);
     wide.undistort(xd, yd, x, y);
-    CHECK(bent["ok"].truth() && scene.graph().save().find(" k1 -0.28") != std::string::npos && std::fabs(double(x - 0.6_r)) < 1e-5 &&
-              std::fabs(double(y - 0.45_r)) < 1e-5 && xd < 0.6_r,
-          "a camera's lens: k1 written, the barrel pulls the corner in (%.4f) and undistort brings it back (%.6f, %.6f)", double(xd), double(x), double(y));
+    CHECK(bent["ok"].truth() && scene.graph().save().find(" distortion -0.28 0.07 0.001 -0.0005 0\n") != std::string::npos && std::fabs(double(x - 0.6_r)) < 1e-5 &&
+              std::fabs(double(y - 0.45_r)) < 1e-5 && xd < 0.6_r && std::fabs(double(ux - 0.4_r)) < 1e-5 && std::fabs(double(uy + 0.3_r)) < 1e-5,
+          "a camera's lens: distortion written as given, the barrel pulls the corner in (%.4f) and undistort brings it back (%.6f, %.6f); "
+          "the rational model of 8 inverts too (%.6f, %.6f)", double(xd), double(x), double(y), double(ux), double(uy));
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,

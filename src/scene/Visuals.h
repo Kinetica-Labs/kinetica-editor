@@ -49,7 +49,7 @@ struct SensorVis {
     Real fovDeg = 0, baseline = 0, aspect = 0; // a stereo camera: its horizontal field of view, the distance between its lenses, height / width
     int width = 0, height = 0;  // ... and the pixels of each picture it takes
     Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
-    Real k1 = 0, k2 = 0, k3 = 0, p1 = 0, p2 = 0; // a camera's lens distortion (OpenCV's): 0 - ideal
+    std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D (devices/Lens.h): 0 - ideal
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
 };

@@ -415,7 +415,7 @@ struct SensorObject : SceneObject {
     Real cx = -1, cy = -1;              // ... its principal point, px from the centre of the top left pixel as OpenCV counts (below 0: the picture's centre, (w - 1) / 2)
     bool projector = true;              // ... its pattern of dots on
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
-    Real k1 = 0, k2 = 0, k3 = 0, p1 = 0, p2 = 0; // a camera's lens (OpenCV's, ROS' plumb_bob): radial and tangential distortion; all 0 - ideal
+    std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D: k1 k2 p1 p2 k3 k4 k5 k6 (devices/Lens.h); all 0 - ideal
 };
 
 // A wheel as a point of its body - the fast model of a wheel module (Assembly.h): no body of

@@ -395,6 +395,7 @@
 | `deleted` | объекты, ушедшие при удалении: названные, всё под ними, суставы и датчики на них | stable |  |
 | `depth` | глубина проникновения, м | stable |  |
 | `distance` | расстояние, м | stable |  |
+| `distortion` | линза камеры: D OpenCV, 5 или 8 чисел (sensor_frame); у пары - нули, она выпрямлена | testing |  |
 | `dof` | степень свободы мотора: номер 0-5 (tx, ty, tz, rx, ry, rz) | stable |  |
 | `driven` | у каждой из шести степеней свободы сустава - есть ли привод | stable |  |
 | `driver` | драйвер мотора | stable |  |
@@ -624,6 +625,7 @@ by Kinetica X, newer than this program (Y)…».
 | `depth` | stereo | выход камеры включён: её кадры и глубина в панели «Стерео»; пишется как `depth 0` у выключенной | testing |  |
 | `directional` | effect | поле одного направления | stable |  |
 | `distance` | степень | расстояние между точками сустава, м: `limit` - трос, `drive` - пружина | stable |  |
+| `distortion` | камера | линза: D OpenCV - k1 k2 p1 p2 k3 (plumb_bob ROS) или ещё k4 k5 k6 (рациональная модель, заводская калибровка); нет слова - идеальная | testing |  |
 | `dof` | sensor, bridge, action | степень свободы: tx, ty, tz, rx, ry, rz | stable |  |
 | `drive` | часть; action | привод степени сустава; у действия - как оно ведёт привод | stable |  |
 | `driver` | строка | драйвер мотора (H-мост) | stable |  |
@@ -679,9 +681,6 @@ by Kinetica X, newer than this program (Y)…».
 | `joint` | строка; bridge | сустав; у драйвера - его сустав | stable |  |
 | `joint_damping` | physics | демпфирование суставов, доля критического | stable |  |
 | `joint_hertz` | physics | жёсткость суставов, Гц | stable |  |
-| `k1` | камера | дисторсия линзы, радиальная, при r² (меньше 0 - бочка); модель OpenCV, plumb_bob ROS | testing |  |
-| `k2` | камера | дисторсия линзы, радиальная, при r⁴ | testing |  |
-| `k3` | камера | дисторсия линзы, радиальная, при r⁶ | testing |  |
 | `key` | часть | ключ дорожки: время, положение, поворот | stable |  |
 | `keys` | bind | клавиатура: имена клавиш Qt | stable |  |
 | `kind` | часть | вид: коллайдера, текстуры, света | stable |  |
@@ -717,8 +716,6 @@ by Kinetica X, newer than this program (Y)…».
 | `object` | часть; target, track | id и флаги объекта; у target и track - id объекта | stable |  |
 | `offset` | collider | смещение от центра тела, м | stable |  |
 | `opacity` | shape | непрозрачность 0-1 | stable |  |
-| `p1` | камера | дисторсия линзы, тангенциальная | testing |  |
-| `p2` | камера | дисторсия линзы, тангенциальная | testing |  |
 | `parallel` | cells | банок параллельно | stable |  |
 | `parent` | object | id родителя | stable |  |
 | `path` | часть | путь цели: скорость, круг, сглаживание | stable |  |
