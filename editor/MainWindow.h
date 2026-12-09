@@ -29,6 +29,7 @@ class QAction;
 class QComboBox;
 class QGroupBox;
 class QLabel;
+class QPushButton;
 class QTimer;
 
 class MainWindow : public QMainWindow {
@@ -310,6 +311,9 @@ private:
     class FirstStartHint* hint_ = nullptr;
     QWidget* startCard_ = nullptr; // in the middle of an empty scene: open a robot, or all the examples
     void showStartCard();          // shown while the scene is empty and edited
+    QPushButton* playCard_ = nullptr; // under a scene just opened: «▶ Пуск», the next step, big - until the first run or pick
+    bool sceneFresh_ = false;         // opened and not yet run nor touched
+    void showPlayCard();
     QAction* deleteAct_ = nullptr;
     QAction* duplicateAct_ = nullptr;
     class QActionGroup* schemeGroup_ = nullptr;

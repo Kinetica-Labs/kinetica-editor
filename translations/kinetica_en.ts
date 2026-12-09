@@ -6797,6 +6797,11 @@ Sample </translation>
         <translation>What shows over the view: cards, formulas and labels, the editor's marks</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Пуск — оживить сцену</source>
+        <translation>Play - bring the scene to life</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

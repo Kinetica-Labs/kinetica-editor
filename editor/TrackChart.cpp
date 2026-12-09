@@ -103,18 +103,22 @@ QString legendText(const PlotTrack& t, bool normalized) {
     return normalized && !t.unit.isEmpty() ? t.name + ", " + t.unit : t.name;
 }
 
-// The legend's words for all lines, less the last words every name shares: «Кинетическая энергия»,
-// «Потенциальная энергия», «Полная энергия» read «Кинетическая», «Потенциальная», «Полная» - the
-// title says what they have in common, and a short legend leaves the plot its height.
+// The legend's words for all lines, less the words every name shares at its end and at its start: «Кинетическая
+// энергия», «Потенциальная энергия», «Полная энергия» read «Кинетическая», «Потенциальная», «Полная»; «Шарнир 5 — rx:
+// угол», «Шарнир 5 — rx: цель сервы» read «угол», «цель сервы» - the title says what they have in common, and a short
+// legend leaves the plot its height (a tester read the joint's name three times over one chart).
 std::vector<QString> legendTexts(const std::vector<PlotTrack>& tracks, bool normalized) {
     std::vector<QStringList> words;
     for (const PlotTrack& t : tracks) words.push_back(legendText(t, normalized).split(' '));
-    int shared = 0;
+    int shared = 0, lead = 0; // the words shared at the end, then at the start; each name keeps one at least
     for (bool same = words.size() >= 2; same; shared += same ? 1 : 0)
         for (const QStringList& w : words)
             same = same && w.size() > shared + 1 && w[w.size() - 1 - shared] == words[0][words[0].size() - 1 - shared];
+    for (bool same = words.size() >= 2; same; lead += same ? 1 : 0)
+        for (const QStringList& w : words)
+            same = same && w.size() > shared + lead + 1 && w[lead] == words[0][lead];
     std::vector<QString> texts;
-    for (const QStringList& w : words) texts.push_back(w.mid(0, w.size() - shared).join(' '));
+    for (const QStringList& w : words) texts.push_back(w.mid(lead, w.size() - shared - lead).join(' '));
     return texts;
 }
 

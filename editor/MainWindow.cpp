@@ -81,6 +81,7 @@ MainWindow::MainWindow() {
     connectSceneBuilder();
     buildOperators();
     showStartCard(); // the empty scene's card, made now: hidden until the scene is empty
+    showPlayCard();  // and the opened scene's next step
     buildConsoleDock();
     buildTerminalDock();
     buildSequencerDock();
@@ -684,6 +685,9 @@ void MainWindow::buildSceneBuilderDock() {
     connect(builder_, &SceneBuilder::sceneFileChanged, split, [fit] { fit(0); }); // a scene opened: nothing selected in it
     // Another scene opened: the last run's plots were another robot's (a run's own stay after ■, to be studied)
     connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { if (plots_) plots_->clear(); });
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { sceneFresh_ = true, showPlayCard(); });
+    connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) { if (id) sceneFresh_ = false, showPlayCard(); });
+    connect(builder_, &SceneBuilder::modeChanged, this, [this] { if (!builder_->editing()) sceneFresh_ = false; showPlayCard(); });
     connect(builder_, &SceneBuilder::editSnapshot, this, &MainWindow::showStartCard);
     connect(builder_, &SceneBuilder::modeChanged, this, &MainWindow::showStartCard);
     under->layout()->addWidget(card);

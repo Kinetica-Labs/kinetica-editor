@@ -211,18 +211,23 @@ PluginHost::Plugin* PluginHost::authorised(const QJsonObject& a, QJsonObject& re
 }
 
 // The folders plugins are looked for in, in this order: KE_PLUGINS; then, in a person's window, the editor's own (URDF),
-// the added ones (a plugins' repository, kinetica-plugins: Плагины → Добавить папку…), the user's.
+// the examples' (their scenes' components: a library, started when an opened scene wants one), the added ones (a plugins'
+// repository, kinetica-plugins: Плагины → Добавить папку…), the user's.
 QStringList PluginHost::lookedThrough() const {
     QStringList out;
     if (const QString given = qEnvironmentVariable("KE_PLUGINS"); !given.isEmpty()) out << given;
-    if (!onlyGiven_) out << resourceDir("plugins") << folders() << userFolder();
+    if (!onlyGiven_) out << resourceDir("plugins") << examplesFolder() << folders() << userFolder();
     return out;
 }
+
+// The examples' plugins: the start card opens their scenes in one click, and a drone whose controller was not in any
+// folder fell to the floor without a word (a newcomer and a researcher, both).
+QString PluginHost::examplesFolder() { return resourceDir("examples") + "/plugins"; }
 
 void PluginHost::start(bool onlyGiven) {
     onlyGiven_ = onlyGiven;
     const QStringList added = folders();
-    for (const QString& folder : lookedThrough()) scan(folder, false, added.contains(folder));
+    for (const QString& folder : lookedThrough()) scan(folder, false, added.contains(folder) || folder == examplesFolder());
     if (sceneScripts_.isEmpty()) setSceneFile({});
 }
 

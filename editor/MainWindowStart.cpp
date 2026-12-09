@@ -308,6 +308,28 @@ void MainWindow::showStartCard() {
     if (empty) startCard_->raise();
 }
 
+// A scene just opened says its next step in the view, big: «▶ Пуск». A tester found only «Press Play» in grey in the
+// status bar and the green ▶ among fifteen buttons. It goes at the first run or the first thing picked - the person is
+// on their way; it is the same sim_play the toolbar's ▶ runs.
+void MainWindow::showPlayCard() {
+    if (!playCard_) { // made once: the UI contract names it, shown or not
+        playCard_ = new QPushButton(QString::fromUtf8("▶  ") + uiText("Kinetica", "Пуск — оживить сцену"), view_);
+        playCard_->setObjectName("playCard");
+        playCard_->setCursor(Qt::PointingHandCursor);
+        playCard_->setStyleSheet("#playCard { background: rgba(28, 74, 44, 235); color: #e8ffe9; border: 1px solid #6ee882; "
+                                 "border-radius: 10px; padding: 10px 22px; font-size: 13pt; font-weight: 600; }"
+                                 "#playCard:hover { background: rgba(44, 110, 64, 245); }");
+        connect(playCard_, &QPushButton::clicked, this, [this] { operators()->run("sim_play", {}, [](const QJsonObject&) {}, "ui"); });
+        playCard_->hide();
+    }
+    const bool show = sceneFresh_ && builder_->editing() && !(startCard_ && startCard_->isVisible());
+    playCard_->setVisible(show);
+    if (!show) return;
+    playCard_->adjustSize();
+    playCard_->move((view_->width() - playCard_->width()) / 2, view_->height() - playCard_->height() - 24);
+    playCard_->raise();
+}
+
 // ---------------------------------------------------------------------------
 // Примеры
 // ---------------------------------------------------------------------------

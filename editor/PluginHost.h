@@ -42,6 +42,7 @@ public:
     // Every plugin of the folders started: the added ones and the user's - or, given (a test), only KE_PLUGINS.
     void start(bool onlyGiven);
     QStringList lookedThrough() const;        // the folders that start looks through, in its order
+    static QString examplesFolder();          // examples/plugins: its plugins start when an opened scene names one
     QStringList folders() const;              // the plugins' folders added (a repository's checkout)
     void addFolder(const QString& folder);    // kept for the next starts, its plugins started now
     QString userFolder() const;                         // where «Новый плагин…» makes one
