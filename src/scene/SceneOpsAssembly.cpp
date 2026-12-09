@@ -890,7 +890,7 @@ std::vector<SceneOp> assemblySceneOps() {
                    "{kind?: rotary|linear, a: int, b?: int, axis?: [x,y,z], anchor?: [x,y,z]}", {}, actuatorOp});
     ops.push_back({"assembly_sensor", "A sensor put on a thing, no shape of its own: on a face of a shape a sonar looks out of it (x along the "
                                       "normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo "
-                                      "camera looks out of it (its two lenses across the face; sensor_capture takes its frame), a camera too with one lens (a picture, no "
+                                      "camera looks out of it (its two lenses across the face; sensor_frame takes its pair), a camera too with one lens (a picture, no "
                                       "depth), a lidar "
                                       "sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, "
                                       "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "

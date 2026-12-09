@@ -406,12 +406,12 @@ void EditorOps::addViewOps() {
         }
         return ok({{"objects", objects}, {"joints", joints}, {"unknown", unknown}});
     });
-    addSync("sensor_frame", "A stereo camera's pair as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
+    addSync("sensor_frame", "A camera's picture - a stereo camera's pair - as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
             "picture and the right as PNG files (the sensor's width and height, its baseline between the two lenses), and what a matcher needs "
             "with them: two ideal pinholes, already rectified - fx, fy, cx, cy (pixels, OpenCV's: the top left pixel's centre is 0, 0; focal_px is fx), "
             "baseline_m, fov_deg, and the left eye's pose in the world (left_position, left_rotation [w, x, y, z]: its x the optical axis, y to the "
-            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a stereo sensor "
-            "(scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
+            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a camera or a stereo "
+            "sensor (scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
             "the renderer's true depth of every pixel (<file>_depth.f32: float32, metres along the optical axis, rows from the top, 0: nothing "
             "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
             "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
