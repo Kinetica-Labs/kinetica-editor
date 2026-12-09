@@ -20,6 +20,7 @@ struct CameraHousing {
     int width = 320, height = 240;   // the images, pixels
     Vector3 color{0.05_r, 0.05_r, 0.05_r}; // the housing's colour where its model has none
     bool housed = true;              // false: the eyes alone, no housing - a sensor with a pose, on the shape it stands against or free in the world
+    SensorKind kind = SensorKind::Stereo; // or Camera: one lens, no depth (its baseline unused) - the same mount, housing and placing
 };
 
 struct PlacedCamera {

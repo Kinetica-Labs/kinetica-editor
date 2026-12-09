@@ -791,6 +791,13 @@ void RobotWorld::setColours(const std::vector<Entity>& entities) {
     drawnKnown_ = false;
 }
 
+void RobotWorld::setCameraSensors(const std::vector<SensorObject>& sensors) {
+    for (SceneGraph* g : {&graph_, &live_})
+        for (const SensorObject& s : sensors)
+            for (SensorObject& own : g->sensors)
+                if (own.id == s.id && (s.kind == SensorKind::Camera || s.kind == SensorKind::Stereo)) own.position = s.position, own.rotationDeg = s.rotationDeg;
+}
+
 void RobotWorld::setForces(const std::vector<Force>& forces) {
     const std::vector<Force> old = std::move(graph_.forces);
     std::vector<uint32_t> kept;

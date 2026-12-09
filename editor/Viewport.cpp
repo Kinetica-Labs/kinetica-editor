@@ -15,6 +15,7 @@
 #include "JointGlyphs.h"
 #include "MeshNormals.h"
 #include "SensorGlyphs.h"
+#include "devices/Lens.h"
 #include "Shaders.h"
 #include "core/Probe.h"
 
@@ -98,6 +99,11 @@ Viewport::~Viewport() {
     releaseImageTextures();
     releaseShadowMaps();
     post_.release();
+    if (lens_.tex) glDeleteTextures(1, &lens_.tex);
+    if (lens_.depth) glDeleteRenderbuffers(1, &lens_.depth);
+    if (lens_.fbo) glDeleteFramebuffers(1, &lens_.fbo);
+    if (lens_.vao) glDeleteVertexArrays(1, &lens_.vao);
+    lens_.program.reset();
     meshCache_.clear(); // GL objects must die while the context is current
     for (QOpenGLTimeMonitor*& m : gpuClock_) delete m, m = nullptr; // its queries too: a child QObject would outlive the context
     doneCurrent();
@@ -255,7 +261,7 @@ void Viewport::drawHighlight(const QMatrix4x4& vp) {
         drawLines(maskTriangles_[c], GL_TRIANGLES, vp, QVector4D(1, 1, 1, 1));
     }
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
     glViewport(0, 0, w, h);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -300,7 +306,7 @@ void Viewport::drawGlow(const QMatrix4x4& vp) {
         glClear(GL_COLOR_BUFFER_BIT);
         drawLines(triangles, GL_TRIANGLES, vp, QVector4D(1, 1, 1, 1));
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+        glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
         glEnable(GL_BLEND);
         outlineProg_.bind();
         glActiveTexture(GL_TEXTURE0);
@@ -333,7 +339,7 @@ bool Viewport::ensureMaskTarget(int w, int h) {
     glBindFramebuffer(GL_FRAMEBUFFER, maskFbo_);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, maskTex_, 0);
     const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
     maskW_ = w;
     maskH_ = h;
     return ok;
@@ -469,7 +475,8 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
     sensorWords_.clear();
     if (snap_->sensors.empty()) return;
     SensorGlyphLines lines;
-    for (const auto& s : snap_->sensors) appendSensorGlyph(lines, s, s.id == selectedSensor_);
+    for (const auto& s : snap_->sensors)
+        if (!lookThrough_ || s.id != throughSensor_) appendSensorGlyph(lines, s, s.id == selectedSensor_); // the eye looked through: not drawn
     sensorWords_ = std::move(lines.words);
     const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
     glDisable(GL_DEPTH_TEST);
@@ -792,7 +799,9 @@ void Viewport::paintGL() {
     if (snap_) prepareScene(), stepLivePair(); // the live stereo panel's pair rides on this frame: drawn with its shadow maps, or collected
     const int pixelsWide = int(width() * devicePixelRatioF()), pixelsHigh = int(height() * devicePixelRatioF());
     // The beautiful frame draws the scene into the chain's own target and lets the chain write the window's framebuffer; the quick one draws straight into it.
+    const bool bent = snap_ && lookThrough_ && lens_.on && lensBegin(pixelsWide, pixelsHigh); // a bending lens looked through: drawn wider, bent after
     const bool beautiful = snap_ && quality_ == RenderQuality::Beautiful && post_.init(glslHeader_) && post_.begin(pixelsWide, pixelsHigh);
+    if (bent && !beautiful) glBindFramebuffer(GL_FRAMEBUFFER, lens_.fbo);
     beginFrame();
     if (!snap_) return;
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
@@ -801,7 +810,7 @@ void Viewport::paintGL() {
     drawBodies(view, proj);
     drawSeeThrough(view, proj);
     if (beautiful) {
-        post_.finish(proj, defaultFramebufferObject());
+        post_.finish(proj, frameTarget());
         setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
     }
     if (marksVisible_) drawOverlays3D(vp);
@@ -810,6 +819,7 @@ void Viewport::paintGL() {
         if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
     }
     drawGlow(vp);              // and so are their glows
+    if (bent) lensFinish(pixelsWide, pixelsHigh); // the window's pixels through the camera's lens: the marks bend with the scene
     glBindVertexArray(0);
     glUseProgram(0);
     if (overlayVisible_) drawOverlay();
@@ -987,7 +997,7 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     if (marksVisible_) drawJointTies(p);
     drawOverlayFills(p); // under the view's own words
-    if (marksVisible_ && !sensorWords_.empty()) { // the selected sensor's numbers, small, light, shadowed, at their points
+    if (marksVisible_ && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
         const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
         QFont small = p.font();
         small.setPointSizeF(8.5);
@@ -1011,6 +1021,17 @@ void Viewport::drawOverlay() {
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
     if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(QLocale().toString(double(time), 'f', 2))); // the window's separator, as its fields
+    if (lookThrough_ && throughSensor_ && !throughNumbers_.isEmpty()) p.drawText(14, editMode_ ? 42 : 60, throughNumbers_); // the eye looked through, in numbers
+    if (lookThrough_ && throughSensor_ && lens_.frameX > 0) { // the camera's own picture, outlined: beyond it the camera sees nothing
+        const float f = 0.5f * float(height()) / std::tan(camera_.fovDeg() * 3.14159265f / 360.0f);
+        const QRectF frame(0.5 * width() - f * lens_.frameX, 0.5 * height() - f * lens_.frameY, 2 * f * lens_.frameX, 2 * f * lens_.frameY);
+        p.setPen(QPen(QColor(255, 255, 255, 110), 1.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(frame);
+        p.setPen(QColor(255, 255, 255, 150));
+        p.drawText(frame.bottomLeft() + QPointF(4, -6), uiText("Kinetica", "кадр камеры"));
+    }
+    if (lookThrough_ && throughSensor_ && throughGrid_) drawGraticule(p);
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();
@@ -1204,6 +1225,55 @@ void Viewport::drawOverlayLines(const QMatrix4x4& vp) {
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+}
+
+// The angles of the world over the eye's view, as a sighting instrument's graticule: lines every 10 degrees to the right and
+// up from the optical axis - x = tan a and y = -tan b on the ideal plane (image y down), straight lines for an ideal lens, as
+// a pole standing at that angle is - put into the picture through the camera's lens: where the lens bends, the lines bend as
+// the scene does; their degrees at the edges, only inside the camera's own picture.
+void Viewport::drawGraticule(QPainter& p) {
+    const float w = float(width()), h = float(height()), f = 0.5f * h / std::tan(camera_.fovDeg() * 3.14159265f / 360.0f);
+    const ke::LensDistortion model{{lens_.D[0], lens_.D[1], lens_.D[2], lens_.D[3], lens_.D[4], lens_.D[5], lens_.D[6], lens_.D[7]}};
+    const auto at = [&](float right, float up, QPointF& out) {
+        const float a = right * 3.14159265f / 180.0f, e = up * 3.14159265f / 180.0f;
+        if (std::cos(a) < 0.05f || std::cos(e) < 0.05f) return false;
+        const float x = std::tan(a), y = -std::tan(e);
+        ke::Real xd = x, yd = y;
+        if (lens_.on) {
+            if (!model.holds(std::hypot(x, y))) return false; // past where the lens model folds
+            model.distort(x, y, xd, yd);
+        }
+        if (lens_.frameX > 0 && (std::abs(float(xd)) > lens_.frameX || std::abs(float(yd)) > lens_.frameY)) return false; // outside the camera's picture
+        return out = QPointF(0.5 * w + f * float(xd), 0.5 * h + f * float(yd)), true;
+    };
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    QFont small = p.font();
+    small.setPointSizeF(8);
+    p.setFont(small);
+    const QRectF frame(0, 0, w, h);
+    for (int line = -80; line <= 80; line += 10)
+        for (const bool across : {true, false}) { // a line of one azimuth (across) or of one elevation
+            QPainterPath path;
+            QPointF point, first;
+            bool open = false, labelled = false;
+            for (int k = -85; k <= 85; ++k) {
+                const bool ok = across ? at(float(line), float(k), point) : at(float(k), float(line), point);
+                if (!ok || !frame.adjusted(-w, -h, w, h).contains(point)) { open = false; continue; }
+                if (!open) path.moveTo(point), open = true;
+                else path.lineTo(point);
+                if (!labelled && frame.adjusted(2, 2, -2, -2).contains(point)) first = point, labelled = true; // its first point inside: its degrees
+            }
+            const bool axis = line == 0;
+            p.setPen(QPen(axis ? QColor(255, 210, 120, 200) : QColor(255, 255, 255, line % 30 == 0 ? 120 : 60), axis ? 1.4 : 1.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(path);
+            if (labelled && line != 0) {
+                p.setPen(QColor(255, 255, 255, 170));
+                p.drawText(first + (across ? QPointF(3, 12) : QPointF(4, -3)), QString::number(line) + "°");
+            }
+        }
+    p.restore();
 }
 
 void Viewport::drawOverlayMarks(QPainter& p) {

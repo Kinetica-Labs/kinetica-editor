@@ -14,7 +14,10 @@ std::string devicesText(const SceneGraph& g, bool duties) {
         for (DriverObject& d : devices.drivers) d.duty = 0;
     devices.controllers = g.controllers;
     devices.sensors = g.sensors;
-    for (SensorObject& s : devices.sensors) s.depth = true; // a stereo camera's output is the panel's matter, not what the world is built of
+    for (SensorObject& s : devices.sensors) {
+        s.depth = true; // a stereo camera's output is the panel's matter, not what the world is built of
+        if (s.kind == SensorKind::Camera || s.kind == SensorKind::Stereo) s.position = Vector3(0.0_r), s.rotationDeg = Vector3(0.0_r); // where a camera looks from: handed over live (cameraSensors)
+    }
     devices.wheels = g.wheels;
     return devices.save();
 }
@@ -59,6 +62,12 @@ LiveEdit liveEdit(const SceneGraph& running, const SceneGraph& edited) {
     r.goals = entitiesText(running, true) != entitiesText(edited, true);
     r.joints = differ(running, edited, &SceneGraph::joints);
     r.forces = differ(running, edited, &SceneGraph::forces);
+    for (const SensorObject& s : edited.sensors) // a camera sensor moved: the world draws it from its new place, nothing rebuilt
+        if (s.kind == SensorKind::Camera || s.kind == SensorKind::Stereo)
+            for (const SensorObject& was : running.sensors)
+                if (was.id == s.id && (was.position.x != s.position.x || was.position.y != s.position.y || was.position.z != s.position.z ||
+                                       was.rotationDeg.x != s.rotationDeg.x || was.rotationDeg.y != s.rotationDeg.y || was.rotationDeg.z != s.rotationDeg.z))
+                    r.cameraSensors = true;
     return r;
 }
 

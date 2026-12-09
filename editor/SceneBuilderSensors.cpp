@@ -84,7 +84,13 @@ uint32_t jointOfLink(const SceneGraph& g, uint32_t entity) {
 // What the robot reads from a sensor now, in words, and the truth of its probe beside it - the person sees both.
 QString sensorLiveText(const Simulation& s, uint32_t id) {
     const LiveSensor* x = s.robot() ? s.robot()->sensor(id) : nullptr;
-    if (!x) return uiText("Kinetica", "В работающем мире этого датчика нет (стереокамера снимает по запросу)");
+    const ke::SensorObject* kind = nullptr;
+    if (s.robot())
+        for (const ke::SensorObject& o : s.robot()->live().sensors)
+            if (o.id == id) kind = &o;
+    if (!x && kind && (kind->kind == ke::SensorKind::Camera || kind->kind == ke::SensorKind::Stereo))
+        return uiText("Kinetica", "Камера снимает кадр, когда его просят: «Смотреть через камеру», sensor_frame, мост ROS");
+    if (!x) return uiText("Kinetica", "В работающем мире этого датчика нет");
     const SensorReading& r = x->reading();
     if (!r.problem.empty()) return uiText("Kinetica", "Не читает: ") + QString::fromStdString(r.problem);
     const auto n = [](double v, int d = 3) { return QString::number(v, 'f', d); };
@@ -176,9 +182,11 @@ SensorObject* SceneBuilder::sensorById(uint32_t id) {
 }
 
 // The window's cameras are the eyes alone: a sensor with a pose, no body in the scene (assembly_camera {housed: true} makes one as it is bought).
-static CameraHousing bareEyes() {
+static CameraHousing bareEyes(SensorKind kind = SensorKind::Stereo) {
     CameraHousing h;
     h.housed = false;
+    h.kind = kind;
+    if (kind == SensorKind::Camera) h.name = "Камера", h.width = 640, h.height = 360; // 16:9, as a robot's camera of today
     return h;
 }
 
@@ -203,6 +211,7 @@ void SceneBuilder::addSensor(SensorKind kind) {
     const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
     const uint32_t chosenJoint = onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_) ? selectedId_ : 0;
     const Entity* e = selectedEntity();
+    if (!e && !chosenJoint && (kind == SensorKind::Stereo || kind == SensorKind::Camera) && selection_.empty()) return addCameraHere(kind); // a camera of its own
     if (!e && !chosenJoint) return emit statusMessage(sensorMisfit(kind));
     const Entity target = e ? *e : Entity();
     const Vector3 eye = viewEye_ ? viewEye_() : worldPositionOf(target.id) + Vector3(1.0f, 1.0f, 1.0f);
@@ -238,8 +247,12 @@ void SceneBuilder::addSensor(SensorKind kind) {
     if (said[int(kind)]) emit statusMessage(said[int(kind)]);
 }
 
-void SceneBuilder::addStereoCameraHere() {
-    if (selectedEntity()) return addSensor(SensorKind::Stereo);
+void SceneBuilder::addStereoCameraHere() { addCameraHere(SensorKind::Stereo); }
+
+// A camera of its own, free in the world (nothing selected): at the view's eye, looking at the scene's things - its gizmo
+// moves it; on a selected body it is mounted on the face toward the view (addSensor).
+void SceneBuilder::addCameraHere(SensorKind kind) {
+    if (selectedEntity()) return addSensor(kind);
     const Vector3 eye = viewEye_ ? viewEye_() : Vector3(0.0f, 1.0f, 0.0f);
     // It looks at the things of the scene: the middle of the shapes that are not a floor or a wall (none longer than 3 m), else toward the origin.
     Vector3 middle(0.0f);
@@ -251,7 +264,7 @@ void SceneBuilder::addStereoCameraHere() {
     uint32_t made = 0;
     std::string error;
     transact([&](SceneGraph& g, std::string& err) {
-        const PlacedCamera c = addStereoCamera(g, bareEyes(), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
+        const PlacedCamera c = addStereoCamera(g, bareEyes(kind), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z), Vector3(eye.x, std::max(eye.y, 0.3f), eye.z) + ahead);
         if (!c.problem.empty()) return err = c.problem, false;
         made = c.sensor;
         return true;
@@ -268,6 +281,7 @@ QString SceneBuilder::sensorMisfit(SensorKind kind) const {
         if (x.id == selectedId_) e = &x;
     const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
     if (onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_)) return QString(); // the selected joint itself
+    if ((kind == SensorKind::Stereo || kind == SensorKind::Camera) && selection_.empty()) return QString(); // nothing selected: it stands free in the world
     if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
     if (onJoint && !jointOfLink(graph_, e->id)) return uiText("Kinetica", "У «") + QString::fromStdString(e->name) + uiText("Kinetica", "» нет сочленения: этому датчику нечего мерить");
     return QString();
@@ -361,6 +375,12 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     sensorDepth_->setToolTip(uiText("Kinetica", "Открыть панель «Стерео» на этой камере: левый и правый кадры и глубина, найденная по ним; там же выбор, кто и чем её считает"));
     connect(sensorDepth_, &QPushButton::clicked, this, [this] { emit showStereoRequested(); });
     sensorCard_->body()->addWidget(sensorDepth_);
+    sensorThrough_ = new QPushButton(sceneIcon(SceneIcon::Camera, 20), uiText("Kinetica", "Смотреть через камеру"));
+    sensorThrough_->setObjectName("sensorThrough");
+    sensorThrough_->setCheckable(true);
+    sensorThrough_->setToolTip(uiText("Kinetica", "Вид станет глазом этой камеры (у стерео — левым): её угол, её поза; движение вида двигает камеру. Esc — назад"));
+    connect(sensorThrough_, &QPushButton::toggled, this, [this](bool on) { if (!filling_) lookThrough(on ? selectedId_ : 0); });
+    sensorCard_->body()->addWidget(sensorThrough_);
     auto* find = new QPushButton(uiText("Kinetica", "К датчику"));
     find->setObjectName("sensorFrame");
     find->setToolTip(uiText("Kinetica", "Подвести вид к этому датчику (то же, что F): он мал и сидит на детали, к нему не подобраться мышью"));
@@ -395,6 +415,29 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     }, [&s] { return s.against; }, [&s](double v) { s.against = uint32_t(v); })
         .name("sensorAgainst").shown([this, &s, encoder] { return encoder() && !findJoint(graph_, s.parent); })
         .tip(uiText("Kinetica", "Относительно чего мерить поворот или ход: другого тела или мира"));
+    // A camera's picture and lens (a stereo camera's too, but for its lens: a pair is rectified): what a datasheet or a
+    // calibration gives - the angle, the pixels, the principal point - and OpenCV's D, k1 k2 p1 p2 k3 k4 k5 k6 (devices/Lens.h).
+    const auto camera = is({SensorKind::Camera, SensorKind::Stereo}), mono = is({SensorKind::Camera});
+    f.number(uiText("Kinetica", "Угол обзора"), 1, 169, 1, 1, [&s] { return s.fovDeg; }, [&s](double v) { s.fovDeg = Real(v); })
+        .name("sensorFov").unit(QString::fromUtf8(" °")).shown(camera).tip(uiText("Kinetica", "Угол по горизонтали; по вертикали он следует из разрешения: пиксели квадратные"));
+    f.number(uiText("Kinetica", "Ширина кадра"), 16, 4096, 16, 0, [&s] { return s.width; }, [&s](double v) { s.width = int(v); })
+        .name("sensorWidth").unit(uiText("Kinetica", " пикс")).shown(camera);
+    f.number(uiText("Kinetica", "Высота кадра"), 16, 4096, 16, 0, [&s] { return s.height; }, [&s](double v) { s.height = int(v); })
+        .name("sensorHeight").unit(uiText("Kinetica", " пикс")).shown(camera);
+    f.number(uiText("Kinetica", "База"), 0.005, 2, 0.005, 3, [&s] { return s.baseline; }, [&s](double v) { s.baseline = Real(v); })
+        .name("sensorBaseline").unit(uiText("Kinetica", " м")).shown(is({SensorKind::Stereo})).tip(uiText("Kinetica", "Расстояние между глазами"));
+    f.number(uiText("Kinetica", "Главная точка x"), -1, 4096, 0.5, 2, [&s] { return s.cx; }, [&s](double v) { s.cx = Real(v); })
+        .name("sensorCx").unit(uiText("Kinetica", " пикс")).shown(camera).tip(uiText("Kinetica", "Куда смотрит ось линзы, от центра левого пикселя; меньше 0 — середина кадра"));
+    f.number(uiText("Kinetica", "Главная точка y"), -1, 4096, 0.5, 2, [&s] { return s.cy; }, [&s](double v) { s.cy = Real(v); })
+        .name("sensorCy").unit(uiText("Kinetica", " пикс")).shown(camera).tip(uiText("Kinetica", "От центра верхнего пикселя; меньше 0 — середина кадра"));
+    const char* lensWords[8] = {"k1", "k2", "p1", "p2", "k3", "k4", "k5", "k6"};
+    const char* lensTips[8] = {QT_TRANSLATE_NOOP("Kinetica", "Радиальная дисторсия при r²: меньше 0 — бочка, больше — подушка"), QT_TRANSLATE_NOOP("Kinetica", "Радиальная при r⁴"),
+                               QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"), QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"),
+                               QT_TRANSLATE_NOOP("Kinetica", "Радиальная при r⁶"), QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r²: из заводской калибровки"),
+                               QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r⁴"), QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r⁶")};
+    for (size_t k = 0; k < 8; ++k)
+        f.number(QString(uiText("Kinetica", "Линза ")) + lensWords[k], -100, 100, 0.01, 6, [&s, k] { return s.distortion[k]; }, [&s, k](double v) { s.distortion[k] = Real(v); })
+            .name(QString("sensorLens_") + lensWords[k]).shown(mono).tip(uiText("Kinetica", lensTips[k]));
     // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
     f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
         .name("sensorDepthOn").shown(is({SensorKind::Stereo}))
@@ -457,6 +500,8 @@ void SceneBuilder::fillSensorCard(const SceneObject& o) {
     sensorMount_->setText(QString(uiText("Kinetica", kSensorNames[int(s->kind)])) + " · " + on + (j ? QString(uiText("Kinetica", " — место задаёт сочленение")) : QString()));
     sensorCard_->setIcon(deviceIcon(DeviceIcon(int(s->kind)), 22));
     sensorDepth_->setVisible(s->kind == SensorKind::Stereo);
+    sensorThrough_->setVisible(s->kind == SensorKind::Stereo || s->kind == SensorKind::Camera);
+    sensorThrough_->setChecked(lookingThrough() == s->id);
     sensorDepth_->setEnabled(s->depth); // a camera whose output is off has no row to open it on
     sensorFields_->fill();
     sensorLive_->setText(editing() ? uiText("Kinetica", "Показания — при пуске сцены: что читает робот и истина физики рядом") : "…");

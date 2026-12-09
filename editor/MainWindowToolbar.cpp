@@ -673,15 +673,16 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     QAction* why = menu->addSection(QString());
     why->setObjectName("sensorsWhy");
     menu->addSection(uiText("Kinetica", "На тело"));
-    for (int k : {1, 10, 9, 8, 2, 7, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
+    for (int k : {1, 10, 9, 8, 2, 7, 11, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, camera, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     menu->addSection(uiText("Kinetica", "На сочленение тела"));
     for (int k : {0, 4, 5}) // encoder, wrench, effort
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     connect(menu, &QMenu::aboutToShow, builder_, &SceneBuilder::updateSensorActions);
-    connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none is on
+    connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none that needs a body is on
         const std::vector<QAction*>& kinds = builder_->sensorActions();
-        const bool none = std::none_of(kinds.begin(), kinds.end(), [](QAction* a) { return a->isEnabled(); });
+        const auto needsBody = [](QAction* a) { const int k = a->data().toInt(); return k != int(ke::SensorKind::Camera) && k != int(ke::SensorKind::Stereo); }; // a camera stands free
+        const bool none = std::none_of(kinds.begin(), kinds.end(), [&](QAction* a) { return needsBody(a) && a->isEnabled(); });
         why->setText(none && !kinds.empty() ? kinds.front()->toolTip() : QString());
         why->setVisible(none);
     });

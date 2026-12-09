@@ -40,6 +40,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QScrollArea>
 #include <QSplitter>
@@ -588,6 +589,35 @@ void MainWindow::buildToolShelf() {
     }
     collidersAct_->setIcon(roleIcon(RoleIcon::Collider, 28));
     tb->addAction(collidersAct_);
+    // The researcher's instrument, a group of its own: the world's angles over the view looked through a camera sensor, bent by its
+    // lens - open only while looking through one (MainWindowControls.cpp)
+    tb->addSeparator();
+    QPixmap grid(56, 56);
+    grid.fill(Qt::transparent);
+    {
+        QPainter p(&grid);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor(205, 212, 224), 2.0));
+        for (int k = 0; k < 4; ++k) { // a graticule bowed as a barrel lens bows it
+            QPainterPath across, up;
+            const qreal t = 10 + k * 12;
+            across.moveTo(6, t), across.quadTo(28, t + (t < 28 ? -5 : 5), 50, t);
+            up.moveTo(t, 6), up.quadTo(t + (t < 28 ? -5 : 5), 28, t, 50);
+            p.drawPath(across), p.drawPath(up);
+        }
+        p.setPen(Qt::NoPen), p.setBrush(QColor(60, 66, 78)); // a camera in the corner, its glass blue
+        p.drawRoundedRect(QRectF(30, 34, 24, 18), 4, 4);
+        p.setBrush(QColor(205, 210, 218)), p.drawEllipse(QPointF(42, 43), 6.5, 6.5);
+        p.setBrush(QColor(80, 140, 240)), p.drawEllipse(QPointF(42, 43), 4, 4);
+    }
+    grid.setDevicePixelRatio(2);
+    QAction* lensGrid = tb->addAction(QIcon(grid), uiText("Kinetica", "Сетка линзы"));
+    lensGrid->setObjectName("toolLensGrid");
+    lensGrid->setCheckable(true);
+    lensGrid->setEnabled(false);
+    lensGrid->setToolTip(uiText("Kinetica", "Углы мира через каждые 10° поверх вида глазом камеры-датчика, изогнутые её линзой — где в её кадре лежит «30° вправо». "
+                                            "Открыта, пока смотрите через камеру"));
+    connect(lensGrid, &QAction::triggered, this, [this](bool on) { operators()->run("view_show", {{"lens_grid", on}}, [](const QJsonObject&) {}, "ui"); });
     setTool(GizmoMode::Translate);
 }
 

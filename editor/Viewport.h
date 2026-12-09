@@ -166,6 +166,12 @@ public:
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
     void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
     void setSelectedSensor(uint32_t id) { selectedSensor_ = id; update(); } // drawn with its numbers (0: none)
+    // Looking through a camera sensor: its own glyph is not drawn (it would hang before the eye); its numbers are one line in the corner.
+    void setThroughSensor(uint32_t id, const QString& numbers) { throughSensor_ = id, throughNumbers_ = numbers; update(); }
+    void setThroughLensGrid(bool on) { throughGrid_ = on; update(); } // the looked-through camera's angle grid over its eye's view
+    bool throughLensGrid() const { return throughGrid_; }
+    void setThroughLens(const std::array<float, 8>& D, float frameX = 0, float frameY = 0); // the looked-through camera's lens and its picture's half extent (z = 1): the view bends as its picture does (D all 0: straight)
+    void drawGraticule(class QPainter& p);                // the world's angles over the eye's view, through its lens
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
     // Per body (index into the frame's bodies): locked, the mouse passes through it to what is behind.
@@ -605,6 +611,22 @@ private:
     bool glOk_ = true;   // OpenGL 3.0 or newer available
     RenderQuality quality_ = RenderQuality::Quick;
     PostChain post_;
+    // A camera's lens over the view looked through it (ViewportLens.cpp): the frame drawn wider by an ideal lens into its own
+    // target, then each window pixel taken through the lens (shaders/lens.frag). Off: an ideal camera, drawn straight.
+    struct LensView {
+        std::array<float, 8> D{};          // OpenCV's distortion of the camera looked through; all 0 - none
+        bool on = false;                   // looking through a camera whose lens bends
+        unsigned fbo = 0, tex = 0, depth = 0;
+        int w = 0, h = 0;
+        std::unique_ptr<QOpenGLShaderProgram> program;
+        unsigned vao = 0;
+        float fs = 0, fw = 0;              // the camera's focal length in window pixels, and the wide drawing's (this frame)
+        float frameX = 0, frameY = 0;      // the camera's picture's half extent on the plane z = 1 (its pixels over its focal length)
+        float savedFov = 0;
+    } lens_;
+    unsigned frameTarget() { return lens_.on && lens_.fbo ? lens_.fbo : defaultFramebufferObject(); } // where this frame is drawn
+    bool lensBegin(int w, int h);  // the wide drawing bound and the camera's lens widened; false: drawn straight
+    void lensFinish(int w, int h); // the window's pixels taken through the lens
     QString glslHeader_; // "#version 330 core" on 3.3 core contexts, "#version 130" on 3.0
     OrbitCamera camera_;
     OrbitCamera sceneOrbit_, bodyOrbit_;
@@ -633,6 +655,9 @@ private:
     std::vector<int> highlight_;   // bodies outlined as selected
     uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
     uint32_t selectedSensor_ = 0;  // the sensor selected (or the eyes of the housing selected): its glyph's numbers
+    uint32_t throughSensor_ = 0;   // the camera sensor looked through: not drawn (its lens's grid alone when throughGrid_)
+    bool throughGrid_ = false;
+    QString throughNumbers_;       // its angle, pixels, focus and lens, in the corner
     std::vector<struct SensorWord> sensorWords_; // those numbers, written over the view after the frame
     std::vector<int> hoverBodies_, ghostBodies_;
     bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;

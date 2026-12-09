@@ -440,7 +440,7 @@ void testSceneApiHyperOperations() {
         if (lens["ok"].truth() && o.id == uint32_t(lens["id"].integer())) cam = &o;
     SceneGraph withCamera;
     std::string cameraError;
-    CHECK(cam && cam->kind == SensorKind::Camera && scene.graph().save().find("  camera width 320 height 240 fov 65") != std::string::npos &&
+    CHECK(cam && cam->kind == SensorKind::Camera && scene.graph().save().find("  camera width 640 height 360 fov 65") != std::string::npos &&
               withCamera.load(scene.graph().save(), cameraError) && withCamera.sensors.back().kind == SensorKind::Camera,
           "a camera sensor goes on a face and its line survives a round trip: %s %s", lens["error"].text("").c_str(), cameraError.c_str());
     // Its lens: OpenCV's distortion, written only when not ideal, and the model inverts - a point distorted and undistorted is

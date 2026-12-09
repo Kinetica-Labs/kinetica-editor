@@ -640,6 +640,7 @@ uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, Sensor
     s.id = nextId(g);
     s.name = sensorName(g, kind);
     s.kind = kind;
+    if (kind == SensorKind::Camera) s.width = 640, s.height = 360; // a robot's camera of today is 16:9 (a stereo camera keeps 320 x 240: its depth network's size)
     applyDefaultModel(s); // the first model of its table, else a generic unit
     s.parent = target;
     s.position = q.conjugate().rotate(at.anchor - p);

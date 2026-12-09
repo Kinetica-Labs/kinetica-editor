@@ -6557,6 +6557,141 @@ Sample </translation>
         <translation>the lens model does not hold the frame's edge</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="374"/>
+        <source>Вид станет глазом этой камеры (у стерео — левым): её угол, её поза; движение вида двигает камеру. Esc — назад</source>
+        <translation>The view becomes this camera's eye (a stereo camera's left one): its angle, its pose; moving the view moves the camera. Esc - back</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderLights.cpp" line="385"/>
+        <source>Это глаз робота: в игре его несёт робот, вид за ним следует. Двигать камеру — в «Правке»</source>
+        <translation>This is the robot's eye: in play the robot carries it and the view follows. Move the camera in Edit</translation>
+    </message>
+    <message>
+        <location filename="../editor/CameraPicker.cpp" line="35"/>
+        <source>Сетка линзы</source>
+        <translation>Lens grid</translation>
+    </message>
+    <message>
+        <location filename="../editor/CameraPicker.cpp" line="37"/>
+        <source>Поверх вида — сетка кадра, как её изогнёт линза этой камеры: прямая — идеальная, изогнутая — настоящая</source>
+        <translation>Over the view - the frame's grid as this camera's lens bends it: straight - ideal, bent - real</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowControls.cpp" line="265"/>
+        <source>, дисторсия на краю </source>
+        <translation>, distortion at the edge </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Угол обзора</source>
+        <translation>Field of view</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Угол по горизонтали; по вертикали он следует из разрешения: пиксели квадратные</source>
+        <translation>Horizontal angle; the vertical one follows from the resolution: the pixels are square</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Ширина кадра</source>
+        <translation>Picture width</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Высота кадра</source>
+        <translation>Picture height</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>База</source>
+        <translation>Baseline</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Расстояние между глазами</source>
+        <translation>Distance between the eyes</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Главная точка x</source>
+        <translation>Principal point x</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Главная точка y</source>
+        <translation>Principal point y</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Куда смотрит ось линзы, от центра левого пикселя; меньше 0 — середина кадра</source>
+        <translation>Where the lens's axis looks, from the left pixel's centre; below 0 - the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>От центра верхнего пикселя; меньше 0 — середина кадра</source>
+        <translation>From the top pixel's centre; below 0 - the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Линза </source>
+        <translation>Lens </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная дисторсия при r²: меньше 0 — бочка, больше — подушка</source>
+        <translation>Radial distortion at r²: below 0 - barrel, above - pincushion</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная при r⁴</source>
+        <translation>Radial at r⁴</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Тангенциальная: линза наклонена к матрице</source>
+        <translation>Tangential: the lens tilted to the sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная при r⁶</source>
+        <translation>Radial at r⁶</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r²: из заводской калибровки</source>
+        <translation>Rational model, denominator at r²: from a factory calibration</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r⁴</source>
+        <translation>Rational model, denominator at r⁴</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r⁶</source>
+        <translation>Rational model, denominator at r⁶</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Камера снимает кадр, когда его просят: «Смотреть через камеру», sensor_frame, мост ROS</source>
+        <translation>A camera takes its picture when asked: «View through camera», sensor_frame, the ROS bridge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>В работающем мире этого датчика нет</source>
+        <translation>This sensor is not in the running world</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="620"/>
+        <source>Углы мира через каждые 10° поверх вида глазом камеры-датчика, изогнутые её линзой — где в её кадре лежит «30° вправо». Открыта, пока смотрите через камеру</source>
+        <translation>The world's angles every 10° over the view through a camera sensor's eye, bent by its lens - where «30° right» lies in its picture. Open while you look through a camera</translation>
+    </message>
+    <message>
+        <location filename="../editor/Viewport.cpp" line="1010"/>
+        <source>кадр камеры</source>
+        <translation>camera's frame</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

@@ -95,12 +95,14 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     b.select(0);
     b.updateSensorActions();
-    const bool greyed = std::none_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
+    const auto camera = [](QAction* a) { return a->data().toInt() == int(SensorKind::Camera) || a->data().toInt() == int(SensorKind::Stereo); }; // they stand free
+    const bool greyed = std::none_of(b.sensorActions().begin(), b.sensorActions().end(), [&](QAction* a) { return !camera(a) && a->isEnabled(); }) &&
+                        std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [&](QAction* a) { return !camera(a) || a->isEnabled(); });
     b.select(4);
     b.updateSensorActions();
     const bool open = std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
     c.check(shapes && shapes->menu() && shapes->menu()->actions().size() == 7 && sensors && sensors->menu() && greyed && open,
-            "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Добавить датчик ▾», greyed until a body is selected");
+            "the top bar groups the shapes under «Фигура ▾» and the sensors under «Добавить датчик ▾», greyed until a body is selected - but the cameras, which stand free");
     // Before the click, the place: the IMU's item under the cursor shows a dot on the hand's top face and a ray up from it.
     QAction* imuItem = nullptr;
     for (QAction* a : sensors ? sensors->menu()->actions() : QList<QAction*>())

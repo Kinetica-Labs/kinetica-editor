@@ -344,6 +344,7 @@ public:
     // step; when `change` fails the graph is put back as it was and no step is left.
     // A stereo camera on the selected body's face toward the view; with nothing selected, free, standing where the view is and looking at the scene's things.
     void addStereoCameraHere();
+    void addCameraHere(ke::SensorKind kind); // free when nothing is selected, else on the selected body
     bool transact(const std::function<bool(ke::SceneGraph&, std::string&)>& change, std::string& error);
     // The shape under a ray as drawn (not its group: the magnet needs the shape itself), the point and the polygon hit.
     bool pickShape(const Ray& ray, PickHit& hit);
@@ -783,6 +784,7 @@ private:
     std::pair<double, double> cameraAim_{0, 0}; // the card's kind (0 free, 1 target) and target (0: its own cube)
     std::unordered_map<uint32_t, ke::Vector3> liveObjectPositions_; // in play, for a target camera looked through: its target's pose
     std::vector<ke::Frame::CameraPose> liveCameras_;
+    std::unordered_map<uint32_t, std::pair<ke::Vector3, ke::Quaternion>> liveSensors_; // in play, a camera sensor looked through: where its body carries it
     std::vector<ke::Frame::ForcePose> liveForces_;
     std::vector<uint32_t> firedForces_;                             // in play: the impulses that have fired (Frame::firedForces) - their arrows are not drawn
     ke::Light lightDraft_;
@@ -799,6 +801,7 @@ private:
     ComponentCard* sensorCard_ = nullptr;
     QLabel *sensorMount_ = nullptr, *sensorLive_ = nullptr;
     QPushButton* sensorDepth_ = nullptr; // a stereo camera's card: opens the «Стерео» panel on it
+    QPushButton* sensorThrough_ = nullptr; // a camera sensor's card: the view becomes its eye
     class FieldForm* sensorFields_ = nullptr;
     ke::SensorObject sensorDraft_; // the sensor the card shows, its edits written here first
     class QFileSystemWatcher* catalogWatch_ = nullptr;

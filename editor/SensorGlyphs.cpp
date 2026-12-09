@@ -108,7 +108,11 @@ void pyramid(SensorGlyphLines& out, std::vector<float>& line, const Vector3& len
         segment(line, lens + ray[k] * nearPlane, lens + ray[k] * farPlane);         // the working range
         segment(out.faint, lens + ray[k] * farPlane, lens + ray[k] * (2 * farPlane)); // and on, too coarse to trust
         segment(line, lens + ray[k] * nearPlane, lens + ray[(k + 1) % 4] * nearPlane);
-        segment(line, lens + ray[k] * farPlane, lens + ray[(k + 1) % 4] * farPlane);
+        // the far plane - where the working range ends - only by its corners, as a viewfinder's frame marks: a whole rectangle
+        // out there is large and takes the eye, and the edges turning faint already say where it is
+        const Vector3 corner = lens + ray[k] * farPlane, next = lens + ray[(k + 1) % 4] * farPlane, previous = lens + ray[(k + 3) % 4] * farPlane;
+        segment(line, corner, corner + (next - corner) * 0.12f);
+        segment(line, corner, corner + (previous - corner) * 0.12f);
     }
     if (!detailed) return;
     const QLocale here;

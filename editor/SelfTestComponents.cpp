@@ -183,7 +183,7 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
             "the bond: Joint, Force; across the room left, the behaviour - Sensor, Script - beside the run");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
-    // Nothing selected, every sensor grey: the menu says why at its top, no hover needed; a body selected, the line goes.
+    // Nothing selected, every sensor that needs a body grey (a camera stands free): the menu says why at its top, no hover needed; a body selected, the line goes.
     const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
     const auto whyShown = [&](const QJsonArray& ids) {
         ops->runNow("selection_set", {{"ids", ids}});

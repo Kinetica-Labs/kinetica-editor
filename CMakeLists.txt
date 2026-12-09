@@ -278,7 +278,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
-    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
+    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/ViewportLens.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
     editor/ControlScheme.h   editor/ControlScheme.cpp
@@ -316,7 +316,7 @@ if(Qt6_FOUND)
   qt_add_resources(kinetica shaders PREFIX "/shaders" BASE shaders FILES
     shaders/background.vert shaders/background.frag shaders/outline.frag shaders/mesh.vert shaders/mesh.frag
     shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag
-    shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
+    shaders/lens.frag shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
   # Embed the application and toolbar icons so they travel with the executable.
   qt_add_resources(kinetica app_identity PREFIX "/app" BASE resources FILES
     resources/icons/kinetica-16.png resources/icons/kinetica-24.png resources/icons/kinetica-32.png resources/icons/kinetica-48.png

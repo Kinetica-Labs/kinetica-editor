@@ -105,6 +105,12 @@ void SceneBuilder::applyEditDuringPlay(uint32_t entityId) {
             if (s.robot()) s.robot()->setColours(entities);
         }, "colours");
     }
+    if (le.cameraSensors) { // a camera sensor moved by hand: the world films from its new place, nothing rebuilt
+        const std::vector<SensorObject> sensors = graph_.sensors;
+        ctrl_->post([sensors](Simulation& s) {
+            if (s.robot()) s.robot()->setCameraSensors(sensors);
+        }, "camera sensors");
+    }
     if (le.forces) {
         const std::vector<Force> forces = graph_.forces;
         ctrl_->post([forces](Simulation& s) {
@@ -591,7 +597,7 @@ void SceneBuilder::updateGizmoTarget() {
 void SceneBuilder::onSimulationSnapshot(const Frame& s) {
     if (editing()) return;
     const Camera* through = cameraById(throughId_);
-    const bool aimed = through && through->kind == CameraKind::Target && through->target;
+    bool aimed = through && through->kind == CameraKind::Target && through->target;
     if (aimed) {
         for (const Frame::Body& b : s.bodies) liveObjectPositions_[b.object] = b.pos; // where the running world has its target
         for (const GoalVis& g : s.goals) liveObjectPositions_[g.id] = g.position;
@@ -607,6 +613,8 @@ void SceneBuilder::onSimulationSnapshot(const Frame& s) {
                        !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), sameForce);
     liveCameras_ = s.cameras;
     liveForces_ = s.forces;
+    for (const SensorVis& v : s.sensors) liveSensors_[v.id] = {v.position, v.rotation};
+    if (throughId_ && liveSensors_.count(throughId_)) aimed = true; // a camera sensor looked through rides its robot: the view follows every frame
     const bool fired = s.firedForces != firedForces_;
     firedForces_ = s.firedForces;
     if (moved || fired) refreshLightsAndCameras(); // its keys, the body that carries it: the view through it and its mark follow; an impulse spent: its arrow goes

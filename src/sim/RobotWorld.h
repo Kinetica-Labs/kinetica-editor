@@ -132,6 +132,7 @@ public:
     void setForces(const std::vector<Force>& forces);
     // The entities' colours edited while the world runs (LiveEdit::colours): the next frame draws them.
     void setColours(const std::vector<Entity>& entities);
+    void setCameraSensors(const std::vector<SensorObject>& sensors); // the cameras' and stereo cameras' poses on their parents, live
     // An impulse force now, between steps, as the button does; its timed firing is then cancelled. False and why: no
     // such force, or it is constant (it acts on its own).
     bool fireForce(PhysicsWorld& physics, uint32_t id, std::string& error);

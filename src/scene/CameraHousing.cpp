@@ -73,8 +73,8 @@ uint32_t putHousing(SceneGraph& g, const CameraHousing& h, const Measures& m, co
 uint32_t putEyes(SceneGraph& g, const CameraHousing& h, const Measures& m, uint32_t housing, const std::string& name) {
     SensorObject s;
     s.id = nextId(g);
-    s.name = name + ": стереопара";
-    s.kind = SensorKind::Stereo;
+    s.name = name + (h.kind == SensorKind::Stereo ? ": стереопара" : ": объектив");
+    s.kind = h.kind;
     s.parent = housing;
     s.position = Vector3(m.box.hi.x - m.box.center().x + 0.001_r, 0.0_r, 0.0_r);
     s.baseline = h.baseline, s.fovDeg = h.fovDeg, s.width = h.width, s.height = h.height;
@@ -86,8 +86,8 @@ uint32_t putEyes(SceneGraph& g, const CameraHousing& h, const Measures& m, uint3
 uint32_t putBareEyes(SceneGraph& g, const CameraHousing& h, uint32_t parent, const Vector3& position, const Quaternion& turn) {
     SensorObject s;
     s.id = nextId(g);
-    s.name = h.name + " " + std::to_string(1 + std::count_if(g.sensors.begin(), g.sensors.end(), [](const SensorObject& x) { return x.kind == SensorKind::Stereo; }));
-    s.kind = SensorKind::Stereo;
+    s.name = h.name + " " + std::to_string(1 + std::count_if(g.sensors.begin(), g.sensors.end(), [&h](const SensorObject& x) { return x.kind == h.kind; }));
+    s.kind = h.kind;
     s.parent = parent;
     s.baseline = h.baseline, s.fovDeg = h.fovDeg, s.width = h.width, s.height = h.height;
     setWorldPose(g, s, position, turn); // relative to the parent when it has one

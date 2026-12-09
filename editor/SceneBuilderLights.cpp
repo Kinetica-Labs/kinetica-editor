@@ -310,7 +310,27 @@ std::vector<PickHit> SceneBuilder::pickMarkers(const Ray& ray) const {
 
 // The view through the camera: a target camera looks at its target where it is now - in play where the running world
 // has taken its object (the last frame's pose), so the view follows a gripper.
+// A camera sensor looked through - a camera's lens, a stereo camera's left eye (the depth's): its eye, its x ahead and z up,
+// the vertical field of its picture (2 atan(h/2 / f), f = w/2 / tan(fov/2)); its principal point taken as the centre.
+static const SensorObject* throughSensor(const SceneGraph& g, uint32_t id) {
+    for (const SensorObject& s : g.sensors)
+        if (s.id == id && (s.kind == SensorKind::Camera || s.kind == SensorKind::Stereo)) return &s;
+    return nullptr;
+}
+
 void SceneBuilder::emitCameraView() {
+    if (const SensorObject* s = throughSensor(graph_, throughId_)) {
+        Vector3 at;
+        Quaternion turn;
+        worldPose(graph_, *s, at, turn);
+        const Entity* carrier = findEntity(graph_, s->parent); // a camera on a moving body: where the running world carries it
+        if (const auto live = liveSensors_.find(s->id); !editing() && carrier && live != liveSensors_.end()) at = live->second.first, turn = live->second.second;
+        const Vector3 eye = at + turn.rotate(Vector3(0, 1, 0)) * (s->kind == SensorKind::Stereo ? s->baseline / 2 : 0.0f);
+        const float f = 0.5f * float(s->width) / std::tan(float(s->fovDeg) * 3.14159265f / 360.0f);
+        const float vertical = 2.0f * std::atan(0.5f * float(s->height) / f) * 180.0f / 3.14159265f;
+        emit cameraView(true, eye, turn.rotate(Vector3(1, 0, 0)), turn.rotate(Vector3(0, 0, 1)), vertical, 0.02f, 200.0f);
+        return;
+    }
     const Camera* c = findCamera(graph_, throughId_);
     if (!c) {
         throughId_ = 0; // the camera is gone (removed, undone, another scene)
@@ -330,7 +350,7 @@ void SceneBuilder::emitCameraView() {
 }
 
 void SceneBuilder::lookThrough(uint32_t cameraId) {
-    if (cameraId && !cameraById(cameraId)) return;
+    if (cameraId && !cameraById(cameraId) && !throughSensor(graph_, cameraId)) return;
     throughId_ = cameraId;
     if (cameraId)
         for (Camera& c : graph_.cameras) c.active = c.id == cameraId; // saved with the scene, not an undo step
@@ -368,6 +388,25 @@ void SceneBuilder::lookThroughActiveCamera() {
 // The camera's world turn from the view's frame: its x is the screen's right, y the screen's up and
 // -z the view's forward. A camera in a group keeps its pose relative to the group.
 void SceneBuilder::onViewMovedThroughCamera(const Vector3& eye, const Vector3& forward, const Vector3& up) {
+    if (const SensorObject* seen = throughSensor(graph_, throughId_)) { // the view moved the camera sensor: its pose follows, as a camera's
+        const Entity* carrier = findEntity(graph_, seen->parent); // on a body that moves in play: the robot carries it, a hand does not
+        if (!editing() && carrier && carrier->rigid.enabled && !carrier->rigid.fixed) {
+            emit statusMessage(uiText("Kinetica", "Это глаз робота: в игре его несёт робот, вид за ним следует. Двигать камеру — в «Правке»"));
+            return emitCameraView();
+        }
+        if (seen->locked) return emitCameraView();
+        remember(true);
+        const Vector3 left = normalize(cross(up, forward));
+        const Quaternion turn = Quaternion::fromMatrix3x3(Matrix3x3::fromColumns(forward, left, cross(forward, left)));
+        SensorObject* s = nullptr;
+        for (SensorObject& x : graph_.sensors)
+            if (x.id == throughId_) s = &x;
+        setWorldPose(graph_, *s, eye - turn.rotate(Vector3(0, 1, 0)) * (s->kind == SensorKind::Stereo ? s->baseline / 2 : 0.0f), turn);
+        if (isSelected(s->id)) showTransform(*s);
+        if (editing()) refreshView(), updateGizmoTarget();
+        else applyEdit(s->id);
+        return;
+    }
     Camera* c = cameraById(throughId_);
     if (!c) return;
     if (c->locked) {

@@ -114,11 +114,15 @@ void EditorOps::addStateOps() {
         return ok({{"follow_body", int(view_->followWish())}, {"chase", view_->chase()}});
     });
     addSync("view_through", "The view looks through a camera of the scene - its eye, its turn and its lens, wherever its keys or the running world take "
-                            "it - as «Смотрю через» in the view's corner; no camera (or 0): the editor's own view again, as it was",
+                            "it - as «Смотрю через» in the view's corner; or through a camera sensor (camera, or a stereo camera's left eye: its "
+                            "picture's angle, its principal point taken as the centre, no lens bending - the lens's grid shows it); no camera (or 0): the "
+                            "editor's own view again, as it was",
             "{camera?: int}", [this](const QJsonObject& a) {
         const uint32_t id = uint32_t(a.value("camera").toInt());
         const std::vector<Camera>& cameras = builder_->graph().cameras;
-        if (id && std::none_of(cameras.begin(), cameras.end(), [id](const Camera& c) { return c.id == id; })) return error(QString("no camera %1").arg(id));
+        const auto& sensors = builder_->graph().sensors;
+        const bool sensor = std::any_of(sensors.begin(), sensors.end(), [id](const ke::SensorObject& s) { return s.id == id && (s.kind == ke::SensorKind::Camera || s.kind == ke::SensorKind::Stereo); });
+        if (id && !sensor && std::none_of(cameras.begin(), cameras.end(), [id](const Camera& c) { return c.id == id; })) return error(QString("no camera %1").arg(id));
         view_->setFollow(0);
         builder_->lookThrough(id);
         return ok({{"through", int(builder_->lookingThrough())}});
