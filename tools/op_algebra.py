@@ -358,7 +358,15 @@ def walk(rounds=1, limit=None):
 SCENES = ["examples/scenes/*.kscene", "data/assemblies/*.kscene", "tests/data/scene-format-*.kscene"]
 MAKING = ["entity", "light", "camera", "force", "sequence", "group", "array", "joint", "wheel", "sensor", "driver",
           "battery", "controller"]  # each after what it hangs on
-SENSORS = ("encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "camera")
+_SENSORS = []
+
+
+def sensor_kinds(ed):
+    """The sensor kinds the core makes, read from assembly_sensor's schema (a hand list fell behind: gnss), and encoder."""
+    if not _SENSORS:
+        args = next(o["args"] for o in ed.ops_list(families=["assembly"])["ops"] if o["name"] == "assembly_sensor")
+        _SENSORS.extend(["encoder"] + re.findall(r"'([a-z_]+)'", " ".join(re.findall(r"kind: ([^,]*)", args))))
+    return _SENSORS
 UNPOSED = ("joint", "battery", "driver", "controller")  # hung by what they link, not by a parent
 
 
@@ -448,7 +456,7 @@ def create(ed, b, given, folder, scene):
         ed.scene_delete(ids=[r["encoder"], r["driver"]])  # their own in the scene, made by their own creators
         return r
     if k == "sensor":
-        kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in SENSORS)
+        kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in sensor_kinds(ed))
         if kind == "encoder":
             return ed.assembly_encoder(joint=par)
         if kind in ("wrench", "effort"):
