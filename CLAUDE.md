@@ -64,7 +64,8 @@ TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugin
   Имена не переименовываются и не исчезают: реестр, словарь слов и грамматика - `docs/contracts/names.md`, только
   дополняется; новое имя или слово - сначала его строка (замок `test_names`). Сменилась строка `args` или справка -
   `python3 tools/record_window_transcript.py` перезаписывает `tests/data/ops-list.json` и стенограмму окна (иначе
-  падает `ke_tests`; `--check` сверяет).
+  падает `ke_tests`; `--check` сверяет); операция ядра - ещё `python3 tools/gen_bindings.py` (классы Rust, C#, Java; иначе
+  падает `test_bindings`).
 - **Элемент окна** - с `objectName` и строкой таблицы `<!-- ui-names -->` в `docs/contracts/ui.md` (имя оттуда, которого
   нет в окне, роняет группу самотеста `layout`). Строка `uiText(...)` - запись в `translations/kinetica_en.ts` руками:
   сборка только компилирует его.

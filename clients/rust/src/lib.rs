@@ -3,6 +3,10 @@
 //! No JSON library is chosen for you: pass and parse the text with the one your program has.
 use std::ffi::{c_char, CStr, CString};
 
+mod json;
+pub mod ops;
+pub use ops::Operation;
+
 #[repr(C)]
 struct KeScene {
     _private: [u8; 0],
@@ -46,6 +50,11 @@ impl Scene {
             ke_free(answer);
             text
         }
+    }
+
+    /// An operation of level 2 (ops.rs): `scene.run(&ops::SceneAdd::new("box").position([0.0, 1.0, 0.0]))`.
+    pub fn run<O: Operation>(&mut self, op: &O) -> String {
+        self.call(O::NAME, &op.args_json())
     }
 }
 

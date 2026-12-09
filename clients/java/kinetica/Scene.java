@@ -35,6 +35,11 @@ public final class Scene implements AutoCloseable {
         return new String(call(raw, utf8(op), utf8(argsJson)), StandardCharsets.UTF_8);
     }
 
+    /** An operation of level 2 (Ops.java): scene.run(new Ops.SceneAdd("box").position(0, 1, 0)). */
+    public String run(Ops.Operation op) {
+        return call(op.opName(), op.argsJson());
+    }
+
     @Override
     public void close() {
         if (raw != 0) close(raw);

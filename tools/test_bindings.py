@@ -1,5 +1,6 @@
 """The bindings' contract (docs/contracts/bindings.md): every language's first rung gives the C one's answer byte for byte -
-a box falls 60 frames and sim_measure answers - and every binding has exactly the contract's level-1 names. Python goes
+a box falls 60 frames and sim_measure answers, sent by the operations' own classes (level 2) - every binding has exactly
+the contract's level-1 names, and the level-2 classes are what tools/gen_bindings.py writes from the core's ops_list now. Python goes
 over the wire (kinetica-core) and is compared parsed. A missing build or toolchain skips with the reason, never silently.
 
     python3 tools/test_bindings.py        (after cmake --build build: kinetica_c, ke-hello-c, kinetica-core, kinetica_jni)
@@ -68,6 +69,15 @@ class Bindings(unittest.TestCase):
             self.assertEqual(core.call("sim_measure", objects=[box]), json.loads(self.answer))
         finally:
             core.close()
+
+    def test_the_operations_classes_are_current(self):
+        # Level 2 is written by tools/gen_bindings.py from the core's ops_list: an operation changed, the files follow.
+        try:
+            find_core()
+        except FileNotFoundError:
+            self.skipTest("kinetica-core is not built")
+        code, out, err = run([sys.executable, os.path.join(ROOT, "tools", "gen_bindings.py"), "--check"])
+        self.assertEqual(code, 0, (out.decode() + err).strip() + " - run python3 tools/gen_bindings.py")
 
     def test_every_binding_has_the_level_one_names(self):
         for name, (_, _, _, source, names) in LANGUAGES.items():

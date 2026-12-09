@@ -209,8 +209,11 @@ if(JNI_FOUND AND Java_FOUND)
   target_include_directories(kinetica_jni PRIVATE ${JNI_INCLUDE_DIRS})
   target_link_libraries(kinetica_jni PRIVATE kinetica_c)
   set_target_properties(kinetica_jni PROPERTIES C_STANDARD 99)
-  add_custom_command(TARGET kinetica_jni POST_BUILD
-    COMMAND ${Java_JAVAC_EXECUTABLE} -d ${CMAKE_BINARY_DIR}/java ${CMAKE_CURRENT_SOURCE_DIR}/clients/java/kinetica/Scene.java)
+  set(KE_JAVA clients/java/kinetica/Scene.java clients/java/kinetica/Ops.java clients/java/kinetica/Json.java)
+  list(TRANSFORM KE_JAVA PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/java/kinetica/Scene.class
+    COMMAND ${Java_JAVAC_EXECUTABLE} -encoding UTF-8 -d ${CMAKE_BINARY_DIR}/java ${KE_JAVA} DEPENDS ${KE_JAVA})
+  add_custom_target(kinetica_java ALL DEPENDS ${CMAKE_BINARY_DIR}/java/kinetica/Scene.class)
 endif()
 if(MSVC)
   target_compile_options(kinetica-core PRIVATE /W4 /wd4100 /utf-8)

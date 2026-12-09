@@ -37,6 +37,9 @@ public sealed class Scene : IDisposable
         finally { ke_free(answer); }
     }
 
+    /// <summary>An operation of level 2 (Ops.g.cs): scene.Run(new Ops.SceneAdd("box") { Position = [0, 1, 0] }).</summary>
+    public string Run(Operation op) => Call(op.OpName, op.ArgsJson());
+
     public void Dispose()
     {
         if (raw != IntPtr.Zero) ke_close(raw);
