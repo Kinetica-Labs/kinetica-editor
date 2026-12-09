@@ -2,6 +2,7 @@
 // What a viewer draws of a robot besides its bodies: the joints as gizmos, the sensors as glyphs, the
 // IK goals on their paths. The graph gives them at its own poses while it is edited (Assembly.h:
 // jointVisuals, sensorVisuals); the running world at the poses its bodies have now (src/sim).
+#include "devices/Lens.h"
 #include "devices/Lidar.h"
 #include "math/Math.h"
 #include "scene/JointModel.h"
@@ -49,7 +50,7 @@ struct SensorVis {
     Real fovDeg = 0, baseline = 0, aspect = 0; // a stereo camera: its horizontal field of view, the distance between its lenses, height / width
     int width = 0, height = 0;  // ... and the pixels of each picture it takes
     Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
-    std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D (devices/Lens.h): 0 - ideal
+    LensDistortion lens;              // a camera's lens (devices/Lens.h)
     Real rectify = -1;                // its picture straightened, crop alpha 0..1; below 0 - raw
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)

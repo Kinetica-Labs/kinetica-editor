@@ -20,6 +20,7 @@
 #include "SequencerPanel.h"
 #include "Viewport.h"
 
+#include <map>
 #include <QAction>
 #include <QDockWidget>
 #include <QMenu>
@@ -163,6 +164,7 @@ QString MainWindow::watchJointNamed(int joint) {
 void MainWindow::watchSelected() {
     if (builder_->editing()) {
         forgetWatched();
+        plotsRobot_.clear(); // the next run brings the robot's plots to the front again
         plots_->showObject(QString());
     } else if (const auto s = view_->snapshot()) updatePlotObjects(*s);
 }
@@ -228,17 +230,34 @@ void MainWindow::saveVisibleCsv() {
 
 // The plots' object: the one selected in the scene when the frame has it as a body of the physics engine (by the
 // entity it is - stable while the scene lives, however the frame orders its bodies); else none.
+// The robot of the scene, for the plots when nothing is selected: the body most sensors ride on (a drone's frame, a car's
+// chassis). 0: no body carries a sensor.
+static uint32_t robotBody(const ke::SceneGraph& g) {
+    std::map<uint32_t, int> riders;
+    for (const ke::SensorObject& s : g.sensors)
+        if (ke::findEntity(g, s.parent)) ++riders[s.parent];
+    uint32_t robot = 0;
+    for (const auto& [body, count] : riders)
+        if (!robot || count > riders[robot]) robot = body;
+    return robot;
+}
+
 void MainWindow::updatePlotObjects(const ke::Frame& snapshot) {
     if (watchArm()) return;
     if (armWatched_) { // the goal let go: its arm's channels too
         armWatched_ = false;
         ctrl_->post([](ke::Simulation& sim) { sim.channels.joints.clear(), sim.channels.goals.clear(); });
     }
+    const uint32_t picked = builder_->selectedId() ? builder_->selectedId() : robotBody(builder_->graph()); // nothing selected: the robot
     int object = -1;
     for (const ke::Frame::Body& b : snapshot.bodies)
-        if (b.body >= 0 && !b.marker && b.object != 0 && b.object == builder_->selectedId()) object = int(b.object);
+        if (b.body >= 0 && !b.marker && b.object != 0 && b.object == picked) object = int(b.object);
     if (object > 0) watchBody(object);
-    plots_->showObject(object > 0 ? watchLabel(object) : QString());
+    const QString label = object > 0 ? watchLabel(object) : QString();
+    if (!builder_->selectedId() && object > 0 && plotsRobot_ != label) // the run begins with the robot's plots in front, not the Sequencer
+        if (auto* dock = findChild<QDockWidget*>("resultsDock"); dock && dock->isVisible()) dock->raise();
+    plotsRobot_ = builder_->selectedId() ? QString() : label;
+    plots_->showObject(label);
 }
 
 // The Sequencer, a tab of the bottom panel beside the plots and the console, and the one in front from the start - a

@@ -257,12 +257,13 @@ void MainWindow::buildCameraPicker() {
         QString numbers; // a camera sensor looked through: its numbers in the corner instead of its glyph before the eye
         for (const ke::SensorObject& s : builder_->graph().sensors)
             if (s.id == builder_->lookingThrough() && (s.kind == ke::SensorKind::Camera || s.kind == ke::SensorKind::Stereo)) {
-                const double f = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), vertical = 2 * std::atan(0.5 * s.height / f) * 180 / M_PI;
+                const double f = double(s.lens.focalFor(s.width, s.fovDeg)), vertical = 2 * std::atan(0.5 * s.height / f) * 180 / M_PI;
                 const QLocale here;
                 numbers = QString::fromStdString(s.name) + ": " + here.toString(double(s.fovDeg), 'f', 0) + "° × " + here.toString(vertical, 'f', 0) + "°, " +
                           QString::number(s.width) + " × " + QString::number(s.height) + uiText("Kinetica", " пикс") + ", f " + here.toString(f, 'f', 0) + uiText("Kinetica", " пикс");
-                const ke::LensDistortion lens{s.distortion};
-                if (!lens.ideal()) {
+                const ke::LensDistortion& lens = s.lens;
+                if (lens.fisheye) numbers += uiText("Kinetica", ", рыбий глаз");
+                else if (!lens.ideal()) {
                     const double x = (s.width - 1) / 2.0 / f, y = (s.height - 1) / 2.0 / f;
                     ke::Real xd, yd;
                     lens.distort(ke::Real(x), ke::Real(y), xd, yd);
@@ -270,20 +271,19 @@ void MainWindow::buildCameraPicker() {
                 }
             }
         view_->setThroughSensor(builder_->lookingThrough(), numbers);
-        std::array<float, 8> D{}; // the lens the view bends by: the camera sensor's own, a stereo camera's (rectified) none
+        ke::LensDistortion bends; // the lens the view bends by: the camera sensor's own, a stereo camera's (rectified) none
         float frameX = 0, frameY = 0; // and its picture's half extent on the plane z = 1: the window shows nothing beyond it
         for (const ke::SensorObject& s : builder_->graph().sensors)
             if (s.id == builder_->lookingThrough() && (s.kind == ke::SensorKind::Camera || s.kind == ke::SensorKind::Stereo)) {
-                float f = 0.5f * float(s.width) / std::tan(float(s.fovDeg) * 3.14159265f / 360.0f);
+                float f = float(s.lens.focalFor(s.width, s.fovDeg));
                 const bool straight = s.kind == ke::SensorKind::Camera && s.rectify >= 0; // made straight: an ideal camera of the rectified focal length
                 if (straight)
-                    f = float(ke::LensDistortion{s.distortion}.rectified(s.width, s.height, f, s.cx >= 0 ? s.cx : ke::Real(s.width - 1) / 2,
+                    f = float(s.lens.rectified(s.width, s.height, f, s.cx >= 0 ? s.cx : ke::Real(s.width - 1) / 2,
                                                                          s.cy >= 0 ? s.cy : ke::Real(s.height - 1) / 2, s.rectify).f);
                 frameX = 0.5f * float(s.width) / f, frameY = 0.5f * float(s.height) / f;
-                if (s.kind == ke::SensorKind::Camera && !straight)
-                    for (size_t k = 0; k < 8; ++k) D[k] = float(s.distortion[k]);
+                if (s.kind == ke::SensorKind::Camera && !straight) bends = s.lens;
             }
-        view_->setThroughLens(D, frameX, frameY);
+        view_->setThroughLens(bends, frameX, frameY);
         if (auto* grid = findChild<QAction*>("toolLensGrid")) grid->setEnabled(!numbers.isEmpty()); // a camera sensor looked through: its angles may lie over the eye
     };
     connect(builder_, &SceneBuilder::sceneMarkers, this, follow);

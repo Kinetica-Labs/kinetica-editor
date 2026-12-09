@@ -464,6 +464,26 @@ void testSceneApiHyperOperations() {
               std::fabs(double(y - 0.45_r)) < 1e-5 && xd < 0.6_r && std::fabs(double(ux - 0.4_r)) < 1e-5 && std::fabs(double(uy + 0.3_r)) < 1e-5,
           "a camera's lens: distortion written as given, the barrel pulls the corner in (%.4f) and undistort brings it back (%.6f, %.6f); "
           "the rational model of 8 inverts too (%.6f, %.6f)", double(xd), double(x), double(y), double(ux), double(uy));
+    // A fisheye (4 numbers): written as 4, read back as one; its angle mapping inverts; 80 degrees off the axis still has a
+    // ray (a pinhole's tangent is 5.7 there), and its focal length puts a 160 degree field on the frame's width.
+    std::string fishText = scene.graph().save();
+    fishText.replace(fishText.find(" distortion -0.28 0.07 0.001 -0.0005 0"), std::string(" distortion -0.28 0.07 0.001 -0.0005 0").size(), " distortion 0.02 -0.01 0.003 -0.0004");
+    SceneGraph fishBack;
+    std::string fishError;
+    const bool fishRead = fishBack.load(fishText, fishError) && fishBack.sensors.back().lens.fisheye &&
+                          fishBack.save().find(" distortion 0.02 -0.01 0.003 -0.0004 rectify") != std::string::npos;
+    LensDistortion eye;
+    eye.fisheye = true, eye.D = {0.02_r, -0.01_r, 0.003_r, -0.0004_r, 0, 0, 0, 0};
+    Real fx, fy, bx, by;
+    eye.distort(0.9_r, -0.7_r, fx, fy);
+    eye.undistort(fx, fy, bx, by);
+    const Real side = eye.fisheyeAngle(80 * 3.14159265_r / 180);
+    const std::array<Real, 3> sideways = eye.ray(side, 0);
+    const Real f160 = eye.focalFor(640, 160);
+    CHECK(fishRead && std::fabs(double(bx - 0.9_r)) < 1e-5 && std::fabs(double(by + 0.7_r)) < 1e-5 && std::fabs(double(sideways[2]) - std::cos(80 * M_PI / 180)) < 1e-4 &&
+              std::fabs(double(f160 * eye.fisheyeAngle(80 * 3.14159265_r / 180)) - 320) < 1e-2,
+          "a fisheye lens: 4 numbers read back as one (%s), its mapping inverts (%.6f, %.6f), a ray 80 degrees off the axis (z %.4f), "
+          "f = %.1f px puts 160 degrees on 640 px", fishError.c_str(), double(bx), double(by), double(sideways[2]), double(f160));
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,

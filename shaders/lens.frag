@@ -6,12 +6,20 @@ in vec2 vUV;
 out vec4 fragColor;
 uniform sampler2D uWide;   // the scene drawn by an ideal lens of focal uFw (pixels of the window), centred
 uniform float uD[8];
+uniform int uFisheye;      // 1: a fisheye's angle mapping, D = k1 k2 k3 k4 (Lens.h)
 uniform vec2 uSize;        // the window, pixels
 uniform float uFs, uFw;    // the camera's focal length in the window's pixels; the wide drawing's
+uniform float uFold;       // the ray's tangent where the lens folds back: a ray past it is the polynomial's echo, not the lens's
 uniform vec2 uFrame;       // the camera's picture's half width and height on the plane z = 1, distorted: outside it the camera sees nothing
 
 vec2 bend(vec2 p) {
     float r2 = dot(p, p);
+    if (uFisheye == 1) {
+        float r = sqrt(r2);
+        if (r < 1e-6) return p;
+        float t = atan(r), t2 = t * t;
+        return p * (t * (1.0 + t2 * (uD[0] + t2 * (uD[1] + t2 * (uD[2] + t2 * uD[3])))) / r);
+    }
     float f = (1.0 + r2 * (uD[0] + r2 * (uD[1] + r2 * uD[4]))) / (1.0 + r2 * (uD[5] + r2 * (uD[6] + r2 * uD[7])));
     return vec2(p.x * f + 2.0 * uD[2] * p.x * p.y + uD[3] * (r2 + 2.0 * p.x * p.x),
                 p.y * f + uD[2] * (r2 + 2.0 * p.y * p.y) + 2.0 * uD[3] * p.x * p.y);
@@ -35,7 +43,7 @@ void main() {
         p -= vec2(jy.y * e.x - jy.x * e.y, jx.x * e.y - jx.y * e.x) / det;
     }
     vec2 source = p * uFw + 0.5 * uSize;                            // that ray in the wide drawing, pixels from the top left
-    if (any(isnan(source)) || source.x < 0.0 || source.y < 0.0 || source.x > uSize.x || source.y > uSize.y || length(bend(p) - d) > 1e-3) {
+    if (any(isnan(source)) || source.x < 0.0 || source.y < 0.0 || source.x > uSize.x || source.y > uSize.y || length(bend(p) - d) > 1e-3 || length(p) > uFold) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0); // no ray of the lens lands here
         return;
     }

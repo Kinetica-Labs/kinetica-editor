@@ -327,9 +327,9 @@ void SceneBuilder::emitCameraView() {
         const Entity* carrier = findEntity(graph_, s->parent); // a camera on a moving body: where the running world carries it
         if (const auto live = liveSensors_.find(s->id); !editing() && carrier && live != liveSensors_.end()) at = live->second.first, turn = live->second.second;
         const Vector3 eye = at + turn.rotate(Vector3(0, 1, 0)) * (s->kind == SensorKind::Stereo ? s->baseline / 2 : 0.0f);
-        float f = 0.5f * float(s->width) / std::tan(float(s->fovDeg) * 3.14159265f / 360.0f);
+        float f = float(s->lens.focalFor(s->width, s->fovDeg));
         if (s->kind == SensorKind::Camera && s->rectify >= 0) // its picture made straight: the view is the rectified camera's
-            f = float(LensDistortion{s->distortion}.rectified(s->width, s->height, f, s->cx >= 0 ? s->cx : Real(s->width - 1) / 2,
+            f = float(s->lens.rectified(s->width, s->height, f, s->cx >= 0 ? s->cx : Real(s->width - 1) / 2,
                                                               s->cy >= 0 ? s->cy : Real(s->height - 1) / 2, s->rectify).f);
         const float vertical = 2.0f * std::atan(0.5f * float(s->height) / f) * 180.0f / 3.14159265f;
         emit cameraView(true, eye, turn.rotate(Vector3(1, 0, 0)), turn.rotate(Vector3(0, 0, 1)), vertical, 0.02f, 200.0f);

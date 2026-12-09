@@ -8,6 +8,7 @@
 // and shows the graph again. Creating a shape makes geometry only: without roles it is drawn but takes
 // no part in the simulation. Many objects at once - hierarchy, instances, arrays - are in
 // SceneHierarchy.cpp; an entity's mesh in EntityShapes.cpp.
+#include "devices/Lens.h"
 #include "core/Mesh.h"
 #include "core/SurfaceTexture.h"
 #include "math/Math.h"
@@ -415,7 +416,7 @@ struct SensorObject : SceneObject {
     Real cx = -1, cy = -1;              // ... its principal point, px from the centre of the top left pixel as OpenCV counts (below 0: the picture's centre, (w - 1) / 2)
     bool projector = true;              // ... its pattern of dots on
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
-    std::array<Real, 8> distortion{}; // a camera's lens, OpenCV's D: k1 k2 p1 p2 k3 k4 k5 k6 (devices/Lens.h); all 0 - ideal
+    LensDistortion lens;              // a camera's lens, OpenCV's D (devices/Lens.h): ideal, 5 or 8 numbers, or a fisheye's 4 - scene word distortion
     Real rectify = -1;                // its picture made straight again, the crop alpha 0..1 (LensDistortion::rectified); below 0 - the raw picture
 };
 

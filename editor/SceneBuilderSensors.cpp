@@ -435,9 +435,20 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
                                QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"), QT_TRANSLATE_NOOP("Kinetica", "Тангенциальная: линза наклонена к матрице"),
                                QT_TRANSLATE_NOOP("Kinetica", "Радиальная при r⁶"), QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r²: из заводской калибровки"),
                                QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r⁴"), QT_TRANSLATE_NOOP("Kinetica", "Рациональная модель, знаменатель при r⁶")};
+    // The lens: a pinhole's polynomial (OpenCV's 5 or 8 numbers) or a fisheye's (its 4) - one switch between them, each
+    // with its own numbers; a switch starts the other model from no bending (its numbers mean other things).
+    const auto pinhole = [&s] { return s.kind == SensorKind::Camera && !s.lens.fisheye; };
+    const auto fisheye = [&s] { return s.kind == SensorKind::Camera && s.lens.fisheye; };
+    f.toggle(uiText("Kinetica", "Рыбий глаз"), [&s] { return s.lens.fisheye; }, [&s](double on) { s.lens = {}, s.lens.fisheye = on != 0; })
+        .name("sensorFisheye").shown(mono)
+        .tip(uiText("Kinetica", "Линза рыбий глаз (cv::fisheye, Kannala–Brandt; в ROS equidistant): угол луча, а не тангенс - видит шире 110°, до 170°"));
     for (size_t k = 0; k < 8; ++k)
-        f.number(QString(uiText("Kinetica", "Линза ")) + lensWords[k], -100, 100, 0.01, 6, [&s, k] { return s.distortion[k]; }, [&s, k](double v) { s.distortion[k] = Real(v); })
-            .name(QString("sensorLens_") + lensWords[k]).shown(mono).tip(uiText("Kinetica", lensTips[k]));
+        f.number(QString(uiText("Kinetica", "Линза ")) + lensWords[k], -100, 100, 0.01, 6, [&s, k] { return s.lens.D[k]; }, [&s, k](double v) { s.lens.D[k] = Real(v); })
+            .name(QString("sensorLens_") + lensWords[k]).shown(pinhole).tip(uiText("Kinetica", lensTips[k]));
+    for (size_t k = 0; k < 4; ++k) // a fisheye's k1..k4: theta_d = theta (1 + k1 theta^2 + k2 theta^4 + k3 theta^6 + k4 theta^8)
+        f.number(QString(uiText("Kinetica", "Рыбий глаз k")) + QString::number(k + 1), -10, 10, 0.001, 6, [&s, k] { return s.lens.D[k]; }, [&s, k](double v) { s.lens.D[k] = Real(v); })
+            .name(QString("sensorFisheye_k") + QString::number(k + 1)).shown(fisheye)
+            .tip(uiText("Kinetica", "Угол в кадре θd = θ(1 + k1θ² + k2θ⁴ + k3θ⁶ + k4θ⁸); все 0 - равноугольная линза"));
     // Its picture made straight again, as a robot's software does (undistort; ROS' image_rect): the crop alpha - 0 every pixel
     // valid, 1 every pixel kept (black where the lens has none).
     f.toggle(uiText("Kinetica", "Выпрямлять кадр"), [&s] { return s.rectify >= 0; }, [&s](double on) { s.rectify = on != 0 ? std::max(s.rectify, Real(0)) : Real(-1); })

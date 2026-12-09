@@ -437,11 +437,11 @@ void EditorOps::addViewOps() {
         const bool truth = a.value("truth").toBool(false);
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
-        const ke::LensDistortion lensModel{s.distortion};
+        const ke::LensDistortion& lensModel = s.lens;
         QImage straight; // the picture made straight again (rectify): drawn from the same wide drawing by the rectified camera's K
         ke::LensDistortion::Rectified rect;
         if (mono && !lensModel.ideal()) { // a lens that bends: drawn wider by an ideal one, each pixel of the picture taken through the lens
-            const double f = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0);
+            const double f = double(lensModel.focalFor(s.width, s.fovDeg));
             double reach[2] = {0, 0}; // how far the picture's border looks, in the ideal plane, across and down
             for (int k = 0; k <= 64; ++k)
                 for (const auto& [u, v] : {std::pair<double, double>{k * (s.width - 1) / 64.0, 0}, {k * (s.width - 1) / 64.0, s.height - 1.0},
@@ -500,7 +500,7 @@ void EditorOps::addViewOps() {
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
-        const double fx = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), B = double(s.baseline);
+        const double fx = double(s.lens.focalFor(s.width, s.fovDeg)), B = double(s.baseline);
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
         QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
                         {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
@@ -508,8 +508,8 @@ void EditorOps::addViewOps() {
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
                         {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
         QJsonArray D; // OpenCV's order; 8 only when the rational part is there
-        const bool rational = s.distortion[5] != 0 || s.distortion[6] != 0 || s.distortion[7] != 0;
-        for (int k = 0; k < (rational ? 8 : 5); ++k) D.append(double(s.distortion[size_t(k)]));
+        const int count = s.lens.count() ? s.lens.count() : 5; // 4 a fisheye, 8 the rational model, else 5 (an ideal lens: zeros)
+        for (int k = 0; k < count; ++k) D.append(double(s.lens.D[size_t(k)]));
         out["distortion"] = D;
         if (mono && s.rectify >= 0) { // the straight picture beside the raw one, as ROS' image_proc gives image_rect, and its camera
             if (straight.isNull()) straight = left, rect = {ke::Real(fx), s.cx, s.cy}; // an ideal lens: already straight

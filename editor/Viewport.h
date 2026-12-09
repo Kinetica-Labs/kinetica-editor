@@ -14,6 +14,7 @@
 // Needs only OpenGL 3.0 (GLSL 1.30): runs on any GPU of the last ~15 years and on the CPU through
 // Mesa llvmpipe (--software-gl). A 3.3 core context is used when the driver offers one.
 
+#include "devices/Lens.h"
 #include "ColliderGuides.h"
 #include "ControlScheme.h"
 #include "EditView.h"
@@ -170,7 +171,7 @@ public:
     void setThroughSensor(uint32_t id, const QString& numbers) { throughSensor_ = id, throughNumbers_ = numbers; update(); }
     void setThroughLensGrid(bool on) { throughGrid_ = on; update(); } // the looked-through camera's angle grid over its eye's view
     bool throughLensGrid() const { return throughGrid_; }
-    void setThroughLens(const std::array<float, 8>& D, float frameX = 0, float frameY = 0); // the looked-through camera's lens and its picture's half extent (z = 1): the view bends as its picture does (D all 0: straight)
+    void setThroughLens(const ke::LensDistortion& lens, float frameX = 0, float frameY = 0); // the looked-through camera's lens and its picture's half extent (z = 1): the view bends as its picture does (D all 0: straight)
     void drawGraticule(class QPainter& p);                // the world's angles over the eye's view, through its lens
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
@@ -616,13 +617,14 @@ private:
     // A camera's lens over the view looked through it (ViewportLens.cpp): the frame drawn wider by an ideal lens into its own
     // target, then each window pixel taken through the lens (shaders/lens.frag). Off: an ideal camera, drawn straight.
     struct LensView {
-        std::array<float, 8> D{};          // OpenCV's distortion of the camera looked through; all 0 - none
+        ke::LensDistortion model;          // the lens of the camera looked through (ideal: none)
         bool on = false;                   // looking through a camera whose lens bends
         unsigned fbo = 0, tex = 0, depth = 0;
         int w = 0, h = 0;
         std::unique_ptr<QOpenGLShaderProgram> program;
         unsigned vao = 0;
         float fs = 0, fw = 0;              // the camera's focal length in window pixels, and the wide drawing's (this frame)
+        float fold = 1e6f;                 // where the lens folds back, as the ray's tangent: no ray beyond (LensDistortion::foldRadius)
         float frameX = 0, frameY = 0;      // the camera's picture's half extent on the plane z = 1 (its pixels over its focal length)
         float savedFov = 0;
     } lens_;

@@ -96,10 +96,9 @@ QString metres(float m) { return QLocale().toString(double(m), 'f', m < 1 ? 2 : 
 class LensDrawing {
 public:
     LensDrawing(SensorGlyphLines& out, const Vector3& centre, const Vector3 axes[3], const SensorVis& camera)
-        : out_(out), centre_(centre), forward_(axes[0]), left_(axes[1]), up_(axes[2]), camera_(camera), bends_{camera.distortion} {
-        const float tanHalf = std::tan(float(camera.fovDeg) * kPiF / 360);
+        : out_(out), centre_(centre), forward_(axes[0]), left_(axes[1]), up_(axes[2]), camera_(camera), bends_(camera.lens) {
         width_ = float(std::max(1, camera.width)), height_ = float(std::max(1, camera.height));
-        focal_ = 0.5f * width_ / std::max(tanHalf, 1e-3f);
+        focal_ = float(bends_.focalFor(camera.width, camera.fovDeg));
         frameLeft_ = -float(camera.cx) / focal_, frameRight_ = (width_ - 1 - float(camera.cx)) / focal_;
         frameTop_ = -float(camera.cy) / focal_, frameBottom_ = (height_ - 1 - float(camera.cy)) / focal_;
     }
@@ -110,7 +109,8 @@ public:
     // The rim of the lens.
     void ring(float radius) { circle(out_.chip, centre_, left_, up_, radius, 16); }
 
-    // The view as a pyramid through the frame's corners: faint up to `nearPlane`, in `line` over the working range to
+    // The view as a pyramid through the frame's corners (the rays their pixels really look along, unit long - a fisheye's
+    // may look sideways or back): faint up to `nearPlane`, in `line` over the working range to
     // `farPlane`, faint again to twice that. The far plane is marked only by its corners, as a viewfinder marks its frame.
     void viewPyramid(std::vector<float>& line, float nearPlane, float farPlane) {
         for (int k = 0; k < 4; ++k) {
@@ -159,10 +159,8 @@ public:
         for (int k = 0; k < 4; ++k) {
             float x, y;
             corner(k, x, y);
-            ke::Real seenX = x, seenY = y;
-            if (!bends_.ideal()) bends_.undistort(x, y, seenX, seenY);
             segment(out_.faint, behind(x, y, depth), centre_);
-            segment(out_.chip, centre_, centre_ + look(float(seenX), float(seenY)) * reach);
+            segment(out_.chip, centre_, centre_ + cornerRay(k) * reach);
             float nx, ny;
             corner(k + 1, nx, ny);
             segment(out_.faint, behind(x, y, depth), behind(nx, ny, depth));
@@ -250,10 +248,12 @@ private:
         x = k == 0 || k == 3 ? frameLeft_ : frameRight_;
         y = k < 2 ? frameTop_ : frameBottom_;
     }
-    Vector3 cornerRay(int k) const {
+    Vector3 cornerRay(int k) const { // where the corner's pixel really looks, unit long
         float x, y;
         corner(k, x, y);
-        return look(x, y);
+        const std::array<ke::Real, 3> r = bends_.ray(x, y);
+        if (!std::isfinite(float(r[0]))) return normalize(look(x, y));
+        return forward_ * float(r[2]) - left_ * float(r[0]) - up_ * float(r[1]);
     }
 
     SensorGlyphLines& out_;

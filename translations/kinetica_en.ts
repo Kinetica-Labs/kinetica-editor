@@ -6707,6 +6707,31 @@ Sample </translation>
         <translation>0 - cropped to valid pixels: a smaller angle, no black edges; 1 - every pixel kept, black margins at the edges</translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Рыбий глаз</source>
+        <translation>Fisheye</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Линза рыбий глаз (cv::fisheye, Kannala–Brandt; в ROS equidistant): угол луча, а не тангенс - видит шире 110°, до 170°</source>
+        <translation>A fisheye lens (cv::fisheye, Kannala-Brandt; ROS' equidistant): the ray's angle, not its tangent - sees wider than 110°, up to 170°</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Рыбий глаз k</source>
+        <translation>Fisheye k</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Угол в кадре θd = θ(1 + k1θ² + k2θ⁴ + k3θ⁶ + k4θ⁸); все 0 - равноугольная линза</source>
+        <translation>The angle in the picture θd = θ(1 + k1θ² + k2θ⁴ + k3θ⁶ + k4θ⁸); all 0 - an equidistant lens</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>, рыбий глаз</source>
+        <translation>, fisheye</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>

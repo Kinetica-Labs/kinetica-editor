@@ -236,6 +236,7 @@ private:
     void watchSelected();                     // the selected object's body, while the scene runs
     bool watchArm();                          // an IK goal selected: its arm's motors and miss in the plots
     bool armWatched_ = false;
+    QString plotsRobot_; // the robot whose plots were brought to the front (nothing selected): once a run, not on every frame
     void forgetWatched();                     // editing again or another scene: no body watched
     void saveVisibleCsv();                    // «Сохранить CSV»: the lines on the charts
     void recordFrames(const std::vector<SimController::Reading>& readings); // every simulated frame

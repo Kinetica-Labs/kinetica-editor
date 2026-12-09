@@ -517,10 +517,9 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
         o << "  camera width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
         if (s.cx >= 0) o << " cx " << num(s.cx);
         if (s.cy >= 0) o << " cy " << num(s.cy);
-        const bool rational = s.distortion[5] != 0 || s.distortion[6] != 0 || s.distortion[7] != 0;
-        if (rational || std::any_of(s.distortion.begin(), s.distortion.begin() + 5, [](Real d) { return d != 0; })) { // only a lens that bends
+        if (const int count = s.lens.count()) { // only a lens that bends: 4 numbers a fisheye, 5 or 8 a pinhole's
             o << " distortion";
-            for (int k = 0; k < (rational ? 8 : 5); ++k) o << ' ' << num(s.distortion[size_t(k)]);
+            for (int k = 0; k < count; ++k) o << ' ' << num(s.lens.D[size_t(k)]);
         }
         if (s.rectify >= 0) o << " rectify " << num(s.rectify);
         o << "\nend\n";
@@ -922,12 +921,14 @@ static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without w
     {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
     {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
-    {"distortion", "5 or 8 numbers: OpenCV's D - k1 k2 p1 p2 k3 [k4 k5 k6] (ROS' plumb_bob; 8: the rational model)", "", [](LineReader& r, SensorObject& s, std::string& why) {
-        s.distortion = {};
+    {"distortion", "4, 5 or 8 numbers: OpenCV's D - 5: k1 k2 p1 p2 k3 (ROS' plumb_bob), 8: and k4 k5 k6 (the rational model), 4: a fisheye's k1 k2 k3 k4 (cv::fisheye, ROS' equidistant)", "", [](LineReader& r, SensorObject& s, std::string& why) {
+        s.lens = {};
         std::vector<Real> d;
         for (Real x; d.size() < 8 && r.number(x);) d.push_back(x);
-        if (d.size() != 5 && d.size() != 8) return why = "distortion: 5 numbers (k1 k2 p1 p2 k3) or 8 (and k4 k5 k6), got " + std::to_string(d.size()), false;
-        std::copy(d.begin(), d.end(), s.distortion.begin());
+        if (d.size() != 4 && d.size() != 5 && d.size() != 8)
+            return why = "distortion: 5 numbers (k1 k2 p1 p2 k3), 8 (and k4 k5 k6) or a fisheye's 4 (k1 k2 k3 k4), got " + std::to_string(d.size()), false;
+        std::copy(d.begin(), d.end(), s.lens.D.begin());
+        s.lens.fisheye = d.size() == 4;
         return true;
     }},
     {"rectify", "number 0..1: the picture made straight again, the crop - 0 every pixel valid, 1 every pixel kept; none - the raw picture", "",

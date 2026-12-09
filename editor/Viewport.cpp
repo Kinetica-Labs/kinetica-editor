@@ -1245,7 +1245,7 @@ void Viewport::drawOverlayLines(const QMatrix4x4& vp) {
 // the scene does; their degrees at the edges, only inside the camera's own picture.
 void Viewport::drawGraticule(QPainter& p) {
     const float w = float(width()), h = float(height()), f = 0.5f * h / std::tan(camera_.fovDeg() * 3.14159265f / 360.0f);
-    const ke::LensDistortion model{{lens_.D[0], lens_.D[1], lens_.D[2], lens_.D[3], lens_.D[4], lens_.D[5], lens_.D[6], lens_.D[7]}};
+    const ke::LensDistortion& model = lens_.model;
     const auto at = [&](float right, float up, QPointF& out) {
         const float a = right * 3.14159265f / 180.0f, e = up * 3.14159265f / 180.0f;
         if (std::cos(a) < 0.05f || std::cos(e) < 0.05f) return false;
