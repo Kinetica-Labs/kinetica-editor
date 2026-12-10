@@ -78,7 +78,7 @@ void Viewport::drawHud(QPainter& p) {
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF plate(14, height() - 14 - 74, std::max(300.0, 104 + words + 14), 74);
     p.setPen(QPen(QColor(255, 255, 255, 22), 1));
-    p.setBrush(QColor(14, 16, 20, 190));
+    p.setBrush(QColor(14, 16, 20, kPlateAlpha));
     p.drawRoundedRect(plate, 10, 10);
     const QColor colour = playing ? smoothness(fps) : QColor(150, 160, 175);
     p.setFont(big);

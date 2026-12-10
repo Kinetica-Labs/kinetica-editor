@@ -423,7 +423,7 @@ void Viewport::drawEditLabel(QPainter& p) {
     if (box.right() > this->width() - 4) box.moveRight(at.x() - 18); // by the right edge: on the cursor's left, whole
     if (box.left() < 4) box.moveLeft(4);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(20, 22, 27, 215));
+    p.setBrush(QColor(20, 22, 27, kPlateAlpha));
     p.drawRoundedRect(box, 5, 5);
     double y = box.top() + 4;
     const QFont plain = p.font();
@@ -1358,7 +1358,9 @@ void Viewport::drawOverlayMarks(QPainter& p) {
         if (d.background.isValid()) { // the plate: as WebVTT's cue box, a little wider than the words
             const QRectF plate = box.adjusted(-12, -9, 14, 9);
             p.setPen(d.stroke.isValid() ? QPen(QColor(d.stroke.red(), d.stroke.green(), d.stroke.blue(), 90), 1) : QPen(Qt::NoPen)); // a glass card's edge
-            p.setBrush(d.background);
+            QColor glass = d.background;
+            glass.setAlpha(std::min(glass.alpha(), kPlateAlpha));
+            p.setBrush(glass);
             p.drawRoundedRect(plate, 9, 9);
             if (d.stroke.isValid()) { // the accent bar down its left side
                 p.setPen(Qt::NoPen), p.setBrush(d.stroke);

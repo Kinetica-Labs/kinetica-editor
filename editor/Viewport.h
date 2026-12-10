@@ -61,6 +61,9 @@ struct LineLayer {
 // The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
 inline const QVector4D kMirrorPreviewColour{0.45f, 0.78f, 1.0f, 0.95f};
 inline const QVector4D kJointColour{1.0f, 0.82f, 0.3f, 1.0f};
+// The opacity of every 2D plate over the scene (a label's, a hint's, the performance plate), 0..255: the scene shows
+// through (the user: at 190-215 they were black slabs). A plugin's plate asks its own and gets at most this.
+inline constexpr int kPlateAlpha = 140;
 
 class Viewport : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
