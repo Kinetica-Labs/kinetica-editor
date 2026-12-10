@@ -830,5 +830,27 @@ void testSceneApiDroneFly() {
           "it held its place 2 s more within %.2f m", high, ahead, stopped, drift);
     fly(false, high, ahead, stopped, drift);
     CHECK(high < 0.3, "without its GNSS the drone does not take off (%.2f m): it flies by its sensors, never the truth", high);
+
+    // Its navigation is a Kalman filter of IMU and GNSS: with a plain receiver (1.5 m, fixes that wander) it still holds
+    // still - it does not jump to each fix. Taking each fix as the place, as before the filter, it moved 0.84 m/s.
+    Scene scene(KE_DATA);
+    call(scene, "scene_open", (std::string("{\"file\": \"") + KE_EXAMPLES + "/scenes/X500 — полёт с пульта.kscene\"}").c_str());
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "h_acc_m", "values": [1.5]})");
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "v_acc_m", "values": [3.0]})");
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "vel_acc_m_s", "values": [0.1]})");
+    call(scene, "sim_step", R"({"frames": 150, "state": false})");
+    call(scene, "controller_input", R"({"id": 40, "values": {"throttle": 1}})");
+    call(scene, "sim_step", R"({"frames": 120, "state": false})");
+    call(scene, "controller_input", R"({"id": 40, "values": {"throttle": 0}})");
+    call(scene, "sim_step", R"({"frames": 240, "state": false})");
+    double square = 0;
+    for (int i = 0; i < 100; ++i) {
+        call(scene, "sim_step", R"({"frames": 6, "state": false})");
+        const Value m = call(scene, "sim_measure", R"({"objects": [3]})"); // kept: the loop reads into it
+        for (const Value& c : m["channels"].items())
+            if (c["id"].text() == "3/speed") square += c["value"].number() * c["value"].number();
+    }
+    const double still = std::sqrt(square / 100);
+    CHECK(still < 0.4, "with a plain GNSS (1.5 m) the X500 holds still by its Kalman filter: %.2f m/s RMS over 10 s (each fix as the place: 0.84)", still);
 }
 

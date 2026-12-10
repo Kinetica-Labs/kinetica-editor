@@ -10,6 +10,7 @@
 // what the engine made of it (a body, a joint). The graph as authored stays as it was; `live()` is the
 // same graph with every body's pose now - what the joints' and sensors' glyphs are drawn from.
 #include "electro/Battery.h"
+#include "math/KalmanAxis.h"
 #include "physics/PhysicsWorld.h"
 #include "scene/SceneGraph.h"
 #include "sim/Frame.h"
@@ -269,6 +270,7 @@ private:
         Vector3 place{0.0_r}, velocity{0.0_r}, hold{0.0_r}, integral{0.0_r}, accel{0.0_r}; // accel: the last asked
         Real heading = 0;
         int64_t fixNs = -1;
+        KalmanAxis nav[3];             // x, y, z: its place, velocity and accelerometer offset by IMU and GNSS
     };
     std::map<uint32_t, DroneState> drones_;
     // A joint's drive set by the robot's own controller (a car's knuckle, a wheel, a blade): its target, or with

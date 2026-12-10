@@ -6,13 +6,15 @@
 // The drone is the frame's parts as they were made: its rotors - directional forces on the frame pushing up - lift; a
 // torque force on a blade is that rotor's drag, the hinge the blade turns on spins it. Each rotor gives up to twice its
 // share of the weight (thrust to weight 2, as a camera drone); its drag is kDrag of its thrust, the sense alternating
-// round the frame as the blades turn. It reads its IMU (attitude, rate) and GNSS (place, velocity), never the truth;
-// until the IMU knows its zero it carries its weight and stays level.
+// round the frame as the blades turn. It reads its IMU (attitude, rate, acceleration) and GNSS (place, velocity), never
+// the truth: where it is and how fast is a Kalman filter an axis (math/KalmanAxis.h) - the acceleration carries it on, each
+// fix pulls it as far as the receiver's datasheet trusts it. Until the IMU knows its zero it carries its weight and stays level.
 #include "sim/RobotWorld.h"
 
 #include "core/Probe.h"
 #include "math/ElementaryFunctions.h"
 #include "scene/Assembly.h"
+#include "scene/SensorSpec.h"
 
 #include <algorithm>
 
@@ -31,6 +33,8 @@ constexpr Real kWindup = 0.5_r, kWindupUp = 3.0_r;  // its bound, m/s^2: across 
 constexpr Real kPull = 1.0_r;                       // rad/s per unit of tilt error: the accelerometer's pull
 constexpr Real kTiltRate = 10, kYawRate = 5;         // rad/s: the attitude loop's natural frequencies, damping 0.9
 constexpr Real kSettled = 0.25_r;                    // m/s: slower than this, let-go sticks hold the place
+constexpr Real kAccelNoise = 0.2_r;                  // m/s^2 per sqrt(Hz): the navigation's trust in its acceleration
+constexpr Real kOffsetWalk = 0.02_r, kOffsetStart = 1.0_r; // m/s^2: its accelerometer offset's walk per sqrt(s), its first doubt
 
 Real wrap(Real a) { return ke::atan2(ke::sin(a), ke::cos(a)); }
 Real headingOf(const Quaternion& q) { const Vector3 f = q.rotate({1, 0, 0}); return ke::atan2(-f.z, f.x); } // about +y
@@ -136,8 +140,25 @@ void RobotWorld::driveDrone(PhysicsWorld& physics, uint32_t frameId, Real climb,
         local(*imuObject, &mount);                                    // the IMU's axes in the frame's
         const Quaternion body = s.attitude * mount.conjugate();
         const Vector3 rate = s.attitude.rotate(att.rate); // world, rad/s
-        if (fix.sampleNs != s.fixNs) s.place = fix.a - body.rotate(lever), s.velocity = fix.b, s.fixNs = fix.sampleNs;
-        else s.place = s.place + s.velocity * dt; // between fixes: carried on by the last velocity
+        // Where it is and how fast: a Kalman filter an axis - the IMU's acceleration carries it on, each GNSS fix pulls it
+        // back as far as the receiver's datasheet trusts the fix (a centimetre RTK sets it, a metre one only nudges).
+        const GnssSpec spec = gnssSpec(*gnssObject);
+        const Vector3 placeSigma(Real(spec.hAccM / 1.1774), Real(spec.vAccM / 0.6745), Real(spec.hAccM / 1.1774));
+        const Real velocitySigma = Real(spec.velAccMs / 0.6745);
+        const Vector3 moved = att.saturated ? s.accel : s.attitude.rotate(att.a) - Vector3(0, kG, 0); // world, m/s^2
+        const bool fresh = fix.sampleNs != s.fixNs;
+        const Vector3 at = fix.a - body.rotate(lever);
+        for (int i = 0; i < 3; ++i) {
+            KalmanAxis& axis = s.nav[i];
+            if (!axis.started) {
+                if (fresh) axis.start(at[i], fix.b[i], placeSigma[i], velocitySigma, kOffsetStart);
+                continue;
+            }
+            axis.predict(moved[i], dt, kAccelNoise, kOffsetWalk);
+            if (fresh) axis.correct(0, at[i], placeSigma[i]), axis.correct(1, fix.b[i], velocitySigma);
+        }
+        s.fixNs = fix.sampleNs;
+        s.place = Vector3(s.nav[0].x[0], s.nav[1].x[0], s.nav[2].x[0]), s.velocity = Vector3(s.nav[0].x[1], s.nav[1].x[1], s.nav[2].x[1]);
         const Real heading = headingOf(body);
         if (!s.flying) s.hold = s.place, s.heading = heading, s.flying = true;
 

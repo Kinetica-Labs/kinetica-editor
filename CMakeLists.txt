@@ -59,7 +59,7 @@ find_package(Threads REQUIRED)
 add_library(kecore STATIC
   src/math/Math.h src/math/Real.h src/math/AABB.h
   src/math/ElementaryFunctions.h src/math/ElementaryFunctions.cpp
-  src/math/Vector2.h src/math/Vector3.h src/math/Quaternion.h
+  src/math/Vector2.h src/math/Vector3.h src/math/Quaternion.h src/math/KalmanAxis.h
   src/math/Matrix3x3.h
   src/core/Format.h        src/core/Format.cpp
   src/core/Value.h         src/core/Value.cpp
