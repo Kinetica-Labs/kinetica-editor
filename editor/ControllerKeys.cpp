@@ -68,7 +68,9 @@ bool ControllerKeys::hasBinds(const char* device) const {
 bool ControllerKeys::hasKeys() const { return hasBinds("keys"); }
 
 void ControllerKeys::readPad() {
-    if (!pad_ && padLooks_++ % 50 == 0) pad_ = Gamepad::open(); // none: looked for again every second
+    // None: looked for again every second - by a person's window only: a run nobody watches (a self-test) is not driven
+    // by whatever pad the machine has (a test's is its own, usePad).
+    if (!pad_ && qApp->property("keInteractive").toBool() && padLooks_++ % 50 == 0) pad_ = Gamepad::open();
     if (!pad_) return;
     if (!pad_->read()) pad_.reset(); // unplugged: its controls at rest - a car let go stops, it does not run on
     if (!pressed_ && pad_->touched()) pressed_ = true, emit changed();
