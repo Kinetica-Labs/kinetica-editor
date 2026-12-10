@@ -47,6 +47,9 @@ void addBodies(std::vector<LabLayer>& v) {
     v.push_back({DrawLayer::JointFrames, g, uiText("Kinetica", "Суставы"),
                  uiText("Kinetica", "Точки крепления сустава (зелёная на теле A, синяя на теле B), жёлтая связь между ними, серая ось."),
                  {drawn(0.2f, 1, 0.4f), drawn(0.2f, 0.6f, 1), drawn(1, 1, 0.3f)}});
+    v.push_back({DrawLayer::Setpoints, g, uiText("Kinetica", "Уставки"),
+                 uiText("Kinetica", "Куда регулятор ведёт робота: у дрона — шар, где он будет держаться (отпущены стики — там и встанет), и линия к нему."),
+                 {drawn(0.3f, 1, 0.8f)}});
 }
 
 // 3. The broad phase and the rest.

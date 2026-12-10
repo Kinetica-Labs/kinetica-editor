@@ -108,18 +108,7 @@ void RobotWorld::driveCar(PhysicsWorld& physics, uint32_t chassisId, Real speed,
         integral = std::clamp(integral + kReset * error * dt, -kWindup, kWindup);
         ackermann(turn + kGain * error + integral, speed, base, track, left, right);
     }
-    for (const auto& [id, isLeft] : knuckles)
-        for (LiveJoint& live : joints_) {
-            if (live.spec.id != id) continue;
-            JointObject j = live.spec;
-            JointFreedom& f = j.dof[DofRx];
-            f.drive.target = f.motion == JointMotion::Limited ? std::clamp(isLeft ? left : right, f.lower, f.upper) : (isLeft ? left : right);
-            drove(id, ByController);
-            handed_.insert(id);
-            setDrive(physics, live, j);
-            for (JointObject& l : live_.joints)
-                if (l.id == id) l = j;
-        }
+    for (const auto& [id, isLeft] : knuckles) holdJoint(physics, id, false, isLeft ? left : right);
     for (const Wheel& w : wheels) {
         const Real spin = (speed + turn * w.side) / w.radius; // rad/s: each wheel at its own track's speed round the turn
         if (w.driver) { // an RC car's speed controller: the duty that spins it so with no load, d = w K / V
@@ -128,16 +117,22 @@ void RobotWorld::driveCar(PhysicsWorld& physics, uint32_t chassisId, Real speed,
                     if (d.id == w.driver) d.duty = std::clamp(w.sign * spin * w.constant / w.volts, -1.0_r, 1.0_r);
             continue;
         }
-        for (LiveJoint& live : joints_) {
-            if (live.spec.id != w.joint) continue;
-            JointObject j = live.spec;
-            j.dof[DofRx].drive.targetVelocity = w.sign * spin;
-            drove(w.joint, ByController);
-            handed_.insert(w.joint);
-            setDrive(physics, live, j);
-            for (JointObject& l : live_.joints)
-                if (l.id == w.joint) l = j;
-        }
+        holdJoint(physics, w.joint, true, w.sign * spin);
+    }
+}
+
+void RobotWorld::holdJoint(PhysicsWorld& physics, uint32_t id, bool velocity, Real value) {
+    for (LiveJoint& live : joints_) {
+        if (live.spec.id != id || live.dof < 0) continue;
+        JointObject j = live.spec;
+        JointFreedom& f = j.dof[live.dof];
+        if (velocity) f.drive.targetVelocity = value;
+        else f.drive.target = f.motion == JointMotion::Limited ? std::clamp(value, f.lower, f.upper) : value;
+        drove(id, ByController);
+        handed_.insert(id);
+        setDrive(physics, live, j);
+        for (JointObject& l : live_.joints)
+            if (l.id == id) l = j;
     }
 }
 

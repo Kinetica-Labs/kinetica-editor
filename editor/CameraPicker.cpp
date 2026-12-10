@@ -49,7 +49,7 @@ void CameraPicker::showCameras(const std::vector<Choice>& cameras, uint32_t curr
     // 2. Point at the camera the view looks through now.
     const int at = list_->findData(current);
     list_->setCurrentIndex(at >= 0 ? at : 0);
-    frame_->setVisible(!cameras.empty() || current != 0); // nothing to look through: not in the way
+    frame_->setVisible(!retired_ && (!cameras.empty() || current != 0)); // nothing to look through: not in the way
     frame_->adjustSize();
     filling_ = false;
 }

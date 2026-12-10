@@ -1,0 +1,167 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 40 10 40
+entity "Пол"
+  object id 2 visible 1 locked 1
+  shape plane size 40 0.02 40 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Рама X500"
+  object id 3 visible 1 locked 0
+  shape mesh file "../models/px4-x500/NXP-HGD-CF.obj" size 0.22740799 0.16032122 0.22761115 position 0 -0.04 0 rotation 0 0 0 color 0.31 0.59 0.92
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.4 center_of_mass -7.0833376e-05 0.058126457 -0.00014367812
+  collider kind box fit 0 size 0.2 0.03 0.2 offset -7.0833376e-05 0.058126457 -0.00014367812 rotation 0 0 0
+end
+entity "Винт 1 · CW"
+  object id 4 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-cw.stl" size 0.16825813 0.014588859 0.025302276 position -0.10007081 0.0432255 -0.10015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 -258.2958 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+end
+entity "Статор 1"
+  object id 5 visible 1 locked 0 parent 3
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position -0.100070834 0.070183925 -0.10014368 rotation 0 0 0 color 0.93 0.77 0.31
+end
+entity "Колокол 1"
+  object id 6 visible 1 locked 0 parent 4
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.47 0.88
+end
+entity "Винт 2 · CCW"
+  object id 7 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-ccw.stl" size 0.16825813 0.014588859 0.025302276 position 0.09992919 0.0432255 -0.10015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 258.2958 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+end
+entity "Статор 2"
+  object id 8 visible 1 locked 0 parent 3
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position 0.09992917 0.070183925 -0.10014368 rotation 0 0 0 color 0.93 0.42 0.55
+end
+entity "Колокол 2"
+  object id 9 visible 1 locked 0 parent 7
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.91 0.5 0.28
+end
+entity "Винт 3 · CW"
+  object id 10 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-cw.stl" size 0.16825813 0.014588859 0.025302276 position 0.09992919 0.0432255 0.09984886 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 -258.2958 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+end
+entity "Статор 3"
+  object id 11 visible 1 locked 0 parent 3
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position 0.09992917 0.070183925 0.099856324 rotation 0 0 0 color 0.43 0.77 0.38
+end
+entity "Колокол 3"
+  object id 12 visible 1 locked 0 parent 10
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.93 0.77 0.31
+end
+entity "Винт 4 · CCW"
+  object id 13 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-ccw.stl" size 0.16825813 0.014588859 0.025302276 position -0.10007081 0.0432255 0.09984886 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 258.2958 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+end
+entity "Статор 4"
+  object id 14 visible 1 locked 0 parent 3
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position -0.100070834 0.070183925 0.099856324 rotation 0 0 0 color 0.33 0.8 0.8
+end
+entity "Колокол 4"
+  object id 15 visible 1 locked 0 parent 13
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.93 0.42 0.55
+end
+joint "Вал 1"
+  object id 16
+  link a 4 b 3 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b -0.100070834 0.08512646 -0.10014368 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 2"
+  object id 17
+  link a 7 b 3 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b 0.09992917 0.08512646 -0.10014368 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 3"
+  object id 18
+  link a 10 b 3 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b 0.09992917 0.08512646 0.099856324 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 4"
+  object id 19
+  link a 13 b 3 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b -0.100070834 0.08512646 0.099856324 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+sensor "IMU 1"
+  object id 29 visible 1 locked 0 parent 3
+  pose position -7.0833376e-05 0.058126457 -0.00014367812 rotation -90 0 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 0 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "GNSS RTK"
+  object id 32 visible 1 locked 0 parent 3
+  pose position -7.0833376e-05 0.08 -0.00014367812 rotation 0 90 90 color 0.8 0.8 0.8
+  gnss noise 1 seed 0
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "FPV-камера"
+  object id 31 visible 1 locked 0 parent 3
+  pose position 0.113630325 0 0 rotation -100 90 -90 color 0.8 0.8 0.8
+  camera width 640 height 360 fov 160 noise 1 seed 0 distortion 0.02 -0.005 0 0
+end
+force "Тяга 1"
+  object id 21 visible 1 locked 0 parent 3
+  pose position -0.100070834 0.08512646 -0.10014368 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 2"
+  object id 22 visible 1 locked 0 parent 3
+  pose position 0.09992917 0.08512646 -0.10014368 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 3"
+  object id 23 visible 1 locked 0 parent 3
+  pose position 0.09992917 0.08512646 0.099856324 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 4"
+  object id 24 visible 1 locked 0 parent 3
+  pose position -0.100070834 0.08512646 0.099856324 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Момент 1"
+  object id 25 visible 1 locked 0 parent 4
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 2"
+  object id 26 visible 1 locked 0 parent 7
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 3"
+  object id 27 visible 1 locked 0 parent 10
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 4"
+  object id 28 visible 1 locked 0 parent 13
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+controller "Пульт дрона"
+  object id 40
+  action throttle axis drive value target 3 speed 1.5
+  action yaw axis drive value target 3 speed 1.5
+  action pitch axis drive value target 3 speed 4
+  action roll axis drive value target 3 speed 4
+  bind throttle keys W S
+  bind throttle gamepad left_y
+  bind yaw keys D A
+  bind yaw gamepad left_x
+  bind pitch keys Up Down
+  bind pitch gamepad right_y
+  bind roll keys Right Left
+  bind roll gamepad right_x
+end

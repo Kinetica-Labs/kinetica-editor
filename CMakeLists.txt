@@ -110,7 +110,7 @@ add_library(kecore STATIC
   src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
-  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotCar.cpp src/sim/RobotPower.cpp
+  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotCar.cpp src/sim/RobotDrone.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
@@ -356,8 +356,12 @@ if(Qt6_FOUND)
     file(COPY data DESTINATION ${package}/assets/kinetica)
     configure_file(packaging/android/AndroidManifest.xml ${package}/AndroidManifest.xml COPYONLY) # held sideways
     configure_file(packaging/android/src/org/kinetica/game/GameActivity.java ${package}/src/org/kinetica/game/GameActivity.java COPYONLY) # a pad's sticks
-    if(KE_GAME)
+    if(KE_GAME) # and its files/ beside it, as build-game.sh packs them
       configure_file(${KE_GAME} ${package}/assets/kinetica/game.kscene COPYONLY)
+      get_filename_component(game_dir ${KE_GAME} DIRECTORY)
+      if(EXISTS ${game_dir}/files)
+        file(COPY ${game_dir}/files DESTINATION ${package}/assets/kinetica)
+      endif()
     endif()
     set_target_properties(kinetica PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR ${package})
   else()

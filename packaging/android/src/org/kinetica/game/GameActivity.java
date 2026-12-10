@@ -1,11 +1,15 @@
 // The Android package's activity: Qt's, plus a game controller's sticks and buttons handed to the C++ reader
 // (editor/Gamepad_android.cpp) - Qt 6 passes a pad's buttons as keys but drops its sticks. Bluetooth or USB, any pad
-// Android maps: the left stick X Y, the right stick Z RZ, the triggers LTRIGGER RTRIGGER (or BRAKE GAS).
+// Android maps: the left stick X Y, the right stick Z RZ, the triggers LTRIGGER RTRIGGER (or BRAKE GAS). Its window takes the
+// camera's cutout too: else the phone keeps a black band on that side and the window, shifted, loses its far edge.
 package org.kinetica.game;
 
+import android.os.Build;
+import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.WindowManager;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
@@ -16,6 +20,16 @@ public class GameActivity extends QtActivity {
     private static boolean fromPad(int source) {
         return (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
             || (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
+    }
+
+    @Override
+    public void onCreate(Bundle state) {
+        if (Build.VERSION.SDK_INT >= 28) { // before the window is first laid out
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(p);
+        }
+        super.onCreate(state);
     }
 
     @Override

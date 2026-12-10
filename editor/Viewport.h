@@ -644,6 +644,7 @@ private:
     double chaseTime_ = -1;     // the world's time of the last frame the chase moved on (-1: start anew)
     double chaseTouched_ = 0;   // when the mouse last turned the orbit [s of the world]
     float chaseYaw_ = 0;        // the yaw the chase left: another one next frame - the mouse turned it
+    float chaseNose_ = 0;       // the yaw behind the body's nose last frame: how fast it turns by itself
     QVector3D chaseCentre_, chaseVelocity_; // the body's centre last frame, its velocity smoothed
 
     CameraTool cameraTool_;

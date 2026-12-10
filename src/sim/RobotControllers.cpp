@@ -73,6 +73,7 @@ void RobotWorld::driveControllers(PhysicsWorld& physics, Real dt) {
         }
     }
     driveCars(physics, dt);
+    driveDrones(physics, dt);
 }
 
 // A goal moved by one action over the step, from where it stands; held when the hand has not caught up.

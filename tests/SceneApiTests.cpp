@@ -794,3 +794,41 @@ void testSceneApiCarDrive() {
     drive(false, ahead, side, turned, stopped);
     CHECK(std::fabs(ahead) < 0.2, "without its IMU the car does not go (%.2f m): the turn is held by its gyroscope, not the truth", ahead);
 }
+
+void testSceneApiDroneFly() {
+    // The X500 on its sticks: up, forward, let go - it brakes and stays; without its GNSS it does not take off.
+    const auto fly = [](bool withGnss, double& high, double& ahead, double& stopped, double& drift) {
+        Scene scene(KE_DATA);
+        call(scene, "scene_open", (std::string("{\"file\": \"") + KE_EXAMPLES + "/scenes/X500 — полёт с пульта.kscene\"}").c_str());
+        if (!withGnss) call(scene, "scene_delete", R"({"ids": [32]})");
+        const auto at = [&](const char* channel) {
+            const Value m = call(scene, "sim_measure", R"({"objects": [3]})");
+            for (const Value& c : m["channels"].items())
+                if (c["id"].text() == std::string("3/") + channel) return c["value"].number();
+            return 0.0;
+        };
+        const auto input = [&](const char* values) { call(scene, "controller_input", (std::string("{\"id\": 40, \"values\": ") + values + "}").c_str()); };
+        call(scene, "sim_step", R"({"frames": 150, "state": false})"); // the IMU's still start, the first fix
+        input(R"({"throttle": 1})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        input(R"({"throttle": 0})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        high = at("centre y");
+        input(R"({"pitch": 1})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        input(R"({"pitch": 0})");
+        call(scene, "sim_step", R"({"frames": 180, "state": false})");
+        ahead = at("centre x"), stopped = at("speed");
+        const double z = at("centre z"), y = at("centre y");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        drift = std::sqrt(std::pow(at("centre x") - ahead, 2) + std::pow(at("centre z") - z, 2) + std::pow(at("centre y") - y, 2));
+    };
+    double high = 0, ahead = 0, stopped = 1, drift = 1;
+    fly(true, high, ahead, stopped, drift);
+    CHECK(high > 2.5 && high < 3.5 && ahead > 5 && stopped < 0.5 && drift < 0.3,
+          "the X500 on its sticks: %.2f m up after 2 s of climb, %.2f m ahead after 2 s forward and 3 s let go, then %.2f m/s; "
+          "it held its place 2 s more within %.2f m", high, ahead, stopped, drift);
+    fly(false, high, ahead, stopped, drift);
+    CHECK(high < 0.3, "without its GNSS the drone does not take off (%.2f m): it flies by its sensors, never the truth", high);
+}
+

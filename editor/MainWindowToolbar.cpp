@@ -286,6 +286,30 @@ void MainWindow::buildMainToolbar() {
     tb->addWidget(playPauseButton_);
     runButtons_.push_back(playPauseButton_);
     for (QAction* a : {recordAct_, stopAct_}) addRun(a);
+    { // the scene built into a game a person installs (game_build): its lines in the «Терминал»
+        auto* build = new QToolButton(tb);
+        build->setObjectName("gameBuildButton");
+        build->setIcon(svgIcon("tools/build", 48)); // Lucide's hammer over ▶, as ▶ and ■ beside it
+        build->setIconSize(tb->iconSize());
+        build->setText(uiText("Kinetica", "Собрать ▾"));
+        build->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        build->setAutoRaise(true);
+        build->setToolTip(uiText("Kinetica", "Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»"));
+        build->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(build);
+        for (const auto& [platform, title] : {std::pair{"linux", uiText("Kinetica", "Linux - папка с программой и её архив")},
+                                              std::pair{"android", uiText("Kinetica", "Android - APK; телефон на USB - ставится и запускается")}}) {
+            QAction* a = menu->addAction(svgIcon(QString("platforms/") + platform, 32), title); // their own marks: Tux, the Android robot
+            a->setObjectName(QString("gameBuild_") + platform);
+            connect(a, &QAction::triggered, this, [this, platform = QString(platform)] {
+                ops_->run("game_build", {{"platform", platform}}, [this](const QJsonObject& r) {
+                    if (r.contains("error")) statusBar()->showMessage(r.value("error").toString(), 10000);
+                }, "ui");
+            });
+        }
+        build->setMenu(menu);
+        tb->addWidget(build);
+    }
     tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
@@ -296,7 +320,7 @@ void MainWindow::buildMainToolbar() {
                          {uiText("Kinetica", "ФИЗИКА"), "toolCollider", "toolRigidBody"},
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
                          {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
-                         {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "actionStop"},
+                         {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
                          {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
 }
 

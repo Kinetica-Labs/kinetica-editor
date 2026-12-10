@@ -6,6 +6,7 @@
 // else at home.
 #include "MainWindow.h"
 
+#include "EditorOps.h"
 #include "Icons.h"
 #include "Resources.h"
 #include "SceneBuilder.h"
@@ -41,6 +42,11 @@ void MainWindow::buildTerminalDock() {
         terminal->start(qEnvironmentVariable("SHELL", "/bin/sh"), {}, terminalFolder(), terminalEnvironment(), why);
     };
     connect(terminal, &TerminalView::restartAsked, this, run);
+    ops_->setGameBuilder([dock, terminal, this](const QString& program, const QStringList& args, const QString& folder) { // game_build
+        dock->show(), dock->raise();
+        QString why;
+        return terminal->start(program, args, folder, terminalEnvironment(), why) ? QString() : why;
+    });
     connect(dock, &QDockWidget::visibilityChanged, terminal, [terminal, run](bool shown) {
         if (shown && !terminal->running() && terminal->exitCode() == -1) run(), terminal->setFocus();
     });

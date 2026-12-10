@@ -39,6 +39,7 @@ enum class DrawLayer : uint32_t {
     Velocities,         // linear (cyan) and angular (magenta) velocity arrows
     Sleeping,           // sleeping bodies' boxes, dimmed
     JointFrames,        // joint anchors, the link between them and the joint axis
+    Setpoints,          // where a controller leads its robot: a drone's held place (a ball), a line to it
     Count
 };
 

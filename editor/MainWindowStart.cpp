@@ -13,8 +13,10 @@
 #include "core/Probe.h"
 #include "scene/SceneActions.h"
 #include "SimController.h"
+#include "CameraPicker.h"
 #include "ControllerKeys.h"
 #include "TouchSticks.h"
+#include "Icons.h"
 #include "Viewport.h"
 
 #include <QApplication>
@@ -363,14 +365,44 @@ void MainWindow::runGalleryShot(const QString& file) {
     QTimer::singleShot(20 * 60 * 1000, gallery, save); // whatever is ready after 20 minutes
 }
 
+namespace {
+
+// A button that keeps to the top right corner of the widget it stands on, above whatever else covers it (the sticks).
+class CornerButton : public QToolButton {
+public:
+    explicit CornerButton(QWidget* on) : QToolButton(on) { on->installEventFilter(this), setAttribute(Qt::WA_AcceptTouchEvents); }
+
+protected:
+    bool eventFilter(QObject*, QEvent* e) override {
+        if (e->type() == QEvent::Resize || e->type() == QEvent::Show) place();
+        return false;
+    }
+    void showEvent(QShowEvent* e) override { QToolButton::showEvent(e), place(); } // its widget may never resize again
+    bool event(QEvent* e) override { // a finger on a phone: its own, never the thumb sticks' under it
+        if (e->type() == QEvent::TouchBegin || e->type() == QEvent::TouchUpdate) return e->accept(), true;
+        if (e->type() == QEvent::TouchEnd) return e->accept(), click(), true;
+        return QToolButton::event(e);
+    }
+
+private:
+    void place() {
+        const int side = std::max(56, std::min(parentWidget()->width(), parentWidget()->height()) / 9), gap = side / 3;
+        setGeometry(parentWidget()->width() - side - gap, gap, side, side), setIconSize(QSize(side * 2 / 3, side * 2 / 3)), raise();
+    }
+};
+
+} // namespace
+
 // A scene played as a game: only the 3D view, full screen, the physics drawn over it as hints (H); on a touch screen two
-// thumb sticks (TouchSticks.h) are its game controller.
+// thumb sticks (TouchSticks.h) are its game controller. The view - from behind the driven body, or through each camera
+// of the scene and each camera sensor in turn - is the camera button's in the corner, or C's.
 // The world starts once the scene's plugins are up - one started after ▶ never hears it, and a car whose driver is a
 // plugin stands - at most 15 s; then the view looks through the scene's camera, else chases what its first controller
 // drives (a car's actions drive its chassis). Every step is an operation, as a button's.
 void MainWindow::setGameMode() {
     game_ = true;
     hideChrome(); // not the thumbnail's off-screen switch: a phone's window flipped off and on loses its surface (black)
+    view_->setOverlayVisible(false); // the editor's words over the view - the scene's name, the navigation cube - are not the game's
     for (QDockWidget* d : findChildren<QDockWidget*>()) // ▶ brings the play bar and its panels back: in a game they stay away
         connect(d, &QDockWidget::visibilityChanged, d, [d](bool on) { if (on) d->hide(); });
     for (QToolBar* t : findChildren<QToolBar*>())
@@ -379,7 +411,7 @@ void MainWindow::setGameMode() {
     // the bodies' speeds and centres of mass - the laboratory's layers (LabLayers.cpp), the editor's own marks.
     using L = ke::DrawLayer;
     const uint32_t hints = 1u << uint32_t(L::ContactPoints) | 1u << uint32_t(L::ContactImpulses) | 1u << uint32_t(L::Velocities) |
-                           1u << uint32_t(L::JointFrames) | 1u << uint32_t(L::CentreOfMass);
+                           1u << uint32_t(L::JointFrames) | 1u << uint32_t(L::CentreOfMass) | 1u << uint32_t(L::Setpoints);
     ke::Probe::setLayers(hints);
     connect(new QShortcut(QKeySequence(Qt::Key_H), this), &QShortcut::activated, this, [this, hints] {
         const bool on = ke::Probe::layers() == 0;
@@ -402,10 +434,35 @@ void MainWindow::setGameMode() {
                     controllerKeys_->usePad(sticks->pad());
                     sticks->follow([keys = controllerKeys_](const std::string& control) { return keys->pluggedValue(control); });
                 }
-                if (!builder_->graph().cameras.empty()) return builder_->lookThroughActiveCamera();
+                std::vector<int> eyes; // what the view can look through: the scene's cameras, the camera sensors
+                for (const auto& c : builder_->graph().cameras) eyes.push_back(int(c.id));
+                for (const auto& s : builder_->graph().sensors)
+                    if (s.kind == ke::SensorKind::Camera || s.kind == ke::SensorKind::Stereo) eyes.push_back(int(s.id));
+                int chased = 0;
                 for (const auto& c : builder_->graph().controllers)
                     for (const auto& a : c.actions)
-                        if (a.target) return ops_->run("view_follow", {{"body", int(a.target)}, {"chase", true}}, [](const QJsonObject&) {}, "ui");
+                        if (!chased && a.target) chased = int(a.target);
+                auto turn = std::make_shared<int>(-1); // -1: from behind the driven body, else which eye
+                const auto look = [this, eyes, chased, turn] {
+                    if (*turn >= 0 && *turn < int(eyes.size())) return ops_->run("view_through", {{"camera", eyes[size_t(*turn)]}}, [](const QJsonObject&) {}, "ui");
+                    ops_->run("view_through", {}, [this, chased](const QJsonObject&) {
+                        if (chased) ops_->run("view_follow", {{"body", chased}, {"chase", true}}, [](const QJsonObject&) {}, "ui");
+                    }, "ui");
+                };
+                const auto next = [eyes, turn, look] { *turn = *turn + 1 < int(eyes.size()) ? *turn + 1 : -1, look(); };
+                if (!eyes.empty()) {
+                    if (cameraPicker_) cameraPicker_->retire(); // the editor's «Смотрю через» list: the button says it
+                    auto* button = new CornerButton(view_);
+                    button->setObjectName("gameViewButton");
+                    button->setIcon(deviceIcon(DeviceIcon::Camera, 48));
+                    button->setToolTip(uiText("Kinetica", "Вид: снаружи или через камеру (C)"));
+                    button->setStyleSheet("QToolButton { background: rgba(20, 22, 28, 150); border-radius: 12px; }");
+                    connect(button, &QToolButton::clicked, this, next);
+                    button->show();
+                    connect(new QShortcut(QKeySequence(Qt::Key_C), this), &QShortcut::activated, this, next);
+                }
+                if (!builder_->graph().cameras.empty()) *turn = 0; // a scene with a camera of its own starts through it
+                look();
             }, "ui");
         }, "ui");
     };

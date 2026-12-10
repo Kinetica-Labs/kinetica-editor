@@ -56,6 +56,9 @@ public:
     QJsonArray list(const ke::Value& families = ke::Value()) const; // name, help, args, schema, kind of every operation (of these families only)
     // What brings the window up to the simulation's newest frame (MainWindow sets it).
     void setRefresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
+    // What runs a game's build where a person sees it (MainWindow: its «Терминал»): the program and its arguments, the
+    // folder; "" or why not.
+    void setGameBuilder(std::function<QString(const QString& program, const QStringList& args, const QString& folder)> build) { gameBuilder_ = std::move(build); }
     AnimationRender* animationRender() const { return render_; } // the animation render's job, for the window's progress dialog
     // What measures a body's and a joint's quantities for the plots (MainWindow sets them): each takes an object's id and answers the
     // name its channels go under, empty when there is no such body or joint.
@@ -175,6 +178,7 @@ private:
     std::function<QString(const QString&)> unknownHint_;
     QString unknown(const QString& name) const;
     std::function<void()> refresh_;
+    std::function<QString(const QString&, const QStringList&, const QString&)> gameBuilder_;
     std::function<QString(int)> watchBody_, watchJoint_;
     QPoint pointer_{-1, -1}; // where ui_pointer last put the hand, in the window's own pixels: the screen picture draws it
     bool recording_ = false;

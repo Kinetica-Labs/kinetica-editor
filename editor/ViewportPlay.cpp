@@ -17,8 +17,9 @@ namespace {
 
 // The chase camera, as games make theirs (Cinemachine's recentering, a SpringArm's lag): it recentres behind the motion
 // only after kWait s with no hand on the orbit, only going forward, the faster the faster (full at kFullSpeed), in
-// kRecentre s; it aims kLead s ahead of the body and catches that up in kCatch s.
-constexpr float kWait = 1.0f, kRecentre = 1.2f, kFullSpeed = 2.0f, kLead = 0.3f, kCatch = 0.15f;
+// kRecentre s; a body turning by itself faster than kTurning deg/s - a drone yawing on the spot - it follows behind its
+// nose in kTurnLag s; it aims kLead s ahead of the body and catches that up in kCatch s.
+constexpr float kWait = 1.0f, kRecentre = 1.2f, kFullSpeed = 2.0f, kLead = 0.3f, kCatch = 0.15f, kTurning = 10.0f, kTurnLag = 0.4f;
 
 float wrapped(float deg) { return deg - 360.0f * std::floor((deg + 180.0f) / 360.0f); }
 
@@ -153,8 +154,10 @@ void Viewport::updateBodyOrbit() {
         const double now = double(snap_->time);
         const float dt = chaseTime_ < 0 || now < chaseTime_ ? -1.0f : float(now - chaseTime_); // back in time: a new run
         chaseTime_ = now;
+        const ke::Vector3 nose = b.rot.rotate(ke::Vector3(1, 0, 0));
+        const float noseYaw = qRadiansToDegrees(std::atan2(-nose.z, -nose.x)); // the yaw that looks from behind the nose
         if (dt < 0) { // the first frame: as the plain follow, the books started
-            chaseCentre_ = centre, chaseVelocity_ = QVector3D(), chaseYaw_ = camera_.yaw(), chaseTouched_ = now;
+            chaseCentre_ = centre, chaseVelocity_ = QVector3D(), chaseYaw_ = camera_.yaw(), chaseTouched_ = now, chaseNose_ = noseYaw;
             return camera_.translate(centre-camera_.target());
         }
         if (dt == 0) return;
@@ -162,11 +165,13 @@ void Viewport::updateBodyOrbit() {
         chaseVelocity_ += ((centre - chaseCentre_) / dt - chaseVelocity_) * (1.0f - std::exp(-dt / 0.2f));
         chaseCentre_ = centre;
         const QVector3D flat(chaseVelocity_.x(), 0, chaseVelocity_.z());
-        const ke::Vector3 nose = b.rot.rotate(ke::Vector3(1, 0, 0));
-        const float speed = flat.length();
+        const float speed = flat.length(), turning = std::abs(wrapped(noseYaw - chaseNose_)) / dt;
+        chaseNose_ = noseYaw;
         if (now - chaseTouched_ > kWait && speed > 0.3f && QVector3D::dotProduct(flat, QVector3D(nose.x, 0, nose.z)) > 0) {
             const float behind = qRadiansToDegrees(std::atan2(-flat.z(), -flat.x())); // behind the motion, not the body
             camera_.turnYaw((1.0f - std::exp(-dt / kRecentre)) * std::min(1.0f, speed / kFullSpeed) * wrapped(behind - camera_.yaw()));
+        } else if (now - chaseTouched_ > kWait && turning > kTurning) {
+            camera_.turnYaw((1.0f - std::exp(-dt / kTurnLag)) * wrapped(noseYaw - camera_.yaw()));
         }
         chaseYaw_ = camera_.yaw();
         camera_.translate((centre + flat * kLead - camera_.target()) * (1.0f - std::exp(-dt / kCatch))); // where it will be

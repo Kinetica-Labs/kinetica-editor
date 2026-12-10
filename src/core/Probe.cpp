@@ -62,7 +62,7 @@ bool reserve(Store& s, DrawLayer l, int n, const Vector3& at) {
 
 const char* Probe::layerName(DrawLayer l) {
     static const char* names[] = {"Misc", "ContactPoints", "ContactNormals", "ContactImpulses", "PenetrationDepth",
-                                  "BodyAabbs", "CentreOfMass", "InertiaAxes", "Velocities", "Sleeping", "JointFrames"};
+                                  "BodyAabbs", "CentreOfMass", "InertiaAxes", "Velocities", "Sleeping", "JointFrames", "Setpoints"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(DrawLayer::Count), "a name per layer");
     return uint32_t(l) < uint32_t(DrawLayer::Count) ? names[uint32_t(l)] : "?";
 }

@@ -259,6 +259,21 @@ private:
     void driveCars(PhysicsWorld& physics, Real dt);
     void driveCar(PhysicsWorld& physics, uint32_t chassis, Real speed, Real turn, Real dt);
     std::map<uint32_t, Real> carIntegral_;
+    // The drones the controllers fly by their `throttle`, `yaw`, `pitch` and `roll` values (RobotDrone.cpp): a velocity
+    // and a turn rate, the place held when the sticks are let go - by each drone's own IMU and GNSS.
+    void driveDrones(PhysicsWorld& physics, Real dt);
+    void driveDrone(PhysicsWorld& physics, uint32_t frame, Real climb, Real turn, Real forward, Real right, Real dt);
+    struct DroneState {
+        bool levelled = false, flying = false, settledLevel = false, settledHeight = false;
+        Quaternion world, attitude;    // the IMU's level frame in the world (its still start, as made); its axes now
+        Vector3 place{0.0_r}, velocity{0.0_r}, hold{0.0_r}, integral{0.0_r}, accel{0.0_r}; // accel: the last asked
+        Real heading = 0;
+        int64_t fixNs = -1;
+    };
+    std::map<uint32_t, DroneState> drones_;
+    // A joint's drive set by the robot's own controller (a car's knuckle, a wheel, a blade): its target, or with
+    // `velocity` its speed.
+    void holdJoint(PhysicsWorld& physics, uint32_t joint, bool velocity, Real value);
     void moveGoal(PhysicsWorld& physics, const ControllerAction& a, const Vector3& v, Real dt);
     void driveGrip(PhysicsWorld& physics, const ControllerAction& a, Real part);
     void jogJoint(PhysicsWorld& physics, const ControllerAction& a, Real v, Real dt);

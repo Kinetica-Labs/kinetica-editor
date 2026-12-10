@@ -1142,6 +1142,7 @@ QIcon panelIcon(PanelIcon kind, int size) {
 
 QIcon svgIcon(const QString& name, int size) {
     QSvgRenderer svg(resourceDir("data") + "/icons/" + name + ".svg");
+    svg.setAspectRatioMode(Qt::KeepAspectRatio); // a mark taller than wide (Tux) is not squeezed
     QIcon icon;
     for (const qreal scale : {1.0, 2.0}) {
         QPixmap pm(int(size * scale), int(size * scale));

@@ -39,6 +39,8 @@ public:
     void showCameras(const std::vector<Choice>& cameras, uint32_t current);
 
     QComboBox* list() const { return list_; }
+    // Off for good (a game: its own camera button in the corner says the same): shown no more.
+    void retire() { retired_ = true, showCameras(shown_, 0); }
     QFrame* frame() const { return frame_; }
     // Stand on the scene name's line, just after it ends at `x`: the list takes no height from the view.
     void standBeside(int x);
@@ -51,4 +53,5 @@ private:
     QComboBox* list_ = nullptr;
     std::vector<Choice> shown_; // what the list holds now, "Вид редактора" not included
     bool filling_ = false;      // true while the list is being refilled: no `chosen` then
+    bool retired_ = false;
 };

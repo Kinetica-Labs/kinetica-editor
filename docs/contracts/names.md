@@ -83,6 +83,7 @@
 | `controller` | контроллеры робота | stable |
 | `edit` | отмена и повтор | stable |
 | `force` | силы сцены | stable |
+| `game` | сцена как игра: собрать программу, которая её играет (Linux, Android) | testing |
 | `gizmo` | гизмо вида | stable |
 | `journal` | журнал правок | stable |
 | `ops` | сами операции: список, справка | stable |
@@ -107,7 +108,7 @@
 Второе слово имени новой операции. Стандартные - как в API, которые живут десятилетиями: `get` - одно, `list` -
 много, `add` - создать, `set` - изменить, `remove` и `delete` - убрать. Остальные - действия своих областей.
 
-`add` `aim` `attach` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
+`add` `aim` `attach` `build` `check` `clear` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
 
 ## 6. Словарь аргументов
 
@@ -245,6 +246,7 @@
 | `pattern`              | `str`    | как связать выбранные: touching - каждую пару касающихся, chain - цепочкой в порядке `ids`                                       | testing  |            |
 | `pivot`                | `[3]`    | точка, вокруг которой поворачивают, м                                                                                           | stable   |            |
 | `place`                | `[2]`    | место в кадре: доли ширины и высоты вида от левого верхнего угла                                                                | stable   |            |
+| `platform`             | `str`    | система, для которой собирают: `linux` или `android`                                                                            | testing  |            |
 | `play`                 | `bool`   | ▶ проигрывает секвенцию                                                                                                         | stable   |            |
 | `point`                | `[3]`    | точка мира, которую передают действию: щелчок, привязка, начало отрезка, м                                                      | stable   |            |
 | `points`               | `[[]]`   | точки мира `[[x, y, z], ...]`, м                                                                                                | stable   |            |
@@ -334,7 +336,7 @@
 
 ### testing
 
-`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `game_build` `plots_watch` `scene_import` `scene_mirror` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 
@@ -724,6 +726,7 @@ by Kinetica X, newer than this program (Y)…».
 | `path` | часть | путь цели: скорость, круг, сглаживание | stable |  |
 | `pattern` | часть | раскладка массива | stable |  |
 | `physics` | строка | настройки решателя физики | stable |  |
+| `pitch` | имя действия `value` | на раме дрона - скорость вперёд (`speed` м/с при 1); тангаж пульта Mode 2 | testing |  |
 | `plane` | shape; action | плоскость; у действия - ведёт цель по плоскости | stable |  |
 | `plugins` | строка | плагины добавленных папок, с которыми играет сцена (world_set line plugins) | testing |  |
 | `play` | clip | ▶ проигрывает секвенцию | stable |  |
@@ -748,6 +751,7 @@ by Kinetica X, newer than this program (Y)…».
 | `right_x` | bind | правый стик по x | stable |  |
 | `right_y` | bind | правый стик по y | stable |  |
 | `rigid` | часть | твёрдое тело: масса, трение, скорость | stable |  |
+| `roll` | имя действия `value` | на раме дрона - скорость вбок, вправо положительно (`speed` м/с при 1); крен пульта Mode 2 | testing |  |
 | `rolling` | tyre | коэффициент сопротивления качению | stable |  |
 | `rotation` | pose, shape, collider, key | поворот углами Эйлера, градусы | stable |  |
 | `rotation_step` | pattern | поворот от копии к копии, градусы | stable |  |
@@ -776,6 +780,7 @@ by Kinetica X, newer than this program (Y)…».
 | `spot` | kind | прожектор - конусом | stable |  |
 | `spring` | часть | пружина подвески; у сустава - своя пружина степени свободы, пассивная (амортизатор) | stable |  |
 | `start` | effect | когда толчок, с | stable |  |
+| `steer` | имя действия `value` | на шасси машины - поворот (`speed` рад/с при 1), вправо положительно, как ось стика | testing |  |
 | `step` | pattern; interp | шаг между копиями, м; ступенчатая интерполяция ключа | stable |  |
 | `stereo` | датчик | стереокамера | stable |  |
 | `stiffness` | drive, spring | жёсткость, Н·м/рад или Н/м | stable |  |
@@ -790,6 +795,7 @@ by Kinetica X, newer than this program (Y)…».
 | `target` | часть; drive; action | у камеры - на что смотрит; у привода - уставка, рад или м; у действия - объект | stable |  |
 | `template` | pattern | id шаблона массива | stable |  |
 | `texture` | часть | текстура формы | stable |  |
+| `throttle` | имя действия `value` | на шасси машины - скорость (`speed` м/с при 1); на раме дрона - подъём (`speed` м/с при 1): их ведёт ядро (`sim/RobotCar.cpp`, `sim/RobotDrone.cpp`) | testing |  |
 | `time` | clip, key | время, с | stable |  |
 | `toggle` | bind | нажатие переключает | stable |  |
 | `torque` | effect | момент: крутит тело, на котором стоит, вокруг своей оси +Y | stable  |  |
@@ -804,7 +810,7 @@ by Kinetica X, newer than this program (Y)…».
 | `unsprung` | tyre | неподрессоренная масса, кг | stable |  |
 | `upper` | limit | верхний предел, рад или м | stable |  |
 | `uv` | texture | картинка кладётся по UV самой сетки (vt в OBJ), а не по миру | testing |  |
-| `value` | action; часть | ничего не ведёт: значение читает плагин в такте (пульт - среди датчиков); `target` и `speed` - чьё и в каком масштабе; часть секвенции - ключ поля: time, values, interp | stable |  |
+| `value` | action; часть | ничего не ведёт: значение читает плагин в такте (пульт - среди датчиков); `target` и `speed` - чьё и в каком масштабе; часть секвенции - ключ поля: time, values, interp. Имена действий `value`, которые ведёт само ядро, - ниже: `throttle`, `steer`, `yaw`, `pitch`, `roll` | stable |  |
 | `values` | value | числа поля в ключе секвенции | stable |  |
 | `vector2` | action | вид действия: два числа x, y | stable |  |
 | `velocity` | rigid, key; drive | скорость [x, y, z], м/с; у привода - уставка скорости, рад/с или м/с | stable |  |
@@ -815,6 +821,7 @@ by Kinetica X, newer than this program (Y)…».
 | `width` | stereo; tyre | ширина кадра, пикселей; у шины - ширина, м | stable |  |
 | `world` | строка; effect: значение space | мир: тяжесть, размер, время проигрывания; у силы тела - держит направление мира, какое было при пуске | stable |  |
 | `wrench` | датчик | датчик силы и момента; паспорт среди прочего `latency_ms` - задержка выдачи | stable |  |
+| `yaw` | имя действия `value` | на раме дрона - поворот вокруг вертикали (`speed` рад/с при 1), вправо положительно; рысканье, как у пультов дронов | testing |  |
 
 ## 10. Пакет Python
 

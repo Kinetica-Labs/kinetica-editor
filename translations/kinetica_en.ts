@@ -3,6 +3,13 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message><source>Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»</source><translation>Build a game from this scene: a program that plays it full screen. The build's progress is in the «Terminal» tab</translation></message>
+    <message><source>Уставки</source><translation>Setpoints</translation></message>
+    <message><source>Куда регулятор ведёт робота: у дрона — шар, где он будет держаться (отпущены стики — там и встанет), и линия к нему.</source><translation>Where a controller leads its robot: for a drone, a ball where it will hold (let the sticks go and it stops there) and a line to it.</translation></message>
+    <message><source>Вид: снаружи или через камеру (C)</source><translation>View: from outside or through a camera (C)</translation></message>
+    <message><source>Собрать ▾</source><translation>Build ▾</translation></message>
+    <message><source>Linux - папка с программой и её архив</source><translation>Linux - a folder with the program and its archive</translation></message>
+    <message><source>Android - APK; телефон на USB - ставится и запускается</source><translation>Android - an APK; a phone on USB gets it installed and started</translation></message>
     <message><source>Коллайдер у %1 из %2</source><translation>Collider on %1 of %2</translation></message>
     <message><source>Твёрдое тело у %1 из %2</source><translation>Rigid body on %1 of %2</translation></message>
     <message><source> · разные формы</source><translation> · mixed shapes</translation></message>

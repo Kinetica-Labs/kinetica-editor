@@ -78,6 +78,8 @@ bool TouchSticks::event(QEvent* e) {
     for (const QEventPoint& p : static_cast<QTouchEvent*>(e)->points()) {
         Stick* s = p.id() == left_.touch ? &left_ : p.id() == right_.touch ? &right_ : nullptr;
         if (!s && p.state() == QEventPoint::Pressed) {
+            const QWidget* above = parentWidget()->childAt(mapToParent(p.position().toPoint()));
+            if (above && above != this && !isAncestorOf(above)) continue; // a button over the sticks (the game's camera) is its own
             s = p.position().x() < width() / 2.0 ? &left_ : &right_;
             if (s->touch >= 0) continue; // that half has its thumb
             s->touch = p.id(), s->origin = p.position();
