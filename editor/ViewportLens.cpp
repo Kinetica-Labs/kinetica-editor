@@ -6,6 +6,7 @@
 #include "devices/Lens.h"
 
 #include <QOpenGLShaderProgram>
+#include <QPainter>
 
 #include <algorithm>
 #include <cmath>
@@ -90,4 +91,53 @@ void Viewport::lensFinish(int w, int h) {
     glBindVertexArray(lens_.vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glEnable(GL_DEPTH_TEST);
+}
+
+// The angles of the world over the eye's view, as a sighting instrument's graticule: lines every 10 degrees to the right and
+// up from the optical axis - x = tan a and y = -tan b on the ideal plane (image y down), straight lines for an ideal lens, as
+// a pole standing at that angle is - put into the picture through the camera's lens: where the lens bends, the lines bend as
+// the scene does; their degrees at the edges, only inside the camera's own picture.
+void Viewport::drawGraticule(QPainter& p) {
+    const float w = float(width()), h = float(height()), f = 0.5f * h / std::tan(camera_.fovDeg() * 3.14159265f / 360.0f);
+    const ke::LensDistortion& model = lens_.model;
+    const auto at = [&](float right, float up, QPointF& out) {
+        const float a = right * 3.14159265f / 180.0f, e = up * 3.14159265f / 180.0f;
+        if (std::cos(a) < 0.05f || std::cos(e) < 0.05f) return false;
+        const float x = std::tan(a), y = -std::tan(e);
+        ke::Real xd = x, yd = y;
+        if (lens_.on) {
+            if (!model.holds(std::hypot(x, y))) return false; // past where the lens model folds
+            model.distort(x, y, xd, yd);
+        }
+        if (lens_.frameX > 0 && (std::abs(float(xd)) > lens_.frameX || std::abs(float(yd)) > lens_.frameY)) return false; // outside the camera's picture
+        return out = QPointF(0.5 * w + f * float(xd), 0.5 * h + f * float(yd)), true;
+    };
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    QFont small = p.font();
+    small.setPointSizeF(8);
+    p.setFont(small);
+    const QRectF frame(0, 0, w, h);
+    for (int line = -80; line <= 80; line += 10)
+        for (const bool across : {true, false}) { // a line of one azimuth (across) or of one elevation
+            QPainterPath path;
+            QPointF point, first;
+            bool open = false, labelled = false;
+            for (int k = -85; k <= 85; ++k) {
+                const bool ok = across ? at(float(line), float(k), point) : at(float(k), float(line), point);
+                if (!ok || !frame.adjusted(-w, -h, w, h).contains(point)) { open = false; continue; }
+                if (!open) path.moveTo(point), open = true;
+                else path.lineTo(point);
+                if (!labelled && frame.adjusted(2, 2, -2, -2).contains(point)) first = point, labelled = true; // its first point inside: its degrees
+            }
+            const bool axis = line == 0;
+            p.setPen(QPen(axis ? QColor(255, 210, 120, 200) : QColor(255, 255, 255, line % 30 == 0 ? 120 : 60), axis ? 1.4 : 1.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(path);
+            if (labelled && line != 0) {
+                p.setPen(QColor(255, 255, 255, 170));
+                p.drawText(first + (across ? QPointF(3, 12) : QPointF(4, -3)), QString::number(line) + "°");
+            }
+        }
+    p.restore();
 }
