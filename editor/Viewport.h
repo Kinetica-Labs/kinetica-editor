@@ -70,12 +70,7 @@ public:
 
     void setSnapshot(std::shared_ptr<const ke::Frame> s);
     const std::shared_ptr<const ke::Frame>& snapshot() const { return snap_; }
-    // The scene as one eye of a camera sees it, into a picture of its own size (not the widget's), no overlays and no editor marks: what
-    // a camera films. `up` turns the picture, `verticalFovDeg` is the lens's. With `depth` also the distance of every pixel along the
-    // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
-    QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
-                     std::vector<float>* depth = nullptr);
-    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's. A camera (kind 11): its one picture as left, right untouched.
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as drawEye's. A camera (kind 11): its one picture as left, right untouched.
     // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
     // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
     bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr,
@@ -484,7 +479,9 @@ private:
     void setFrameState(int pixelsWide, int pixelsHigh);   // the viewport and the GL state a frame is drawn with, nothing cleared
     void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
-    // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
+    // One eye into the cached target (the context current, the scene prepared): what a camera films, no overlays and no editor marks,
+    // rows from the top; with `depth` the distance of every pixel along the eye's axis, metres (0: nothing) - the renderer's truth, for
+    // the one who verifies.
     QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth);
     std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
     std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes

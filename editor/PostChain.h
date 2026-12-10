@@ -3,7 +3,7 @@
 // screen space at half size and its noise blurred away, a glow round what is bright at quarter size, both laid on the picture, then FXAA on the edges - and the
 // result is written to the window's framebuffer with the scene's depth blitted after it, so the marks and gizmos drawn next still stand in front of and behind
 // things as they did. The «Быстро» frame never comes here: nothing of this exists until the chain is first asked for. Only the window's view is made this
-// way: a camera's own picture (renderEye, sensor_frame) stays what a lens would film.
+// way: a camera's own picture (sensor_frame) stays what a lens would film.
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLShaderProgram>

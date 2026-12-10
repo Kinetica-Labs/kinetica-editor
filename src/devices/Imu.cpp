@@ -40,10 +40,10 @@ ChannelSpec fieldChannel(const ImuSpec& s) {
 // The unit's draws: the gyroscope's offsets, the accelerometer's, then their sensitivities, then their cross-axis shares,
 // then the magnetometer's offsets.
 Imu::Imu(const ImuSpec& spec, uint32_t seed, bool noise)
-    : spec_(spec), random_(seed), noise_(noise), clock_(spec.rateHz),
+    : spec_(spec), random_(seed), noise_(noise), clock_(spec.rateHz), magClock_(std::max(spec.magRateHz, 1e-3)),
       accelCh_(channel(spec, spec.accelRangeG * kG, spec.accelNoiseUg * 1e-6 * kG, spec.accelOffsetMg * 1e-3 * kG)),
       gyroCh_(channel(spec, spec.gyroRangeDps * kDeg, spec.gyroNoiseDps * kDeg, spec.gyroOffsetDps * kDeg)),
-      magClock_(std::max(spec.magRateHz, 1e-3)), magCh_(fieldChannel(spec)) {
+      magCh_(fieldChannel(spec)) {
     if (!noise) return;
     gyroCh_.drawOffset(random_);
     accelCh_.drawOffset(random_);

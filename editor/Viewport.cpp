@@ -903,18 +903,6 @@ void Viewport::depthMetres(const float* raw, int w, int h, std::vector<float>& o
         }
 }
 
-QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
-    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
-    makeCurrent();
-    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
-    QMatrix4x4 lens;
-    lens.perspective(verticalFovDeg, float(w) / float(h), kEyeNear, kEyeFar);
-    const QImage picture = drawEye(eye, forward, up, lens, w, h, depth);
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
-    doneCurrent();
-    return picture;
-}
-
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.
 void Viewport::beginFrame() { beginFrameSized(int(width() * devicePixelRatioF()), int(height() * devicePixelRatioF())); }
 

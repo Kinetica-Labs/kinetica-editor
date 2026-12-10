@@ -81,11 +81,6 @@ const KnownEditor* knownEditor(const QString& executable) {
     return nullptr;
 }
 
-QString codeWorkspaceEditorName(const QString& executable) {
-    const KnownEditor* e = knownEditor(executable);
-    return e && e->line == LineArg::Workspace ? QString(e->name) : QString();
-}
-
 QIcon editorIcon(const QString& executable) {
     const KnownEditor* known = knownEditor(executable);
     QIcon icon = QIcon::fromTheme(known ? QString(known->icon) : QFileInfo(executable).completeBaseName());

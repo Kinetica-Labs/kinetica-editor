@@ -102,7 +102,7 @@ void testMotionFields(Checker& c, QMainWindow& w, SceneBuilder& b) {
         auto* loose = b.inspectorPanel()->findChild<InlineBanner*>("looseBody");
         const bool said = loose && loose->isVisibleTo(b.inspectorPanel()) && !loose->message().isEmpty();
         auto* fix = loose ? loose->findChild<QPushButton*>() : nullptr;
-        const int steps = b.undoTaken();
+        const auto steps = b.undoTaken();
         if (fix) fix->click();
         pump(30);
         c.check(said && last(b).collider.enabled && b.undoTaken() == steps + 1 && loose->message().isEmpty(),
