@@ -146,6 +146,8 @@ TRANSCRIPT = [
 
     # --- what the window fills in by itself: selection and view -----------------------------------------------------------------
     R("the selection of a window that has not selected anything by hand", "selection_get", window_only=True),
+    R("game_build of a platform there is none of: refused before anything is written or run (a real build takes minutes)",
+      "game_build", {"platform": "amiga"}, window_only=True),
     R("selection_set of a known object", "selection_set", {"ids": [3]}, window_only=True),
     R("a light with no `at` after selection_set: the window puts it above the selection", "scene_add_light", {"kind": "point"},
       window_only=True, filled=["at"], by_design="the host fills nothing: the light goes to the scene centre"),
