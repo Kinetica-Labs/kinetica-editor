@@ -60,11 +60,8 @@ void sonarLines(SensorGlyphLines& out, const Vector3& o, const Vector3& x, const
 }
 
 // A lidar: its housing as a real one's is seen - a drum about z (two rings, eight staves) under a dome (two arches
-// across) - so a person finds it on the robot; and its rays - faint and a metre long before it scans (its pattern,
-// not its range: a ring of 12 m rays drawn through the walls is a grey fog); scanning, bright to what each hit and
-// faint on to its full range (faint all the way: a ray that hit nothing). At most 256 of them are drawn. A ray that
-// meets the floor near the robot is the robot pitching, not a fault: the ring tilts with the body it is fixed to.
-void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool detailed) {
+// across) - so a person finds it on the robot; and the rays that met something (below).
+void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool) { // selected or not: the same hits
     const float r = 0.8f * s, h = 0.7f * s;
     const Vector3 low = o - axes[2] * (0.35f * h), high = o + axes[2] * (0.65f * h);
     circle(out.chip, low, axes[0], axes[1], r, 24);
@@ -85,21 +82,16 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
         }
     }
     const std::vector<Vector3> rays = Lidar::directions(v.lidar);
-    const bool scanned = v.ranges.size() == rays.size();
-    // Not selected: 64 rays round the whole ring - each to its hit, bright, or a faint stub where nothing answered (the
-    // ring all round, not a few hits here and there: the user asked to see the lidar's 360 degrees)
-    const size_t stride = std::max<size_t>(rays.size() / (detailed ? 256 : 64), 1);
+    if (v.ranges.size() != rays.size()) return; // not scanned yet: the housing alone
+    // The whole ring, but only what answered: a ray that met something nearer than its range, bright to the hit
+    // (the user's choice - stubs and faint tails of rays that hit nothing flickered as the body pitched). At most 256
+    // rays a ring; a hit on the floor near a walking robot is real: the ring tilts with the body it is fixed to.
+    const size_t stride = std::max<size_t>(rays.size() / 256, 1);
     const float far = float(v.lidar.maxM);
     for (size_t k = 0; k < rays.size(); k += stride) {
-        const Vector3 dir = axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z;
-        if (!scanned) {
-            segment(out.faint, o, o + dir * std::min(far, detailed ? 1.0f : 4 * s)); // not scanned yet: where it looks
-            continue;
-        }
         const float d = float(v.ranges[k]);
-        if (d > 0) segment(out.beam, o, o + dir * d);
-        if (detailed) segment(out.faint, o + dir * std::max(d, 0.0f), o + dir * far);
-        else if (d <= 0) segment(out.faint, o, o + dir * std::min(far, 6 * s)); // no echo: where it looks, short
+        if (d <= 0 || d >= far) continue;
+        segment(out.beam, o, o + (axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z) * d);
     }
 }
 
