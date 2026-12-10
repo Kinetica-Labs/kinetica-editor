@@ -225,7 +225,8 @@ void MainWindow::buildMainToolbar() {
     create.push_back(modelAct);
     // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): make the things, place them, give
     // them their physics, join them, bring them to life; the run right of the editing, always in one place (Unity,
-    // Unreal, Godot); what shows the result at the right. Undo and redo are the history, not a tool: Правка and Ctrl+Z, Ctrl+Y.
+    // Unreal, Godot); undo and redo beside the run (the user keeps them on the bar, also in Правка and on Ctrl+Z, Ctrl+Y);
+    // what shows the result at the right.
     addShapeButton(tb, create);
     addLightButtons(tb);
     tb->addSeparator();
@@ -311,6 +312,8 @@ void MainWindow::buildMainToolbar() {
         build->setMenu(menu);
         tb->addWidget(build);
     }
+    tb->addSeparator();
+    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) addRun(a);
     tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
