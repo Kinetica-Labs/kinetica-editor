@@ -1,7 +1,8 @@
 // The Android package's activity: Qt's, plus a game controller's sticks and buttons handed to the C++ reader
 // (editor/Gamepad_android.cpp) - Qt 6 passes a pad's buttons as keys but drops its sticks. Bluetooth or USB, any pad
 // Android maps: the left stick X Y, the right stick Z RZ, the triggers LTRIGGER RTRIGGER (or BRAKE GAS). Its window takes the
-// camera's cutout too: else the phone keeps a black band on that side and the window, shifted, loses its far edge.
+// camera's cutout too: else the phone keeps a black band on that side. Qt's showFullScreen sets the cutout mode back to
+// DEFAULT (QtDisplayManager.setSystemUiVisibility), so the mode is put back whenever the window's attributes change.
 package org.kinetica.game;
 
 import android.os.Build;
@@ -24,12 +25,20 @@ public class GameActivity extends QtActivity {
 
     @Override
     public void onCreate(Bundle state) {
-        if (Build.VERSION.SDK_INT >= 28) { // before the window is first laid out
-            WindowManager.LayoutParams p = getWindow().getAttributes();
-            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(p);
-        }
+        if (Build.VERSION.SDK_INT >= 28) intoCutout(getWindow().getAttributes()); // before the window is first laid out
         super.onCreate(state);
+    }
+
+    @Override
+    public void onWindowAttributesChanged(WindowManager.LayoutParams p) {
+        super.onWindowAttributesChanged(p);
+        if (Build.VERSION.SDK_INT >= 28 && p.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES)
+            intoCutout(p); // Qt's full screen just set DEFAULT: this call comes back here once, with the mode already ours
+    }
+
+    private void intoCutout(WindowManager.LayoutParams p) {
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        getWindow().setAttributes(p);
     }
 
     @Override
