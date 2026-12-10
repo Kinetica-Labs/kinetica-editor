@@ -168,6 +168,7 @@ class PluginSdk(unittest.TestCase):
         # (ui.panel, ui.svg) or «Графики»; a drawing in the frame (space "screen") is only a film's title or a replay's
         root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
         titles = {"narration/plugin.py", "formula/plugin.py", "arena/show.py"}  # a film's card, a formula's, a replay's
+        # the editor's own folders always; kinetica-plugins when it is checked out beside (on a developer's machine, not in CI)
         folders = [os.path.join(root, "plugins"), os.path.join(root, "examples", "plugins"), os.path.join(root, "..", "kinetica-plugins")]
         seen = 0
         for top in folders:
@@ -178,14 +179,14 @@ class PluginSdk(unittest.TestCase):
                         continue
                     path = os.path.join(base, name)
                     rel = os.path.relpath(path, top).replace(os.sep, "/")
-                    seen += 1
+                    seen += top != folders[2]
                     with open(path, encoding="utf-8") as f:
                         text = f.read()
                     if rel not in titles:
                         with self.subTest(file=rel):
                             self.assertNotRegex(text, r"""space\s*[=:]\s*["']screen["']""",
                                                 f"{rel} draws over the scene: a panel is the place (constitution, article 15)")
-        self.assertGreater(seen, 20)
+        self.assertGreater(seen, 10)
 
     def test_command_registered(self):
         self.assertIn("row", plugin._commands)
