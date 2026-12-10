@@ -34,7 +34,7 @@
 #include <QScreen>
 #include <QStyleFactory>
 #include <QSettings>
-#include <QOpenGLContext>
+#include <QtGui/qtgui-config.h>
 #include <QSurfaceFormat>
 
 #include <cstring>
@@ -208,10 +208,13 @@ static bool unattendedArgs(int argc, char** argv) {
 
 static void setSurfaceFormat(bool software, bool watched) {
     QSurfaceFormat fmt;
-    if (QOpenGLContext::openGLModuleType() == QOpenGLContext::LibGLES) // a phone: OpenGL ES 3
-        fmt.setRenderableType(QSurfaceFormat::OpenGLES), fmt.setVersion(3, 0);
-    else
-        fmt.setVersion(3, 3), fmt.setProfile(QSurfaceFormat::CoreProfile);
+    // A phone's Qt is built for OpenGL ES: ES 3. Known from how Qt is built, not asked of QOpenGLContext::openGLModuleType():
+    // this runs before QApplication, and Windows' Qt (dynamic GL) then asks a platform not there yet and crashes.
+#if QT_CONFIG(opengles2)
+    fmt.setRenderableType(QSurfaceFormat::OpenGLES), fmt.setVersion(3, 0);
+#else
+    fmt.setVersion(3, 3), fmt.setProfile(QSurfaceFormat::CoreProfile);
+#endif
     fmt.setDepthBufferSize(24);
     fmt.setSamples(software ? 0 : 4); // multisampling is costly on the CPU
     // A swap waits for the screen only in a window a person watches. A run nobody watches is not held to a screen: one
