@@ -662,10 +662,15 @@ SceneOp checkOp() {
             Quaternion qA, qB;
             jointWorldFrames(g, j, oA, qA, oB, qB);
             const Vector3 turn = qB.rotate(Vector3(1, 0, 0));
-            Vector3 axisA, axisB, centre;
-            const bool roundA = roundAxis(g, j.a, centre, axisA), roundB = roundAxis(g, j.b, centre, axisB);
+            Vector3 axisA, axisB, centreA, centreB;
+            const bool roundA = roundAxis(g, j.a, centreA, axisA), roundB = roundAxis(g, j.b, centreB, axisB);
             if (roundA == roundB) continue; // a body and its wheel: two rounds (gears) or none are not this case
             const uint32_t wheel = roundA ? j.a : j.b;
+            // A wheel turns about a point inside it; a rod hinged at its end (a dog's shin, a pendulum) is not a wheel:
+            // its joint stands off its middle by about half its length (a quadruped's four shins were all called wheels).
+            const Entity* round = findEntity(g, wheel);
+            const Real reach = std::max({round->size.x, round->size.y, round->size.z});
+            if (length((roundA ? oA : oB) - (roundA ? centreA : centreB)) > Real(0.25) * reach) continue;
             // A wheel hangs on its axle alone; a round part with other joints is a column, a post - its joints say how it
             // turns (a crane's boom on its cylinder column was taken for a wheel).
             if (std::count_if(g.joints.begin(), g.joints.end(), [&](const JointObject& o) { return o.a == wheel || o.b == wheel; }) > 1) continue;

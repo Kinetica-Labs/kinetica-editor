@@ -619,6 +619,13 @@ void testSceneApiHyperOperations() {
         const Value crane = call(car, "assembly_check");
         for (const Value& p : crane["problems"].items()) column = column || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == post);
         CHECK(!column, "a boom hinged across a cylinder column is no wheel_axis: %s", toJson(crane).c_str());
+        // a rod hinged at its end - a dog's shin under its knee - is no wheel: its joint stands half its length off its middle
+        const std::string shin = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [-1, 0.2, 0], "size": [0.03, 0.2, 0.03], "role": "rigid"})")["id"].integer());
+        call(car, "assembly_joint", ("{\"a\": " + shin + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [-1, 0.3, 0], \"axis\": [0, 0, 1]}").c_str());
+        bool calf = false;
+        const Value dog = call(car, "assembly_check");
+        for (const Value& p : dog["problems"].items()) calf = calf || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == shin);
+        CHECK(!calf, "a shin hinged at its end is no wheel_axis: %s", toJson(dog).c_str());
     }
     // A wheel's velocity motor on a light hub that a slider holds without turning: the hub turns with what holds it, so
     // the motor gives its torque - a 64 g hub taken alone kept a tester's Husky motors at 1.25 N·m of their 10.
