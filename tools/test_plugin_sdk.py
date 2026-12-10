@@ -163,6 +163,30 @@ class PluginSdk(unittest.TestCase):
                         self.assertIsInstance(json.load(f), dict)
         self.assertGreaterEqual(found, 7)
 
+    def test_nothing_but_titles_over_the_scene(self):
+        # docs/constitution.md, article 15: the scene is for the world - a net, a chart, a brain's state go to a panel
+        # (ui.panel, ui.svg) or «Графики»; a drawing in the frame (space "screen") is only a film's title or a replay's
+        root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        titles = {"narration/plugin.py", "formula/plugin.py", "arena/show.py"}  # a film's card, a formula's, a replay's
+        folders = [os.path.join(root, "plugins"), os.path.join(root, "examples", "plugins"), os.path.join(root, "..", "kinetica-plugins")]
+        seen = 0
+        for top in folders:
+            for base, dirs, files in os.walk(top):
+                dirs[:] = [d for d in dirs if d not in ("agents", "journal", "__pycache__", ".git")]
+                for name in files:
+                    if not name.endswith(".py") or name.startswith("test_"):
+                        continue
+                    path = os.path.join(base, name)
+                    rel = os.path.relpath(path, top).replace(os.sep, "/")
+                    seen += 1
+                    with open(path, encoding="utf-8") as f:
+                        text = f.read()
+                    if rel not in titles:
+                        with self.subTest(file=rel):
+                            self.assertNotRegex(text, r"""space\s*[=:]\s*["']screen["']""",
+                                                f"{rel} draws over the scene: a panel is the place (constitution, article 15)")
+        self.assertGreater(seen, 20)
+
     def test_command_registered(self):
         self.assertIn("row", plugin._commands)
         self.assertEqual(plugin._commands["row"]["label"], "Ряд")
