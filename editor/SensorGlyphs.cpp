@@ -59,15 +59,36 @@ void sonarLines(SensorGlyphLines& out, const Vector3& o, const Vector3& x, const
     }
 }
 
-// A lidar: its puck as a ring about z, and its rays - faint and a metre long before it scans (its pattern, not its
-// range: a ring of 12 m rays drawn through the walls is a grey fog); scanning, bright to what each hit and faint on to
-// its full range (faint all the way: a ray that hit nothing). At most 256 of them are drawn, spread over the pattern.
+// A lidar: its housing as a real one's is seen - a drum about z (two rings, eight staves) under a dome (two arches
+// across) - so a person finds it on the robot; and its rays - faint and a metre long before it scans (its pattern,
+// not its range: a ring of 12 m rays drawn through the walls is a grey fog); scanning, bright to what each hit and
+// faint on to its full range (faint all the way: a ray that hit nothing). At most 256 of them are drawn. A ray that
+// meets the floor near the robot is the robot pitching, not a fault: the ring tilts with the body it is fixed to.
 void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool detailed) {
-    circle(out.chip, o, axes[0], axes[1], 0.8f * s, 16);
+    const float r = 0.8f * s, h = 0.7f * s;
+    const Vector3 low = o - axes[2] * (0.35f * h), high = o + axes[2] * (0.65f * h);
+    circle(out.chip, low, axes[0], axes[1], r, 24);
+    circle(out.chip, high, axes[0], axes[1], r, 24);
+    for (int k = 0; k < 8; ++k) { // the drum's staves
+        const float a = kPiF * float(k) / 4;
+        const Vector3 rim = axes[0] * (r * std::cos(a)) + axes[1] * (r * std::sin(a));
+        segment(out.chip, low + rim, high + rim);
+    }
+    for (int across = 0; across < 2; ++across) { // the dome: two arches over the drum
+        const Vector3 side = across ? axes[1] : axes[0];
+        Vector3 prev = high + side * r;
+        for (int k = 1; k <= 8; ++k) {
+            const float a = kPiF * float(k) / 8; // a half turn in 8 steps
+            const Vector3 next = high + side * (r * std::cos(a)) + axes[2] * (0.6f * r * std::sin(a));
+            segment(out.chip, prev, next);
+            prev = next;
+        }
+    }
     const std::vector<Vector3> rays = Lidar::directions(v.lidar);
     const bool scanned = v.ranges.size() == rays.size();
-    // Not selected: one ray in eight of the picked one's, up to its hit only - a fan over the car hid the car
-    const size_t stride = std::max<size_t>(rays.size() / (detailed ? 256 : 32), 1);
+    // Not selected: 64 rays round the whole ring - each to its hit, bright, or a faint stub where nothing answered (the
+    // ring all round, not a few hits here and there: the user asked to see the lidar's 360 degrees)
+    const size_t stride = std::max<size_t>(rays.size() / (detailed ? 256 : 64), 1);
     const float far = float(v.lidar.maxM);
     for (size_t k = 0; k < rays.size(); k += stride) {
         const Vector3 dir = axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z;
@@ -78,6 +99,7 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
         const float d = float(v.ranges[k]);
         if (d > 0) segment(out.beam, o, o + dir * d);
         if (detailed) segment(out.faint, o + dir * std::max(d, 0.0f), o + dir * far);
+        else if (d <= 0) segment(out.faint, o, o + dir * std::min(far, 6 * s)); // no echo: where it looks, short
     }
 }
 
