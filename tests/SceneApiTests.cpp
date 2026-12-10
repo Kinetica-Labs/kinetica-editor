@@ -831,8 +831,9 @@ void testSceneApiDroneFly() {
     fly(false, high, ahead, stopped, drift);
     CHECK(high < 0.3, "without its GNSS the drone does not take off (%.2f m): it flies by its sensors, never the truth", high);
 
-    // Its navigation is a Kalman filter of IMU and GNSS: with a plain receiver (1.5 m, fixes that wander) it still holds
-    // still - it does not jump to each fix. Taking each fix as the place, as before the filter, it moved 0.84 m/s.
+    // Its navigation is a Kalman filter of IMU, GNSS and barometer: with a plain receiver (1.5 m, fixes that wander) it still
+    // holds still - it does not jump to each fix - and its height by the barometer. Taking each fix as the place, as before
+    // the filter, it moved 0.84 m/s and its height wandered 0.86 m.
     Scene scene(KE_DATA);
     call(scene, "scene_open", (std::string("{\"file\": \"") + KE_EXAMPLES + "/scenes/X500 — полёт с пульта.kscene\"}").c_str());
     call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "h_acc_m", "values": [1.5]})");
@@ -843,14 +844,20 @@ void testSceneApiDroneFly() {
     call(scene, "sim_step", R"({"frames": 120, "state": false})");
     call(scene, "controller_input", R"({"id": 40, "values": {"throttle": 0}})");
     call(scene, "sim_step", R"({"frames": 240, "state": false})");
-    double square = 0;
-    for (int i = 0; i < 100; ++i) {
+    double square = 0, heights[100];
+    for (double& h : heights) {
         call(scene, "sim_step", R"({"frames": 6, "state": false})");
         const Value m = call(scene, "sim_measure", R"({"objects": [3]})"); // kept: the loop reads into it
-        for (const Value& c : m["channels"].items())
+        for (const Value& c : m["channels"].items()) {
             if (c["id"].text() == "3/speed") square += c["value"].number() * c["value"].number();
+            if (c["id"].text() == "3/centre y") h = c["value"].number();
+        }
     }
-    const double still = std::sqrt(square / 100);
-    CHECK(still < 0.4, "with a plain GNSS (1.5 m) the X500 holds still by its Kalman filter: %.2f m/s RMS over 10 s (each fix as the place: 0.84)", still);
+    double mean = 0, spread = 0;
+    for (double h : heights) mean += h / 100;
+    for (double h : heights) spread += (h - mean) * (h - mean) / 100;
+    const double still = std::sqrt(square / 100), level = std::sqrt(spread);
+    CHECK(still < 0.4 && level < 0.15, "with a plain GNSS (1.5 m) the X500 holds still by its Kalman filter: %.2f m/s RMS over 10 s (each fix as "
+          "the place: 0.84), its height within %.2f m RMS by its barometer (0.86)", still, level);
 }
 

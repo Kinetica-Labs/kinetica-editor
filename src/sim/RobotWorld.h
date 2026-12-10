@@ -269,7 +269,7 @@ private:
         Quaternion world, attitude;    // the IMU's level frame in the world (its still start, as made); its axes now
         Vector3 place{0.0_r}, velocity{0.0_r}, hold{0.0_r}, integral{0.0_r}, accel{0.0_r}; // accel: the last asked
         Real heading = 0;
-        int64_t fixNs = -1;
+        int64_t fixNs = -1, baroNs = -1;
         KalmanAxis nav[3];             // x, y, z: its place, velocity and accelerometer offset by IMU and GNSS
     };
     std::map<uint32_t, DroneState> drones_;

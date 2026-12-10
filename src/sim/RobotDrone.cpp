@@ -6,9 +6,12 @@
 // The drone is the frame's parts as they were made: its rotors - directional forces on the frame pushing up - lift; a
 // torque force on a blade is that rotor's drag, the hinge the blade turns on spins it. Each rotor gives up to twice its
 // share of the weight (thrust to weight 2, as a camera drone); its drag is kDrag of its thrust, the sense alternating
-// round the frame as the blades turn. It reads its IMU (attitude, rate, acceleration) and GNSS (place, velocity), never
-// the truth: where it is and how fast is a Kalman filter an axis (math/KalmanAxis.h) - the acceleration carries it on, each
-// fix pulls it as far as the receiver's datasheet trusts it. Until the IMU knows its zero it carries its weight and stays level.
+// round the frame as the blades turn. It reads its IMU (attitude, rate, acceleration), GNSS (place, velocity) and - if it
+// carries one - barometer, never the truth: where it is and how fast is a Kalman filter an axis (math/KalmanAxis.h) - the
+// acceleration carries it on, each fix pulls it as far as the receiver's datasheet trusts it, the fix's own wander a state
+// of its own (its sigma, its correlation time), the barometer's height its changes up. With one plain GNSS and no barometer
+// the height is known only as the fixes average out: it drifts there with that average. Until the IMU knows its zero it
+// carries its weight and stays level.
 #include "sim/RobotWorld.h"
 
 #include "core/Probe.h"
@@ -35,6 +38,7 @@ constexpr Real kTiltRate = 10, kYawRate = 5;         // rad/s: the attitude loop
 constexpr Real kSettled = 0.25_r;                    // m/s: slower than this, let-go sticks hold the place
 constexpr Real kAccelNoise = 0.2_r;                  // m/s^2 per sqrt(Hz): the navigation's trust in its acceleration
 constexpr Real kOffsetWalk = 0.02_r, kOffsetStart = 1.0_r; // m/s^2: its accelerometer offset's walk per sqrt(s), its first doubt
+constexpr double kPaPerMetre = 12.0;                 // the air's pressure falls so near the ground: a barometer's pascals as metres
 
 Real wrap(Real a) { return ke::atan2(ke::sin(a), ke::cos(a)); }
 Real headingOf(const Quaternion& q) { const Vector3 f = q.rotate({1, 0, 0}); return ke::atan2(-f.z, f.x); } // about +y
@@ -103,12 +107,13 @@ void RobotWorld::driveDrone(PhysicsWorld& physics, uint32_t frameId, Real climb,
         for (const JointObject& j : graph_.joints)
             if ((j.a == f.parent && j.b == frameId) || (j.b == f.parent && j.a == frameId)) best->shaft = j.id;
     }
-    const LiveSensor *imu = nullptr, *gnss = nullptr;
-    const SensorObject *imuObject = nullptr, *gnssObject = nullptr;
+    const LiveSensor *imu = nullptr, *gnss = nullptr, *baro = nullptr;
+    const SensorObject *imuObject = nullptr, *gnssObject = nullptr, *baroObject = nullptr;
     for (const SensorObject& s : graph_.sensors) {
         if (!s.parent || mechanismBase(graph_, s.parent) != mechanism) continue;
         if (s.kind == SensorKind::Imu) imu = sensor(s.id), imuObject = &s;
         if (s.kind == SensorKind::Gnss) gnss = sensor(s.id), gnssObject = &s;
+        if (s.kind == SensorKind::Barometer) baro = sensor(s.id), baroObject = &s; // a height's changes, if it carries one
     }
     if (!imu || !gnss) return; // it would fly blind: the controller reads its sensors or nothing
     Real mass = 0, armX = 0, armZ = 0;
@@ -154,10 +159,18 @@ void RobotWorld::driveDrone(PhysicsWorld& physics, uint32_t frameId, Real climb,
                 if (fresh) axis.start(at[i], fix.b[i], placeSigma[i], velocitySigma, kOffsetStart);
                 continue;
             }
-            axis.predict(moved[i], dt, kAccelNoise, kOffsetWalk);
-            if (fresh) axis.correct(0, at[i], placeSigma[i]), axis.correct(1, fix.b[i], velocitySigma);
+            axis.predict(moved[i], dt, kAccelNoise, kOffsetWalk, placeSigma[i], Real(spec.corrS));
+            if (fresh) axis.correctFix(at[i], fix.b[i], velocitySigma);
         }
         s.fixNs = fix.sampleNs;
+        if (baro && s.nav[1].started && baro->reading().sampleNs != s.baroNs && baro->reading().problem.empty() && !baro->reading().saturated) {
+            // Its pressure as a height of the standard atmosphere (Barometer.h's, turned round), less its lever: the frame's.
+            const BarometerSpec spec = barometerSpec(*baroObject);
+            const double ratio = double(baro->reading().value) / 101325;
+            const Real height = Real((1 - ke::exp(ke::log(ratio) / 5.25588)) / 2.25577e-5) - body.rotate(local(*baroObject)).y;
+            s.nav[1].correctBaro(height, Real(spec.noisePa / kPaPerMetre), Real(spec.offsetPa / 3 / kPaPerMetre));
+            s.baroNs = baro->reading().sampleNs;
+        }
         s.place = Vector3(s.nav[0].x[0], s.nav[1].x[0], s.nav[2].x[0]), s.velocity = Vector3(s.nav[0].x[1], s.nav[1].x[1], s.nav[2].x[1]);
         const Real heading = headingOf(body);
         if (!s.flying) s.hold = s.place, s.heading = heading, s.flying = true;
