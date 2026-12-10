@@ -91,7 +91,9 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
     for (size_t k = 0; k < rays.size(); k += stride) {
         const float d = float(v.ranges[k]);
         if (d <= 0 || d >= far) continue;
-        segment(out.beam, o, o + (axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z) * d);
+        const Vector3 hit = o + (axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z) * d;
+        if (hit.y < 0.02f) continue; // the floor, met as the ring tilts with a pitching body: not drawn (it is in the data)
+        segment(out.beam, o, hit);
     }
 }
 
