@@ -5,7 +5,8 @@
 // the board (KeyPlace.h: the Russian layout too); a key bound to a panel is the panel's while it is on - Space grips,
 // it does not pause. A changed value is one call of controller_input (EditorOps): a script, an agent and a person
 // move the arm the same way, and the console shows it. A text field keeps its keys. A game controller (Gamepad.h) is
-// read 50 times a second while the scene plays, its bindings («bind grip gamepad a toggle») summed with the keys'.
+// read 50 times a second while the scene plays, its bindings («bind grip gamepad a toggle») summed with the keys'; pulled
+// out, its controls are at rest.
 #include <QObject>
 #include <QString>
 #include <QStringList>

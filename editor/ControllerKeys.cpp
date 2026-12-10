@@ -70,7 +70,7 @@ bool ControllerKeys::hasKeys() const { return hasBinds("keys"); }
 void ControllerKeys::readPad() {
     if (!pad_ && padLooks_++ % 50 == 0) pad_ = Gamepad::open(); // none: looked for again every second
     if (!pad_) return;
-    if (!pad_->read()) return void(pad_.reset()); // unplugged: its values stay as sent until it is back
+    if (!pad_->read()) pad_.reset(); // unplugged: its controls at rest - a car let go stops, it does not run on
     if (!pressed_ && pad_->touched()) pressed_ = true, emit changed();
     send();
 }
@@ -144,17 +144,18 @@ void ControllerKeys::send() {
                 else x += sign * (b.toggle ? (toggled_[std::to_string(c.id) + "/" + a.name] ? 1.0 : 0.0) : down(k[0]));
             }
             for (const ke::ControlBinding& b : a.bindings) {
-                if (b.device != "gamepad" || b.controls.empty() || !pad_) continue;
+                if (b.device != "gamepad" || b.controls.empty()) continue;
                 keyed = true;
                 const std::string& word = b.controls[0];
                 const std::string side = word.substr(0, word.find('_'));
                 const bool stick = word == "left_stick" || word == "right_stick";
-                double px = pad_->value(stick ? side + "_x" : word), py = stick ? pad_->value(side + "_y") : 0.0;
+                const auto at = [this](const std::string& control) { return pad_ ? pad_->value(control) : 0.0; }; // none: at rest
+                double px = at(stick ? side + "_x" : word), py = stick ? at(side + "_y") : 0.0;
                 if (b.toggle) { // the same flip as a toggle key's, on the button's press
-                    const std::string at = std::to_string(c.id) + "/" + a.name;
-                    bool& wasDown = padDown_[at];
-                    if (px > 0.5 && !wasDown) toggled_[at] = !toggled_[at];
-                    wasDown = px > 0.5, px = toggled_[at] ? 1.0 : 0.0, py = 0;
+                    const std::string held = std::to_string(c.id) + "/" + a.name;
+                    bool& wasDown = padDown_[held];
+                    if (px > 0.5 && !wasDown) toggled_[held] = !toggled_[held];
+                    wasDown = px > 0.5, px = toggled_[held] ? 1.0 : 0.0, py = 0;
                 }
                 const double sign = b.invert ? -1 : 1;
                 x += sign * px, y += sign * py;

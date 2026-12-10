@@ -291,7 +291,8 @@ void testGoalDragInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v
 class HeldPad : public Gamepad {
 public:
     void set(const std::string& control, double v) { state_[control] = v; }
-    bool read() override { return true; }
+    bool read() override { return !gone; }
+    bool gone = false; // unplugged
 };
 
 // The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s takes the IK goal 0.15 m
@@ -330,7 +331,7 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     key(QEvent::KeyRelease, Qt::Key_D, "d");
     pump(300);
     const double moved = goalX() - x0;
-    double padMoved = 0;
+    double padMoved = 0, runOn = 1;
     if (keys) {
         auto pad = std::make_unique<HeldPad>();
         HeldPad* held = pad.get();
@@ -341,6 +342,13 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
         held->set("left_x", 0);
         pump(300);
         padMoved = goalX() - x1;
+        held->set("left_x", 1); // pulled out with the stick held: the arm stops, it does not run on
+        pump(300);
+        held->gone = true;
+        pump(300);
+        const double x2 = goalX();
+        pump(700);
+        runOn = goalX() - x2;
         keys->usePad(nullptr);
     }
     key(QEvent::KeyPress, Qt::Key_Space, " ");
@@ -357,6 +365,9 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
                 note.left(60).toUtf8().constData(), moved, padMoved, stillPlaying ? "yes" : "no");
     c.check(!note.isEmpty() && moved > 0.1 && moved < 0.2 && stillPlaying, "▶ gives the panel the keys: D moves the arm, Space grips, not pauses");
     c.check(padMoved > 0.1 && padMoved < 0.2, "the pad's left stick to the right moves the arm as D does (its binding left_stick)");
+    std::printf("  the pad pulled out with its stick held: the hand %.3f m on in 0.7 s (held on: about 0.1 m, the hand settling\n"
+                "  on its goal: a few mm)\n", runOn);
+    c.check(std::fabs(runOn) < 0.03, "a pad pulled out with its stick held lets go: the arm stops");
     b.stop();
     pump(100);
 }
