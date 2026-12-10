@@ -59,6 +59,8 @@ public:
     void runGalleryShot(const QString& file); // the gallery with all its pictures as a PNG, then quit
     // Only the 3D view, no window on the screen: the gallery's pictures (--thumbnail). Before show().
     void setThumbnailMode();
+    // A scene as a game (--game): the 3D view alone, full screen, none of the editor's marks; Esc ends it. After show().
+    void setGameMode();
     // The builder starts on this scene file instead of an empty floor (the command line's --scene).
     void setStartScene(const QString& path) { startScene_ = path; }
     void setRestartFile(const QString& path) { restartFile_ = path; }
@@ -304,6 +306,7 @@ private:
     class QLabel* apiBanner_ = nullptr;
     class QTimer* apiIdle_ = nullptr;
     QString startScene_;
+    bool game_ = false; // --game: the editor's bars, panels and cards stay hidden
     QString restartFile_;
     class QToolBar* createBar_ = nullptr;
     std::vector<class QToolButton*> createButtons_; // shapes, model, lights, camera: first to lose captions

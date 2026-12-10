@@ -3,6 +3,8 @@
 # examples, the sensor models' tables, the console's Python package, the editor's own plugins, the agents' client and the licences - packed as kinetica-linux.tar.gz (tar
 # keeps the right to run the program; a zip would lose it). Run from the repository's root after a Release build:
 #   packaging/bundle-linux.sh <build dir> <qmake of the Qt the build used>
+# A game instead (GAME=<scene.kscene>, PLUGINS="<plugin folder>..."): the program, that scene, only those plugins, the sensor tables and the
+# plugins' Python package, and a launcher named after the scene that plays it full screen (--game) - packed as <name>-linux.tar.gz.
 # A program built on an older Ubuntu runs on newer ones, not the other way round (glibc): CI builds it on 22.04.
 set -euo pipefail
 build=$(realpath "${1:-build}")
@@ -16,6 +18,16 @@ export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE="$qmake" PATH="$tools:$PATH" # no FUSE n
 rm -rf "$out"
 linuxdeploy-x86_64.AppImage --appdir "$out" --executable "$build/kinetica" --executable "$build/kinetica-core" --desktop-file packaging/kinetica.desktop \
   --icon-file resources/icons/kinetica-256.png --icon-filename kinetica --plugin qt
+if [ -n "${GAME:-}" ]; then
+    name=$(basename "$GAME" .kscene) game="$build/$(basename "$GAME" .kscene)"
+    mkdir -p "$out/usr/bin/plugins" && cp -r clients data "$out/usr/bin/" && cp "$GAME" "$out/usr/bin/"
+    for d in ${PLUGINS:-}; do cp -r "$d" "$out/usr/bin/plugins/"; done
+    find "$out/usr/bin/plugins" -name __pycache__ -prune -exec rm -rf {} +
+    printf '#!/bin/sh\nhere="$(dirname "$(readlink -f "$0")")"\nexec "$here/usr/bin/kinetica" --game "$here/usr/bin/%s.kscene" "$@"\n' "$name" > "$out/$name"
+    chmod +x "$out/$name" && cp LICENSE THIRD_PARTY_NOTICES.md "$out/" && cp extern/box3d/LICENSE "$out/LICENSE-box3d.txt"
+    rm -rf "$game" && mv "$out" "$game" && tar -czf "$game-linux.tar.gz" -C "$build" "$name"
+    echo "$game-linux.tar.gz"; exit 0
+fi
 cp -r examples clients data "$out/usr/bin/" # the program looks next to itself for them
 for p in plugins/*/plugin.py; do # the plugins that ship with the editor (plugins/urdf): its host scans the folder next to it
     mkdir -p "$out/usr/bin/plugins" && cp -r "$(dirname "$p")" "$out/usr/bin/plugins/"

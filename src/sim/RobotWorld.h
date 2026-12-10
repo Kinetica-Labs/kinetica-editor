@@ -254,6 +254,11 @@ private:
     void drove(uint32_t joint, Master who);
     std::unordered_map<int, std::pair<Vector3, Vector3>> pushes_; // body -> force, torque over the next frame (push)
     void driveControllers(PhysicsWorld& physics, Real dt);
+    // The cars the controllers drive by their `throttle` and `steer` values (RobotCar.cpp): a speed and a turn rate held
+    // by each car's own IMU; its gyroscope loop's integral by chassis.
+    void driveCars(PhysicsWorld& physics, Real dt);
+    void driveCar(PhysicsWorld& physics, uint32_t chassis, Real speed, Real turn, Real dt);
+    std::map<uint32_t, Real> carIntegral_;
     void moveGoal(PhysicsWorld& physics, const ControllerAction& a, const Vector3& v, Real dt);
     void driveGrip(PhysicsWorld& physics, const ControllerAction& a, Real part);
     void jogJoint(PhysicsWorld& physics, const ControllerAction& a, Real v, Real dt);

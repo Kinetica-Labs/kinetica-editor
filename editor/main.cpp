@@ -230,6 +230,8 @@ struct Options {
     QCommandLineOption window{"window", "The screenshot shows the whole window, panels too."};
     QCommandLineOption scene{"scene", "Open a scene file (*.kscene) in the scene builder.", "file"};
     QCommandLineOption play{"play", "Start the opened builder scene in simulation mode."};
+    QCommandLineOption game{"game", "Play a scene as a game: the 3D view alone, full screen, the world running once its plugins are up, "
+                                    "seen through the scene's camera or a chase camera behind what its controller drives, the physics drawn as hints (H hides them); Esc quits.", "file"};
     QCommandLineOption focusObject{"focus-object", "Frame a named group in the opened scene.", "name"};
     QCommandLineOption selfTest{"self-test", "Press the scene builder's buttons, check the results, quit (exit code = failures)."};
     QCommandLineOption shots{"shots", "With --self-test: also save screenshots (gizmo, edit and play) into the directory.", "dir"};
@@ -248,7 +250,7 @@ struct Options {
 
     void addTo(QCommandLineParser& cli) const {
         cli.addOptions({frames, shot, size, software, window, scene, selfTest, shots, gizmoShots, edit, camera,
-                        firstStart, thumbnail, galleryShot, physics, play, focusObject, api, agentEval, language, script});
+                        firstStart, thumbnail, galleryShot, physics, play, game, focusObject, api, agentEval, language, script});
         auto resume = resumeEditor;
         resume.setFlags(QCommandLineOption::HiddenFromHelp);
         cli.addOption(resume);
@@ -321,8 +323,14 @@ static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, 
     w.setForceFirstStart(cli.isSet(o.firstStart));
     if (cli.isSet(o.scene)) w.setStartScene(cli.value(o.scene));
     if (cli.isSet(o.resumeEditor)) w.setRestartFile(cli.value(o.resumeEditor));
-    if (cli.isSet(o.galleryShot)) {
+    if (cli.isSet(o.game)) {
+        w.setStartScene(cli.value(o.game));
         w.startBuilder(false);
+        w.startPlugins();
+        w.setGameMode();
+        return app.exec();
+    }
+    if (cli.isSet(o.galleryShot)) {
         w.runGalleryShot(cli.value(o.galleryShot));
     } else if (cli.isSet(o.shot)) {
         w.runAutomation(cli.value(o.frames).toInt(), cli.value(o.shot));
@@ -390,13 +398,15 @@ int main(int argc, char** argv) {
             if (!settings.isEmpty()) QDir(settings).removeRecursively();
         }
     } runFiles;
-    if (unattended(cli, o)) {
+    const QVariant pluginFolders = QSettings().value("plugins/folders"); // where the person's plugins are: a game needs them
+    if (unattended(cli, o) || cli.isSet(o.game)) {
         const QString pid = QString::number(QCoreApplication::applicationPid());
         if (qEnvironmentVariableIsEmpty("KE_JOURNAL"))
             runFiles.journal = QDir::tempPath() + "/kinetica-journal-" + pid + ".jsonl", qputenv("KE_JOURNAL", runFiles.journal.toUtf8());
         runFiles.settings = QDir::tempPath() + "/kinetica-settings-" + pid;
         for (const QSettings::Format format : {QSettings::NativeFormat, QSettings::IniFormat})
             QSettings::setPath(format, QSettings::UserScope, runFiles.settings);
+        if (cli.isSet(o.game)) QSettings().setValue("plugins/folders", pluginFolders);
         app.setProperty("keRunFolder", runFiles.settings); // its new plugins too: a self-test's «Новый скрипт…» is not the person's
     }
 

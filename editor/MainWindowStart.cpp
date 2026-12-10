@@ -1,6 +1,6 @@
 // The editor's first minute and its examples (see MainWindow.h): the scene it opens with, the
-// bubble that leads to the first falling cube, the "Примеры" gallery, and the window without panels
-// that makes the gallery's pictures.
+// bubble that leads to the first falling cube, the "Примеры" gallery, the window without panels
+// that makes the gallery's pictures, and the same window full screen that plays a scene as a game (--game).
 #include "MainWindow.h"
 #include "UiLanguage.h"
 #include "Resources.h"
@@ -10,6 +10,7 @@
 #include "ExamplesGallery.h"
 #include "FirstStartHint.h"
 #include "SceneBuilder.h"
+#include "core/Probe.h"
 #include "scene/SceneActions.h"
 #include "SimController.h"
 #include "Viewport.h"
@@ -24,7 +25,14 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QShortcut>
+#include <QToolBar>
+#include <QTimer>
 #include <QVBoxLayout>
+
+#include <algorithm>
+#include <functional>
+#include <memory>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -353,7 +361,49 @@ void MainWindow::runGalleryShot(const QString& file) {
     QTimer::singleShot(20 * 60 * 1000, gallery, save); // whatever is ready after 20 minutes
 }
 
-// The picture of a scene for the gallery: only the 3D view, and no window on the screen.
+// A scene played as a game: only the 3D view, full screen, the physics drawn over it as hints (H).
+// The world starts once the scene's plugins are up - one started after ▶ never hears it, and a car whose driver is a
+// plugin stands - at most 15 s; then the view looks through the scene's camera, else chases what its first controller
+// drives (a car's actions drive its chassis). Every step is an operation, as a button's.
+void MainWindow::setGameMode() {
+    game_ = true;
+    setThumbnailMode();
+    setAttribute(Qt::WA_DontShowOnScreen, false);
+    for (QDockWidget* d : findChildren<QDockWidget*>()) // ▶ brings the play bar and its panels back: in a game they stay away
+        connect(d, &QDockWidget::visibilityChanged, d, [d](bool on) { if (on) d->hide(); });
+    for (QToolBar* t : findChildren<QToolBar*>())
+        connect(t, &QToolBar::visibilityChanged, t, [t](bool on) { if (on) t->hide(); });
+    // The physics as hints over the game, H on and off: the joints with their frames, the contact points with their forces,
+    // the bodies' speeds and centres of mass - the laboratory's layers (LabLayers.cpp), the editor's own marks.
+    using L = ke::DrawLayer;
+    const uint32_t hints = 1u << uint32_t(L::ContactPoints) | 1u << uint32_t(L::ContactImpulses) | 1u << uint32_t(L::Velocities) |
+                           1u << uint32_t(L::JointFrames) | 1u << uint32_t(L::CentreOfMass);
+    ke::Probe::setLayers(hints);
+    connect(new QShortcut(QKeySequence(Qt::Key_H), this), &QShortcut::activated, this, [this, hints] {
+        const bool on = ke::Probe::layers() == 0;
+        ke::Probe::setLayers(on ? hints : 0u);
+        view_->setMarksVisible(on);
+    });
+    connect(new QShortcut(QKeySequence(Qt::Key_Escape), this), &QShortcut::activated, this, &QWidget::close);
+    showFullScreen();
+    auto waited = std::make_shared<int>(0);
+    auto start = std::make_shared<std::function<void()>>();
+    *start = [this, waited, start] {
+        ops_->run("plugin_list", {}, [this, waited, start](const QJsonObject& r) {
+            const QJsonArray all = r.value("plugins").toArray();
+            const bool starting = std::any_of(all.begin(), all.end(), [](const QJsonValue& p) { return p.toObject().value("state").toString() == "запускается"; });
+            if (starting && ++*waited < 150) return void(QTimer::singleShot(100, this, *start));
+            ops_->run("sim_play", {}, [this](const QJsonObject&) {
+                if (!builder_->graph().cameras.empty()) return builder_->lookThroughActiveCamera();
+                for (const auto& c : builder_->graph().controllers)
+                    for (const auto& a : c.actions)
+                        if (a.target) return ops_->run("view_follow", {{"body", int(a.target)}, {"chase", true}}, [](const QJsonObject&) {}, "ui");
+            }, "ui");
+        }, "ui");
+    };
+    QTimer::singleShot(300, this, *start); // the plugins' host scans first
+}
+
 void MainWindow::setThumbnailMode() {
     setAttribute(Qt::WA_DontShowOnScreen);
     for (QDockWidget* d : findChildren<QDockWidget*>()) d->hide();

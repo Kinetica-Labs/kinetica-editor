@@ -7,8 +7,8 @@ driven by a velocity motor. The front angles are Ackermann's: each wheel square 
 inner one turned more, so both roll on their own circles. The rear wheels are driven by DC motors made by the
 motors plugin (K and R from the magnet's field, the winding and the wire), fed by one battery through two H-bridges: the
 energy is the pack's - its voltage sags under load, its charge runs down, the motors heat. Play: it settles on its springs and drives round, the camera
-following - or, with the brain plugin, stands on the panel «Пульт машинки»: the arrows or a game controller's sticks
-drive it (teleop plugin), its stabiliser holding the turn and the speed.
+following - or stands on the panel «Пульт машинки»: the arrows or a game controller's sticks drive it, the core's
+stabiliser holding the turn by the IMU's gyroscope and the speed (src/sim/RobotCar.cpp).
 
     build/kinetica --script examples/scripts/sport_car.py
 """
@@ -77,10 +77,9 @@ for axle in rear:
     ed.scene_set(id=driver, line="bridge", key="duty", values=[-DUTY])  # the circle, with no hand on it
 ed.scene_set(id=pack, line="cells", key="parallel", values=[3])
 
-# The driver's panel, as a game engine's input actions: steer and throttle are values only (drive value) - the brain
-# plugin's stabiliser reads them in its tick and holds the turn rate (1.5 rad/s at full) and the speed (2 m/s); the
-# keys are the editor's, a game controller the teleop plugin's (left stick up/down: speed, right stick left/right: turn;
-# ZR/RT throttle, ZL/LT brake and reverse).
+# The driver's panel, as a game engine's input actions: steer and throttle are values (drive value) on the chassis -
+# the core's stabiliser holds the turn rate (1.5 rad/s at full) and the speed (2 m/s); the keys and a game controller
+# are the editor's (left stick up/down: speed, right stick left/right: turn; ZR/RT throttle, ZL/LT brake and reverse).
 ed.scene_put(block=f"""controller "Пульт машинки"
   action steer axis drive value target {chassis} speed 1.5
   action throttle axis drive value target {chassis} speed 2

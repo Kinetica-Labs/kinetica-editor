@@ -758,3 +758,39 @@ void testSceneApiCFacade() {
     ke_close(c);
     CHECK(ke_open("/no/such/folder") == nullptr && *ke_error(nullptr) != 0, "a missing folder: null and «%s»", ke_error(nullptr));
 }
+
+// A car of joints driven by its controller's `throttle` and `steer` in the core alone (sim/RobotCar.cpp) - no plugin, no
+// window: it goes ahead, turns to the side the stick says, stops when let go; without its IMU it does not go - the turn
+// is held by what its gyroscope reads, never by the truth.
+void testSceneApiCarDrive() {
+    const auto drive = [](bool withImu, double& ahead, double& side, double& turned, double& stopped) {
+        Scene scene(KE_DATA);
+        const Value car = call(scene, "assembly_add", R"({"name": "Спорткар"})");
+        const std::string chassis = std::to_string(car["ids"]["3"].integer()), pult = std::to_string(car["ids"]["34"].integer());
+        if (!withImu) call(scene, "scene_delete", ("{\"ids\": [" + std::to_string(car["ids"]["4"].integer()) + "]}").c_str());
+        const auto at = [&](const char* channel) {
+            const Value m = call(scene, "sim_measure", ("{\"objects\": [" + chassis + "]}").c_str());
+            for (const Value& c : m["channels"].items())
+                if (c["id"].text() == chassis + "/" + channel) return c["value"].number();
+            return 0.0;
+        };
+        const auto input = [&](const char* values) { call(scene, "controller_input", ("{\"id\": " + pult + ", \"values\": " + values + "}").c_str()); };
+        call(scene, "sim_step", R"({"frames": 90})"); // the IMU's still start
+        input(R"({"throttle": 1})");
+        call(scene, "sim_step", R"({"frames": 180})");
+        ahead = at("centre x"), side = at("centre z");
+        input(R"({"throttle": 1, "steer": -1})");
+        call(scene, "sim_step", R"({"frames": 180})");
+        turned = at("centre z") - side;
+        input(R"({"throttle": 0, "steer": 0})");
+        call(scene, "sim_step", R"({"frames": 120})");
+        stopped = at("speed");
+    };
+    double ahead = 0, side = 0, turned = 0, stopped = 1;
+    drive(true, ahead, side, turned, stopped);
+    CHECK(ahead > 3 && std::fabs(side) < 0.3 && turned < -1.5 && stopped < 0.2,
+          "the sport car on its throttle: %.2f m ahead in 3 s, %.2f m aside; the stick to the left: %.2f m to the left (-z); let go: %.2f m/s",
+          ahead, side, turned, stopped);
+    drive(false, ahead, side, turned, stopped);
+    CHECK(std::fabs(ahead) < 0.2, "without its IMU the car does not go (%.2f m): the turn is held by its gyroscope, not the truth", ahead);
+}

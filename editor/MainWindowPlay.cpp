@@ -96,7 +96,7 @@ void MainWindow::showKeysCard() {
                                  "color: #e8eef4; padding: 14px 20px; }");
         keysCard_->hide();
     }
-    if (!controllerKeys_ || !controllerKeys_->waiting()) return keysCard_->hide();
+    if (game_ || !controllerKeys_ || !controllerKeys_->waiting()) return keysCard_->hide(); // a game's pad is no key
     QString rows;
     for (const ControllerKeys::KeyRow& row : controllerKeys_->rows()) {
         QStringList caps; // each key a cap: light letters on a dark key

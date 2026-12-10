@@ -42,6 +42,7 @@ int main() {
     run("scene api: the words of this host's refusals", testSceneApiRefusals);
     run("scene api: files - a save, an open in another host, the errors in words", testSceneApiFiles);
     run("scene api: sim_preview - Play's first second on a copy, the scene untouched", testSceneApiPreview);
+    run("scene api: a car of joints drives on its throttle and steer in the core alone, by its own IMU", testSceneApiCarDrive);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);

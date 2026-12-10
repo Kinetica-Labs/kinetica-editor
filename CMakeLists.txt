@@ -110,7 +110,7 @@ add_library(kecore STATIC
   src/devices/ModelRecipe.h src/devices/ModelRecipe.cpp
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
-  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
+  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotCar.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
@@ -250,7 +250,7 @@ if(Qt6_FOUND)
     editor/TerminalPty.h     editor/TerminalView.h     editor/TerminalView.cpp     editor/MainWindowTerminal.cpp
     editor/SceneBuilder.h    editor/SceneBuilder.cpp editor/SceneBuilderPanels.cpp editor/SceneBuilderObjects.cpp
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
-    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp
+    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp editor/Gamepad.h
     editor/ScriptRunner.h editor/ScriptRunner.cpp
     editor/CodeEditor.h editor/CodeEditor.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
@@ -342,6 +342,12 @@ if(Qt6_FOUND)
     resources/icons/body-dynamic.png resources/icons/body-kinematic.png resources/icons/body-static.png)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
+  endif()
+  # a game controller's platform half (Gamepad.h)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(kinetica PRIVATE editor/Gamepad_linux.cpp)
+  else()
+    target_sources(kinetica PRIVATE editor/Gamepad_none.cpp)
   endif()
   # the pseudo-terminal's platform half: one file each, no #ifdef (TerminalPty.h)
   if(WIN32)

@@ -41,6 +41,7 @@ void testSceneApiBuiltWorld();
 void testSceneApiRefusals();
 void testSceneApiFiles();
 void testSceneApiPreview();
+void testSceneApiCarDrive();
 void testSceneApiTwoScenesAgree();
 // CoreTests.cpp
 void testProbe();

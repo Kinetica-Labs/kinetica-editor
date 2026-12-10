@@ -10,6 +10,7 @@
 #include "EditorOps.h"
 #include "IkSolverView.h"
 #include "ControllerKeys.h"
+#include "Gamepad.h"
 #include "MainWindow.h"
 #include "PlotPanel.h"
 #include "PlotSeries.h"
@@ -286,9 +287,16 @@ void testGoalDragInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v
     pump(100);
 }
 
+// A pad held as a test says: its controls are what the test set, never unplugged.
+class HeldPad : public Gamepad {
+public:
+    void set(const std::string& control, double v) { state_[control] = v; }
+    bool read() override { return true; }
+};
+
 // The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s takes the IK goal 0.15 m
-// along x and the arm after it; Space closes the gripper - it does not pause; T gives the keys back to the window, and
-// Space pauses again.
+// along x and the arm after it, and so does the pad's left stick held to the right (its binding left_stick); Space closes
+// the gripper - it does not pause; T gives the keys back to the window, and Space pauses again.
 void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     QString error;
     if (!b.openFile(MainWindow::scenesDir() + "/ur5e.kscene", error)) {
@@ -322,6 +330,19 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     key(QEvent::KeyRelease, Qt::Key_D, "d");
     pump(300);
     const double moved = goalX() - x0;
+    double padMoved = 0;
+    if (keys) {
+        auto pad = std::make_unique<HeldPad>();
+        HeldPad* held = pad.get();
+        keys->usePad(std::move(pad));
+        const double x1 = goalX();
+        held->set("left_x", 1);
+        pump(1000);
+        held->set("left_x", 0);
+        pump(300);
+        padMoved = goalX() - x1;
+        keys->usePad(nullptr);
+    }
     key(QEvent::KeyPress, Qt::Key_Space, " ");
     key(QEvent::KeyRelease, Qt::Key_Space, " ");
     pump(200);
@@ -332,9 +353,10 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     // The terminal takes text as a field does: its «t» is its own, not the pult's T (it once lost it while a scene played).
     if (auto* terminal = w.findChild<QWidget*>("terminalView"))
         c.check(terminal->testAttribute(Qt::WA_InputMethodEnabled), "the terminal says it takes text: the window's letter keys leave it its keys");
-    std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x; Space - still playing %s\n",
-                note.left(60).toUtf8().constData(), moved, stillPlaying ? "yes" : "no");
+    std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x, the pad's stick %.3f m; Space - still playing %s\n",
+                note.left(60).toUtf8().constData(), moved, padMoved, stillPlaying ? "yes" : "no");
     c.check(!note.isEmpty() && moved > 0.1 && moved < 0.2 && stillPlaying, "▶ gives the panel the keys: D moves the arm, Space grips, not pauses");
+    c.check(padMoved > 0.1 && padMoved < 0.2, "the pad's left stick to the right moves the arm as D does (its binding left_stick)");
     b.stop();
     pump(100);
 }
