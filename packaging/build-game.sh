@@ -17,10 +17,9 @@ cd "$(dirname "$0")/.."
 qt=${QT_DIR:-$HOME/Qt/6.7.3} stage=build-game/$name
 rm -rf "$stage" && mkdir -p "$stage"
 python3 - "$scene" "$stage" <<'PY'
-import importlib.util, os, sys, zipfile
-spec = importlib.util.spec_from_file_location("kpkg", "plugins/io_formats/kpkg.py")
-kpkg = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(kpkg)
+import os, sys, zipfile
+sys.path.insert(0, "plugins/io_formats")
+import kpkg
 scene, stage = sys.argv[1:]
 class Ed:
     def scene_get(self):

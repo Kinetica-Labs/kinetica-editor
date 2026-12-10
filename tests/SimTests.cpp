@@ -1189,12 +1189,7 @@ void testSimController() {
 void testSimShockCarriesItsWeight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        const SceneOp* o = findSceneOp(op);
-        if (!o->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     Value base = Value::map(), hub = Value::map(), at = Value::list(), size = Value::list(), joint = Value::map(), anchor = Value::list();
     base.set("shape", "box"), base.set("role", "rigid"), base.set("fixed", true);
     for (Real v : {0.0_r, 1.0_r, 0.0_r}) at.push(v);
@@ -1225,21 +1220,16 @@ void testSimShockCarriesItsWeight() {
 void testSimShocksShareTheChassis() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     Value chassis = Value::map();
-    chassis.set("shape", "box"), chassis.set("role", "rigid"), chassis.set("position", vec(0, 0.4_r, 0)), chassis.set("size", vec(0.8_r, 0.06_r, 0.36_r));
+    chassis.set("shape", "box"), chassis.set("role", "rigid"), chassis.set("position", vec3(0, 0.4_r, 0)), chassis.set("size", vec3(0.8_r, 0.06_r, 0.36_r));
     const int c = run("scene_add", chassis)["id"].integer();
     for (Real x : {-0.3_r, 0.3_r})
         for (Real z : {-0.21_r, 0.21_r}) {
             Value hub = Value::map(), joint = Value::map();
-            hub.set("shape", "box"), hub.set("role", "rigid"), hub.set("fixed", true), hub.set("position", vec(x, 0.4_r, z)), hub.set("size", vec(0.06_r, 0.06_r, 0.06_r));
+            hub.set("shape", "box"), hub.set("role", "rigid"), hub.set("fixed", true), hub.set("position", vec3(x, 0.4_r, z)), hub.set("size", vec3(0.06_r, 0.06_r, 0.06_r));
             const int h = run("scene_add", hub)["id"].integer();
-            joint.set("a", h), joint.set("b", c), joint.set("type", "shock"), joint.set("anchor", vec(x, 0.4_r, z < 0 ? -0.18_r : 0.18_r)), joint.set("axis", vec(0, 1, 0));
+            joint.set("a", h), joint.set("b", c), joint.set("type", "shock"), joint.set("anchor", vec3(x, 0.4_r, z < 0 ? -0.18_r : 0.18_r)), joint.set("axis", vec3(0, 1, 0));
             run("assembly_joint", joint);
         }
     Real low = 1e9_r, high = 0;
@@ -1266,12 +1256,7 @@ void testSimShocksShareTheChassis() {
 void testSimMirroredCarStandsAndRunsStraight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto ids = [](std::initializer_list<int64_t> list) { Value v = Value::list(); for (int64_t id : list) v.push(id); return v; };
     const auto add = [&](const char* shape, Value position, Value size, Value rotation, const char* role) {
         Value a = Value::map();
@@ -1279,9 +1264,9 @@ void testSimMirroredCarStandsAndRunsStraight() {
         if (role) a.set("role", role);
         return run("scene_add", a)["id"].integer();
     };
-    const int64_t body = add("box", vec(0, 0.3_r, 0), vec(1, 0.1_r, 0.5_r), vec(0, 0, 0), "rigid");
-    const int64_t hub = add("box", vec(0.35_r, 0.2_r, 0.22_r), vec(0.06_r, 0.1_r, 0.06_r), vec(0, 0, 0), nullptr);
-    const int64_t wheel = add("cylinder", vec(0.35_r, 0.15_r, 0.28_r), vec(0.3_r, 0.06_r, 0.3_r), vec(90, 0, 0), nullptr);
+    const int64_t body = add("box", vec3(0, 0.3_r, 0), vec3(1, 0.1_r, 0.5_r), vec3(0, 0, 0), "rigid");
+    const int64_t hub = add("box", vec3(0.35_r, 0.2_r, 0.22_r), vec3(0.06_r, 0.1_r, 0.06_r), vec3(0, 0, 0), nullptr);
+    const int64_t wheel = add("cylinder", vec3(0.35_r, 0.15_r, 0.28_r), vec3(0.3_r, 0.06_r, 0.3_r), vec3(90, 0, 0), nullptr);
     Value connect = Value::map(), axle = Value::map(), side = Value::map(), back = Value::map();
     connect.set("ids", ids({hub, body})), connect.set("type", "shock"), axle.set("ids", ids({wheel, hub}));
     CHECK(run("assembly_connect", connect)["joints"].size() == 1 && run("assembly_connect", axle)["joints"].size() == 1, "connected: %s", error.c_str());
@@ -1289,9 +1274,9 @@ void testSimMirroredCarStandsAndRunsStraight() {
     jointWorldFrame(g, g.joints.back(), bearing, along);
     CHECK(length(bearing - Vector3(0.35_r, 0.15_r, bearing.z)) < 1e-3_r && std::fabs(along.z) > 0.99_r,
           "the wheel's bearing on the wheel's axis: at (%f %f %f), not where the hub's face is", double(bearing.x), double(bearing.y), double(bearing.z));
-    side.set("ids", ids({hub, wheel})), side.set("normal", vec(0, 0, 1));
+    side.set("ids", ids({hub, wheel})), side.set("normal", vec3(0, 0, 1));
     const Value mirrored = run("scene_mirror", side)["ids"];
-    back.set("ids", ids({hub, wheel, mirrored.at(0).integer(), mirrored.at(1).integer()})), back.set("normal", vec(1, 0, 0));
+    back.set("ids", ids({hub, wheel, mirrored.at(0).integer(), mirrored.at(1).integer()})), back.set("normal", vec3(1, 0, 0));
     CHECK(run("scene_mirror", back)["ids"].size() == 4 && g.joints.size() == 8, "two mirrors: 8 joints, %zu", g.joints.size());
     const Entity* copy = findEntity(g, uint32_t(mirrored.at(1).integer()));
     CHECK(copy && std::fabs(copy->position.z + 0.28_r) < 1e-4_r && std::fabs(copy->position.x - 0.35_r) < 1e-4_r, "the wheel's image across z = 0");
@@ -1325,15 +1310,10 @@ void testSimMirroredCarStandsAndRunsStraight() {
 void testSimEightJointKindsUnderWeight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto box = [&](Real x, Real z, Real side, bool fixed) {
         Value a = Value::map();
-        a.set("shape", "box"), a.set("position", vec(x, 0.3_r, z)), a.set("size", side > 1 ? vec(side, 0.1_r, 0.5_r) : vec(side, side, side));
+        a.set("shape", "box"), a.set("position", vec3(x, 0.3_r, z)), a.set("size", side > 1 ? vec3(side, 0.1_r, 0.5_r) : vec3(side, side, side));
         a.set("role", "rigid");
         if (fixed) a.set("fixed", true);
         return run("scene_add", a)["id"].integer();
@@ -1345,7 +1325,7 @@ void testSimEightJointKindsUnderWeight() {
         const Real x = -0.84_r + 0.24_r * Real(k);
         cubes[k] = box(x, 0.35_r, 0.2_r, false);
         Value j = Value::map();
-        j.set("a", cubes[k]), j.set("b", chassis), j.set("type", kinds[k]), j.set("anchor", vec(x, 0.3_r, 0.25_r));
+        j.set("a", cubes[k]), j.set("b", chassis), j.set("type", kinds[k]), j.set("anchor", vec3(x, 0.3_r, 0.25_r));
         CHECK(run("assembly_joint", j)["joint"].integer() > 0, "%s: %s", kinds[k], error.c_str());
     }
     Simulation s;
@@ -1376,21 +1356,16 @@ void testSimEightJointKindsUnderWeight() {
 void testSimRopeAndSpring() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto cube = [&](Real x, Real y) {
         Value c = Value::map();
-        c.set("shape", "box"), c.set("role", "rigid"), c.set("position", vec(x, y, 0)), c.set("size", vec(0.1_r, 0.1_r, 0.1_r)), c.set("density", 500);
+        c.set("shape", "box"), c.set("role", "rigid"), c.set("position", vec3(x, y, 0)), c.set("size", vec3(0.1_r, 0.1_r, 0.1_r)), c.set("density", 500);
         return run("scene_add", c)["id"].integer();
     };
     const int weight = cube(0, 1.75_r), bob = cube(1, 0.9_r);
     Value rope = Value::map(), spring = Value::map();
-    rope.set("a", weight), rope.set("b", 0), rope.set("type", "rope"), rope.set("anchor", vec(0, 1.8_r, 0)), rope.set("to", vec(0, 2, 0)), rope.set("length", 0.5_r);
-    spring.set("a", bob), spring.set("b", 0), spring.set("type", "spring"), spring.set("anchor", vec(1, 0.95_r, 0)), spring.set("to", vec(1, 1.25_r, 0));
+    rope.set("a", weight), rope.set("b", 0), rope.set("type", "rope"), rope.set("anchor", vec3(0, 1.8_r, 0)), rope.set("to", vec3(0, 2, 0)), rope.set("length", 0.5_r);
+    spring.set("a", bob), spring.set("b", 0), spring.set("type", "spring"), spring.set("anchor", vec3(1, 0.95_r, 0)), spring.set("to", vec3(1, 1.25_r, 0));
     spring.set("stiffness", 100);
     CHECK(run("assembly_joint", rope)["id"].integer() > 0, "assembly_joint type rope: %s", error.c_str());
     const Value made = run("assembly_joint", spring);

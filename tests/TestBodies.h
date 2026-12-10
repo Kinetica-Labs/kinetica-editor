@@ -1,8 +1,9 @@
 #pragma once
 // Bodies for a test's scene, shared by the files of the running world's tests (SimTests.cpp, SensorSimTests.cpp,
-// ForceTests.cpp, ColliderTests.cpp).
+// ForceTests.cpp, ColliderTests.cpp), and the scene operations' answer as a test asks for it (AssemblyTests.cpp too).
 #include "TestRunner.h"
 #include "scene/SceneGraph.h"
+#include "scene/SceneOps.h"
 #include "sim/Simulation.h"
 
 #include <cmath>
@@ -11,6 +12,20 @@
 #include <string>
 
 namespace ke {
+
+// The answer of the scene operation `op` on g; empty when it refuses (the reason in error).
+inline Value opAnswer(SceneGraph& g, const char* op, const Value& a, std::string& error) {
+    Value r = Value::map();
+    if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+    return r;
+}
+
+// [x, y, z] as an operation's argument.
+inline Value vec3(Real x, Real y, Real z) {
+    Value v = Value::list();
+    v.push(x), v.push(y), v.push(z);
+    return v;
+}
 
 // A box of `size` at `at`: a rigid body with its collider, fixed or moving.
 inline Entity solid(uint32_t id, const char* name, const Vector3& size, const Vector3& at, bool fixed) {

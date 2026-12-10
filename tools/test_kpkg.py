@@ -3,11 +3,13 @@ inside, the scene's path rewritten to it, a missing file said -, unpacked and op
 would land outside the package's folder (a ..) refused. A stand-in scene answers scene_get and records scene_open."""
 import importlib.util
 import os
+import sys
 import tempfile
 import unittest
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "plugins", "io_formats"))  # kpkg imports shared.py beside it
 
 
 def module():
