@@ -168,6 +168,7 @@
 | `dof`                  | `str`    | степень свободы: tx, ty, tz - сдвиг, rx, ry, rz - поворот                                                                       | stable   |            |
 | `drawings`             | `bool`   | рисунки плагинов и агента поверх вида показаны (`view_show`)                                                                    | stable   |            |
 | `effector`             | `int`    | звено-эффектор цепи (кисть)                                                                                                     | stable   |            |
+| `effort`               | `number` | добавочный момент или сила серво по команде (τ_ff мотора MIT, effort ros2_control), Н·м или Н                                   | testing  |            |
 | `encoder`              | `number` | энкодер колеса, линий на оборот; 0 - без энкодера                                                                               | stable   |            |
 | `eye`                  | `[3]`    | где стоит глаз камеры, м                                                                                                        | stable   |            |
 | `face`                 | `str`    | грань коробки: +x, -x, +y, -y, +z, -z                                                                                           | stable   |            |

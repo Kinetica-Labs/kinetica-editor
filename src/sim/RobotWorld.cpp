@@ -303,7 +303,7 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
         d.limited = f.motion == JointMotion::Limited;
         d.lower = f.lower, d.upper = f.upper;
         const JointDrive& v = f.drive;
-        const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0;
+        const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0 && v.effort == 0;
         d.motor = velocityMotor;
         d.motorSpeed = v.targetVelocity;
         d.maxMotorForce = std::min(v.maxForce, Real(1e9));
@@ -322,7 +322,7 @@ void RobotWorld::setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObj
     live.ownDrive = jointKind(j) == JointType::Distance && j.distance.drive.enabled;
     if (live.dof < 0) return;
     const JointDrive& v = j.dof[live.dof].drive;
-    const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0;
+    const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0 && v.effort == 0;
     live.ownDrive = j.dof[live.dof].spring.on() || (v.enabled && !velocityMotor);
     if (physics.jointAlive(live.joint)) physics.setMotor(live.joint, velocityMotor, v.targetVelocity, std::min(v.maxForce, Real(1e9)));
 }
@@ -514,7 +514,7 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
     const auto implicit = [&](Real damper) { return m > 0 ? damper / (1 + damper * h * m) : damper; }; // cannot overshoot a step
     const JointSpring& s = j.spec.dof[k].spring; // passive: toward rest, which is no command - nothing walks to it
     Real f = s.stiffness * (s.rest - c[k]) - implicit(s.damping) * v;
-    if (d.enabled && (d.stiffness != 0 || d.damping != 0 || d.constant != 0)) { // a drive of ours (a velocity motor is the engine's)
+    if (d.enabled && (d.stiffness != 0 || d.damping != 0 || d.constant != 0 || d.effort != 0)) { // ours (a velocity motor is the engine's)
         Real pull;
         if (d.constant > 0 && j.driver >= 0) pull = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
         else if (d.constant > 0) pull = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
@@ -526,7 +526,7 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
             at += walk;
             const Real reach = d.stiffness > 0 ? d.maxForce / d.stiffness : std::numeric_limits<Real>::infinity();
             at = std::clamp(at, c[k] - reach, c[k] + reach);
-            pull = d.stiffness * (at - c[k]) + implicit(d.damping) * (d.targetVelocity + walk / h - v);
+            pull = d.stiffness * (at - c[k]) + implicit(d.damping) * (d.targetVelocity + walk / h - v) + d.effort; // + MIT's tau_ff
         }
         f += std::clamp(pull, -d.maxForce, d.maxForce);
     }

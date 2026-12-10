@@ -117,6 +117,7 @@ void testSimEightJointKindsUnderWeight();
 void testSimRopeAndSpring();
 void testSimBodiesAloneAreOneEngineStep();
 void testSimServoHoldsAndDroops();
+void testSimServoEffortAndGains();
 void testSimKinematicBodyLeads();
 void testSimGivenMass();
 void testSimBodyOwnGravityAndDamping();

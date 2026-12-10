@@ -135,15 +135,24 @@ bool RobotWorld::command(PhysicsWorld& physics, uint32_t id, const std::string& 
                 if (f.id == id) f.strength = std::clamp(value, -kForceMaxStrength, kForceMaxStrength), found = true;
         return found || (error = "no force " + std::to_string(id) + " (strength is a force's)", false);
     }
-    if (what != "target" && what != "velocity") return error = "a command is target, velocity, duty or strength, not " + what, false;
+    const bool gain = what == "stiffness" || what == "damping" || what == "effort"; // MIT's motor command: Kp, Kd, tau_ff
+    if (what != "target" && what != "velocity" && !gain)
+        return error = "a command is target, velocity, stiffness, damping, effort, duty or strength, not " + what, false;
+    if (gain && (!std::isfinite(value) || (what != "effort" && value < 0)))
+        return error = what + (what == "effort" ? " is a finite number" : " is a number at least 0"), false;
     for (LiveJoint& live : joints_) {
         if (live.spec.id != id) continue;
         if (live.dof < 0) return error = "joint " + std::to_string(id) + " has no free motion to command", false;
         JointObject j = live.spec;
         JointFreedom& f = j.dof[live.dof];
         if (!f.drive.enabled) return error = "joint " + std::to_string(id) + " has no drive: add a servo or a motor", false;
+        if (gain && f.drive.constant > 0)
+            return error = "joint " + std::to_string(id) + " is a DC motor: its torque is its current's - command its driver's duty", false;
         if (what == "target") f.drive.target = f.motion == JointMotion::Limited ? std::clamp(value, f.lower, f.upper) : value;
-        else f.drive.targetVelocity = value;
+        else if (what == "velocity") f.drive.targetVelocity = value;
+        else if (what == "stiffness") f.drive.stiffness = value;
+        else if (what == "damping") f.drive.damping = value;
+        else f.drive.effort = value;
         drove(id, ByCommand);
         handed_.insert(id); // an edit of the scene while it runs leaves the command, as it leaves the panel's
         setDrive(physics, live, j);

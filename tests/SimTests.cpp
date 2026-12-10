@@ -426,6 +426,41 @@ void testSimServoHoldsAndDroops() {
     CHECK(f.joints.size() == 1, "the frame holds %zu joint glyphs, not 1", f.joints.size());
 }
 
+// MIT's motor command through robot_command (q, q', Kp, Kd, tau_ff): an effort equal to gravity's torque takes the
+// servo's droop away; twice the stiffness halves it; stiffness and damping 0 leave the effort alone, a pure torque.
+void testSimServoEffortAndGains() {
+    JointDrive d;
+    d.enabled = true, d.stiffness = 60, d.damping = 4, d.target = 0.5_r, d.maxForce = 100;
+    const auto droop = [&](const char* word, Real value, Real value2 = 0, const char* word2 = nullptr) {
+        Simulation s;
+        s.load(armOnPost(d));
+        std::string why;
+        if (word) CHECK(s.robot()->command(*s.physics(), 3, word, value, why), "%s: %s", word, why.c_str());
+        if (word2) CHECK(s.robot()->command(*s.physics(), 3, word2, value2, why), "%s: %s", word2, why.c_str());
+        for (int k = 0; k < 360; ++k) s.stepFrame();
+        const Real m = s.physics()->state(s.robot()->bodyOf(2)).mass;
+        return std::pair<Real, Real>{d.target - armAngle(s), m};
+    };
+    const auto [sag, m] = droop(nullptr, 0);
+    const Real gravity = m * 9.81_r * 0.2_r * std::cos(d.target - sag); // m g d cos(theta): the torque the servo holds
+    const Real fed = droop("effort", gravity).first, stiff = droop("stiffness", 2 * d.stiffness).first;
+    std::string why;
+    Simulation s;
+    s.load(armOnPost(d));
+    const bool torqueOnly = s.robot()->command(*s.physics(), 3, "stiffness", 0, why) && s.robot()->command(*s.physics(), 3, "damping", 0, why) &&
+                            s.robot()->command(*s.physics(), 3, "effort", 5, why);
+    for (int k = 0; k < 8; ++k) s.stepFrame(); // a short while: the free arm spins on and its angle wraps past pi
+    const Real spun = armAngle(s);
+    std::printf("  servo k = 60 to 0.5 rad: droop %.4f rad; with effort %.3f N m (= m g d cos) %.5f; with k = 120 %.4f (half: %.4f); "
+                "k = c = 0, effort 5 N m: the arm turned to %.2f rad in 0.13 s\n", double(sag), double(gravity), double(fed), double(stiff),
+                double(sag / 2), double(spun));
+    CHECK(sag > 0.005_r, "the arm did not droop under gravity (%f rad): the test proves nothing", double(sag));
+    CHECK(std::fabs(fed) < 0.1_r * sag, "the effort of gravity's torque left a droop of %f rad (without it %f)", double(fed), double(sag));
+    CHECK(std::fabs(stiff - sag / 2) < 0.15_r * sag, "twice the stiffness drooped %f rad, not about half of %f", double(stiff), double(sag));
+    CHECK(torqueOnly && spun > d.target + 0.3_r, "a pure torque (k = c = 0, effort 5 N m) did not turn the arm past its target: %f rad", double(spun));
+    CHECK(!s.robot()->command(*s.physics(), 3, "stiffness", -1, why) && why == "stiffness is a number at least 0", "a negative stiffness: %s", why.c_str());
+}
+
 void testSimDcMotorSpinsUp() {
     JointDrive d;
     d.enabled = true, d.voltage = 6, d.resistance = 2, d.constant = 0.8_r;

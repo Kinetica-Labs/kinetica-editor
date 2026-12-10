@@ -874,7 +874,7 @@ public final class Ops {
         }
     }
 
-    /** <code>robot_command</code>: Commands to the running world, not edits of the scene: a joint's target (its servo, rad or m) or velocity (its velocity motor), a driver's duty (-1..1), a force's strength (a thruster's throttle), held until commanded again; a body's force and torque ([x, y, z] N, N m, world, at its centre of mass) over the next frame. Stop forgets them (the scene as authored is untouched, no undo step, no journal line). E.g. {commands: {"7": {"target": 0.8}, "23": {"force": [0, 2, 0]}}} */
+    /** <code>robot_command</code>: Commands to the running world, not edits of the scene: a joint's target (its servo, rad or m) or velocity (its velocity motor); a servo's stiffness, damping and effort (N m or N added to its pull) - with them MIT's motor command (q, q', Kp, Kd, tau_ff): stiffness 0 and damping 0 leave the effort alone, a torque; a driver's duty (-1..1), a force's strength (a thruster's throttle), held until commanded again; a body's force and torque ([x, y, z] N, N m, world, at its centre of mass) over the next frame. Stop forgets them (the scene as authored is untouched, no undo step, no journal line). E.g. {commands: {"7": {"target": 0.8}, "23": {"force": [0, 2, 0]}}} */
     public static final class RobotCommand implements Operation {
         /** {} */
         public String commands;
