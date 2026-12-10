@@ -83,8 +83,9 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
     }
     const std::vector<Vector3> rays = Lidar::directions(v.lidar);
     if (v.ranges.size() != rays.size()) return; // not scanned yet: the housing alone
-    // The whole ring, but only what answered: a ray that met something nearer than its range, bright to the hit
-    // (the user's choice - stubs and faint tails of rays that hit nothing flickered as the body pitched). At most 256
+    // The whole ring, but only what answered: a ray that met something nearer than its range (the user's choice - stubs
+    // and faint tails of rays that hit nothing flickered as the body pitched), translucent, with a bright tip at the hit:
+    // the echoes outline what it sees, and the scene shows through the fan (the user: bright rays hid the view). At most 256
     // rays a ring; a hit on the floor near a walking robot is real: the ring tilts with the body it is fixed to.
     const size_t stride = std::max<size_t>(rays.size() / 256, 1);
     const float far = float(v.lidar.maxM);
@@ -93,7 +94,8 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
         if (d <= 0 || d >= far) continue;
         const Vector3 hit = o + (axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z) * d;
         if (hit.y < 0.02f) continue; // the floor, met as the ring tilts with a pitching body: not drawn (it is in the data)
-        segment(out.beam, o, hit);
+        segment(out.ray, o, hit);
+        segment(out.beam, hit - (hit - o) * std::min(0.04f / d, 1.0f), hit); // the echo: its last 4 cm
     }
 }
 

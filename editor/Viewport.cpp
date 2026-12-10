@@ -488,6 +488,8 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         }
     sensorWords_ = std::move(lines[1].words); // numbers of the selected one only: the others' piled up over the model
     glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND); // the alphas below mean something only so: the overlays come after the blend was left off
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (int picked = 0; picked < 2; ++picked) {
         const float a = picked ? 1.0f : any ? 0.45f : 0.7f; // the selected full; the rest quiet, quieter beside a selected one
         const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, a}, {0.4f, 0.95f, 0.4f, a}, {0.35f, 0.6f, 1.0f, a}};
@@ -497,7 +499,9 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         for (int k = 0; k < 3; ++k) drawLines(l.axis[k], GL_LINES, vp, axes[k]);
         drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
         drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
+        drawLines(l.ray, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.12f * a)); // a lidar's fan: the scene shows through
     }
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
 
