@@ -88,12 +88,15 @@ static QString windowStyle() {
            "QHeaderView::section { background: #2c3038; padding: 4px; border: none; }"
            // The big toolbar: airy, 8 px rhythm, readable contrast.
            "QToolBar#createBar { spacing: 4px; padding: 6px 8px; background: #2a2e36; border-bottom: 1px solid #3a3f48; }"
+           // between its groups a gap 2-3 times the buttons' own (proximity, Wertheimer 1923; the ribbons of Office and
+           // Fusion): the eye sees the groups before it reads their titles
+           "QToolBar#createBar::separator:horizontal { width: 1px; margin: 12px 10px; background: #474d59; }"
            // the run's colour (MainWindow::syncRecord) on the status bar alone, with the view's frame: the bar of groups once
            // turned green too - a third sign of one state, its plates on another theme
            "QStatusBar[run=\"play\"] { background: #1f3428; }"
            "QStatusBar[run=\"pause\"] { background: #3a3220; }"
            "QStatusBar[run=\"record\"] { background: #3b2224; }"
-           "QToolBar#createBar QToolButton { padding: 4px 10px; border-radius: 8px; min-width: 64px; }"
+           "QToolBar#createBar QToolButton { padding: 4px 8px; border-radius: 8px; min-width: 64px; }"
            "QToolBar#createBar QToolButton:hover { background: #394150; }"
            "QToolBar#createBar QToolButton:pressed { background: #2d5c99; }"
            "QToolBar#createBar QToolButton::menu-indicator { image: none; width: 0; }"
