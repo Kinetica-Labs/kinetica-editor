@@ -12,6 +12,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QSettings>
 #include <QJsonArray>
 #include <QPointer>
 #include <QTimer>
@@ -66,9 +67,12 @@ void EditorOps::addRuntimeOps() {
     // The scene as it is now (unsaved edits too, its file untouched) written beside the build - build-game/<name>.kscene in
     // the sources, its models' paths rebased there - and packaging/build-game.sh run on it in the «Терминал»: the build's
     // lines are there, the answer comes at once. A program without its sources cannot build.
+    // Where built games go: the settings' «Папка собранных игр», else ~/Kinetica/games/builds.
+    const auto gamesFolder = [] { return QSettings().value("games/folder", QDir::homePath() + "/Kinetica/games/builds").toString(); };
     addSync("game_build", "The open scene, as it is now, built into a game a person installs: linux - a folder with its launcher and "
-            "its .tar.gz, android - a signed .apk, installed and started on a phone on adb. Runs packaging/build-game.sh in the "
-            "«Терминал», where its lines go; answers at once with the scene it built from", "{platform: str}", [this](const QJsonObject& args) {
+            "its .tar.gz, android - a signed .apk, installed and started on a phone on adb; then copied into folder (default: the "
+            "«Папка собранных игр» of the settings, ~/Kinetica/games/builds). Runs packaging/build-game.sh in the «Терминал», where its "
+            "lines go; answers at once with the scene it built from and the folder", "{platform: str, folder?: str}", [this, gamesFolder](const QJsonObject& args) {
         const QString platform = args.value("platform").toString();
         if (platform != "linux" && platform != "android") return error("platform: linux or android, not «" + platform + "»");
         const QString script = resourceDir("packaging") + "/build-game.sh";
@@ -79,9 +83,10 @@ void EditorOps::addRuntimeOps() {
         std::string savedAs, why;
         if (!QDir().mkpath(root + "/build-game") || !ke::writeSceneFile(builder_->graph(), scene.toStdString(), savedAs, why))
             return error("the scene is not written for the build: " + QString::fromStdString(why));
-        const QString started = gameBuilder_("bash", {script, platform, scene}, root);
+        const QString folder = args.contains("folder") ? args.value("folder").toString() : gamesFolder();
+        const QString started = gameBuilder_("bash", {script, platform, scene, folder}, root);
         if (!started.isEmpty()) return error(started);
-        return ok({{"platform", platform}, {"scene", scene}, {"terminal", true}});
+        return ok({{"platform", platform}, {"scene", scene}, {"folder", folder}, {"terminal", true}});
     });
     add("app_quit", "Close the editor: stop the session (the scene paused), answer, then quit", "{}", [this](const QJsonObject& args, const Reply& reply) {
         if (!args.isEmpty()) return reply(error("app_quit takes no arguments"));

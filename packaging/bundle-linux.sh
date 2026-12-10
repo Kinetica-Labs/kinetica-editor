@@ -16,9 +16,16 @@ fetch() { [ -x "$tools/$1" ] || { curl -fsSL -o "$tools/$1" "$2"; chmod +x "$too
 fetch linuxdeploy-x86_64.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 fetch linuxdeploy-plugin-qt-x86_64.AppImage https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
 export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE="$qmake" PATH="$tools:$PATH" # no FUSE needed
+# Wayland beside X11 (a new desktop, WSLg), and the cursor library Qt's X11 plugin opens by name since 6.5 - linuxdeploy
+# does not see it: a clean system without libxcb-cursor0 would start nothing.
+export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
+cursor=$(ldconfig -p | grep -o "/[^ ]*libxcb-cursor.so.0$" | head -1)
 rm -rf "$out"
 linuxdeploy-x86_64.AppImage --appdir "$out" --executable "$build/kinetica" --executable "$build/kinetica-core" --desktop-file packaging/kinetica.desktop \
-  --icon-file resources/icons/kinetica-256.png --icon-filename kinetica --plugin qt
+  --icon-file resources/icons/kinetica-256.png --icon-filename kinetica --plugin qt ${cursor:+--library "$cursor"}
+# OpenGL on Wayland: the plugin of the EGL buffers - the qt plugin of linuxdeploy leaves it out, and without it no GL context
+# opens (WSLg, a GNOME or KDE session on Wayland): the window stays black.
+cp -r "$(dirname "$qmake")/../plugins/wayland-graphics-integration-client" "$out/usr/plugins/"
 if [ -n "${GAME:-}" ]; then
     name=${NAME:-$(basename "$GAME" .kscene)} scene=$(basename "$GAME")
     game="$build/$name"

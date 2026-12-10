@@ -4,6 +4,9 @@
 <context>
     <name>Kinetica</name>
     <message><source>Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»</source><translation>Build a game from this scene: a program that plays it full screen. The build's progress is in the «Terminal» tab</translation></message>
+    <message><source>Папка собранных игр…</source><translation>Built games folder…</translation></message>
+    <message><source>Папка собранных игр</source><translation>Built games folder</translation></message>
+    <message><source>Собранные игры кладутся в %1</source><translation>Built games go to %1</translation></message>
     <message><source>Уставки</source><translation>Setpoints</translation></message>
     <message><source>Куда регулятор ведёт робота: у дрона — шар, где он будет держаться (отпущены стики — там и встанет), и линия к нему.</source><translation>Where a controller leads its robot: for a drone, a ball where it will hold (let the sticks go and it stops there) and a line to it.</translation></message>
     <message><source>Вид: снаружи или через камеру (C)</source><translation>View: from outside or through a camera (C)</translation></message>

@@ -262,6 +262,15 @@ void MainWindow::buildMenus() {
     connect(codeEditor, &QAction::triggered, this, [this] {
         if (configureCodeEditor(this)) builder_->refreshCodeEditorShortcuts();
     });
+    auto* games = settings->addAction(uiText("Kinetica", "Папка собранных игр…"));
+    games->setObjectName("gamesFolder");
+    connect(games, &QAction::triggered, this, [this] { // game_build copies each game there (QSettings games/folder)
+        const QString now = QSettings().value("games/folder", QDir::homePath() + "/Kinetica/games/builds").toString();
+        const QString chosen = QFileDialog::getExistingDirectory(this, uiText("Kinetica", "Папка собранных игр"), now);
+        if (chosen.isEmpty()) return;
+        QSettings().setValue("games/folder", chosen);
+        statusBar()->showMessage(QString(uiText("Kinetica", "Собранные игры кладутся в %1")).arg(chosen), 8000);
+    });
     // The orange plate and the console that open while an agent or a script drives the window (showDrivenByApi): a person recording the screen turns them off.
     auto* plate = settings->addAction(uiText("Kinetica", "Плашка «Агент управляет»"));
     plate->setObjectName("agentPlate");
