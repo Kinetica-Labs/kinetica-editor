@@ -295,7 +295,7 @@ public:
     bool gone = false; // unplugged
 };
 
-// The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s takes the IK goal 0.15 m
+// The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s of the simulation takes the IK goal 0.15 m
 // along x and the arm after it, and so does the pad's left stick held to the right (its binding left_stick); Space closes
 // the gripper - it does not pause; T gives the keys back to the window, and Space pauses again.
 void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
@@ -323,13 +323,21 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
         QKeyEvent e(t, k, Qt::NoModifier, text);
         QCoreApplication::sendEvent(to, &e);
     };
+    // So many seconds of the simulation's own time pass (the panel moves its goal a step at a time, so a loaded machine
+    // moves it as far, only later); a wall-clock cap of ten times as long.
+    const auto simSeconds = [v](double seconds) {
+        const double t0 = v->snapshot() ? double(v->snapshot()->time) : 0;
+        QElapsedTimer wall;
+        wall.start();
+        while (wall.elapsed() < qint64(seconds * 10000) && (!v->snapshot() || double(v->snapshot()->time) - t0 < seconds)) pump(10);
+    };
     auto* keys = w.findChild<ControllerKeys*>();
     const QString note = keys ? keys->note() : QString();
     const double x0 = goalX();
     key(QEvent::KeyPress, Qt::Key_D, "d");
-    pump(1000);
+    simSeconds(1);
     key(QEvent::KeyRelease, Qt::Key_D, "d");
-    pump(300);
+    simSeconds(0.3);
     const double moved = goalX() - x0;
     double padMoved = 0, runOn = 1;
     if (keys) {
@@ -338,9 +346,9 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
         keys->usePad(std::move(pad));
         const double x1 = goalX();
         held->set("left_x", 1);
-        pump(1000);
+        simSeconds(1);
         held->set("left_x", 0);
-        pump(300);
+        simSeconds(0.3);
         padMoved = goalX() - x1;
         held->set("left_x", 1); // pulled out with the stick held: the arm stops, it does not run on
         pump(300);

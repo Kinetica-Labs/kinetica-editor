@@ -119,7 +119,7 @@ def floor_contact(scene, hit):
 
 
 ticks = 0
-last = 0  # when the last tick was answered, ms of the wall clock
+answered = []  # when each tick was answered, ms of the wall clock
 frames = []  # the frame each tick's encoder reading is of (the frame the run starts from, none yet: its -1 ns rounds to 0)
 
 
@@ -128,6 +128,7 @@ def start(scene):
     global ticks, lifted
     time.sleep(0.7)  # a slow start (imports, a model loaded): past the patience of a frame, not of the run's first
     ticks = 0
+    answered.clear()
     lifted = False
     frames.clear()
     phases.clear()
@@ -144,9 +145,9 @@ def hold(scene, dt, bodies):
 
 @on_tick
 def control(scene, dt, sensors):
-    global ticks, last
+    global ticks
     ticks += 1
-    last = int(time.time() * 1000)
+    answered.append(int(time.time() * 1000))
     frames.extend(round(s["sample_ns"] * 60e-9) for s in sensors.values() if s["kind"] == "encoder")
     if ticks == 5:
         kinds = sorted(s["kind"] for s in sensors.values())
@@ -160,7 +161,7 @@ def stop(scene):
     print("ticks", ticks)
     print("rotation", all(turned) and len(turned) > 0)
     print("frames", frames[:6], frames == list(range(len(frames))) and len(frames) > 10)
-    print("last", last)
+    print("answered", *answered)
 )py").replace("CUBE", QString::number(cube)).replace("DROP", QString::number(drop)).replace("PLATFORM", QString::number(platform)).replace("JOINT", QString::number(joint)));
     QStringList printed;
     const auto heard = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
@@ -183,10 +184,13 @@ def stop(scene):
     for (const QJsonValue& v : state.value("joints").toArray())
         if (uint32_t(v.toObject().value("id").toInt()) == joint) angle = float(v.toObject().value("angle").toDouble());
     b.stop();
-    const bool told = waitUntil([&] { return printed.filter("last ").size() > 0; }, 5000);
+    const bool told = waitUntil([&] { return printed.filter("answered ").size() > 0; }, 5000);
     QObject::disconnect(heard);
     const QString seen = printed.filter("seen").value(0), counted = printed.filter("ticks").value(0), frames = printed.filter("frames").value(0);
-    const qint64 last = printed.filter("last ").value(0).mid(5).toLongLong();
+    // Ticks answered while the window's thread slept: a lockstep through that thread would answer one at most (the
+    // first, posted before it fell asleep); a loaded machine answers fewer than all sixty, never none.
+    int asleep = 0;
+    for (const QString& t : printed.filter("answered ").value(0).split(' ', Qt::SkipEmptyParts).mid(1)) asleep += t.toLongLong() <= awake;
     // The lines the run added - those after the last one seen before it (the journal shows its last 500, so their
     // number says nothing once it is full): the run's own time, the window's selection and the journal's own snapshot
     // after a stop - nothing of the ticks.
@@ -198,9 +202,9 @@ def stop(scene):
     const bool lines = std::all_of(added.begin(), added.end(), [](const QString& op) { return op == "sim_step" || op == "sim_stop" || op.startsWith("selection_") || op.startsWith("journal_"); });
     const float after = float(findJoint(b.graph(), joint)->dof[DofRx].drive.target);
     std::printf("  60 frames with the run's hooks: the cube %.4f -> %.4f m (held), the joint at %.3f rad (commanded 0.5); %s; %s; "
-                "the last tick answered %lld ms before the window's thread woke; the journal + %s; the servo's authored "
+                "%d ticks answered while the window's thread slept; the journal + %s; the servo's authored "
                 "target %.3f -> %.3f\n", double(y0), double(y), double(angle), qPrintable(seen), qPrintable(counted),
-                static_cast<long long>(awake - last), qPrintable(added.join(", ")), double(authored), double(after));
+                asleep, qPrintable(added.join(", ")), double(authored), double(after));
     c.check(std::fabs(y - y0) < 0.01f, "a physics plugin's on_tick(world=True) pushes a body every frame: m g up holds a cube in the air");
     c.check(printed.filter("rotation").value(0) == "rotation True", "...and sees each body's rotation, to push it along its own axes");
     c.check(std::fabs(angle - 0.5f) < 0.05f && seen.contains("encoder") && seen.endsWith("False"),
@@ -224,7 +228,7 @@ def stop(scene):
     QObject::disconnect(heardPlay);
     std::printf("  ▶ with the run's hooks: %s\n", qPrintable(printed.filter("frames").value(0)));
     c.check(toldPlay && printed.filter("frames").value(0).endsWith("True"), "▶: the ticks see the frame the run starts from, then each frame once, in order");
-    c.check(last > 0 && last <= awake, "the lockstep does not pass through the window's thread: every tick answered while it slept");
+    c.check(asleep >= 10, "the lockstep does not pass through the window's thread: the ticks are answered while it sleeps");
     c.check(lines && std::fabs(after - authored) < 1e-6f, "Stop: the scene as authored, no journal line of what the ticks did");
     QDir(folder + "/ticker").removeRecursively();
 }

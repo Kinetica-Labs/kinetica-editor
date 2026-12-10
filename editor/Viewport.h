@@ -123,6 +123,7 @@ public:
     void glideTo(const QVector3D& eye, const QVector3D& target, float seconds, float orbit);
     void stopGlide();
     bool gliding() const;
+    double glideSeconds() const { return glide_.last; } // the glide's own clock at its last step, s: a turntable's yaw is orbit times it
     // The chase camera, as games make it (Cinemachine's recentering, a SpringArm's lag): no jump - it starts where it
     // looks; going forward, after a second with no hand on the orbit, it swings behind the motion, the faster the faster;
     // it aims a little ahead of the body. Off: the plain follow.
