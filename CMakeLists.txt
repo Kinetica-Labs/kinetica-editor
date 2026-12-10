@@ -250,7 +250,7 @@ if(Qt6_FOUND)
     editor/TerminalPty.h     editor/TerminalView.h     editor/TerminalView.cpp     editor/MainWindowTerminal.cpp
     editor/SceneBuilder.h    editor/SceneBuilder.cpp editor/SceneBuilderPanels.cpp editor/SceneBuilderObjects.cpp
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
-    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp editor/Gamepad.h
+    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp editor/Gamepad.h editor/GlDesktopNames.h editor/TouchSticks.h editor/TouchSticks.cpp
     editor/ScriptRunner.h editor/ScriptRunner.cpp
     editor/CodeEditor.h editor/CodeEditor.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
@@ -343,8 +343,30 @@ if(Qt6_FOUND)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
   endif()
+  # the GPU clock's: desktop OpenGL's timer queries, none on a phone's OpenGL ES - whose names come from GLES 3's header
+  # (Qt's include GLES 2's)
+  if(ANDROID)
+    target_sources(kinetica PRIVATE editor/ViewportGpuClock_es.cpp)
+    target_compile_options(kinetica PRIVATE -include GLES3/gl3.h)
+    # the package carries data/ and the scene it plays (KE_GAME: game.kscene) as assets:/kinetica - unpackShipped
+    # (Resources.h) puts them where the program reads files
+    set(KE_GAME "" CACHE FILEPATH "the scene an Android package plays at its start")
+    set(package ${CMAKE_CURRENT_BINARY_DIR}/android-package)
+    file(REMOVE_RECURSE ${package}/assets/kinetica)
+    file(COPY data DESTINATION ${package}/assets/kinetica)
+    configure_file(packaging/android/AndroidManifest.xml ${package}/AndroidManifest.xml COPYONLY) # held sideways
+    configure_file(packaging/android/src/org/kinetica/game/GameActivity.java ${package}/src/org/kinetica/game/GameActivity.java COPYONLY) # a pad's sticks
+    if(KE_GAME)
+      configure_file(${KE_GAME} ${package}/assets/kinetica/game.kscene COPYONLY)
+    endif()
+    set_target_properties(kinetica PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR ${package})
+  else()
+    target_sources(kinetica PRIVATE editor/ViewportGpuClock.cpp)
+  endif()
   # a game controller's platform half (Gamepad.h)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(ANDROID)
+    target_sources(kinetica PRIVATE editor/Gamepad_android.cpp)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(kinetica PRIVATE editor/Gamepad_linux.cpp)
   else()
     target_sources(kinetica PRIVATE editor/Gamepad_none.cpp)

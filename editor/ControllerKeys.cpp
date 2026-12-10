@@ -55,7 +55,9 @@ ControllerKeys::ControllerKeys(EditorOps* ops, SceneBuilder* builder, QObject* p
 
 ControllerKeys::~ControllerKeys() = default;
 
-void ControllerKeys::usePad(std::unique_ptr<Gamepad> pad) { pad_ = std::move(pad), padLooks_ = 0; }
+void ControllerKeys::usePad(std::unique_ptr<Gamepad> pad) { given_ = std::move(pad); }
+
+double ControllerKeys::pluggedValue(const std::string& control) const { return found_ ? found_->value(control) : 0.0; }
 
 bool ControllerKeys::hasBinds(const char* device) const {
     for (const ke::ControllerObject& c : builder_->graph().controllers)
@@ -70,10 +72,14 @@ bool ControllerKeys::hasKeys() const { return hasBinds("keys"); }
 void ControllerKeys::readPad() {
     // None: looked for again every second - by a person's window only: a run nobody watches (a self-test) is not driven
     // by whatever pad the machine has (a test's is its own, usePad).
-    if (!pad_ && qApp->property("keInteractive").toBool() && padLooks_++ % 50 == 0) pad_ = Gamepad::open();
-    if (!pad_) return;
-    if (!pad_->read()) pad_.reset(); // unplugged: its controls at rest - a car let go stops, it does not run on
-    if (!pressed_ && pad_->touched()) pressed_ = true, emit changed();
+    if (!found_ && qApp->property("keInteractive").toBool() && padLooks_++ % 50 == 0) found_ = Gamepad::open();
+    if (!given_ && !found_) return;
+    bool touched = false;
+    for (std::unique_ptr<Gamepad>* pad : {&given_, &found_}) {
+        if (*pad && !(*pad)->read()) pad->reset(); // unplugged: its controls at rest - a car let go stops, it does not run on
+        touched = touched || (*pad && (*pad)->touched());
+    }
+    if (!pressed_ && touched) pressed_ = true, emit changed();
     send();
 }
 
@@ -151,7 +157,9 @@ void ControllerKeys::send() {
                 const std::string& word = b.controls[0];
                 const std::string side = word.substr(0, word.find('_'));
                 const bool stick = word == "left_stick" || word == "right_stick";
-                const auto at = [this](const std::string& control) { return pad_ ? pad_->value(control) : 0.0; }; // none: at rest
+                const auto at = [this](const std::string& control) { // none: at rest
+                    return (given_ ? given_->value(control) : 0.0) + (found_ ? found_->value(control) : 0.0);
+                };
                 double px = at(stick ? side + "_x" : word), py = stick ? at(side + "_y") : 0.0;
                 if (b.toggle) { // the same flip as a toggle key's, on the button's press
                     const std::string held = std::to_string(c.id) + "/" + a.name;

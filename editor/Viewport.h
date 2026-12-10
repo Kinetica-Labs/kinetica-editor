@@ -593,9 +593,10 @@ private:
     static constexpr size_t kContactDotsMost = 3000; // more contacts than this: no dots
     void countFrame(qint64 paintNs);
     void recordFrameInterval();
-    void beginGpuFrame();  // ViewportHud.cpp: the finished frames' GPU times read, this frame's first mark
+    void beginGpuFrame();  // ViewportGpuClock.cpp: the finished frames' GPU times read, this frame's first mark
     void markGpuShadows(); // after the shadow pass
     void endGpuFrame();
+    void releaseGpuClock(); // its queries, while the context is current
     void drawHud(QPainter& p);
     void updateBodyOrbit();
     static QMatrix4x4 modelMatrix(const ke::Frame::Body& b); // the body's pose: its mesh into the world

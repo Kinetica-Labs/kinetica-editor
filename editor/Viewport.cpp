@@ -5,12 +5,12 @@
 // is in ViewportInput.cpp and ViewportTools.cpp, lights and cameras in ViewportLights.cpp, shadows in
 // ViewportShadows.cpp, the play frame, the orbit pivot and following a body in ViewportPlay.cpp.
 #include "Viewport.h"
+#include "GlDesktopNames.h"
 #include "UiLanguage.h"
 
 #include <QLocale>
 #include <QRegularExpression>
 #include <QOpenGLFramebufferObject>
-#include <QOpenGLTimeMonitor>
 
 #include "JointGlyphs.h"
 #include "MeshNormals.h"
@@ -105,7 +105,7 @@ Viewport::~Viewport() {
     if (lens_.vao) glDeleteVertexArrays(1, &lens_.vao);
     lens_.program.reset();
     meshCache_.clear(); // GL objects must die while the context is current
-    for (QOpenGLTimeMonitor*& m : gpuClock_) delete m, m = nullptr; // its queries too: a child QObject would outlive the context
+    releaseGpuClock();
     doneCurrent();
 }
 
@@ -135,6 +135,7 @@ void Viewport::buildMeshShader(const QString& slotKinds) {
     meshProg_.removeAllShaders();
     buildProgram(meshProg_, glslHeader_ + shaderSource("mesh.vert"), glslHeader_ + defines + shaderSource("mesh.frag"), "mesh",
                  {"aPos", "aNormal", "aColor", "aUV", "aGloss"});
+    if (meshProg_.bind()) meshProg_.setUniformValue("uAlpha", 1.0f), meshProg_.release(); // opaque until a glass says
 }
 
 void Viewport::buildShaders() {
@@ -157,9 +158,12 @@ void Viewport::initializeGL() {
         QTimer::singleShot(0, this, [this] { emit openGLUnsupported(renderer_); });
         return;
     }
-    // Qt gives a 3.3 core context on normal drivers; old drivers and Qt's llvmpipe give 3.0.
+    // Qt gives a 3.3 core context on normal drivers; old drivers and Qt's llvmpipe give 3.0; a phone OpenGL ES 3, whose
+    // shaders say their precision (none by default for a fragment's floats and any shadow sampler).
     const bool core = version >= 33 && f.profile() == QSurfaceFormat::CoreProfile;
-    glslHeader_ = core ? "#version 330 core\n" : "#version 130\n";
+    glslHeader_ = f.renderableType() == QSurfaceFormat::OpenGLES
+                      ? "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\nprecision highp sampler2DArray;\nprecision highp sampler3D;\n"
+                  : core ? "#version 330 core\n" : "#version 130\n";
     buildShaders();
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);

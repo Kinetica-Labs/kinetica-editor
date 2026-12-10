@@ -61,6 +61,7 @@ public:
     void setThumbnailMode();
     // A scene as a game (--game): the 3D view alone, full screen, none of the editor's marks; Esc ends it. After show().
     void setGameMode();
+    void hideChrome();
     // The builder starts on this scene file instead of an empty floor (the command line's --scene).
     void setStartScene(const QString& path) { startScene_ = path; }
     void setRestartFile(const QString& path) { restartFile_ = path; }

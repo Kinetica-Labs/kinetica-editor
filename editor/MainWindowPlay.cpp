@@ -82,6 +82,7 @@ void MainWindow::updateSimulationBar() {
     const bool builderPlay = m != SceneBuilder::Mode::Edit;
     view_->setPlayFrame(builderPlay);
     simulationBar_->setState(m == SceneBuilder::Mode::Playing, m == SceneBuilder::Mode::Paused, builderPlay);
+    if (game_) simulationBar_->hide(); // a game is its view alone
     keepAct_->setEnabled(builderPlay);
 }
 

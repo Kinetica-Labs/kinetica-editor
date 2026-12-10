@@ -1,5 +1,6 @@
 // The «Красиво» frame's chain of passes (PostChain.h).
 #include "PostChain.h"
+#include "GlDesktopNames.h"
 
 #include "Shaders.h"
 

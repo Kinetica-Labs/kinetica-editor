@@ -120,7 +120,7 @@ vec3 mappedNormal(vec3 normal) {
 }
 uniform vec3 uColor;
 uniform int uVertexColor; // 1: the mesh's own colours (a model's materials) instead of uColor
-uniform float uAlpha = 1.0; // < 1: glass (drawn blended, after everything opaque)
+uniform float uAlpha; // < 1: glass (drawn blended, after everything opaque); 1 from the build on (OpenGL ES takes no initializer)
 uniform int uLightCount;     // the scene's lights, up to 8: suns, lamps and spotlights
 uniform vec3 uLightPos[8], uLightDir[8], uLightColor[8]; // uLightDir: where it shines; colour * intensity
 uniform float uLightRange[8], uLightCosOuter[8], uLightCosInner[8]; // a lamp: cosines -2 and -1 (no cone)

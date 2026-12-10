@@ -5,6 +5,7 @@
 #include "NumberField.h"
 #include "Icons.h"
 #include "MainWindow.h"
+#include "Resources.h"
 #include "EditorOps.h"
 #include "AgentInstanceGuard.h"
 #include "SelfTest.h"
@@ -33,6 +34,7 @@
 #include <QScreen>
 #include <QStyleFactory>
 #include <QSettings>
+#include <QOpenGLContext>
 #include <QSurfaceFormat>
 
 #include <cstring>
@@ -206,8 +208,10 @@ static bool unattendedArgs(int argc, char** argv) {
 
 static void setSurfaceFormat(bool software, bool watched) {
     QSurfaceFormat fmt;
-    fmt.setVersion(3, 3);
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
+    if (QOpenGLContext::openGLModuleType() == QOpenGLContext::LibGLES) // a phone: OpenGL ES 3
+        fmt.setRenderableType(QSurfaceFormat::OpenGLES), fmt.setVersion(3, 0);
+    else
+        fmt.setVersion(3, 3), fmt.setProfile(QSurfaceFormat::CoreProfile);
     fmt.setDepthBufferSize(24);
     fmt.setSamples(software ? 0 : 4); // multisampling is costly on the CPU
     // A swap waits for the screen only in a window a person watches. A run nobody watches is not held to a screen: one
@@ -314,7 +318,7 @@ static bool unattended(const QCommandLineParser& cli, const Options& o) {
 }
 
 // What the window does after it is shown: a test, pictures, automation, or the builder for a person.
-static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, const Options& o) {
+static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, const Options& o, const QString& game) {
     if (cli.isSet(o.selfTest)) return runBuilderSelfTest(w, cli.value(o.shots)); // its journal: KE_JOURNAL (main sets a temporary one, removed at the end)
     if (cli.isSet(o.gizmoShots)) return runGizmoShots(w, cli.value(o.gizmoShots));
     w.setScreenshotWholeWindow(cli.isSet(o.window));
@@ -323,8 +327,8 @@ static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, 
     w.setForceFirstStart(cli.isSet(o.firstStart));
     if (cli.isSet(o.scene)) w.setStartScene(cli.value(o.scene));
     if (cli.isSet(o.resumeEditor)) w.setRestartFile(cli.value(o.resumeEditor));
-    if (cli.isSet(o.game)) {
-        w.setStartScene(cli.value(o.game));
+    if (!game.isEmpty()) {
+        w.setStartScene(game);
         w.startBuilder(false);
         w.startPlugins();
         w.setGameMode();
@@ -375,6 +379,10 @@ int main(int argc, char** argv) {
     const Options o;
     o.addTo(cli);
     cli.process(app);
+    // A game: the scene --game names, or the one its package carries (a phone's APK: no command line) - played at once.
+    unpackShipped();
+    const QString game = cli.isSet(o.game) ? cli.value(o.game)
+                       : QFileInfo::exists(shippedDir() + "/game.kscene") ? shippedDir() + "/game.kscene" : QString();
     const QString language = cli.isSet(o.language) ? cli.value(o.language)
         : cli.isSet(o.selfTest) ? QString("ru") : UiLanguage::preference();
     if (language != "ru" && language != "en") {
@@ -399,14 +407,14 @@ int main(int argc, char** argv) {
         }
     } runFiles;
     const QVariant pluginFolders = QSettings().value("plugins/folders"); // where the person's plugins are: a game needs them
-    if (unattended(cli, o) || cli.isSet(o.game)) {
+    if (unattended(cli, o) || !game.isEmpty()) {
         const QString pid = QString::number(QCoreApplication::applicationPid());
         if (qEnvironmentVariableIsEmpty("KE_JOURNAL"))
             runFiles.journal = QDir::tempPath() + "/kinetica-journal-" + pid + ".jsonl", qputenv("KE_JOURNAL", runFiles.journal.toUtf8());
         runFiles.settings = QDir::tempPath() + "/kinetica-settings-" + pid;
         for (const QSettings::Format format : {QSettings::NativeFormat, QSettings::IniFormat})
             QSettings::setPath(format, QSettings::UserScope, runFiles.settings);
-        if (cli.isSet(o.game)) QSettings().setValue("plugins/folders", pluginFolders);
+        if (!game.isEmpty()) QSettings().setValue("plugins/folders", pluginFolders);
         app.setProperty("keRunFolder", runFiles.settings); // its new plugins too: a self-test's «Новый скрипт…» is not the person's
     }
 
@@ -449,5 +457,5 @@ int main(int argc, char** argv) {
                 if (!r.value("ok").toBool()) std::fprintf(stderr, "%s\n", qPrintable(r.value("error").toString()));
             }, "ui");
         });
-    return run(app, w, cli, o);
+    return run(app, w, cli, o, game);
 }

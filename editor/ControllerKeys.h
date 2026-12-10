@@ -27,7 +27,8 @@ class ControllerKeys : public QObject {
 public:
     ControllerKeys(EditorOps* ops, SceneBuilder* builder, QObject* parent = nullptr);
     ~ControllerKeys() override;
-    void usePad(std::unique_ptr<Gamepad> pad); // this pad, not the one plugged in (a self-test's); null: look again
+    void usePad(std::unique_ptr<Gamepad> pad); // a pad besides the one plugged in (a phone's thumb sticks, a self-test's)
+    double pluggedValue(const std::string& control) const; // the plugged-in pad's control now (0: none)
     void sync();                // the mode changed: on at ▶ with a panel, off at ■, every key let go
     bool active() const { return active_; }
     bool waiting() const { return active_ && !pressed_; } // on, and no key of a panel pressed yet: the robot stands still
@@ -55,7 +56,7 @@ private:
     std::set<std::string> held_;
     std::map<std::string, bool> toggled_;     // "panel/action": a toggle button's state
     std::map<std::string, std::string> sent_; // "panel/action": the value sent last, as text
-    std::unique_ptr<Gamepad> pad_;
+    std::unique_ptr<Gamepad> given_, found_;  // usePad's, and the one plugged in: their controls summed
     QTimer* padTimer_ = nullptr;
     int padLooks_ = 0;                        // ticks since the last look for a pad
     std::map<std::string, bool> padDown_;     // "panel/action": a toggle's pad button down at the last read

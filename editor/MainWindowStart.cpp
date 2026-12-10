@@ -13,6 +13,8 @@
 #include "core/Probe.h"
 #include "scene/SceneActions.h"
 #include "SimController.h"
+#include "ControllerKeys.h"
+#include "TouchSticks.h"
 #include "Viewport.h"
 
 #include <QApplication>
@@ -361,14 +363,14 @@ void MainWindow::runGalleryShot(const QString& file) {
     QTimer::singleShot(20 * 60 * 1000, gallery, save); // whatever is ready after 20 minutes
 }
 
-// A scene played as a game: only the 3D view, full screen, the physics drawn over it as hints (H).
+// A scene played as a game: only the 3D view, full screen, the physics drawn over it as hints (H); on a touch screen two
+// thumb sticks (TouchSticks.h) are its game controller.
 // The world starts once the scene's plugins are up - one started after ▶ never hears it, and a car whose driver is a
 // plugin stands - at most 15 s; then the view looks through the scene's camera, else chases what its first controller
 // drives (a car's actions drive its chassis). Every step is an operation, as a button's.
 void MainWindow::setGameMode() {
     game_ = true;
-    setThumbnailMode();
-    setAttribute(Qt::WA_DontShowOnScreen, false);
+    hideChrome(); // not the thumbnail's off-screen switch: a phone's window flipped off and on loses its surface (black)
     for (QDockWidget* d : findChildren<QDockWidget*>()) // ▶ brings the play bar and its panels back: in a game they stay away
         connect(d, &QDockWidget::visibilityChanged, d, [d](bool on) { if (on) d->hide(); });
     for (QToolBar* t : findChildren<QToolBar*>())
@@ -394,6 +396,12 @@ void MainWindow::setGameMode() {
             const bool starting = std::any_of(all.begin(), all.end(), [](const QJsonValue& p) { return p.toObject().value("state").toString() == "запускается"; });
             if (starting && ++*waited < 150) return void(QTimer::singleShot(100, this, *start));
             ops_->run("sim_play", {}, [this](const QJsonObject&) {
+                updateSimulationBar(); // the panels' reader, as ▶ makes it
+                if (controllerKeys_ && TouchSticks::touchScreen()) { // a phone: thumb sticks, a plugged-in pad shown on them
+                    auto* sticks = new TouchSticks(view_);
+                    controllerKeys_->usePad(sticks->pad());
+                    sticks->follow([keys = controllerKeys_](const std::string& control) { return keys->pluggedValue(control); });
+                }
                 if (!builder_->graph().cameras.empty()) return builder_->lookThroughActiveCamera();
                 for (const auto& c : builder_->graph().controllers)
                     for (const auto& a : c.actions)
@@ -406,6 +414,11 @@ void MainWindow::setGameMode() {
 
 void MainWindow::setThumbnailMode() {
     setAttribute(Qt::WA_DontShowOnScreen);
+    hideChrome();
+}
+
+// The 3D view alone: no panels, bars, menu or the view's own overlay.
+void MainWindow::hideChrome() {
     for (QDockWidget* d : findChildren<QDockWidget*>()) d->hide();
     for (QToolBar* t : findChildren<QToolBar*>()) t->hide();
     menuBar()->hide();

@@ -4,7 +4,7 @@
 // hundredths around its middle 0. What each axis and button is comes from the device (on Linux its axis and button maps:
 // the input codes), not from their order - a DualShock, an Xbox pad and a Switch Pro read alike. ControllerKeys sends it
 // to the scene's panels with the keys. The platform halves, one file each (CMake picks): Gamepad_linux.cpp
-// (/dev/input/js*), Gamepad_none.cpp (no pad yet).
+// (/dev/input/js*), Gamepad_android.cpp (what the package's activity hears), Gamepad_none.cpp (no pad yet).
 #include <map>
 #include <memory>
 #include <string>
