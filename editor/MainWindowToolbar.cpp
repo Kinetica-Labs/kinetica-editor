@@ -298,8 +298,9 @@ void MainWindow::buildMainToolbar() {
         build->setPopupMode(QToolButton::InstantPopup);
         auto* menu = new QMenu(build);
         for (const auto& [platform, title] : {std::pair{"linux", uiText("Kinetica", "Linux - папка с программой и её архив")},
+                                              std::pair{"windows", uiText("Kinetica", "Windows - папка с программой .exe и её архив (программа - из CI)")},
                                               std::pair{"android", uiText("Kinetica", "Android - APK; телефон на USB - ставится и запускается")}}) {
-            QAction* a = menu->addAction(svgIcon(QString("platforms/") + platform, 32), title); // their own marks: Tux, the Android robot
+            QAction* a = menu->addAction(svgIcon(QString("platforms/") + platform, 32), title); // their own marks: Tux, the Windows logo, the Android robot
             a->setObjectName(QString("gameBuild_") + platform);
             connect(a, &QAction::triggered, this, [this, platform = QString(platform)] {
                 ops_->run("game_build", {{"platform", platform}}, [this](const QJsonObject& r) {

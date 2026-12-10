@@ -379,10 +379,13 @@ int main(int argc, char** argv) {
     const Options o;
     o.addTo(cli);
     cli.process(app);
-    // A game: the scene --game names, or the one its package carries (a phone's APK: no command line) - played at once.
+    // A game: the scene --game names, or the one its package carries (a phone's APK: no command line), or game.kscene
+    // next to the program (a Windows game: <name>.exe beside it) - played at once.
     unpackShipped();
+    const QString beside = QCoreApplication::applicationDirPath() + "/game.kscene";
     const QString game = cli.isSet(o.game) ? cli.value(o.game)
-                       : QFileInfo::exists(shippedDir() + "/game.kscene") ? shippedDir() + "/game.kscene" : QString();
+                       : QFileInfo::exists(shippedDir() + "/game.kscene") ? shippedDir() + "/game.kscene"
+                       : QFileInfo::exists(beside) ? beside : QString();
     const QString language = cli.isSet(o.language) ? cli.value(o.language)
         : cli.isSet(o.selfTest) ? QString("ru") : UiLanguage::preference();
     if (language != "ru" && language != "en") {

@@ -70,11 +70,12 @@ void EditorOps::addRuntimeOps() {
     // Where built games go: the settings' «Папка собранных игр», else ~/Kinetica/games/builds.
     const auto gamesFolder = [] { return QSettings().value("games/folder", QDir::homePath() + "/Kinetica/games/builds").toString(); };
     addSync("game_build", "The open scene, as it is now, built into a game a person installs: linux - a folder with its launcher and "
-            "its .tar.gz, android - a signed .apk, installed and started on a phone on adb; then copied into folder (default: the "
+            "its .tar.gz, android - a signed .apk, installed and started on a phone on adb, windows - a folder with <name>.exe (the program CI built for Windows, the scene beside it) and its .zip; then copied into folder (default: the "
             "«Папка собранных игр» of the settings, ~/Kinetica/games/builds). Runs packaging/build-game.sh in the «Терминал», where its "
             "lines go; answers at once with the scene it built from and the folder", "{platform: str, folder?: str}", [this, gamesFolder](const QJsonObject& args) {
         const QString platform = args.value("platform").toString();
-        if (platform != "linux" && platform != "android") return error("platform: linux or android, not «" + platform + "»");
+        if (platform != "linux" && platform != "android" && platform != "windows")
+            return error("platform: linux, android or windows, not «" + platform + "»");
         const QString script = resourceDir("packaging") + "/build-game.sh";
         if (!QFileInfo(script).isFile()) return error("a game is built from Kinetica's sources: no " + script);
         if (!gameBuilder_) return error("this window has no terminal to build in");
