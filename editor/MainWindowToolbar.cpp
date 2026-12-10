@@ -225,8 +225,9 @@ void MainWindow::buildMainToolbar() {
     create.push_back(modelAct);
     // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): make the things, place them, give
     // them their physics, join them, bring them to life; the run right of the editing, always in one place (Unity,
-    // Unreal, Godot); undo and redo beside the run (the user keeps them on the bar, also in Правка and on Ctrl+Z, Ctrl+Y);
-    // what shows the result at the right.
+    // Unreal, Godot); undo and redo in the middle, between the making and the behaviour, under their title (the user
+    // chose the place: by the run they were not where a hand looks; also in Правка and on Ctrl+Z, Ctrl+Y); what shows
+    // the result at the right.
     addShapeButton(tb, create);
     addLightButtons(tb);
     tb->addSeparator();
@@ -249,6 +250,13 @@ void MainWindow::buildMainToolbar() {
         spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         tb->addWidget(spacer);
     };
+    spring();
+    tb->addSeparator();
+    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) { // the history: the middle of the bar
+        tb->addAction(a);
+        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
+    }
+    tb->addSeparator();
     spring();
     tb->addSeparator();
     addSensorButton(tb); // the behaviour: what it senses, its code - beside the run it acts in
@@ -313,8 +321,6 @@ void MainWindow::buildMainToolbar() {
         tb->addWidget(build);
     }
     tb->addSeparator();
-    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) addRun(a);
-    tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
@@ -323,6 +329,7 @@ void MainWindow::buildMainToolbar() {
                          {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
                          {uiText("Kinetica", "ФИЗИКА"), "toolCollider", "toolRigidBody"},
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
+                         {uiText("Kinetica", "ИСТОРИЯ"), "actionUndo", "actionRedo"},
                          {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
                          {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
                          {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});

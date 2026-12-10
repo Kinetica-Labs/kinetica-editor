@@ -3060,6 +3060,7 @@ orientation: the still start, %1 s</translation>
     <message><source>СОЕДИНИТЬ</source><translation>CONNECT</translation></message>
     <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
+    <message><source>ИСТОРИЯ</source><translation>HISTORY</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
     <message><source>Сделать родителем остальных</source><translation>Make Parent of the Others</translation></message>
     <message><source>Отвязать от родителя</source><translation>Clear Parent</translation></message>
