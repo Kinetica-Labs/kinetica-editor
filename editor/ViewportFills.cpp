@@ -29,7 +29,7 @@ struct PlaneMap {
     double wu = 0, wv = 0, w0 = 0;
     bool inFront(const QRectF& box) const {
         for (const QPointF& corner : {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()})
-            if (wu * corner.x() + wv * corner.y() + w0 < 1e-3) return false;
+            if (wu * corner.x() + wv * corner.y() + w0 < 0.05) return false; // nearer than 5 cm: coordinates past what a painter takes
         return true;
     }
 };
