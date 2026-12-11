@@ -727,12 +727,16 @@ void EditorOps::addStepOp() {
         if (builder_->mode() == SceneBuilder::Mode::Playing) builder_->pause();
         const int frames = framesArg(coreValue(a)); // 0: built, not stepped
         const bool state = coreValue(a)["state"].truth(true);
+        const ke::Value until = coreValue(a)["until"];
+        if (const std::string why = untilError(until); !why.empty()) return reply(error(QString::fromStdString(why)));
         const auto cancellation = runtime_->cancellationEpoch();
         const auto epoch = cancellation->load();
-        // Through the simulation's loop, frame by frame: a plugin's on_tick answers each before the next (the lockstep).
-        ctrl_->stepFrames(frames, [cancellation, epoch] { return cancellation->load() != epoch; },
-                          [this, reply, frames, state](Simulation& after, int completed) {
-            const QJsonObject answer = coreAnswerJson(stepAnswer(after, frames, completed, state));
+        // Through the simulation's loop, frame by frame: a plugin's on_tick answers each before the next (the lockstep);
+        // `until` met before a frame ends the wait there, as a cancellation does.
+        ctrl_->stepFrames(frames, [cancellation, epoch, until](const Simulation& s) { return cancellation->load() != epoch || untilMet(s, until); },
+                          [this, reply, frames, state, until](Simulation& after, int completed) {
+            QJsonObject answer = coreAnswerJson(stepAnswer(after, frames, completed, state));
+            if (!until.isNull()) answer.insert("reached", untilMet(after, until));
             QMetaObject::invokeMethod(this, [this, reply, answer] {
                 if (refresh_) refresh_();
                 reply(answer);

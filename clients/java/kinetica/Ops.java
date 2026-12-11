@@ -1793,19 +1793,23 @@ public final class Ops {
         }
     }
 
-    /** <code>sim_step</code>: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure */
+    /** <code>sim_step</code>: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure; until {body, point, radius (0.3 m)}: it stops as soon as the body stands nearer the point than radius, frames the most it waits (6000: 100 s) - reached says whether it did */
     public static final class SimStep implements Operation {
         public Long frames;
         /** bool (true) */
         public Boolean state;
+        /** {body: int, point: [x,y,z], radius?: m (0.3)} */
+        public String until;
         public SimStep() {}
         public SimStep frames(long v) { this.frames = v; return this; }
         public SimStep state(boolean v) { this.state = v; return this; }
+        public SimStep until(String v) { this.until = v; return this; }
         @Override public String opName() { return "sim_step"; }
         @Override public String argsJson() {
             Json o = new Json();
             o.put("frames", frames);
             o.put("state", state);
+            o.put("until", until, true);
             return o.end();
         }
     }

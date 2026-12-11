@@ -41,6 +41,10 @@ Value contactEvents(const RobotWorld& world);
 Value liveState(const Simulation& s, const Value& ids = Value());
 // liveState and what sim_step did: the frames asked, the frames stepped, whether it stopped short.
 Value stepAnswer(const Simulation& s, int requested, int completed, bool state = true);
+// sim_step's `until` - {body, point, radius (0.3 m)}: met when the body's frame stands nearer the point than radius - the
+// wait a client otherwise polls for. untilError: "" when the value is one, else why not (no until: "").
+std::string untilError(const Value& until);
+bool untilMet(const Simulation& s, const Value& until);
 
 // What every sensor reads as the robot reads it (a list): no truth. Also what a plugin's tick gets.
 Value sensorReadings(const Simulation& s);

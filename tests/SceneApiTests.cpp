@@ -243,6 +243,18 @@ void testSceneApiBuiltWorld() {
               scene.graph().lights.front().intensity == 7,
           "a light is taken by the world on the way: until_stop, still built");
     CHECK(call(scene, "sim_step", R"({"frames": 1})")["frame"].integer() == 4, "and the world goes on");
+    // until: a wait instead of a loop of polls - the box falls from y 1 to the floor; stepping until it is near y 0.2 ends
+    // the wait before the frames' limit, and a point it never reaches waits the whole limit and says so.
+    const std::string fall = "{\"frames\": 600, \"state\": false, \"until\": {\"body\": " + id + ", \"point\": [0, 0.2, 0], \"radius\": 0.15}}";
+    const Value waited = call(scene, "sim_step", fall.c_str());
+    CHECK(waited["ok"].truth() && waited["reached"].truth() && waited["completed_frames"].integer() > 0 && waited["completed_frames"].integer() < 600,
+          "sim_step until stops as soon as the body is near the point: reached, %d of 600 frames", waited["completed_frames"].integer());
+    const std::string far = "{\"frames\": 30, \"state\": false, \"until\": {\"body\": " + id + ", \"point\": [5, 5, 5]}}";
+    const Value never = call(scene, "sim_step", far.c_str());
+    CHECK(never["ok"].truth() && !never["reached"].truth() && never["completed_frames"].integer() == 30, "a point it never reaches: the whole limit, reached false");
+    CHECK(!call(scene, "sim_step", R"({"until": {"body": 0, "point": [0, 0, 0]}})")["error"].text().empty() &&
+              !call(scene, "sim_step", ("{\"until\": {\"body\": " + id + ", \"point\": [0, 0]}}").c_str())["error"].text().empty(),
+          "a wrong until is refused in words: no body, a point of two numbers");
     CHECK(call(scene, "sim_stop")["mode"].text() == "edit" && scene.graph().lights.front().intensity == was && !scene.simulation(),
           "Stop brings the scene back: what the world took is gone");
     CHECK(call(scene, "sim_stop")["mode"].text() == "edit", "Stop in edit mode answers the mode too");

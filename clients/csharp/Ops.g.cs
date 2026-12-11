@@ -1723,12 +1723,14 @@ public static class Ops
         }
     }
 
-    /// <summary><c>sim_step</c>: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure</summary>
+    /// <summary><c>sim_step</c>: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure; until {body, point, radius (0.3 m)}: it stops as soon as the body stands nearer the point than radius, frames the most it waits (6000: 100 s) - reached says whether it did</summary>
     public sealed class SimStep : Operation
     {
         public long? Frames { get; set; }
         /// <summary>bool (true)</summary>
         public bool? State { get; set; }
+        /// <summary>{body: int, point: [x,y,z], radius?: m (0.3)}</summary>
+        public string? Until { get; set; }
         public SimStep() { }
         public override string OpName => "sim_step";
         public override string ArgsJson()
@@ -1736,6 +1738,7 @@ public static class Ops
             var o = new Json();
             o.Put("frames", Frames);
             o.Put("state", State);
+            o.PutJson("until", Until);
             return o.End();
         }
     }

@@ -67,7 +67,9 @@ const std::vector<HostOp>& hostOps() {
          "{ops?: [{op, args}], ids?: [int], time?: number (1, up to 5)}", "query"},
         {"sim_step", "Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play "
                      "builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that "
-                     "steps often and reads what it needs by sensor_read or sim_measure", "{frames?: int, state?: bool (true)}", "window"},
+                     "steps often and reads what it needs by sensor_read or sim_measure; until {body, point, radius (0.3 m)}: it stops as soon as the "
+                     "body stands nearer the point than radius, frames the most it waits (6000: 100 s) - reached says whether it did",
+         "{frames?: int, state?: bool (true), until?: {body: int, point: [x,y,z], radius?: m (0.3)}}", "window"},
         {"sim_state",
          "The live state: time and frame, every body's pose (position of its frame, rotation: Euler degrees [x, y, z], the "
          "turn R = Ry Rx Rz - as the scene file), velocity and spin (asleep: at rest, put to sleep; fixed: a static body; kinematic: one led by its own velocity or by a sequence), every "
@@ -242,8 +244,11 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
             startWorld(*sim_, doc_.beginPlay());
         }
         const int frames = framesArg(args);
-        for (int k = 0; k < frames; ++k) sim_->stepFrame();
-        answer = stepAnswer(*sim_, frames, frames, args["state"].truth(true));
+        if (const std::string why = untilError(args["until"]); !why.empty()) return error = why, false;
+        int k = 0;
+        for (; k < frames && !untilMet(*sim_, args["until"]); ++k) sim_->stepFrame(); // until: the wait ends when it is met
+        answer = stepAnswer(*sim_, frames, k, args["state"].truth(true));
+        if (args.has("until")) answer.set("reached", untilMet(*sim_, args["until"]));
     } else if (name == "sim_preview") {
         return previewPlay(doc_.graph, args, answer, error);
     } else if (name == "sim_stop") {

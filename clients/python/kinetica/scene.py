@@ -428,10 +428,14 @@ class Scene:
         added, a joint changed) is kept; an edit the world took while it ran is gone with it."""
         self._call("sim_stop", "scene.stop()")
 
-    def step(self, frames=1):
+    def step(self, frames=1, until=None):
         """`frames` frames of 1/60 s, then paused; the state after them. One call takes at most 6000 frames (100 s):
-        more is cut to 6000 and the answer's completed_frames says how many ran."""
-        return self._call("sim_step", f"scene.step({frames})", frames=frames)
+        more is cut to 6000 and the answer's completed_frames says how many ran. `until` = {"body": id, "point": [x, y, z],
+        "radius": m (0.3)}: it stops as soon as the body stands that near the point - a wait, not a loop of polls; the
+        answer's reached says whether it got there within the frames."""
+        if until is None:
+            return self._call("sim_step", f"scene.step({frames})", frames=frames)
+        return self._call("sim_step", f"scene.step({frames}, until={until!r})", frames=frames, until=until)
 
     def run(self, seconds):
         """`seconds` of simulation (whole frames, at least one, at most 100 s per call), then paused; the state after them."""

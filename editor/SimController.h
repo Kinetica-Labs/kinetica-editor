@@ -34,7 +34,7 @@ public:
     void requestStep();
     // N frames stepped on pause through the loop - the lockstep's ticks included, at once (not held to the wall clock) -,
     // then `after` on the simulation's thread with how many were (fewer: `cancelled` said stop between two).
-    void stepFrames(int n, std::function<bool()> cancelled, std::function<void(ke::Simulation&, int)> after);
+    void stepFrames(int n, std::function<bool(const ke::Simulation&)> cancelled, std::function<void(ke::Simulation&, int)> after);
     void setRealtimeLimit(bool on) { realtime_ = on; }
     // The play range: a running scene stops itself when the world's time reaches `seconds` (0: never) - the frame the
     // range ends on is the last one stepped, whatever the window's pace - once: ▶ after it goes on past it, until the
@@ -94,7 +94,7 @@ private:
     std::deque<std::pair<Command, const char*>> queue_;
     int stepRequests_ = 0;
     int stepsDone_ = 0;                                     // of the frames asked by stepFrames (under mtx_)
-    std::function<bool()> stepsCancelled_;                  // under mtx_
+    std::function<bool(const ke::Simulation&)> stepsCancelled_;                  // under mtx_
     std::function<void(ke::Simulation&, int)> afterSteps_;  // under mtx_
     std::atomic<bool> running_{false}, quit_{false}, realtime_{true}, rangeEnded_{false};
     std::atomic<double> endTime_{0.0};

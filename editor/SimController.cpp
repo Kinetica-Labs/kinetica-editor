@@ -102,7 +102,7 @@ void SimController::awaitControllers() {
     starting_ = false;
 }
 
-void SimController::stepFrames(int n, std::function<bool()> cancelled, std::function<void(ke::Simulation&, int)> after) {
+void SimController::stepFrames(int n, std::function<bool(const ke::Simulation&)> cancelled, std::function<void(ke::Simulation&, int)> after) {
     if (n <= 0) return post([after](ke::Simulation& s) { after(s, 0); }, "steps");
     {
         std::lock_guard<std::mutex> lk(mtx_);
@@ -161,7 +161,7 @@ void SimController::loop() {
                 else if (endArmed_) running_ = false, rangeEnded_ = true, endArmed_ = false;
             }
             if (running_) doStep = true;
-            else if (stepRequests_ > 0 && stepsCancelled_ && stepsCancelled_()) stepRequests_ = 0, finishSteps = true; // the rest dropped
+            else if (stepRequests_ > 0 && stepsCancelled_ && stepsCancelled_(*sim_)) stepRequests_ = 0, finishSteps = true; // the rest dropped
             else if (stepRequests_ > 0) { --stepRequests_, ++stepsDone_, doStep = true, finishSteps = stepRequests_ == 0; }
         }
         const auto c0 = clock::now();

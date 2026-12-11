@@ -547,6 +547,25 @@ Value stepAnswer(const Simulation& s, int requested, int completed, bool state) 
     return out;
 }
 
+std::string untilError(const Value& until) {
+    if (until.isNull()) return "";
+    if (until.type() != Value::Type::Map) return "until is {body: int, point: [x,y,z], radius?: m}";
+    if (!until.contains("body") || qtInt(until["body"], 0) <= 0) return "until.body: the id of a body";
+    if (qtItems(until["point"]).size() != 3) return "until.point: [x, y, z], m";
+    if (until.contains("radius") && !(until["radius"].number(-1) > 0)) return "until.radius: a distance above nought, m";
+    return "";
+}
+
+bool untilMet(const Simulation& s, const Value& until) {
+    const RobotWorld* robot = s.robot();
+    const PhysicsWorld* physics = s.physics();
+    if (until.isNull() || !robot || !physics) return false;
+    const int b = robot->bodyOf(uint32_t(qtInt(until["body"], 0)));
+    if (b < 0 || !physics->alive(b)) return false;
+    const Vector3 at = physics->state(b).position, to = vector3Of(until["point"]);
+    return length(at - to) < Real(until["radius"].number(0.3));
+}
+
 std::string applyCommands(Simulation& s, const Value& commands, std::string* note) {
     if (!s.robot() || !s.physics()) return "the scene is not built";
     std::string wrong;

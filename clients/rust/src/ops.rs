@@ -3254,17 +3254,19 @@ impl Operation for SimState {
     }
 }
 
-/// `sim_step`: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure
+/// `sim_step`: Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that steps often and reads what it needs by sensor_read or sim_measure; until {body, point, radius (0.3 m)}: it stops as soon as the body stands nearer the point than radius, frames the most it waits (6000: 100 s) - reached says whether it did
 #[derive(Clone, Debug, Default)]
 pub struct SimStep {
     pub frames: Option<i64>,
     /// bool (true)
     pub state: Option<bool>,
+    /// {body: int, point: [x,y,z], radius?: m (0.3)}
+    pub until: Option<String>,
 }
 
 impl SimStep {
     pub fn new() -> Self {
-        SimStep { frames: None, state: None }
+        SimStep { frames: None, state: None, until: None }
     }
     pub fn frames(mut self, v: i64) -> Self {
         self.frames = Some(v);
@@ -3272,6 +3274,10 @@ impl SimStep {
     }
     pub fn state(mut self, v: bool) -> Self {
         self.state = Some(v);
+        self
+    }
+    pub fn until(mut self, v: impl Into<String>) -> Self {
+        self.until = Some(v.into());
         self
     }
 }
@@ -3282,6 +3288,7 @@ impl Operation for SimStep {
         let mut o = json::Object::default();
         if let Some(v) = &self.frames { o.int("frames", *v); }
         if let Some(v) = &self.state { o.bool("state", *v); }
+        if let Some(v) = &self.until { o.json("until", v); }
         o.end()
     }
 }
