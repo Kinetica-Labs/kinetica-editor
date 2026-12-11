@@ -44,6 +44,12 @@ jobs:
           KE_SOFTWARE_GL: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: xvfb-run -a -s "-screen 0 1600x1000x24" python3 tools/test_hosts_agree.py
+      - name: Прогон сцены в скрытом окне - тело у точки, касания (tools/ke_run.py)
+        timeout-minutes: 5
+        env:
+          KE_SOFTWARE_GL: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: cd tools && xvfb-run -a -s "-screen 0 1600x1000x24" python3 -m unittest test_ke_run
       - name: Самотест окна (программный OpenGL)
         timeout-minutes: 20
         env:
