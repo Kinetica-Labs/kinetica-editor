@@ -501,6 +501,18 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
         drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
         drawLines(l.ray, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.12f * a)); // a lidar's fan: the scene shows through
+        if (!l.hits.empty()) { // its echoes: a dot 3 px wide on the surface each ray met (a band of no length is a square)
+            const GizmoView view = gizmoView();
+            Vector3 right, up;
+            view.screenAxes(right, up);
+            std::vector<float> dots;
+            dots.reserve(l.hits.size() * 2);
+            for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
+                const Vector3 at(l.hits[i], l.hits[i + 1], l.hits[i + 2]), to = at + up * (3.0f * view.worldPerPixel(at));
+                dots.insert(dots.end(), {at.x, at.y, at.z, 0.0f, to.x, to.y, to.z, 0.0f});
+            }
+            drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f * a), 3.0f);
+        }
     }
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);

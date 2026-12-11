@@ -26,6 +26,7 @@ struct SensorWord {
 
 struct SensorGlyphLines {
     std::vector<float> encoder, chip, axis[3], beam, faint, ray; // ray: a lidar's, thin and translucent - the scene shows through
+    std::vector<float> hits; // a lidar's echoes: a point (x y z 0) where a ray met something - drawn as a dot a few pixels wide
     std::vector<SensorWord> words;
 };
 
