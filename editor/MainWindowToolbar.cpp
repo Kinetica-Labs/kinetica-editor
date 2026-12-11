@@ -207,36 +207,6 @@ private:
     std::vector<Group> groups_;
 };
 
-// The gap before the history set so that the history stands at the window's middle whatever the width; the gap after it
-// still takes what is left (the eye takes the bar's centre for an anchor: two springs alone put the history in the middle
-// of what is left over, which moves with the groups' widths). On a narrow bar the gap is nought and the history moves aside.
-class CentreGap : public QObject {
-public:
-    CentreGap(QToolBar* bar, QWidget* before, QWidget* after, QWidget* first, QWidget* last)
-        : QObject(bar), bar_(bar), before_(before), after_(after), first_(first), last_(last) {
-        before->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-        before->setFixedWidth(0);
-        bar->installEventFilter(this);
-    }
-
-protected:
-    bool eventFilter(QObject*, QEvent* e) override {
-        if (e->type() == QEvent::Resize || e->type() == QEvent::Show || e->type() == QEvent::LayoutRequest)
-            QMetaObject::invokeMethod(this, [this] { place(); }, Qt::QueuedConnection);
-        return false;
-    }
-
-private:
-    void place() {
-        if (!first_->isVisible() || !last_->isVisible()) return; // the bar too narrow: the history is in its overflow
-        const int centre = (first_->geometry().left() + last_->geometry().right()) / 2;
-        const int want = std::clamp(before_->width() + bar_->width() / 2 - centre, 0, before_->width() + after_->width());
-        if (want != before_->width()) before_->setFixedWidth(want);
-    }
-    QToolBar* bar_;
-    QWidget *before_, *after_, *first_, *last_;
-};
-
 } // namespace
 
 void MainWindow::buildMainToolbar() {
@@ -253,11 +223,16 @@ void MainWindow::buildMainToolbar() {
     modelAct->setToolTip(uiText("Kinetica", "Модель из файла OBJ / STL: только форма, роль — плитками справа"));
     connect(modelAct, &QAction::triggered, this, &MainWindow::importModel);
     create.push_back(modelAct);
-    // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): make the things, place them, give
-    // them their physics, join them, bring them to life; the run right of the editing, always in one place (Unity,
-    // Unreal, Godot); undo and redo in the middle, between the making and the behaviour, under their title (the user
-    // chose the place: by the run they were not where a hand looks; also in Правка and on Ctrl+Z, Ctrl+Y); what shows
-    // the result at the right.
+    // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): first the history - undo and redo at
+    // the left edge, as Fusion's application bar has them after File and Save (the user chose the world's practice over
+    // the middle, 2026-12-11; also in Правка and on Ctrl+Z, Ctrl+Y); then make the things, place them, give them their
+    // physics, join them, bring them to life; the run right of the editing, always in one place (Unity, Unreal, Godot);
+    // what shows the result at the right.
+    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) {
+        tb->addAction(a);
+        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
+    }
+    tb->addSeparator();
     addShapeButton(tb, create);
     addLightButtons(tb);
     tb->addSeparator();
@@ -275,20 +250,9 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addTool(joint_->action()); // the bond: a joint, a force
     addForceButton(tb);
-    const auto spring = [tb] { // a gap that takes the room left: the behaviour and the run stand together at the right
-        auto* spacer = new QWidget;
-        spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        tb->addWidget(spacer);
-        return spacer;
-    };
-    QWidget* before = spring();
-    tb->addSeparator();
-    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) { // the history: the middle of the window (CentreGap)
-        tb->addAction(a);
-        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
-    }
-    tb->addSeparator();
-    new CentreGap(tb, before, spring(), tb->widgetForAction(builder_->undoAction()), tb->widgetForAction(builder_->redoAction()));
+    auto* spring = new QWidget; // a gap that takes the room left: the behaviour and the run stand together at the right
+    spring->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    tb->addWidget(spring);
     tb->addSeparator();
     addSensorButton(tb); // the behaviour: what it senses, its code - beside the run it acts in
     { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
@@ -356,11 +320,11 @@ void MainWindow::buildMainToolbar() {
     addWorldPhysicsAction();
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
     tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 10, 2); // room for the last title at the window's edge
-    new GroupPlates(tb, {{uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
+    new GroupPlates(tb, {{uiText("Kinetica", "ИСТОРИЯ"), "actionUndo", "actionRedo"},
+                         {uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
                          {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
                          {uiText("Kinetica", "ФИЗИКА"), "toolCollider", "toolRigidBody"},
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
-                         {uiText("Kinetica", "ИСТОРИЯ"), "actionUndo", "actionRedo"},
                          {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
                          {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
                          {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
