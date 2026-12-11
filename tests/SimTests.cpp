@@ -483,6 +483,34 @@ void testSimDcMotorSpinsUp() {
     CHECK(std::fabs(atTau / ((1 - std::exp(-1.0_r)) * noLoad) - 1) < 0.03_r, "at tau the motor is at %f, not (1 - 1/e) U / K", double(atTau));
 }
 
+// The same motor through a gearbox of N = 5 (JointDrive::ratio): to the arm it is a motor of constant K N - it settles at
+// U / (K N), five times slower, with the time constant I R / (K N)^2, 25 times shorter. The scene file says `ratio 5`, and
+// a motor with no gearbox writes no `ratio` (old files stay byte for byte).
+void testSimDcMotorGearbox() {
+    JointDrive d;
+    d.enabled = true, d.voltage = 6, d.resistance = 2, d.constant = 0.8_r, d.ratio = 5;
+    SceneGraph g = armOnPost(d);
+    g.world.gravity = Vector3(0.0_r);
+    g.entities[1].size = {0.4_r, 0.04_r, 0.4_r};
+    const std::string text = g.save();
+    CHECK(text.find(" ratio 5\n") != std::string::npos, "the dcmotor line keeps its gearbox");
+    SceneGraph back;
+    std::string error;
+    CHECK(back.load(text, error) && back.joints[0].dof[DofRx].drive.ratio == 5, "the gearbox comes back from the file: %s", error.c_str());
+    JointDrive direct = d;
+    direct.ratio = 1;
+    CHECK(armOnPost(direct).save().find(" ratio ") == std::string::npos, "a motor with no gearbox writes no ratio");
+    Simulation s;
+    s.load(g);
+    const int arm = s.robot()->bodyOf(2);
+    const Real I = s.physics()->state(arm).mass * (0.4_r * 0.4_r + 0.04_r * 0.04_r) / 12 + s.physics()->state(arm).mass * 0.04_r;
+    const Real kn = d.constant * d.ratio, tau = I * d.resistance / (kn * kn), noLoad = d.voltage / kn;
+    for (int k = 0; k < std::max(1, int(std::lround(10 * tau / s.frameDt))); ++k) s.stepFrame();
+    const Real settled = s.physics()->state(arm).angularVelocity.z;
+    std::printf("  DC motor with a gearbox N = 5: settled %.4f rad/s (U / (K N) = %.4f)\n", double(settled), double(noLoad));
+    CHECK(std::fabs(settled / noLoad - 1) < 0.02_r, "the geared motor settles at %f, not U / (K N) = %f", double(settled), double(noLoad));
+}
+
 // A DC motor through a driver from a battery (RobotPower.cpp). The bridge draws d I from the pack while the motor's
 // torque K I spins the arm, so the charge the pack gave is d times the motor's charge: Q = d J w / K exactly, J w the
 // arm's angular momentum - Coulomb counting against the engine. Spun up free, the current dies away and the arm runs

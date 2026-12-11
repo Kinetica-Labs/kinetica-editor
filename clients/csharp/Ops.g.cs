@@ -209,7 +209,7 @@ public static class Ops
         }
     }
 
-    /// <summary><c>assembly_drive</c>: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness &gt; 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)</summary>
+    /// <summary><c>assembly_drive</c>: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness &gt; 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant, ratio - its gearbox, motor turns per turn of the joint: torque and back EMF times ratio; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant or ratio: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)</summary>
     public sealed class AssemblyDrive : Operation
     {
         /// <summary>number (N m/A)</summary>
@@ -225,6 +225,8 @@ public static class Ops
         /// <summary>one of: servo, velocity, dcmotor</summary>
         public string? Kind { get; set; }
         public bool? On { get; set; }
+        /// <summary>number (motor turns per joint turn; 1)</summary>
+        public double? Ratio { get; set; }
         /// <summary>number (ohm)</summary>
         public double? Resistance { get; set; }
         /// <summary>number (N m/rad or N/m)</summary>
@@ -248,6 +250,7 @@ public static class Ops
             o.Put("joints", Joints);
             o.Put("kind", Kind);
             o.Put("on", On);
+            o.Put("ratio", Ratio);
             o.Put("resistance", Resistance);
             o.Put("stiffness", Stiffness);
             o.Put("target", Target);

@@ -232,6 +232,8 @@ private:
         size_t spec = 0, joint = 0; // graph_.drivers, joints_
         int pack = -1;              // packs_ (-1: an ideal bus)
         Real voltage = 0, current = 0;
+        Real emf = 0;              // K^2 / R [N m s/rad]: how much of `current` is the back EMF's -K w / R - while the winding's
+                                   // current follows its speed (driven or braked, not at its limit; 0 open): drive() takes it implicitly
         double heat = 0, work = 0; // [J] since the start: I^2 R and K I w (PowerReading)
     };
     std::vector<LivePack> packs_;

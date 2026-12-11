@@ -228,7 +228,7 @@ public final class Ops {
         }
     }
 
-    /** <code>assembly_drive</code>: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers) */
+    /** <code>assembly_drive</code>: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant, ratio - its gearbox, motor turns per turn of the joint: torque and back EMF times ratio; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant or ratio: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers) */
     public static final class AssemblyDrive implements Operation {
         /** number (N m/A) */
         public Double constant;
@@ -243,6 +243,8 @@ public final class Ops {
         /** one of: servo, velocity, dcmotor */
         public String kind;
         public Boolean on;
+        /** number (motor turns per joint turn; 1) */
+        public Double ratio;
         /** number (ohm) */
         public Double resistance;
         /** number (N m/rad or N/m) */
@@ -262,6 +264,7 @@ public final class Ops {
         public AssemblyDrive joints(long... v) { this.joints = v; return this; }
         public AssemblyDrive kind(String v) { this.kind = v; return this; }
         public AssemblyDrive on(boolean v) { this.on = v; return this; }
+        public AssemblyDrive ratio(double v) { this.ratio = v; return this; }
         public AssemblyDrive resistance(double v) { this.resistance = v; return this; }
         public AssemblyDrive stiffness(double v) { this.stiffness = v; return this; }
         public AssemblyDrive target(double v) { this.target = v; return this; }
@@ -278,6 +281,7 @@ public final class Ops {
             o.put("joints", joints);
             o.put("kind", kind);
             o.put("on", on);
+            o.put("ratio", ratio);
             o.put("resistance", resistance);
             o.put("stiffness", stiffness);
             o.put("target", target);

@@ -422,7 +422,9 @@ static void saveFreedom(std::ostringstream& o, const char* name, const JointFree
     if (!d.enabled) return;
     if (d.constant > 0) {
         o << "  dcmotor " << name << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
-          << num(d.constant) << "\n";
+          << num(d.constant);
+        if (d.ratio != 1) o << " ratio " << num(d.ratio);
+        o << "\n";
         return;
     }
     o << "  drive " << name << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
@@ -885,6 +887,7 @@ static const Key<JointDrive> kMotorKeys[] = {
     {"voltage", "number", "V", number<JointDrive, &JointDrive::voltage>},
     {"resistance", "number", "Ω", number<JointDrive, &JointDrive::resistance>},
     {"constant", "number", "N·m/A", number<JointDrive, &JointDrive::constant>},
+    {"ratio", "number: the gearbox, motor turns per turn of the freedom (1: none)", "", number<JointDrive, &JointDrive::ratio>},
 };
 static const Key<BatteryObject> kBatteryObjectKeys[] = {{"id", "id", "", whole<BatteryObject, &BatteryObject::id>}};
 static const Key<BatteryObject> kCellsKeys[] = {

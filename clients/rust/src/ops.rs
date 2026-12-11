@@ -404,7 +404,7 @@ impl Operation for AssemblyDescribe {
     }
 }
 
-/// `assembly_drive`: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)
+/// `assembly_drive`: A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor (velocity, force) or DC motor (voltage, resistance, constant, ratio - its gearbox, motor turns per turn of the joint: torque and back EMF times ratio; a driver feeds it: assembly_power); a turn in rad and N m, a travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or constant or ratio: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyDrive {
     /// number (N m/A)
@@ -420,6 +420,8 @@ pub struct AssemblyDrive {
     /// one of: servo, velocity, dcmotor
     pub kind: Option<String>,
     pub on: Option<bool>,
+    /// number (motor turns per joint turn; 1)
+    pub ratio: Option<f64>,
     /// number (ohm)
     pub resistance: Option<f64>,
     /// number (N m/rad or N/m)
@@ -434,7 +436,7 @@ pub struct AssemblyDrive {
 
 impl AssemblyDrive {
     pub fn new() -> Self {
-        AssemblyDrive { constant: None, damping: None, dof: None, force: None, joint: None, joints: None, kind: None, on: None, resistance: None, stiffness: None, target: None, velocity: None, voltage: None }
+        AssemblyDrive { constant: None, damping: None, dof: None, force: None, joint: None, joints: None, kind: None, on: None, ratio: None, resistance: None, stiffness: None, target: None, velocity: None, voltage: None }
     }
     pub fn constant(mut self, v: f64) -> Self {
         self.constant = Some(v);
@@ -466,6 +468,10 @@ impl AssemblyDrive {
     }
     pub fn on(mut self, v: bool) -> Self {
         self.on = Some(v);
+        self
+    }
+    pub fn ratio(mut self, v: f64) -> Self {
+        self.ratio = Some(v);
         self
     }
     pub fn resistance(mut self, v: f64) -> Self {
@@ -502,6 +508,7 @@ impl Operation for AssemblyDrive {
         if let Some(v) = &self.joints { o.ints("joints", v); }
         if let Some(v) = &self.kind { o.str("kind", v); }
         if let Some(v) = &self.on { o.bool("on", *v); }
+        if let Some(v) = &self.ratio { o.real("ratio", *v); }
         if let Some(v) = &self.resistance { o.real("resistance", *v); }
         if let Some(v) = &self.stiffness { o.real("stiffness", *v); }
         if let Some(v) = &self.target { o.real("target", *v); }

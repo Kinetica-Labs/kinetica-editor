@@ -264,6 +264,7 @@
 | `quaternions`          | `[[]]`   | повороты кватернионами `[[w, x, y, z], ...]`                                                                                    | stable   |            |
 | `radius`               | `number` | радиус, м                                                                                                                       | stable   |            |
 | `range`                | `[]`     | значения кривых [низ, верх]; `[]` - по кривой в виду                                                                            | stable   |            |
+| `ratio`                | `number` | редуктор мотора постоянного тока: оборотов мотора на оборот сустава, 1 - нет (`assembly_drive`)                                 | testing  |            |
 | `reference`            | `number` | координата сустава при нулевом счёте энкодера, рад или м                                                                        | stable   |            |
 | `resistance`           | `number` | сопротивление обмотки, Ом                                                                                                       | stable   |            |
 | `independent` | `bool` | назначить тело, сохранив выбор коллайдера | stable | |
@@ -743,6 +744,7 @@ by Kinetica X, newer than this program (Y)…».
 | `radial` | effect | поле от центра или к центру | stable |  |
 | `radius` | pattern, effect, tyre | радиус, м | stable |  |
 | `range` | kind | дальность света, м | stable |  |
+| `ratio` | dcmotor | редуктор: оборотов мотора на оборот сустава; момент и ЭДС × ratio; нет слова - 1 | testing |  |
 | `record_from` | world | начало дубля, с времени мира; раньше `duration` | stable |  |
 | `rectify` | камера | кадр выпрямляется обратно (undistort OpenCV, image_rect ROS); число - обрезка alpha 0..1: 0 - все пиксели годные, 1 - все сохранены; нет слова - сырой кадр | testing |  |
 | `reference` | encoder | координата сустава при нулевом счёте, рад или м | stable |  |

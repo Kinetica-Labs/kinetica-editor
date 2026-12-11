@@ -123,6 +123,7 @@ void testSimGivenMass();
 void testSimBodyOwnGravityAndDamping();
 void testSimIgnoresAndTriggers();
 void testSimDcMotorSpinsUp();
+void testSimDcMotorGearbox();
 void testSimBatteryDrivesMotor();
 void testSimActuatorHolds();
 void testSimChannels();

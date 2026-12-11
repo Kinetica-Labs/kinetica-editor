@@ -112,8 +112,8 @@ Value jointState(const Simulation& s, const JointObject& j) {
     if (!d.enabled) return r;
     const double effort = double(robot.jointEffort(*s.physics(), j.id));
     r.set("effort", effort);
-    if (d.constant > 0) { // a DC motor's torque is K I
-        const double current = effort / double(d.constant);
+    if (d.constant > 0) { // a DC motor's torque is K N I (N: its gearbox)
+        const double current = effort / double(d.jointConstant());
         Value motor = Value::map(), motors = Value::list();
         motor.set("dof", main), motor.set("current", current), motor.set("power", double(d.voltage) * current);
         motors.push(motor);

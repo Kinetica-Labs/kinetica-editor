@@ -58,11 +58,11 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
             const JointDrive& m = j.spec.dof[j.dof].drive;
             const DriverObject& spec = graph_.drivers[d.spec];
             if (m.constant <= 0 || !physics.jointAlive(j.joint)) {
-                d.voltage = d.current = 0;
+                d.voltage = d.current = d.emf = 0;
                 continue;
             }
             const bool open = p >= 0 && packs_[size_t(p)].battery.spent(); // the pack's protection opened the bus
-            motors.push_back({&d, open ? 0.0 : std::clamp(double(spec.duty), -1.0, 1.0), double(m.constant),
+            motors.push_back({&d, open ? 0.0 : std::clamp(double(spec.duty), -1.0, 1.0), double(m.jointConstant()), // K N with the freedom's speed
                               std::max(double(m.resistance) + double(spec.switches), 1e-6), double(axisOf(physics, j).speed),
                               double(spec.currentLimit), spec.brake, false});
         }
@@ -78,6 +78,7 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
                 const double V = std::fabs(double(joints_[m.live->joint].spec.dof[joints_[m.live->joint].dof].drive.voltage)); // a supply's: the duty's sign turns it, as on a pack
                 const double free = m.duty != 0 ? (m.duty * V - m.K * m.w) / m.R : m.brake ? -m.K * m.w / m.R : 0.0, I = held(m, free);
                 m.live->current = Real(I);
+                m.live->emf = Real((m.duty != 0 || m.brake) && I == free ? m.K * m.K / m.R : 0.0);
                 m.live->voltage = Real(m.duty == 0 && !m.brake ? m.K * m.w : I == free && m.duty != 0 ? m.duty * V : I * m.R + m.K * m.w);
             }
             books();
@@ -117,9 +118,12 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
                 const double I = double(m.live->current), u = m.fixed ? I * m.R + m.K * m.w : m.duty * V; // on the winding
                 bus += u * I / V;
                 m.live->voltage = Real(u);
+                m.live->emf = Real(m.fixed ? 0.0 : m.K * m.K / m.R);
             } else {
-                m.live->current = Real(m.brake ? held(m, -m.K * m.w / m.R) : 0.0);
+                const double braked = -m.K * m.w / m.R;
+                m.live->current = Real(m.brake ? held(m, braked) : 0.0);
                 m.live->voltage = Real(m.brake ? 0.0 : m.K * m.w);
+                m.live->emf = Real(m.brake && held(m, braked) == braked ? m.K * m.K / m.R : 0.0);
             }
         }
         books();

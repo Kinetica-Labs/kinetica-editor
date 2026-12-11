@@ -347,7 +347,7 @@ bool RobotWorld::setJoints(PhysicsWorld& physics, const std::vector<JointObject>
         for (int k = 0; k < 6; ++k) {
             const JointDrive &a = x.dof[k].drive, &b = y.dof[k].drive;
             if (a.enabled != b.enabled || a.stiffness != b.stiffness || a.damping != b.damping || a.target != b.target ||
-                a.targetVelocity != b.targetVelocity || a.maxForce != b.maxForce || a.voltage != b.voltage || a.constant != b.constant)
+                a.targetVelocity != b.targetVelocity || a.maxForce != b.maxForce || a.voltage != b.voltage || a.constant != b.constant || a.ratio != b.ratio)
                 return false;
         }
         return true;
@@ -516,8 +516,19 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
     Real f = s.stiffness * (s.rest - c[k]) - implicit(s.damping) * v;
     if (d.enabled && (d.stiffness != 0 || d.damping != 0 || d.constant != 0 || d.effort != 0)) { // ours (a velocity motor is the engine's)
         Real pull;
-        if (d.constant > 0 && j.driver >= 0) pull = d.constant * drivers_[size_t(j.driver)].current; // through its driver (RobotPower.cpp)
-        else if (d.constant > 0) pull = d.constant * (d.voltage - d.constant * v) / std::max(d.resistance, Real(1e-6));
+        // K N: the gearbox's turns multiply both the torque and the back EMF. The back EMF is a damper c = (K N)^2 / R on the
+        // freedom - a gearbox makes it N^2 times stiffer. Explicit, it flipped the light link's speed each substep and the
+        // torque went to NaN (a 6-joint arm, N = 10); so the whole pull is taken at the substep's end, backward Euler:
+        // (F0 - c v) / (1 + c h m) - still F0 = c v where it settles, as the motor's own law says.
+        const Real kn = d.jointConstant();
+        const auto implicitly = [&](Real explicitPull, Real c) { return c > 0 ? explicitPull * implicit(c) / c : explicitPull; };
+        if (d.constant > 0 && j.driver >= 0) {
+            const LiveDriver& live = drivers_[size_t(j.driver)]; // through its driver (RobotPower.cpp): its current holds -c v
+            pull = implicitly(kn * live.current, live.emf);
+        } else if (d.constant > 0) {
+            const Real r = std::max(d.resistance, Real(1e-6));
+            pull = implicitly(kn * (d.voltage - kn * v) / r, kn * kn / r);
+        }
         else {
             Real& at = j.setpoint;
             if (!std::isfinite(at)) at = c[k];

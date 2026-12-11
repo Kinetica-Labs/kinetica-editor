@@ -94,7 +94,7 @@ std::string jointWords(const SceneGraph& g, const JointObject& j) {
     if (f.spring.on())
         s += ", пружина " + num(f.spring.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м") + ", демпфер " + num(f.spring.damping, 0) +
              (main >= DofRx ? " Н·м·с/рад" : " Н·с/м") + ", покой " + num(f.spring.rest) + (main >= DofRx ? " рад" : " м");
-    if (f.drive.enabled && f.drive.constant > 0) s += ", мотор постоянного тока " + num(f.drive.voltage, 1) + " В";
+    if (f.drive.enabled && f.drive.constant > 0) s += ", мотор постоянного тока " + num(f.drive.voltage, 1) + " В" + (f.drive.ratio != 1 ? ", редуктор " + num(f.drive.ratio, 1) + " : 1" : "");
     else if (f.drive.enabled && f.drive.stiffness > 0)
         s += ", серво к " + num(f.drive.target) + (main >= DofRx ? " рад" : " м") + ", жёсткость " + num(f.drive.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м");
     else if (f.drive.enabled) s += ", мотор скорости " + num(f.drive.targetVelocity) + (main >= DofRx ? " рад/с" : " м/с");

@@ -44,6 +44,10 @@ struct JointDrive {
     // An electric DC motor instead (when constant > 0): voltage U [V], winding resistance R [Ohm] and
     // the motor constant K [N m/A = V s/rad] - the same in SI for the torque and the back EMF.
     Real voltage = 0, resistance = 1, constant = 0;
+    // Its gearbox: the motor turns `ratio` times per turn of the freedom (1: none). To the freedom the motor is then one of
+    // constant K N - torque N K I, back EMF K N v, the shaft's work K I (N v) the same; no losses, no rotor inertia.
+    Real ratio = 1;
+    Real jointConstant() const { return constant * ratio; } // K N [N m/A = V s/rad], as the freedom sees it
 };
 
 // The six coordinates of frame a (origin oA, turn QA) relative to frame b (oB, QB) in the world:

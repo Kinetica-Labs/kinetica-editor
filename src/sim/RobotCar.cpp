@@ -78,7 +78,7 @@ void RobotWorld::driveCar(PhysicsWorld& physics, uint32_t chassisId, Real speed,
         const JointDrive& d = f.drive;
         const auto driver = std::find_if(graph_.drivers.begin(), graph_.drivers.end(), [&](const DriverObject& x) { return x.joint == j.id && x.dof == DofRx; });
         if (d.constant > 0 && driver != graph_.drivers.end()) {
-            wheels.push_back({j.id, driver->id, d.voltage < 0 ? -1.0_r : 1.0_r, link->size.x / 2, at.z, d.constant, std::abs(d.voltage) > 0 ? std::abs(d.voltage) : 1.0_r});
+            wheels.push_back({j.id, driver->id, d.voltage < 0 ? -1.0_r : 1.0_r, link->size.x / 2, at.z, d.jointConstant(), std::abs(d.voltage) > 0 ? std::abs(d.voltage) : 1.0_r});
             wheelX += at.x;
         } else if (d.enabled && d.stiffness > 0 && d.constant == 0) {
             knuckles.push_back({j.id, at.z < 0});

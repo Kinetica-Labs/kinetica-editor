@@ -189,13 +189,13 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     // constant: a DC motor); else the drive's own - never guessed from what the call did not give.
     const std::string own = d.constant > 0 ? "dcmotor" : !d.enabled || d.stiffness > 0 || d.damping > 0 ? "servo" : "velocity";
     const std::string kind = a["kind"].text(a.has("stiffness") || a.has("target") ? "servo"
-                                            : a.has("voltage") || a.has("resistance") || a.has("constant") ? "dcmotor" : own);
+                                            : a.has("voltage") || a.has("resistance") || a.has("constant") || a.has("ratio") ? "dcmotor" : own);
     if (kind != "servo" && kind != "velocity" && kind != "dcmotor") return e = "kind is servo, velocity or dcmotor", false;
     if (kind == "velocity" && (a.has("stiffness") || a.has("target")))
         return e = "a velocity motor has no stiffness or target: it holds a speed (velocity, force). A position: kind servo", false;
     const struct { const char* name; Real* to; bool positive; } fields[] = {
         {"stiffness", &d.stiffness, true}, {"damping", &d.damping, true}, {"target", &d.target, false}, {"velocity", &d.targetVelocity, false},
-        {"force", &d.maxForce, true}, {"voltage", &d.voltage, false}, {"resistance", &d.resistance, true}, {"constant", &d.constant, true}};
+        {"force", &d.maxForce, true}, {"voltage", &d.voltage, false}, {"resistance", &d.resistance, true}, {"constant", &d.constant, true}, {"ratio", &d.ratio, true}};
     for (const auto& f : fields) {
         if (!a.has(f.name)) continue;
         const double v = a[f.name].number(std::nan(""));
@@ -205,6 +205,7 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (kind == "velocity") d.stiffness = d.damping = 0;
     if (kind != "dcmotor") d.constant = 0;
     if (kind == "dcmotor" && !(d.constant > 0 && d.resistance > 0)) return e = "a DC motor needs constant > 0 and resistance > 0", false;
+    if (kind == "dcmotor" && !(d.ratio > 0)) return e = "a gearbox's ratio is above 0 (1: none)", false;
     const bool turn = dof >= DofRx;
     if (kind == "servo" && !(d.stiffness > 0) && a.has("stiffness"))
         return e = std::string("a servo needs stiffness > 0 (") + (turn ? "N m/rad" : "N/m") + ") to hold its target; none given: tuned to its "
@@ -225,7 +226,7 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     drive.set("on", d.enabled), drive.set("unit", turn ? "rad" : "m");
     if (kind == "servo") drive.set("stiffness", d.stiffness), drive.set("damping", d.damping), drive.set("target", d.target);
     if (kind != "dcmotor") drive.set("velocity", d.targetVelocity);
-    if (kind == "dcmotor") drive.set("voltage", d.voltage), drive.set("resistance", d.resistance), drive.set("constant", d.constant);
+    if (kind == "dcmotor") drive.set("voltage", d.voltage), drive.set("resistance", d.resistance), drive.set("constant", d.constant), drive.set("ratio", d.ratio);
     if (std::isfinite(d.maxForce)) drive.set("force", d.maxForce);
     r.set("drive", drive);
     if (!tuned.empty()) r.set("note", tuned);
@@ -409,12 +410,13 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 SceneOp driveSceneOp() {
     return {"assembly_drive", "A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a "
                    "generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor "
-                   "(velocity, force) or DC motor (voltage, resistance, constant; a driver feeds it: assembly_power); a turn in rad and N m, a "
+                   "(velocity, force) or DC motor (voltage, resistance, constant, ratio - its gearbox, motor turns per turn of the joint: torque and back "
+                   "EMF times ratio; a driver feeds it: assembly_power); a turn in rad and N m, a "
                    "travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or "
-                   "constant: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)",
+                   "constant or ratio: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)",
                    "{joint: int | joints: [int], dof?: tx|ty|tz|rx|ry|rz, kind?: servo|velocity|dcmotor, stiffness?: number (N m/rad or N/m), "
                    "damping?: number (N m s/rad or N s/m), target?: number (rad or m), velocity?: number (rad/s or m/s), force?: number (N m or N), "
-                   "voltage?: number (V), resistance?: number (ohm), constant?: number (N m/A), on?: bool}", {}, driveOp};
+                   "voltage?: number (V), resistance?: number (ohm), constant?: number (N m/A), ratio?: number (motor turns per joint turn; 1), on?: bool}", {}, driveOp};
 }
 
 // assembly_grip: a gripper closed or opened - a target and a force limit: closing,
@@ -680,13 +682,13 @@ SceneOp checkOp() {
             report("wheel_axis", j.id, wheel, "joint " + std::to_string(j.id) + " turns " + e->name + " " + format("%.0f°", double(off) * 180 / double(kPi)) +
                    " off its own axis: it spins like a weathervane, it does not roll - put the joint's axis along the wheel's", 3, off);
         }
-        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K U / R)
+        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K N U / R)
         // below the weight of everything past it at its worst lever, M |g⊥| |c⊥| about the axis - the motor that «does
         // nothing» with no word why.
         for (const JointObject& j : g.joints)
             for (int k = 3; k < 6; ++k) {
                 const JointDrive& d = j.dof[k].drive;
-                const Real most = d.constant > 0 ? d.constant * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
+                const Real most = d.constant > 0 ? d.jointConstant() * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
                 if (j.dof[k].motion == JointMotion::Locked || !(most > 0) || !std::isfinite(most)) continue;
                 Vector3 oA, oB;
                 Quaternion qA, qB;
