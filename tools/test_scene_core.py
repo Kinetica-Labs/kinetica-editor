@@ -1,6 +1,7 @@
 """``ke.Scene()`` against the real program build/kinetica-core, with no window: a falling box's height, the errors a
-script meets where they happen, a world restarted by an edit, relative paths, the child's life and death, and that
-nothing but answers ever goes to the program's stdout."""
+script meets where they happen, a world restarted by an edit, relative paths, the child's life and death, that
+nothing but answers ever goes to the program's stdout, and the invariants of the robot's roles (constitution,
+articles 17-19): a sensor does not change the world, a composition is its parts."""
 import gc
 import json
 import os
@@ -510,3 +511,62 @@ class SceneCore(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# A post and an arm on it: the bodies the role invariants are tried on.
+POST_AND_ARM = [{"as": "post", "op": "scene_add", "args": {"shape": "box", "position": [0, 0.5, 0], "size": [0.1, 1, 0.1], "fixed": True, "role": "rigid"}},
+                {"as": "arm", "op": "scene_add", "args": {"shape": "box", "position": [0.2, 1.05, 0], "size": [0.4, 0.04, 0.04], "role": "rigid"}}]
+
+
+def motion(ed, ids, frames=240):
+    """Every number sim_measure gives of the bodies `ids` after `frames` frames: what a sensor or a composition must not change."""
+    ed.sim_step(frames=frames, state=False)
+    return {c["id"]: c["value"] for c in ed.sim_measure(objects=ids)["channels"] if isinstance(c["value"], (int, float))}
+
+
+@unittest.skipUnless(built(), "build/kinetica-core is not built; run: cmake --build build --target kinetica-core")
+class RoleInvariants(unittest.TestCase):
+    def test_a_sensor_does_not_change_the_world(self):
+        # Constitution, article 17: a sensor only reads. A DC motor spins the arm, a ball falls on it; every kind of sensor
+        # on the arm and on its joint, and the bodies move bit for bit as with none.
+        def run(sensors):
+            with ke.Scene() as scene:
+                ed = scene.ed
+                r = ed.scene_batch(ops=POST_AND_ARM + [
+                    {"as": "joint", "op": "assembly_joint", "args": {"a": "$arm", "b": "$post", "type": "hinge", "anchor": [0, 1.05, 0], "axis": [0, 0, 1]}},
+                    {"op": "assembly_drive", "args": {"joint": "$joint", "kind": "dcmotor", "voltage": 6, "resistance": 2, "constant": 0.3}},
+                    {"op": "scene_add", "args": {"shape": "sphere", "position": [0.3, 1.6, 0], "size": [0.1, 0.1, 0.1], "role": "rigid"}},
+                    {"op": "scene_add", "args": {"shape": "box", "position": [0, -0.05, 0], "size": [4, 0.1, 4], "fixed": True, "role": "collider"}}])
+                arm, joint, ball = (r["results"][k]["id"] for k in (1, 2, 4))
+                if sensors:
+                    faces = {"optical_flow": "-y", "imu": "+y", "barometer": "+y", "gnss": "+y"}
+                    for kind in ("imu", "sonar", "touch", "lidar", "optical_flow", "barometer", "gnss", "camera", "stereo"):
+                        ed.assembly_sensor(target=arm, kind=kind, face=faces.get(kind, "+x"))
+                    for kind in ("wrench", "effort"):
+                        ed.assembly_sensor(joint=joint, kind=kind)
+                    ed.assembly_encoder(joint=joint)
+                    self.assertEqual(len(ed.scene_list(kind="sensor")["objects"]), 12)
+                return motion(ed, [arm, ball])
+        bare, sensed = run(False), run(True)
+        self.assertGreater(len(bare), 10)
+        self.assertEqual(sensed, bare)
+
+    def test_a_composition_is_its_parts(self):
+        # Constitution, article 19: assembly_actuator (a joint and its servo in one step) is assembly_joint and
+        # assembly_drive given one by one - the same joint block but its name, the same motion bit for bit.
+        def run(parts):
+            with ke.Scene() as scene:
+                ed = scene.ed
+                post, arm = (x["id"] for x in ed.scene_batch(ops=POST_AND_ARM)["results"])
+                if parts:
+                    joint = ed.assembly_joint(a=arm, b=post, type="hinge", axis=[0, 0, 1])["id"]
+                    ed.assembly_drive(joint=joint, kind="servo")
+                else:
+                    joint = ed.assembly_actuator(kind="rotary", a=arm, b=post, axis=[0, 0, 1])["id"]
+                block = "\n".join(line for line in ed.scene_get(id=joint)["text"].splitlines() if not line.startswith("joint "))
+                ed.assembly_drive(joint=joint, target=0.8)
+                return block, motion(ed, [arm])
+        (whole, moved), (parts, parts_moved) = run(False), run(True)
+        self.assertIn("drive rx stiffness", whole)
+        self.assertEqual(parts, whole)
+        self.assertEqual(parts_moved, moved)
