@@ -126,6 +126,10 @@ uniform vec3 uLightPos[8], uLightDir[8], uLightColor[8]; // uLightDir: where it 
 uniform float uLightRange[8], uLightCosOuter[8], uLightCosInner[8]; // a lamp: cosines -2 and -1 (no cone)
 uniform int uLightSun[8];    // 1: a sun - parallel light along uLightDir, no fading, no cone
 uniform int uLightShadow[8]; // the shadow map it casts with (0 .. 3), -1: no shadow
+uniform int uDots;           // 1: a stereo camera's projector lights what its eye films (Viewport::paintEye)
+uniform vec3 uDotsOrigin;    // the projector, in the eye's frame
+uniform mat3 uDotsFrame;     // its axes in the eye's frame: x ahead, y left, z up
+uniform float uDotsTan;      // the tangent of half its field
 out vec4 o;
 #ifdef KE_SHADOWS
 // The four shadow maps. GLSL 1.30 cannot pick a sampler by a variable index, so each one has its own
@@ -285,6 +289,18 @@ vec3 studio(vec3 d) {
     c += vec3(1.6, 1.7, 2.0) * smoothstep(0.975, 0.995, dot(d, normalize(vec3(-0.2, 0.35, -0.9))));     // a back light
     return c;
 }
+// The projector's dots, as an Intel RealSense D435's pattern: a cell of 0.6 degrees, one round dot in each at a hash of the cell, its light
+// falling as 1 / d^2. Fixed to the projector, so both eyes see the same dots on a surface. Not shadowed: a face it cannot reach still gets them.
+float projectorDots() {
+    vec3 d = transpose(uDotsFrame) * (vPosV - uDotsOrigin);
+    if (d.x <= 0.0) return 0.0;
+    vec2 p = d.yz / d.x;
+    if (max(abs(p.x), abs(p.y)) > uDotsTan) return 0.0;
+    vec2 cell = floor(p / 0.01);
+    vec2 centre = (cell + 0.25 + 0.5 * vec2(cellValue(ivec2(cell)), cellValue(ivec2(cell) + ivec2(7919, 104729)))) * 0.01;
+    float r = length(p - centre) / 0.0025;                                    // a quarter of a cell: the dot's radius
+    return (1.0 - smoothstep(0.5, 1.0, r)) * 2.0 / max(dot(d, d), 0.05);
+}
 void main() {
     vec3 n = normalize(vN);
     vec3 v = normalize(-vPosV);
@@ -299,6 +315,7 @@ void main() {
     float spec = pow(max(dot(n, h), 0.0), 48.0) * 0.3;
     vec3 c = base * (0.04 + 0.75 * diff + 0.25 * fill) + vec3(spec); // a key light above, a soft one from the eye
     if (uLightCount > 0) c = sceneLights(base, n, v);
+    if (uDots == 1) c += (base + 0.05) * projectorDots();
     if (vGloss > 0.0) { // Schlick's Fresnel over the studio: a face-on lens reflects a few percent, a rim nearly all, and the more polished, the sharper
         float cosv = max(dot(n, v), 0.0);
         float f0 = 0.04 + 0.30 * (1.0 - vGloss);

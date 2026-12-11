@@ -52,6 +52,7 @@ struct SensorVis {
     Real cx = 0, cy = 0;        // ... and its principal point, px (OpenCV: the top left pixel's centre is 0, 0)
     LensDistortion lens;              // a camera's lens (devices/Lens.h)
     Real rectify = -1;                // its picture straightened, crop alpha 0..1; below 0 - raw
+    bool projector = false;           // a stereo camera: its projector lays its pattern of dots on what both eyes film
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
 };

@@ -490,6 +490,7 @@ private:
     std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
     std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
     void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h); // into eyeTarget_; lens: the projection
+    const ke::SensorVis* dots_ = nullptr; // the stereo camera whose eyes are being drawn, when its projector is on: paintEye lights the scene with its dots
     // The GPU-resident pair's targets (renderStereoOnGpu), kept: the network's input planes of each eye and the answer, with the shader that fills them.
     struct GpuPair {
         int width = 0, height = 0;

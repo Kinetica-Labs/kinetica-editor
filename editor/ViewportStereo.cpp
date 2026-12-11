@@ -55,8 +55,10 @@ bool Viewport::renderStereo(const ke::SensorVis& s, QImage& left, QImage& right,
     const QMatrix4x4 lens = stereoLens(s, W, H); // the same K, k times finer: fx k, (c + 0.5) k - 0.5
     makeCurrent();
     prepareScene(); // once for the pair: the shadow maps and the meshes are the same for both eyes
+    dots_ = s.projector ? &s : nullptr;
     left = drawEye(s.position + toLeft * (s.baseline / 2), ahead, up, lens, W, H, leftDepth);
     if (s.kind == 6) right = drawEye(s.position - toLeft * (s.baseline / 2), ahead, up, lens, W, H, rightDepth); // a camera: one eye
+    dots_ = nullptr;
     gatherPixels(k, s.width, s.height, left, leftDepth);
     if (s.kind == 6) gatherPixels(k, s.width, s.height, right, rightDepth);
     glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
@@ -135,7 +137,9 @@ bool Viewport::renderStereoOnGpu(const ke::SensorVis& s, const StereoInput& in, 
     ensureGpuPair(in.width, in.height);
     const ke::Vector3 eyes[2] = {s.position + toLeft * (s.baseline / 2), s.position - toLeft * (s.baseline / 2)};
     for (int e = 0; e < 2; ++e) {
+        dots_ = s.projector ? &s : nullptr;
         paintEye(eyes[e], ahead, up, lens, in.width, in.height);
+        dots_ = nullptr;
         glBindFramebuffer(GL_FRAMEBUFFER, gpuPair_.inputFbo[e]);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_BLEND);
@@ -244,7 +248,9 @@ void Viewport::stepLivePair() {
     const ke::Vector3 ahead = R * ke::Vector3(1, 0, 0), toLeft = R * ke::Vector3(0, 1, 0), up = R * ke::Vector3(0, 0, 1);
     const QMatrix4x4 lens = stereoLens(s, p.width, p.height);
     for (int e = 0; e < 2; ++e) {
+        dots_ = s.projector ? &s : nullptr;
         paintEye(s.position + toLeft * ((e == 0 ? 0.5f : -0.5f) * float(s.baseline)), ahead, up, lens, p.width, p.height);
+        dots_ = nullptr;
         glBindBuffer(GL_PIXEL_PACK_BUFFER, p.buffer[e]);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, p.width, p.height, GL_RGB, GL_UNSIGNED_BYTE, nullptr); // into the buffer: the call returns at once

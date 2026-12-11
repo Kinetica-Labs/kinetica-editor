@@ -888,8 +888,19 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
     view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
     const QMatrix4x4& proj = lens;
     applySceneLights(view);
+    meshProg_.bind(); // the projector of the camera being drawn (dots_), in this eye's frame: midway between the eyes, as a D435's
+    meshProg_.setUniformValue("uDots", dots_ ? 1 : 0);
+    if (dots_) {
+        const ke::Matrix3x3 R = dots_->rotation.toMatrix3x3();
+        const QVector3D axes[3] = {view.mapVector(qv(R * ke::Vector3(1, 0, 0))), view.mapVector(qv(R * ke::Vector3(0, 1, 0))), view.mapVector(qv(R * ke::Vector3(0, 0, 1)))};
+        const float rows[9] = {axes[0].x(), axes[1].x(), axes[2].x(), axes[0].y(), axes[1].y(), axes[2].y(), axes[0].z(), axes[1].z(), axes[2].z()}; // its columns: x ahead, y left, z up
+        meshProg_.setUniformValue("uDotsOrigin", view.map(qv(dots_->position)));
+        meshProg_.setUniformValue("uDotsFrame", QMatrix3x3(rows));
+        meshProg_.setUniformValue("uDotsTan", float(1.2 * std::tan(double(dots_->fovDeg) * M_PI / 360.0))); // a little wider than the lenses, as a projector's field is
+    }
     drawBodies(view, proj); // the editor's floor grid is a mark of the editor, not of the world: a camera does not film it
     drawSeeThrough(view, proj);
+    if (dots_) meshProg_.bind(), meshProg_.setUniformValue("uDots", 0); // the window's own frames: no dots
     glBindVertexArray(0);
     glUseProgram(0);
 }
