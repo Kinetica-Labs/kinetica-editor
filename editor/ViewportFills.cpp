@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 using ke::Vector3;
 
@@ -21,17 +22,25 @@ namespace {
 constexpr double kUnits = 1000;
 
 // The picture's plane into the screen: a path's point (u right, v down) is the world's at + (u X - v Y) * metres, then
-// the view's perspective - one projective map. False: a corner of its box is behind the eye.
-bool planeToScreen(const QMatrix4x4& vp, const ke::Vector3& at, const ke::Quaternion& turn, float scale, const QRectF& box, const QSizeF& view, QTransform& out) {
+// the view's perspective - one projective map; `depth` gives a point's w, and a box is in front when all its corners'
+// are above nought (a point behind the eye has no place on the screen).
+struct PlaneMap {
+    QTransform to;
+    double wu = 0, wv = 0, w0 = 0;
+    bool inFront(const QRectF& box) const {
+        for (const QPointF& corner : {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()})
+            if (wu * corner.x() + wv * corner.y() + w0 < 1e-3) return false;
+        return true;
+    }
+};
+
+PlaneMap planeToScreen(const QMatrix4x4& vp, const ke::Vector3& at, const ke::Quaternion& turn, float scale, const QSizeF& view) {
     const auto clip = [&](const ke::Vector3& v, float w) { return vp * QVector4D(v.x, v.y, v.z, w); };
     const float metres = scale / float(kUnits);
     const QVector4D a = clip(turn.rotate(ke::Vector3(metres, 0, 0)), 0), b = clip(turn.rotate(ke::Vector3(0, -metres, 0)), 0), c = clip(at, 1);
     const auto x = [&](const QVector4D& v) { return double(v.x() + v.w()) * 0.5 * view.width(); };
     const auto y = [&](const QVector4D& v) { return double(v.w() - v.y()) * 0.5 * view.height(); };
-    out = QTransform(x(a), y(a), double(a.w()), x(b), y(b), double(b.w()), x(c), y(c), double(c.w()));
-    for (const QPointF& corner : {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()})
-        if (double(a.w()) * corner.x() + double(b.w()) * corner.y() + double(c.w()) < 1e-3) return false;
-    return true;
+    return {QTransform(x(a), y(a), double(a.w()), x(b), y(b), double(b.w()), x(c), y(c), double(c.w())), double(a.w()), double(b.w()), double(c.w())};
 }
 
 } // namespace
@@ -100,8 +109,13 @@ void Viewport::drawOverlayFills(QPainter& p) {
             at = where + (d.space == Drawing::Space::World ? how.rotate(d.at) : d.at), turn = how * d.turn;
         }
         QTransform to;
+        std::vector<size_t> seen(d.fill->parts.size()); // the outlines drawn: in the world, only those wholly before the eye -
+        std::iota(seen.begin(), seen.end(), size_t(0)); // a path on the floor, seen from the robot's own camera, keeps its far part
         if (d.space == Drawing::Space::World) {
-            if (!planeToScreen(vp, at, turn, d.scale, d.fill->box, view, to)) continue;
+            const PlaneMap plane = planeToScreen(vp, at, turn, d.scale, view);
+            seen.erase(std::remove_if(seen.begin(), seen.end(), [&](size_t k) { return !plane.inFront(d.fill->parts[k].boundingRect()); }), seen.end());
+            if (seen.empty()) continue;
+            to = plane.to;
         } else {
             QPointF on(d.place.x() * view.width(), d.place.y() * view.height());
             if (d.space == Drawing::Space::Label) {
@@ -126,10 +140,11 @@ void Viewport::drawOverlayFills(QPainter& p) {
         p.setPen(Qt::NoPen);
         p.setBrush(d.stroke);
         if (d.glow > 0)
-            for (const QPainterPath& part : d.fill->parts) paintGlow(p, to.map(part), d.colour, d.glow);
-        for (const QPainterPath& edge : d.fill->edges) p.drawPath(to.map(edge)); // all the edges first: none lies over a neighbour's fill
+            for (const size_t k : seen) paintGlow(p, to.map(d.fill->parts[k]), d.colour, d.glow);
+        for (const size_t k : seen) // all the edges first: none lies over a neighbour's fill
+            if (k < d.fill->edges.size()) p.drawPath(to.map(d.fill->edges[k]));
         p.setBrush(d.colour);
-        for (const QPainterPath& part : d.fill->parts) p.drawPath(to.map(part)); // each by itself: a root's roof laps over its sign
+        for (const size_t k : seen) p.drawPath(to.map(d.fill->parts[k])); // each by itself: a root's roof laps over its sign
         if (d.leader) paintLeader(p, d, drawn.boundingRect());
         p.setOpacity(1);
         fillsDrawn_.push_back({key, d.object, drawn, at});
