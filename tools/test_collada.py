@@ -59,6 +59,7 @@ class Collada(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         os.environ["XDG_CACHE_HOME"] = os.path.join(self.folder.name, "cache")
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.folder.name, "data")
         self.dae = os.path.join(self.folder.name, "box.dae")
         cube_dae(self.dae)
 
@@ -80,7 +81,10 @@ class Collada(unittest.TestCase):
         first = c.read(self.dae)
         stamp = os.stat(first).st_mtime_ns
         self.assertEqual(c.read(self.dae), first)
-        self.assertEqual(os.stat(first).st_mtime_ns, stamp)  # from the cache, not written again
+        self.assertEqual(os.stat(first).st_mtime_ns, stamp)  # read again, not written again
+        if not os.environ.get("APPDATA") and not os.path.isdir(os.path.expanduser("~/Library/Application Support")):
+            # the program's data, not a cache: a scene names the OBJ by this path, and a cleaned cache once took a robot's meshes
+            self.assertTrue(first.startswith(os.path.join(self.folder.name, "data", "Kinetica", "Kinetica", "collada")), first)
         with open(first, encoding="utf-8") as f:
             self.assertEqual(sum(1 for line in f if line.startswith("f ")), 12)
 

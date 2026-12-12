@@ -57,6 +57,10 @@ const std::vector<HostOp>& hostOps() {
         {"assembly_save", "The objects ids with all under them and what belongs to them - joints between them, their sensors, drivers and "
                           "batteries, the controllers that drive only them - kept as the user's assembly of this name (a scene file "
                           "standing about the origin on the floor). Answers its file", "{ids: [int], name: str}", "action"},
+        {"scene_pack", "Every model and picture the scene names by a path outside its folder - an importer's cache, a download, a scratch "
+                       "folder - copied with its materials into models/ beside the scene and named from there: the scene travels and "
+                       "outlives any cache (one undo step; the copies stay). Answers copied: each file's from and to. The scene needs a "
+                       "folder - opened or saved", "{}", "edit"},
         {"edit_undo", "Undo the last step. Answers what it changed: the objects' ids, whether the world did; undone false: nothing left to undo", "{}", "edit"},
         {"edit_redo", "Redo the step undone last. Answers what it changed, as edit_undo", "{}", "edit"},
         {"sim_stop", "Stop: the scene as it was before play", "{}", "window"},
@@ -230,7 +234,7 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         std::string file;
         if (!writeSceneFile(doc_.graph, args["file"].text(), file, error)) return false;
         answer.set("file", file);
-    } else if (name.compare(0, 9, "assembly_") == 0) {
+    } else if (name.compare(0, 9, "assembly_") == 0 || name == "scene_pack") {
         if (name == "assembly_add" && doc_.mode != PlayMode::Edit) stopWorld(false);
         return assemblyCall(name, args, doc_.graph, dataDir_, [this](const auto& change, std::string& why) { return doc_.transact(change, why); }, answer, error);
     } else if (name == "edit_undo" || name == "edit_redo") {

@@ -2314,6 +2314,24 @@ impl Operation for SceneOpen {
     }
 }
 
+/// `scene_pack`: Every model and picture the scene names by a path outside its folder - an importer's cache, a download, a scratch folder - copied with its materials into models/ beside the scene and named from there: the scene travels and outlives any cache (one undo step; the copies stay). Answers copied: each file's from and to. The scene needs a folder - opened or saved
+#[derive(Clone, Debug, Default)]
+pub struct ScenePack {
+}
+
+impl ScenePack {
+    pub fn new() -> Self {
+        ScenePack {  }
+    }
+}
+
+impl Operation for ScenePack {
+    const NAME: &'static str = "scene_pack";
+    fn args_json(&self) -> String {
+        json::Object::default().end()
+    }
+}
+
 /// `scene_put`: A block of the scene file in: a new object (id 0 or unused), or the one of its id replaced
 #[derive(Clone, Debug)]
 pub struct ScenePut {

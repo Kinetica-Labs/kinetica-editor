@@ -1204,6 +1204,18 @@ public static class Ops
         }
     }
 
+    /// <summary><c>scene_pack</c>: Every model and picture the scene names by a path outside its folder - an importer's cache, a download, a scratch folder - copied with its materials into models/ beside the scene and named from there: the scene travels and outlives any cache (one undo step; the copies stay). Answers copied: each file's from and to. The scene needs a folder - opened or saved</summary>
+    public sealed class ScenePack : Operation
+    {
+        public ScenePack() { }
+        public override string OpName => "scene_pack";
+        public override string ArgsJson()
+        {
+            var o = new Json();
+            return o.End();
+        }
+    }
+
     /// <summary><c>scene_put</c>: A block of the scene file in: a new object (id 0 or unused), or the one of its id replaced</summary>
     public sealed class ScenePut : Operation
     {

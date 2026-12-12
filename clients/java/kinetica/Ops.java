@@ -1277,6 +1277,16 @@ public final class Ops {
         }
     }
 
+    /** <code>scene_pack</code>: Every model and picture the scene names by a path outside its folder - an importer's cache, a download, a scratch folder - copied with its materials into models/ beside the scene and named from there: the scene travels and outlives any cache (one undo step; the copies stay). Answers copied: each file's from and to. The scene needs a folder - opened or saved */
+    public static final class ScenePack implements Operation {
+        public ScenePack() {}
+        @Override public String opName() { return "scene_pack"; }
+        @Override public String argsJson() {
+            Json o = new Json();
+            return o.end();
+        }
+    }
+
     /** <code>scene_put</code>: A block of the scene file in: a new object (id 0 or unused), or the one of its id replaced */
     public static final class ScenePut implements Operation {
         public String block;

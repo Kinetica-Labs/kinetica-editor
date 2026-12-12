@@ -8,8 +8,9 @@ What it reads, with the standard library only: <triangles>, <polylist> and <poly
 (``up="y"`` gives the editor's y up instead). A triangle's colour: its material's diffuse, tinted by its corners' COLOR when the mesh has
 them; textures are not read - the diffuse colour stands. Lines and points are skipped.
 
-The OBJ (and its .mtl) is written once into the cache - <user cache>/kinetica/collada, named by the file's path, size
-and time - and read again from there.
+The OBJ (and its .mtl) is written once into the program's data - <user data>/Kinetica/Kinetica/collada, not a cache: a
+scene names it by that path -, named by the file's path, size and time, and read again from there; scene_pack copies it
+beside a scene that should travel.
 """
 import hashlib
 import math
@@ -191,8 +192,17 @@ class _Document:
 
 
 def _cache_dir():
-    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    folder = os.path.join(base, "kinetica", "collada")
+    """Where the OBJs live: the program's own data (as the core's userDataFolder: %APPDATA%, ~/Library/Application Support,
+    $XDG_DATA_HOME or ~/.local/share, then Kinetica/Kinetica), not a cache - a scene names its OBJ by this path, and a
+    cache is there to be cleaned: a cleaned ~/.cache once took a robot's meshes and the scene drew nothing."""
+    home = os.path.expanduser("~")
+    if os.environ.get("APPDATA"):
+        base = os.environ["APPDATA"]
+    elif os.path.isdir(os.path.join(home, "Library", "Application Support")):
+        base = os.path.join(home, "Library", "Application Support")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+    folder = os.path.join(base, "Kinetica", "Kinetica", "collada")
     os.makedirs(folder, exist_ok=True)
     return folder
 

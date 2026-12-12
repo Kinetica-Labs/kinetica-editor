@@ -965,3 +965,44 @@ void testSceneApiWorldLimits() {
     for (const Value& n : fell["notes"].items()) why += n.text("");
     CHECK(fell["ok"].truth() && why.find("гравитация 1e+20 м/с²") != std::string::npos, "a gravity of 1e20 m/s² is left out with a note: %s", why.c_str());
 }
+
+// scene_pack: a model named by a path outside the scene's folder (an importer's cache, a scratch folder) lives only as long
+// as that place - a cleaned cache once took a robot's meshes. Packed, it is copied with its materials into models/ beside
+// the scene and named from there, one undo step (undone, the path is back; the copies stay); the outside folder gone, the
+// scene saved and opened again is whole. A scene of no folder is refused in words.
+void testSceneApiScenePack() {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "ke-pack", away = root / "cache", home = root / "project";
+    fs::remove_all(root);
+    fs::create_directories(away), fs::create_directories(home);
+    std::ofstream(away / "part.mtl") << "newmtl c0\nKd 0.2 0.4 0.6\n";
+    std::ofstream(away / "part.obj") << "mtllib part.mtl\nusemtl c0\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n";
+    const fs::path source = home / "robot.kscene";
+    std::ofstream(source) << "world gravity 0 -9.81 0 size 4 3 4\nentity \"Деталь\"\n  object id 1 visible 1 locked 0\n"
+                             "  shape mesh file \"" + (away / "part.obj").generic_u8string() + "\" size 0.3 0.3 0.3 position 0 0.5 0 rotation 0 0 0 color 0.5 0.5 0.5\nend\n";
+    Scene fresh(KE_DATA);
+    const Value none = call(fresh, "scene_pack");
+    CHECK(!none["ok"].truth() && none["error"].text("").find("save it first") != std::string::npos, "a scene of no folder is refused: %s", toJson(none).c_str());
+    Scene s(KE_DATA);
+    call(s, "scene_open", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    const std::string before = s.graph().save();
+    const Value packed = call(s, "scene_pack");
+    const std::string after = s.graph().save();
+    CHECK(packed["ok"].truth() && packed["copied"].items().size() == 1 && after.find("file \"models/part.obj\"") != std::string::npos &&
+              fs::is_regular_file(home / "models" / "part.obj") && fs::is_regular_file(home / "models" / "part.mtl"),
+          "the model and its materials are copied into models/ and named from there: %s", toJson(packed).c_str());
+    const Value again = call(s, "scene_pack");
+    CHECK(again["ok"].truth() && again["copied"].items().empty() && !fs::exists(home / "models" / "part-2.obj"), "packed again: nothing to copy, no copy twice");
+    call(s, "edit_undo");
+    CHECK(s.graph().save() == before, "undone, the scene names the outside file again");
+    call(s, "edit_redo");
+    call(s, "scene_save", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    fs::remove_all(away); // the cache cleaned
+    Scene back(KE_DATA);
+    call(back, "scene_open", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    bool missing = false;
+    for (const Value& p : call(back, "assembly_check")["problems"].items()) missing = missing || p["kind"].text("") == "mesh_missing";
+    const AABB b = back.graph().entities.empty() ? AABB() : entityLocalMesh(back.graph().entities[0], back.graph().baseDirectory).bounds();
+    CHECK(!missing && b.valid() && std::fabs(b.extent().x - 0.3_r) < 1e-4_r, "its cache gone, the packed scene opens whole: %g m", double(b.extent().x));
+    fs::remove_all(root);
+}

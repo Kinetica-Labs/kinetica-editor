@@ -157,6 +157,10 @@ class Bench:
         self.scene = ke.Scene()
         self.ed = self.scene.ed
         self.extra = fixture(self.ed)
+        # a folder of its own, as a scene opened from a file has: scene_pack copies the models from outside it into it
+        self.folder = tempfile.mkdtemp(prefix="ke-bench-")
+        self.ed.scene_save(file=os.path.join(self.folder, "bench.kscene"))
+        self.ed.scene_open(file=os.path.join(self.folder, "bench.kscene"))
         self.pools = pools(self.ed, self.extra)
         self.pools["words"] = {"preset": [x["word"] for x in self.ed.assembly_presets()["presets"]]}
         self.base, self.depth = self.text(), self.steps()
@@ -207,8 +211,7 @@ def run(sample=None, seed=1):
     def law(kind, what, detail):
         laws.append({"law": kind, "ops": what, "detail": detail[:300]})
 
-    # ---- singles: words, inverse, iso
-    folder = tempfile.mkdtemp(prefix="ke-algebra-")
+    # ---- singles: words, inverse, iso (saved in the scene's own folder: a path relative to it stays the same words)
     for op in ops:
         args = args_for(op, p)
         ok, err = bench.call(op["name"], args)
@@ -216,7 +219,7 @@ def run(sample=None, seed=1):
         if INTERNAL.search(err) or err.startswith("TRANSPORT"):
             law("words", [op["name"]], err)
         if ok:
-            text, file = bench.text(), os.path.join(folder, op["name"] + ".kscene")
+            text, file = bench.text(), os.path.join(bench.folder, op["name"] + ".kscene")
             if bench.call("scene_save", {"file": file})[0] and bench.call("scene_open", {"file": file})[0] and bench.text() != text:
                 law("iso", [op["name"]], "the scene saved and opened differs")
         if not bench.back():
@@ -379,7 +382,6 @@ def walk(rounds=1, limit=None):
     names = sorted(ops) + sorted(ACTIONS)
     walks = [perm for seed in range(1, rounds + 1) for perm in sequence_cover(len(names), seed)][:limit]  # each round a cover
     laws, states, transitions, curve, skipped, below = [], set(), set(), [], 0, 0
-    folder = tempfile.mkdtemp(prefix="ke-walk-")
     for w, perm in enumerate(walks):
         now, deepest = state(bench.ed), bench.depth
         states.add(now)
@@ -400,7 +402,7 @@ def walk(rounds=1, limit=None):
             states.add(after)
             now = after
             curve.append([len(curve) + 1, len(states), len(transitions)])
-        text, file = bench.text(), os.path.join(folder, f"walk-{w}.kscene")
+        text, file = bench.text(), os.path.join(bench.folder, f"walk-{w}.kscene")  # its own folder: relative paths stay the same words
         if bench.call("scene_save", {"file": file})[0] and bench.call("scene_open", {"file": file})[0] and bench.text() != text:
             laws.append({"law": "iso", "ops": [f"walk {w}"], "detail": "the scene at the walk's end saved and opened differs"})
         if deepest < bench.depth:  # it undid steps of the fixture's own: what an edit after them dropped no undo gives back
