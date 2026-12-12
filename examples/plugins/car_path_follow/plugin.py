@@ -91,6 +91,7 @@ class Car:
         self.distance = self.report_time = 0.0
         self.trail = deque(maxlen=650)
         self.navigator = None
+        self.flow = 0  # the plan's chevrons: their step along it, 0..4
         self.goal_place, self.goal_read_in = None, 0.0
 
     @classmethod
@@ -230,12 +231,63 @@ def navigate(scene, car, dt):
 
 
 def draw_plan(car, height, scan_height):
+    """The map's walls at the lidar's height, and the plan from the car on as a car navigator draws its road: a translucent
+    ribbon on the floor with chevrons «›» flowing along it (as the arena's walker draws its own - arena/plugin.py)."""
     nav = car.navigator
     walls = [(i * 0.1, scan_height, k * 0.1) for i, k in nav.costmap.obstacles()]
     if walls:
         draw.points(f"car/map/{car.owner}", walls, colour="#ff5d5d", size=5)
     if nav.path and len(nav.path) > 1:
-        draw.line(f"car/plan/{car.owner}", [(x, height, z) for x, z in nav.path], colour="#5ec8ff")
+        near = min(range(len(nav.path)), key=lambda i: math.hypot(nav.path[i][0] - car.x, nav.path[i][1] - car.z))
+        ahead = smooth([(car.x, car.z)] + list(nav.path[near + 1:]))   # what it has driven is behind it; the grid's steps
+                                                                       # smoothed for the eye (the car drives the plan as it is)
+        car.flow = (car.flow + 1) % 5
+        if len(ahead) > 1:
+            pieces = [ahead[k:k + 5] for k in range(0, max(1, len(ahead) - 1), 4)]
+            draw.fill(f"car/plan/{car.owner}", [ribbon(p) for p in pieces if len(p) > 1], at=(0, 0.025, 0), turn=(-90, 0, 0),
+                      colour="#5ec8ff", opacity=0.5)
+            marks = chevrons(ahead, car.flow / 5)
+            if marks:
+                draw.fill(f"car/arrows/{car.owner}", marks, at=(0, 0.03, 0), turn=(-90, 0, 0), colour="#5ec8ff", opacity=0.95, glow=0.6)
+
+
+def smooth(path, reach=4, rounds=2):
+    """The plan's 10 cm grid steps averaged away for drawing: each point the mean of its neighbours within `reach`, the ends kept."""
+    for _ in range(rounds):
+        path = [path[0]] + [tuple(sum(c) / len(c) for c in zip(*path[max(0, k - reach):k + reach + 1])) for k in range(1, len(path) - 1)] + [path[-1]]
+    return path
+
+
+def ribbon(path, width=0.14):
+    """A path [(x, z)] on the floor as one filled outline `width` metres wide - x the world's x, y its -z (draw.fill turned
+    -90° about x)."""
+    left, right = [], []
+    for k, (x, z) in enumerate(path):
+        (ax, az), (bx, bz) = path[max(0, k - 1)], path[min(len(path) - 1, k + 1)]
+        n = math.hypot(bx - ax, bz - az) or 1.0
+        ox, oz = -(bz - az) / n * width / 2, (bx - ax) / n * width / 2
+        left.append((x + ox, z + oz)), right.append((x - ox, z - oz))
+    return "M " + " L ".join(f"{x:.3f} {-z:.3f}" for x, z in left + right[::-1]) + " Z"
+
+
+def chevrons(path, phase, step=0.6, ahead=4.8):
+    """Chevrons every `step` m for `ahead` m along the path, shifted on by `phase` of a step: drawn anew they flow on."""
+    out, s, k = [], 0.0, 0
+    marks = [0.4 + (phase + n) * step for n in range(int(ahead / step))]
+    for (ax, az), (bx, bz) in zip(path, path[1:]):
+        length = math.hypot(bx - ax, bz - az)
+        while k < len(marks) and marks[k] <= s + length:
+            f = (marks[k] - s) / max(length, 1e-9)
+            px, pz, dx, dz = ax + f * (bx - ax), az + f * (bz - az), (bx - ax) / length, (bz - az) / length
+            nx, nz = -dz, dx
+            tip, left, right = (px + 0.13 * dx, pz + 0.13 * dz), (px - 0.08 * dx + 0.19 * nx, pz - 0.08 * dz + 0.19 * nz), (px - 0.08 * dx - 0.19 * nx, pz - 0.08 * dz - 0.19 * nz)
+            back = lambda p: (p[0] - 0.1 * dx, p[1] - 0.1 * dz)
+            out.append("M " + " L ".join(f"{x:.3f} {-z:.3f}" for x, z in (tip, left, back(left), back(tip), back(right), right)) + " Z")
+            k += 1
+        s += length
+        if k >= len(marks):
+            break
+    return out
 
 
 @on_play
