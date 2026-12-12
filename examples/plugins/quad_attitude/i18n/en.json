@@ -47,5 +47,12 @@
   "м": "m",
   "с": "s",
   "Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты и скорость даёт приёмник GNSS с RTK, ориентацию и курс — IMU от стартовой позы, как у PX4: регулятор не видит истину.": "Move the cube with the arrows. Set the heading with the ring about the world's Y axis. The controller handles tilt and thrust. Position and velocity come from the RTK GNSS receiver, attitude and heading from the IMU from the starting pose, as in PX4: the controller never sees the truth.",
-  "GNSS на корпусе": "GNSS on the frame"
+  "GNSS на корпусе": "GNSS on the frame",
+  "Лидар для облёта": "Lidar for avoidance",
+  "3D-лидар на корпусе, повёрнут -90° по X (его z вверх): из его точек карта препятствий, вокруг них путь к кубу - сбоку, сверху или через проём. Без лидара дрон летит к кубу по прямой.": "A 3D lidar on the frame, turned -90° about X (its z up): its points make the obstacle map, and the way to the cube goes round them - beside, over or through an opening. Without a lidar the drone flies straight to the cube.",
+  "Облёт": "Avoidance",
+  "Без лидара": "No lidar",
+  "Путь свободен": "Way clear",
+  "Облёт по плану": "Flying round by the plan",
+  "Пути нет - держит место": "No way - holding"
 }

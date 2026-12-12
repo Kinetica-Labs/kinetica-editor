@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from kinetica.client import OperationError
 from kinetica.plugin import component, draw, field, on_change, on_play, on_tick, path_setpoint, show, ui
+from voxel_map import Navigator, centre as voxel_centre
 
 
 @component(label="Ориентация по IMU", help="Вращайте куб-цель кольцами гизмо во время пуска. Без куба задайте углы относительно старта. Начинайте с неподвижного горизонтального корпуса.")
@@ -33,6 +34,7 @@ class PositionHold:
     goal = field(ref="entity", label="Куб назначения")
     gnss = field(ref="gnss", label="GNSS на корпусе")
     tilt_limit = field(5.0, unit="°", range=(1., 30.), label="Предельный наклон")
+    lidar = field(0, ref="lidar", label="Лидар для облёта", help="3D-лидар на корпусе, повёрнут -90° по X (его z вверх): из его точек карта препятствий, вокруг них путь к кубу - сбоку, сверху или через проём. Без лидара дрон летит к кубу по прямой.")
 
 
 @component(label="Аэродинамика винта", help="Тяга и момент сопротивления зависят от фактической угловой скорости лопасти относительно корпуса. Коэффициенты Гурьянова, таблица 1.")
@@ -46,7 +48,7 @@ ui.panel("Ориентация", ui.value("phase", "Состояние"), ui.val
          ui.value("roll", "Крен, °"), ui.value("pitch", "Тангаж, °"),
          ui.value("yaw", "Курс корпуса, °"), ui.value("yaw_ref", "Заданный курс, °"),
          ui.value("q", "Кватернион (w, x, y, z)"), ui.value("error_deg", "Ошибка ориентации, °"),
-         ui.value("distance", "До центра куба, м"), ui.value("rotor_rpm", "Винты 1–4, об/мин"),
+         ui.value("distance", "До центра куба, м"), ui.value("avoidance", "Облёт"), ui.value("rotor_rpm", "Винты 1–4, об/мин"),
          ui.chart("Оценка ориентации", {"roll": "Крен", "pitch": "Тангаж", "yaw": "Курс"}, unit="°"))
 
 GRAVITY = 9.81
@@ -383,6 +385,7 @@ class Stand:
                     source="Центр и курс куба" if self.guidance else ("Поворот куба" if self.goal else "Углы в компоненте"),
                     yaw_ref=round(math.degrees(self.guidance.heading), 1) if self.guidance else round(to_rpy(self.target)[2],1),
                     distance=round(self.guidance.distance, 3) if self.guidance else "—",
+                    avoidance=self.guidance.navigator.state if self.guidance and self.guidance.navigator else "Без лидара",
                     roll=round(roll, 2), pitch=round(pitch, 2), yaw=round(yaw, 2),
                     q=" ".join(f"{a:+.4f}" for a in self.q), error_deg=round(angle, 2))
 
@@ -432,6 +435,8 @@ class Guidance:
         self.heading = 0.
         self.cube_heading = None  # the cube's own heading last read: a change is the person turning it
         self.gnss = int(values.get("gnss") or 0)
+        self.lidar = int(values.get("lidar") or 0)
+        self.navigator = None  # voxel_map.Navigator when a lidar is given (start() reads its spec)
         self.start_heading = None  # the frame's heading as it was placed: the IMU's yaw starts from it
         self.fix_ns = -1
         self.lever = (0., 0., 0.)  # the antenna from the centre of mass, in the frame's axes (PX4's EKF2_GPS_POS_*)
@@ -525,11 +530,16 @@ class Guidance:
                     self.target, self.goal = self.position, 0  # hold where the handle disappeared
         if self.position is None or self.target is None:
             return
-        error = [ref-p for ref,p in zip(self.target,self.position)]
-        self.distance = math.hypot(*error)
+        target = self.target
+        if self.navigator:  # something between the frame and the cube: chase the carrot round it, its own speed fed forward by nothing
+            target, detour = self.navigator.steer(self.position, self.target, dt)
+            if detour:
+                self.reference_velocity, self.reference_acceleration = (0., 0., 0.), (0., 0., 0.)
+        error = [ref-p for ref,p in zip(target,self.position)]
+        self.distance = math.dist(self.target, self.position)
         # A cube moved by hand and far off: the nose turns to it, as a drone's «fly to a point» does - the camera in the nose
         # looks where it goes. Within 25 cm the heading stays: so close, each centimetre of the estimate would swing it.
-        if reference is None and math.hypot(error[0], error[2]) > .25:
+        if (reference is None or target is not self.target) and math.hypot(error[0], error[2]) > .25:
             self.heading = math.atan2(-error[2], error[0])  # forward x, left -z (the IMU's axes, as heading() reads them)
         if stand.calibrated_s < CALIBRATION_S:
             return
@@ -611,6 +621,8 @@ def start(scene):
                         g.sigma_place, g.sigma_height, g.sigma_velocity = spec("h_acc_m"), spec("v_acc_m"), spec("vel_acc_m_s") / .6745
                     except (OperationError, IndexError, KeyError, TypeError):
                         pass  # a spec without them: the RTK receiver's numbers stay
+                    if stand.guidance.lidar:
+                        stand.guidance.navigator = navigator_for(scene, owner, stand.guidance.lidar)
                 else:
                     print(f"«Полёт к точке» на {owner}: нет GNSS - координатам неоткуда взяться: корпус держит только ориентацию, и его сносит")
             else:
@@ -620,6 +632,18 @@ def start(scene):
         if any(stand.goal or stand.guidance for stand in active):
             mark_front(scene)
         show(**active[0].readings())
+
+
+def navigator_for(scene, owner, lidar):
+    """The obstacle map of this frame's lidar: its rays from its spec, its place from the centre of mass in the IMU's axes."""
+    get = lambda ident, line, key, count: scene.ed.scene_get(id=ident, line=line, key=key, count=count)["values"]
+    turn = get(lidar, "pose", "rotation", 3)
+    if any(abs(a - b) > 1 for a, b in zip(turn, (-90, 0, 0))):
+        print(f"«Полёт к точке» на {owner}: лидар повёрнут {turn[0]:g} {turn[1]:g} {turn[2]:g}, нужен -90 0 0 (его z вверх) - без облёта")
+        return None
+    spec = {key: get(lidar, "spec", key, 1)[0] for key in ("rays_h", "fov_h_deg", "rays_v", "fov_v_deg")}
+    x, y, z = (a - c for a, c in zip(get(lidar, "pose", "position", 3), get(owner, "rigid", "center_of_mass", 3)))
+    return Navigator(lidar, spec, (x, -z, y))
 
 
 @on_tick(world=True)
@@ -637,6 +661,9 @@ def control(scene, dt, sensors):
     for index, stand in enumerate(active):
         if stand.guidance:
             stand.guidance.receive(sensors.get(stand.guidance.gnss, {}), dt, stand.world_acceleration)
+            nav = stand.guidance.navigator
+            if nav and nav.observe(sensors.get(nav.lidar, {}), stand.guidance.position, stand.q):
+                draw.points(f"quad/map/{stand.owner}", [voxel_centre(v) for v in nav.map.obstacles], colour="#ff5d5d", size=4)
             stand.guidance.update(scene, stand, dt)
         else:
             stand.update_goal(scene, dt)
@@ -656,5 +683,11 @@ def control(scene, dt, sensors):
                     # a quiet number at each thrust's tip, not a card: the drone is the picture, its forces its footnotes
                     draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.2f} Н",
                                object=force, space="world", size=8, colour="#d6cdf7", opacity=0.75)
+            nav = stand.guidance.navigator if stand.guidance else None
+            if nav:
+                if nav.path and nav.carrot is not None:
+                    draw.line(f"quad/plan/{stand.owner}", nav.path, colour="#5ec8ff")
+                else:
+                    draw.clear(f"quad/plan/{stand.owner}")
             stand.report_s = 0.0
     return commands
