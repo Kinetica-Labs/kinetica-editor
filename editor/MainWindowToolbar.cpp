@@ -859,7 +859,7 @@ void MainWindow::addActionButton(QToolBar* tb) {
 // scene file (a car, a stand) is a scene, not a composition of operators.
 void MainWindow::addCompositionButton(QToolBar* tb) {
     auto* button = new QToolButton;
-    const auto [menu, why] = roleList(tb, button, "compositionButton", uiText("Kinetica", "Композиция ▾"), deviceIcon(DeviceIcon::Joint, 48),
+    const auto [menu, why] = roleList(tb, button, "compositionButton", uiText("Kinetica", "Композиция ▾"), deviceIcon(DeviceIcon::Composition, 48),
                                       uiText("Kinetica", "Композиция — части со связями и кодом одним шагом отмены (статья 19); в дереве сцены видны её части"));
     auto items = std::make_shared<std::vector<RoleItem>>();
     const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };

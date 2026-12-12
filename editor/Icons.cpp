@@ -899,6 +899,36 @@ void drawControllerIcon(QPainter& p) {
     for (int k = 0; k < 4; ++k) p.setBrush(buttons[k]), p.drawEllipse(at[k], 4.5, 4.5);
 }
 
+// A composition: two bricks of a construction set, one put onto the other - parts that make one thing, as an assembly of
+// a CAD program. Not a joint: a joint joins two bodies, a composition is made of parts. Drawn isometric, studs on top.
+void drawCompositionIcon(QPainter& p) {
+    const qreal s = 14, ox = 37.9, oy = 48.6; // the isometric unit and where the origin falls
+    const auto at = [&](qreal x, qreal y, qreal z) { return QPointF(ox + (x - z) * 0.866 * s, oy + (x + z) * 0.5 * s - y * s); };
+    const auto brick = [&](qreal x0, qreal y0, qreal z0, qreal w, qreal h, qreal d, const QColor& c) {
+        const qreal x1 = x0 + w, y1 = y0 + h, z1 = z0 + d;
+        const QPointF top[] = {at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)};
+        const QPointF right[] = {at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x1, y0, z1)};
+        const QPointF left[] = {at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1)};
+        p.setPen(outline(c));
+        p.setBrush(shade(c, 135)), p.drawPolygon(top, 4);
+        p.setBrush(shade(c, 70)), p.drawPolygon(right, 4);
+        p.setBrush(c), p.drawPolygon(left, 4);
+        for (int i = 0; i < int(w); ++i) // its studs, back to front
+            for (int j = 0; j < int(d); ++j) {
+                const QPointF base = at(x0 + 0.5 + i, y1, z0 + 0.5 + j), up = at(x0 + 0.5 + i, y1 + 0.28, z0 + 0.5 + j);
+                const qreal rx = 0.34 * s, ry = 0.2 * s;
+                p.setBrush(shade(c, 95));
+                p.drawRect(QRectF(base.x() - rx, up.y(), 2 * rx, base.y() - up.y()));
+                p.drawEllipse(base, rx, ry);
+                p.setBrush(shade(c, 150));
+                p.drawEllipse(up, rx, ry);
+            }
+    };
+    shadow(p, 50, 91, 40);
+    brick(0, 0, 0, 4, 1.4, 2, QColor(96, 150, 230));
+    brick(1, 1.4, 0, 2, 1.4, 2, QColor(240, 150, 60));
+}
+
 // Add sensor: a board with a sensing window and a plus in its lower-right corner.
 void drawSensorIcon(QPainter& p) {
     shadow(p, 50, 91, 40);
@@ -1091,6 +1121,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Joint: drawJointIcon(p); break;
     case DeviceIcon::Controller: drawControllerIcon(p); break;
     case DeviceIcon::Sensor: drawSensorIcon(p); break;
+    case DeviceIcon::Composition: drawCompositionIcon(p); break;
     case DeviceIcon::Count: break;
     }
 }
