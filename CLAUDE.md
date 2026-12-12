@@ -31,7 +31,7 @@ python3 tools/op_algebra.py                                            # зак�
 Код выхода тестов = число ошибок. Тест ядра: функция в `tests/*Tests.cpp`, строка в `tests/Tests.h`,
 `run(...)` в `tests/main.cpp`. Группы самотеста — `runBuilderSelfTest()` в `editor/SelfTest.cpp`.
 CI проверяет абляцию `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
-вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; Box3D, OpenCV,
+вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; в `dev` один движок - Box3D (папка, строка реестра, подмодуль); Box3D, OpenCV,
 TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugins/physics/box3d/`, `plugins/vision/opencv`,
 `plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`. Закон, которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не
 считается; выполнился - падает. Словарь ищется подстрокой без учёта регистра - и в комментариях,

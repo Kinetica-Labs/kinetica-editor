@@ -274,7 +274,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Нет нежёсткой физики, Box3D только в плагине, ядро без Qt
+      - name: Нет нежёсткой физики, один движок Box3D и только в плагине, ядро без Qt
         run: |
           # each line exits by itself: bash -e passes over a failed command under '!'
           ! git grep -nIiE 'gas|plasma|fluid|cloth|soft ?bod|particle|fracture|mhd|smoke' -- src plugins tests editor shaders tools clients examples CMakeLists.txt ':!tests/AblationTests.cpp' || exit 1
@@ -282,5 +282,10 @@ jobs:
           ! git grep -lI 'opencv2/' -- src editor tests || exit 1 # OpenCV only in plugins/vision/opencv
           ! git grep -lIE 'NvInfer|cuda_runtime' -- src editor tests || exit 1 # TensorRT and CUDA only in plugins/infer/tensorrt
           ! git grep -lI 'openvino/' -- src editor tests || exit 1 # OpenVINO only in plugins/infer/openvino
+          # one physics engine in dev, Box3D: its folder and the registry's one row, its submodule and libvterm's alone - the
+          # other engines (PhysX, MuJoCo, kinetica-physics) live on dev-physics (docs/physics-manifest.md there)
+          test "$(git ls-files plugins/physics | cut -d/ -f3 | LC_ALL=C sort -u | tr '\n' ' ')" = "Engines.cpp box3d " || exit 1
+          test "$(grep -c '^    {"' plugins/physics/Engines.cpp)" = 1 || exit 1
+          test "$(git config -f .gitmodules --get-regexp 'submodule\..*\.path' | awk '{print $2}' | LC_ALL=C sort | tr '\n' ' ')" = "extern/box3d extern/libvterm " || exit 1
           ! git grep -nIE '#include <Q' -- src || exit 1
           ! git grep -nIE 'std::(sin|cos|tan|asin|acos|atan2?|exp|log|pow|hypot|cbrt)\(' -- src || exit 1 # one result on every compiler: ke:: from math/ElementaryFunctions.h
