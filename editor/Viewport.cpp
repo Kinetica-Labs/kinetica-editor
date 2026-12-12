@@ -747,7 +747,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         glDrawArrays(GL_TRIANGLES, first, count);
     };
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1 || (b.marker && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
+        if (!b.mesh || b.opacity < 1 || (b.marker && !b.goal && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
@@ -770,7 +770,7 @@ void Viewport::drawWire(const QMatrix4x4& vp) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || (b.marker && !marksDrawn())) continue;
+        if (!b.mesh || (b.marker && !b.goal && !marksDrawn())) continue;
         auto& [held, edges] = wireCache_[b.mesh.get()];
         if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
         const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
@@ -785,7 +785,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
     if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
-        if (b.opacity > 0 && b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker)) seeThrough_.push_back(&b); // 0: not drawn - glass's rim would outline it
+        if (b.opacity > 0 && b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker || b.goal)) seeThrough_.push_back(&b); // 0: not drawn - glass's rim would outline it
     if (seeThrough_.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -797,6 +797,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);
     for (const ke::Frame::Body* b : seeThrough_) {
+        setSurfaceTexture(b->texture); // glass with a picture too: a goal cube with a logo on its faces
         meshProg_.setUniformValue("uModel", modelMatrix(*b));
         meshProg_.setUniformValue("uColor", qv(b->color));
         meshProg_.setUniformValue("uAlpha", float(b->opacity));
@@ -806,6 +807,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
         g.vao->release();
     }
     meshProg_.setUniformValue("uAlpha", 1.0f);
+    setSurfaceTexture({});
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

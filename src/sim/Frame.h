@@ -42,6 +42,7 @@ struct Frame {
         bool sleeping = false;
         bool movable = true;                 // a dynamic body the mouse may grab
         bool marker = false;                 // an editor's mark (an IK goal: intent), not matter: no sensor sees it
+        bool goal = false;                   // a goal of the robot (where it goes): a marker the person always sees - the marks' eye hides only the editor's helpers
         bool robot = false;                  // a link of a robot (bodies tied by joints), not a thing lying about
     };
     std::vector<Body> bodies;

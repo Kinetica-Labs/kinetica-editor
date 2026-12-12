@@ -1062,8 +1062,10 @@ void RobotWorld::findDrawn() const {
             if (!file->empty() && !std::filesystem::u8path(*file).is_absolute() && !graph_.baseDirectory.empty())
                 *file = (std::filesystem::u8path(graph_.baseDirectory) / std::filesystem::u8path(*file)).u8string();
         b.marker = isHandle(source);
+        b.goal = source.goalOf != 0;
         b.robot = robotOf_.count(source.id) > 0;
-        b.opacity = source.goalOf ? 0.1_r : source.targetOf ? 0.35_r : source.opacity;
+        // a goal: its own see-through when it has one (a park's goal cube, 0.35), else faint (an IK goal: the hand shows inside)
+        b.opacity = source.goalOf ? (source.opacity < 1 ? source.opacity : 0.1_r) : source.targetOf ? 0.35_r : source.opacity;
         b.smooth = source.shape == ShapeKind::Sphere;
         b.rounded = isRoundedShape(source.shape);
         b.pos = source.position, b.rot = entityRotation(source);
