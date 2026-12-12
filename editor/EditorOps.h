@@ -165,6 +165,7 @@ private:
     void journal(const QString& source, const QString& name, const QJsonObject& args, const QJsonObject& answer);
     void writeLine(QJsonObject line, bool keep = true);
     void snapshot(const QString& why);
+    static QString snapshotSha(const QJsonObject& snapshotArgs); // SHA-1 of its scene and folder: what a restore rebuilds
     std::vector<QJsonObject> sessionLines(const QString& session, const QString& journal = {});
 
     SceneBuilder* builder_;
@@ -191,5 +192,6 @@ private:
     QString session_;
     std::shared_ptr<class QLockFile> lock_;
     int snapshotEvery_ = 100, editsSinceSnapshot_ = 0;
+    QString lastSnapshotSha_; // the session's last whole snapshot, by its print: the same again is journal_same
     bool replaying_ = false, playing_ = false;
 };

@@ -62,7 +62,8 @@ void testJournalRestore(Checker& c, QMainWindow& w, SceneBuilder& b) {
     const int lines = linesOf(ops, session);
     QFile f(dir.path() + "/journal.jsonl");
     f.open(QIODevice::ReadOnly);
-    const int snapshots = int(f.readAll().count("journal_snapshot"));
+    const QByteArray all = f.readAll();
+    const int snapshots = int(all.count("\"journal_snapshot\"") + all.count("\"journal_same\"")); // whole, or the same scene named
     f.close();
     b.newScene(); // the crash: the scene is gone
     const QJsonObject back = ops.runNow("journal_restore", {{"session", session}, {"line", lines - 1}});
@@ -96,6 +97,42 @@ void testJournalRestore(Checker& c, QMainWindow& w, SceneBuilder& b) {
                 !missing.value("ok").toBool() && missing.value("error").toString().contains("no-such-film"),
             ("a film's journal: its session, its lines and its scene at the end (" + std::to_string(filmLines.size()) + " lines): " +
              filmed.value("error").toString().toStdString()).c_str());
+    // The same scene again is a line naming the whole snapshot's print (journal_same), not the scene again; the restore
+    // starts from it - an edit and its undo are not replayed on top (the trap of a snapshot merely left out) - and a print
+    // that names no snapshot, or a snapshot that is not its print, is refused in words.
+    ops.endSession();
+    QFile trap(dir.path() + "/trap.jsonl");
+    ops.setJournalFile(trap.fileName());
+    b.newScene();
+    ops.startSession();
+    const QString second = ops.session();
+    ops.runNow("scene_add", {{"shape", "box"}});
+    ops.runNow("edit_undo", {});
+    const std::string empty = b.graph().save();
+    ops.runNow("scene_add", {{"shape", "sphere"}});
+    ops.runNow("edit_undo", {});
+    trap.open(QIODevice::ReadOnly);
+    const QByteArray written = trap.readAll();
+    trap.close();
+    const int whole = int(written.count("\"journal_snapshot\"")), same = int(written.count("\"journal_same\""));
+    const int upTo = linesOf(ops, second) - 1;
+    b.newScene(); // the crash: the scene is gone
+    ops.runNow("scene_add", {{"shape", "cone"}});
+    const QJsonObject undone = ops.runNow("journal_restore", {{"session", second}, {"line", upTo}});
+    c.check(whole == 1 && same >= 2 && undone.value("ok").toBool() && b.graph().save() == empty,
+            ("an edit undone twice: one whole snapshot, the same scene named " + std::to_string(same) + " times, restored as it was, "
+             "not with the edits on top: " + undone.value("error").toString().toStdString()).c_str());
+    if (trap.open(QIODevice::Append | QIODevice::Text)) {
+        trap.write(R"({"args":{"why":"start","scene":"# Kinetica scene\n","base":"","next_id":1,"sha":"0123456789abcdef"},"ok":true,"op":"journal_snapshot","s":"forged-1","src":"journal","t":"2026-10-30T10:00:00.000Z"})" "\n");
+        trap.write(R"({"args":{"why":"sim_stop","sha":"0123456789abcdef"},"ok":true,"op":"journal_same","s":"forged-1","src":"journal","t":"2026-10-30T10:00:01.000Z"})" "\n");
+        trap.write(R"({"args":{"why":"sim_stop","sha":"fedcba9876543210"},"ok":true,"op":"journal_same","s":"forged-2","src":"journal","t":"2026-10-30T10:00:02.000Z"})" "\n");
+        trap.close();
+    }
+    const QJsonObject forged = ops.runNow("journal_restore", {{"session", "forged-1"}}), orphan = ops.runNow("journal_restore", {{"session", "forged-2"}});
+    c.check(!forged.value("ok").toBool() && forged.value("error").toString().contains("not the scene its print says") && !orphan.value("ok").toBool() &&
+                orphan.value("error").toString().contains("does not have"),
+            ("a snapshot that is not its print, and a print of no snapshot, are refused in words: " + forged.value("error").toString().toStdString() +
+             " | " + orphan.value("error").toString().toStdString()).c_str());
     ops.endSession();
     ops.setSnapshotEvery(100);
     ops.setJournalFile(qEnvironmentVariable("KE_JOURNAL"));

@@ -14,6 +14,7 @@
 #include "ke/Config.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -108,12 +109,29 @@ void EditorOps::journal(const QString& source, const QString& name, const QJsonO
 }
 
 // The scene as it is, when it is the authored one (edit mode): a checkpoint of the session.
+QString EditorOps::snapshotSha(const QJsonObject& a) {
+    const QByteArray whole = (a.value("scene").toString() + '\n' + a.value("base").toString()).toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(whole, QCryptographicHash::Sha1).toHex());
+}
+
+// A whole scene - about 240 KB a robot - at the session's start, every snapshotEvery_ edits, and after an undo, a stop, an
+// open... Half of them were the scene of the snapshot before, bit for bit (a stop gives the scene back as before ▶): 420 MB
+// of a 1.2 GB journal said nothing new. The same scene again (its scene and folder - its print) is a line naming the print
+// and its own next id (an add undone leaves the scene but not the next id: the edits replayed after must make the ids they
+// made); the restore takes that snapshot's scene, checks its print, and gives the ids from the line - a wrong scene is
+// refused, never rebuilt. A session's first snapshot is always whole.
 void EditorOps::snapshot(const QString& why) {
     if (session_.isEmpty() || !builder_->editing()) return;
-    writeLine({{"src", "journal"}, {"op", "journal_snapshot"}, {"ok", true},
-               {"args", QJsonObject{{"why", why}, {"scene", builder_->snapshotText()}, {"base", QString::fromStdString(builder_->graph().baseDirectory)},
-                                    {"next_id", double(builder_->nextIdToGive())}}}},
-              false);
+    QJsonObject args{{"why", why}, {"scene", builder_->snapshotText()}, {"base", QString::fromStdString(builder_->graph().baseDirectory)},
+                     {"next_id", double(builder_->nextIdToGive())}};
+    const QString sha = snapshotSha(args);
+    if (sha == lastSnapshotSha_) {
+        writeLine({{"src", "journal"}, {"op", "journal_same"}, {"ok", true}, {"args", QJsonObject{{"why", why}, {"sha", sha}, {"next_id", args.value("next_id")}}}}, false);
+    } else {
+        args.insert("sha", sha);
+        writeLine({{"src", "journal"}, {"op", "journal_snapshot"}, {"ok", true}, {"args", args}}, false);
+        lastSnapshotSha_ = sha;
+    }
     editsSinceSnapshot_ = 0;
 }
 
@@ -126,6 +144,7 @@ void EditorOps::startSession() {
     lock_->setStaleLockTime(0); // held while the window lives; only a dead owner frees it
     lock_->tryLock(0);
     playing_ = false;
+    lastSnapshotSha_.clear(); // a session's first snapshot is whole
     // The program that writes the session: every line of it is its (by "s"), so an old journal is read knowing whose words it holds.
     const QString version = QString("%1.%2.%3").arg(KE_VERSION_MAJOR).arg(KE_VERSION_MINOR).arg(KE_VERSION_PATCH);
     writeLine({{"src", "journal"}, {"op", "session_start"}, {"ok", true},
