@@ -430,6 +430,7 @@ class Guidance:
         self.max_slope = math.tan(math.radians(max(1., min(30., float(values.get("tilt_limit", 5.))))))
         self.target = None
         self.heading = 0.
+        self.cube_heading = None  # the cube's own heading last read: a change is the person turning it
         self.gnss = int(values.get("gnss") or 0)
         self.start_heading = None  # the frame's heading as it was placed: the IMU's yaw starts from it
         self.fix_ns = -1
@@ -515,8 +516,8 @@ class Guidance:
                 p, r = shape.index("position") + 1, shape.index("rotation") + 1
                 self.target = shape[p:p+3]
                 requested = heading(editor_turn(shape[r:r+3]))
-                if requested is not None:
-                    self.heading = requested
+                if requested is not None and requested != self.cube_heading:  # the person turned the cube: its heading
+                    self.heading = self.cube_heading = requested
             except (OperationError, StopIteration, ValueError):
                 if self.goal:
                     self.target, self.goal = self.position, 0  # hold where the handle disappeared
@@ -524,6 +525,10 @@ class Guidance:
             return
         error = [ref-p for ref,p in zip(self.target,self.position)]
         self.distance = math.hypot(*error)
+        # A cube moved by hand and far off: the nose turns to it, as a drone's «fly to a point» does - the camera in the nose
+        # looks where it goes. Within 25 cm the heading stays: so close, each centimetre of the estimate would swing it.
+        if reference is None and math.hypot(error[0], error[2]) > .25:
+            self.heading = math.atan2(-error[2], error[0])  # forward x, left -z (the IMU's axes, as heading() reads them)
         if stand.calibrated_s < CALIBRATION_S:
             return
         # a = a* + Kp (p* - p) + Kv (v* - v). Integrate only near the target to trim a steady tilt bias.
