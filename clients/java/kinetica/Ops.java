@@ -674,7 +674,7 @@ public final class Ops {
         /** one of: bodies, point */
         public String model;
         public Boolean power;
-        /** m */
+        /** m (0.002 to 5; none: from the body) */
         public Double radius;
         /** number (C_rr of a point wheel) */
         public Double rolling;

@@ -146,7 +146,7 @@ SceneOp wheelModuleOp() {
     return {"assembly_wheel", "A wheel module at a side of a body (forward +x, left -z of its own frame): a shock absorber, a motor wheel "
                    "whose positive duty drives forward, an encoder counting forward as positive, a driver at duty 0 on the battery",
                    "{target: int, side: front_left|front_right|rear_left|rear_right|left|right, model?: bodies|point, suspension?: bool, "
-                   "encoder?: lines (0: none), power?: bool, battery?: int, radius?: m, rolling?: number (C_rr of a point wheel)}", {},
+                   "encoder?: lines (0: none), power?: bool, battery?: int, radius?: m (0.002 to 5; none: from the body), rolling?: number (C_rr of a point wheel)}", {},
                    [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         Side side = Side::FrontLeft;
         if (!entityOf(g, a) || !sideFromWord(a["side"].text(""), side)) return e = "needs a shape's id and a side: front_left, front_right, rear_left, rear_right, left, right", false;
@@ -156,12 +156,14 @@ SceneOp wheelModuleOp() {
         const std::string model = a["model"].text("bodies");
         if (model != "bodies" && model != "point") return e = "model is bodies (links and joints) or point (a point wheel: fast)", false;
         o.point = model == "point", o.rolling = Real(a["rolling"].number(double(o.rolling)));
-        if (o.radius < 0 || o.encoderLines < 0) return e = "radius and encoder lines are not negative", false;
+        if (o.encoderLines < 0) return e = "encoder lines are not negative", false;
+        if (o.radius != 0 && !(o.radius >= kWheelRadiusLeast && o.radius <= kWheelRadiusMost))
+            return e = "radius: " + format("%g", double(o.radius)) + " m - a wheel is 0.002 to 5 m (none: from the body)", false;
         const WheelModule m = addWheelModule(g, uint32_t(a["target"].integer()), side, o);
         r.set("wheel", m.wheel), r.set("axle", m.axle), r.set("shock", m.shock), r.set("strut", m.strut);
         r.set("encoder", m.encoder), r.set("driver", m.driver), r.set("battery", m.battery);
         r.set("ids", idsValue({m.wheel})), r.set("id", m.wheel);
-        return m.wheel != 0 || (e = "no wheel could be put there", false);
+        return m.wheel != 0 || (e = "no wheel could be put there (its radius from the body is out of 0.002 to 5 m, or the body is gone)", false);
     }};
 }
 

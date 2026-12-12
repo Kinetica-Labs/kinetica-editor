@@ -45,6 +45,7 @@ int main() {
     run("scene api: a car of joints drives on its throttle and steer in the core alone, by its own IMU", testSceneApiCarDrive);
     run("scene api: a drone flies on its four sticks in the core alone and holds its place let go, by its IMU and GNSS", testSceneApiDroneFly);
     run("scene api: a model file gone from the disk - a box of its size stands in, bounds are numbers, assembly_check names the file", testSceneApiMeshMissing);
+    run("scene api: a wheel's radius out of 0.002..5 m is refused in words (Box3D aborted on it); at both ends the wheel is made and the world steps", testSceneApiWheelRadiusBounds);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);

@@ -619,7 +619,7 @@ public static class Ops
         /// <summary>one of: bodies, point</summary>
         public string? Model { get; set; }
         public bool? Power { get; set; }
-        /// <summary>m</summary>
+        /// <summary>m (0.002 to 5; none: from the body)</summary>
         public double? Radius { get; set; }
         /// <summary>number (C_rr of a point wheel)</summary>
         public double? Rolling { get; set; }

@@ -914,3 +914,22 @@ void testSceneApiMeshMissing() {
     CHECK(std::isfinite(y) && y > 0.15 && y < 0.5, "the stand-in falls and lands on the floor as a body: height %g m", y);
 }
 
+
+// A wheel's radius out of 0.002..5 m once aborted the whole core in Box3D (1e-30 m: a hull of no size; 1e5 m: an inertia
+// past float) - tools/op_algebra.py --poison huge found it. Now it is refused in words; at both ends of the range the wheel
+// is made and the world steps.
+void testSceneApiWheelRadiusBounds() {
+    for (const double radius : {1e-30, 0.001, 5.01, 1e5}) {
+        Scene s(KE_DATA);
+        const std::string body = std::to_string(call(s, "scene_add", R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.6, 0.2, 0.4], "role": "rigid"})")["id"].integer());
+        const Value a = call(s, "assembly_wheel", ("{\"target\": " + body + ", \"side\": \"front_left\", \"radius\": " + format("%g", radius) + "}").c_str());
+        CHECK(!a["ok"].truth() && a["error"].text("").find("0.002 to 5 m") != std::string::npos, "a wheel of %g m is refused in words: %s", radius, toJson(a).c_str());
+    }
+    for (const double radius : {0.002, 5.0}) {
+        Scene s(KE_DATA);
+        const std::string body = std::to_string(call(s, "scene_add", R"({"shape": "box", "position": [0, 6, 0], "size": [12, 1, 8], "role": "rigid"})")["id"].integer());
+        const Value a = call(s, "assembly_wheel", ("{\"target\": " + body + ", \"side\": \"front_left\", \"radius\": " + format("%g", radius) + "}").c_str());
+        const Value stepped = call(s, "sim_step", R"({"frames": 30})");
+        CHECK(a["ok"].truth() && a["wheel"].integer() > 0 && stepped["ok"].truth(), "a wheel of %g m is made and the world steps: %s", radius, toJson(a).c_str());
+    }
+}

@@ -44,6 +44,7 @@ void testSceneApiPreview();
 void testSceneApiCarDrive();
 void testSceneApiDroneFly();
 void testSceneApiMeshMissing();
+void testSceneApiWheelRadiusBounds();
 void testSceneApiTwoScenesAgree();
 // CoreTests.cpp
 void testProbe();

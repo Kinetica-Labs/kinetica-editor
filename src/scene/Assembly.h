@@ -218,6 +218,9 @@ enum class Side { FrontLeft, FrontRight, RearLeft, RearRight, Left, Right };
 constexpr int kSides = 6;
 const char* sideName(Side s);  // "спереди слева" ... "справа"
 bool sideFromWord(const std::string& word, Side& s);
+// A wheel's radius, m: a toy's to a mining truck's. Out of it Box3D aborts the program - 1e-30 m a hull of no size
+// (hull.c), 1e5 m an inertia past float (body.c), measured by tools/op_algebra.py --poison huge.
+constexpr Real kWheelRadiusLeast = 0.002_r, kWheelRadiusMost = 5.0_r;
 struct WheelModuleOptions {
     bool suspension = true; // a shock absorber between the body and the wheel (else the wheel on the body)
     int encoderLines = 500; // a quadrature encoder on the wheel's axle (0: none)

@@ -1200,7 +1200,7 @@ pub struct AssemblyWheel {
     /// one of: bodies, point
     pub model: Option<String>,
     pub power: Option<bool>,
-    /// m
+    /// m (0.002 to 5; none: from the body)
     pub radius: Option<f64>,
     /// number (C_rr of a point wheel)
     pub rolling: Option<f64>,
