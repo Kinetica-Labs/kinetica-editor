@@ -307,6 +307,13 @@ struct DriverObject {
     Real switches = 0.1_r;              // the bridge's on-resistance, both switches in the path [Ohm]
     Real currentLimit = 0;              // [A], 0: none
     bool brake = false;                 // at duty 0: shorted (brake), not open (coast)
+    // Its board's position loop, as an ODrive's, a VESC's or a Dynamixel's firmware runs one (constitution, article 19: a
+    // servo is a motor, an encoder and this code): a PID from the reading of `loopSensor` (an encoder: what the robot
+    // sees, never the joint's truth) to the duty, `loopRateHz` times a second; the duty above is then its output.
+    uint32_t loopSensor = 0;            // 0: none - the duty is commanded
+    Real kp = 0, ki = 0, kd = 0;        // duty per unit of error (per rad or m), per unit s, per unit/s
+    Real loopTarget = 0;                // in the sensor's unit
+    Real loopRateHz = 1000;
 };
 
 // A controller of the scene (src/sim): an operator's panel as an abstract thing - named actions, each with a value (a button, an axis, a 2-D vector)

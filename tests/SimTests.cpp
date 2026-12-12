@@ -511,6 +511,41 @@ void testSimDcMotorGearbox() {
     CHECK(std::fabs(settled / noLoad - 1) < 0.02_r, "the geared motor settles at %f, not U / (K N) = %f", double(settled), double(noLoad));
 }
 
+// A servo of parts (constitution, article 19): a DC motor, an encoder of 500 lines (2000 counts a turn) and the driver
+// board's PID from the encoder's reading to the duty (DriverObject::loopSensor) - it holds the disc at 0.8 rad by what the
+// encoder counts, never by the joint's truth: the truth settles within two counts of the target, the encoder within one.
+// A target commanded to the driver (robot_command's «target») moves it on. The file keeps the loop.
+void testSimServoOfParts() {
+    JointDrive dc;
+    dc.enabled = true, dc.voltage = 12, dc.resistance = 2, dc.constant = 0.5_r;
+    SceneGraph g = armOnPost(dc);
+    g.world.gravity = Vector3(0.0_r);
+    g.entities[1].size = {0.4_r, 0.04_r, 0.4_r};
+    SensorObject enc;
+    enc.id = 10, enc.name = "Энкодер", enc.kind = SensorKind::Encoder, enc.parent = 3, enc.dof = DofRx, enc.lines = 500;
+    g.sensors.push_back(enc);
+    DriverObject d;
+    d.id = 11, d.name = "Драйвер", d.joint = 3, d.dof = DofRx;
+    d.loopSensor = 10, d.kp = 2, d.kd = 0.5_r, d.loopTarget = 0.8_r;
+    g.drivers.push_back(d);
+    const std::string text = g.save();
+    CHECK(text.find("  loop sensor 10 kp 2 ki 0 kd 0.5 target 0.8 rate_hz 1000\n") != std::string::npos, "the driver's file keeps its loop");
+    Simulation s;
+    s.load(g);
+    for (int k = 0; k < 240; ++k) s.stepFrame();
+    const Real step = 2 * kPi / 2000;
+    const Real truth = s.robot()->sensor(10)->truth().value, read = s.robot()->sensor(10)->reading().value;
+    std::printf("  servo of parts at 0.8 rad: the encoder reads %.5f, the joint is at %.5f (one count %.5f rad)\n", double(read), double(truth), double(step));
+    CHECK(std::fabs(read - 0.8_r) <= step + 1e-6_r, "the encoder %f is not within a count of the target", double(read));
+    CHECK(std::fabs(truth - 0.8_r) <= 2 * step, "the joint %f is not within two counts of the target", double(truth));
+    std::string error;
+    CHECK(s.robot()->command(*s.physics(), 11, "target", -0.4_r, error), "the driver takes a target: %s", error.c_str());
+    for (int k = 0; k < 240; ++k) s.stepFrame();
+    const Real moved = s.robot()->sensor(10)->truth().value;
+    std::printf("  commanded -0.4 rad: the joint at %.5f\n", double(moved));
+    CHECK(std::fabs(moved + 0.4_r) <= 2 * step, "the joint %f did not follow the commanded target", double(moved));
+}
+
 // A DC motor through a driver from a battery (RobotPower.cpp). The bridge draws d I from the pack while the motor's
 // torque K I spins the arm, so the charge the pack gave is d times the motor's charge: Q = d J w / K exactly, J w the
 // arm's angular momentum - Coulomb counting against the engine. Spun up free, the current dies away and the arm runs

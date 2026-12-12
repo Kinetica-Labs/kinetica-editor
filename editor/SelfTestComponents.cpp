@@ -1068,10 +1068,28 @@ void testRoleLists(Checker& c, QMainWindow& w, SceneBuilder& b) {
     trigger(w, "actionUndo");
     pump(30);
     const bool oneStep = b.graph().joints.size() == joints;
-    std::printf("  role lists: linear on a hinge refused %s, geared motor %s, driver and pack %s, servo joint %s, one undo %s\n", refused ? "yes" : "no",
-                motor ? "yes" : "no", fed ? "yes" : "no", servo ? "yes" : "no", oneStep ? "yes" : "no");
+    // the servo of parts on a fresh hinge: motor, driver with its pack, encoder and the driver's loop on that encoder - one step
+    const QJsonObject hinge = ops->runNow("assembly_joint", {{"a", int(free)}, {"b", 0}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.2, 0.6}}, {"axis", QJsonArray{0, 1, 0}}});
+    const uint32_t servoJoint = uint32_t(hinge.value("id").toInt());
+    b.select(free);
+    pump(30);
+    const size_t drivers = b.graph().drivers.size(), sensors = b.graph().sensors.size();
+    trigger(w, "addServoOfParts");
+    pump(30);
+    const ke::DriverObject* looped = nullptr;
+    for (const ke::DriverObject& d : b.graph().drivers)
+        if (d.joint == servoJoint && d.loopSensor) looped = &d;
+    const bool servoOfParts = looped && b.graph().drivers.size() == drivers + 1 && b.graph().sensors.size() == sensors + 1 &&
+                              ke::findJoint(b.graph(), servoJoint)->dof[ke::DofRx].drive.ratio == 30 && looped->kp > 0;
+    trigger(w, "actionUndo");
+    pump(30);
+    const bool servoUndone = b.graph().drivers.size() == drivers && b.graph().sensors.size() == sensors;
+    std::printf("  role lists: linear on a hinge refused %s, geared motor %s, driver and pack %s, servo joint %s, one undo %s; servo of parts %s, undone %s\n",
+                refused ? "yes" : "no", motor ? "yes" : "no", fed ? "yes" : "no", servo ? "yes" : "no", oneStep ? "yes" : "no", servoOfParts ? "yes" : "no",
+                servoUndone ? "yes" : "no");
     c.check(refused && motor && fed && servo && oneStep, "«Действие» puts a geared motor and its driver on the selected joint, refuses a linear one on a hinge; "
                                                           "«Композиция» a servo joint in one undo step");
+    c.check(servoOfParts && servoUndone, "«Композиция → Серво: мотор + энкодер + PID» puts a geared motor, its driver, an encoder and the driver's loop on it; one undo takes all");
 }
 
 // A DC motor at 0 V with no driver says in its joint's card that it stands still, with «Питание от батареи» there; the

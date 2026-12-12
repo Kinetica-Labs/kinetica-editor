@@ -868,9 +868,32 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
         return e && builder_->selection().size() <= 2 ? QString() : uiText("Kinetica", "Выберите тело: композиция встанет на него");
     };
     const auto array = [](const ke::Vector3& v) { return QJsonArray{v.x, v.y, v.z}; };
-    addRoleItem(menu, *items, this, "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с серво"),
-                uiText("Kinetica", "Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво пока идеальное: держит угол по "
-                                   "истине, без энкодера (статья 18, долг)"),
+    // The servo of parts on the selected joint: a geared DC motor, its driver with a battery, an encoder of 500 lines and
+    // the driver board's PID from the encoder's counts to the duty, holding the joint where it stands - one scene_batch.
+    addRoleItem(menu, *items, this, "addServoOfParts", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Серво: мотор + энкодер + PID"),
+                uiText("Kinetica", "На сочленение выбранного тела: мотор 12 В с редуктором 30 : 1, драйвер с батареей, энкодер на 500 линий и PID на плате драйвера - "
+                                   "держит угол по счёту энкодера, как настоящее серво; цель - командой драйверу (target), числа PID - в строке loop драйвера"),
+                [this]() -> QString {
+                    const ke::JointObject* j = jointOfSelection(*builder_);
+                    if (!j) return uiText("Kinetica", "Выберите сочленение или тело, которое на нём висит");
+                    const int k = ke::mainFreedom(*j);
+                    return k >= ke::DofRx ? QString() : uiText("Kinetica", "Серво вращения - на шарнир: у этого сочленения нет поворота");
+                },
+                [this, run] {
+                    const int joint = int(jointOfSelection(*builder_)->id);
+                    const auto loop = [](const char* key, QJsonValue v) {
+                        return QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$driver"}, {"line", "loop"}, {"key", key}, {"values", QJsonArray{v}}}}};
+                    };
+                    run("scene_batch", {{"ops", QJsonArray{
+                        QJsonObject{{"op", "assembly_drive"}, {"args", QJsonObject{{"joint", joint}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4},
+                                                                                     {"constant", 0.02}, {"ratio", 30}}}},
+                        QJsonObject{{"as", "driver"}, {"op", "assembly_power"}, {"args", QJsonObject{{"joint", joint}}}},
+                        QJsonObject{{"as", "encoder"}, {"op", "assembly_encoder"}, {"args", QJsonObject{{"joint", joint}, {"lines", 500}}}},
+                        loop("sensor", "$encoder"), loop("kp", 2), loop("kd", 0.05)}}});
+                }, say);
+    addRoleItem(menu, *items, this, "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с идеальным серво"),
+                uiText("Kinetica", "Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по "
+                                   "истине физики, без энкодера - для проверки; как настоящее - «Серво: мотор + энкодер + PID»"),
                 oneBody, [this, run] {
                     const std::vector<uint32_t>& s = builder_->selection();
                     const uint32_t a = selectedBody(*builder_)->id, b = s.size() == 2 ? (s[0] == a ? s[1] : s[0]) : 0;

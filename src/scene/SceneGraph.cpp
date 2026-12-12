@@ -463,7 +463,11 @@ static void saveDriver(std::ostringstream& o, const DriverObject& d) {
     saveTags(o, d.tags);
     saveComponents(o, d.components);
     o << "  bridge joint " << d.joint << " dof " << kDofNames[std::clamp(d.dof, 0, 5)] << " battery " << d.battery << " duty " << num(d.duty)
-      << " switches " << num(d.switches) << " limit " << num(d.currentLimit) << " stop " << (d.brake ? "brake" : "coast") << "\nend\n";
+      << " switches " << num(d.switches) << " limit " << num(d.currentLimit) << " stop " << (d.brake ? "brake" : "coast") << "\n";
+    if (d.loopSensor)
+        o << "  loop sensor " << d.loopSensor << " kp " << num(d.kp) << " ki " << num(d.ki) << " kd " << num(d.kd) << " target " << num(d.loopTarget)
+          << " rate_hz " << num(d.loopRateHz) << "\n";
+    o << "end\n";
 }
 
 // A controller: one line an action (what value it has, what it drives, how fast), one line a binding of it.
@@ -1212,10 +1216,19 @@ static const Part<WheelObject> kWheelParts[] = {
     {"spring", "", [] { return described(kSpringKeys); }, [](const std::vector<std::string>& w, WheelObject& x, std::string& bad) { return keysFrom(w, 1, x, kSpringKeys, bad); }},
     {"dcmotor", "", [] { return described(kWheelMotorKeys); }, [](const std::vector<std::string>& w, WheelObject& x, std::string& bad) { return keysFrom(w, 1, x, kWheelMotorKeys, bad); }},
 };
+static const Key<DriverObject> kLoopKeys[] = {
+    {"sensor", "id: the sensor whose reading it holds at the target (an encoder)", "", whole<DriverObject, &DriverObject::loopSensor>},
+    {"kp", "number: duty per unit of error", "", number<DriverObject, &DriverObject::kp>},
+    {"ki", "number: duty per unit of error and second", "", number<DriverObject, &DriverObject::ki>},
+    {"kd", "number: duty per unit of error a second", "", number<DriverObject, &DriverObject::kd>},
+    {"target", "number: in the sensor's unit", "", number<DriverObject, &DriverObject::loopTarget>},
+    {"rate_hz", "number: how often the loop runs", "Hz", number<DriverObject, &DriverObject::loopRateHz>},
+};
 static const Part<DriverObject> kDriverParts[] = {
     {"object", "", [] { return described(kDriverObjectKeys); },
      [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kDriverObjectKeys, bad); }},
     {"bridge", "", [] { return described(kBridgeKeys); }, [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kBridgeKeys, bad); }},
+    {"loop", "", [] { return described(kLoopKeys); }, [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kLoopKeys, bad); }},
 };
 static const Part<ControllerObject> kControllerParts[] = {
     {"object", "id <id>", none, [](const std::vector<std::string>& w, ControllerObject& c, std::string& bad) {

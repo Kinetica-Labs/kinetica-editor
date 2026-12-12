@@ -2476,6 +2476,21 @@ orientation: the still start, %1 s</translation>
         <translation>Sense ▾</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Серво: мотор + энкодер + PID</source>
+        <translation>Servo: motor + encoder + PID</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>На сочленение выбранного тела: мотор 12 В с редуктором 30 : 1, драйвер с батареей, энкодер на 500 линий и PID на плате драйвера - держит угол по счёту энкодера, как настоящее серво; цель - командой драйверу (target), числа PID - в строке loop драйвера</source>
+        <translation>On the selected body's joint: a 12 V motor with a 30 : 1 gearbox, a driver with a battery, an encoder of 500 lines and the PID on the driver's board - it holds the angle by the encoder's count, as a real servo; the target is a command to the driver (target), the PID's numbers its loop line</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Серво вращения - на шарнир: у этого сочленения нет поворота</source>
+        <translation>A rotary servo goes on a hinge: this joint does not turn</translation>
+    </message>
+    <message>
         <location filename="../src/sim/Channels.cpp"/>
         <source>: скважность</source>
         <translation>: duty</translation>
@@ -2617,13 +2632,13 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
-        <source>Сустав с серво</source>
-        <translation>Joint with a servo</translation>
+        <source>Сустав с идеальным серво</source>
+        <translation>Joint with an ideal servo</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
-        <source>Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво пока идеальное: держит угол по истине, без энкодера (статья 18, долг)</source>
-        <translation>A hinge and a servo tuned to its load; to the world or to the second selected body. The servo is still ideal: it holds the angle by the truth, with no encoder (article 18, a debt)</translation>
+        <source>Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по истине физики, без энкодера - для проверки; как настоящее - «Серво: мотор + энкодер + PID»</source>
+        <translation>A hinge and a servo tuned to its load; to the world or to the second selected body. The servo is ideal: it holds the angle by the physics' truth, with no encoder - for checking; as a real one - «Servo: motor + encoder + PID»</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>

@@ -130,6 +130,7 @@ int main() {
     run("sim: who touches whom by tags, and a trigger that names what is inside it", testSimIgnoresAndTriggers);
     run("world: a DC motor spins up to U / K with the time constant I R / K^2", testSimDcMotorSpinsUp);
     run("world: a DC motor through a gearbox N is one of constant K N - it settles at U / (K N); its file keeps ratio", testSimDcMotorGearbox);
+    run("world: a servo of parts - DC motor, encoder and the driver board's PID - holds its target by the encoder's counts, within two", testSimServoOfParts);
     run("world: a battery drives a motor through its driver - charge d J w / K, speed d E / K, a spent pack opens", testSimBatteryDrivesMotor);
     run("world: assembly_actuator joins two drawn shapes with a tuned servo - holds level within a degree, turns to its target", testSimActuatorHolds);
     run("world: the channels - energy, height, speed, contacts, a joint's coordinate, target and effort", testSimChannels);

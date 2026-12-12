@@ -237,11 +237,15 @@ private:
         Real emf = 0;              // K^2 / R [N m s/rad]: how much of `current` is the back EMF's -K w / R - while the winding's
                                    // current follows its speed (driven or braked, not at its limit; 0 open): drive() takes it implicitly
         double heat = 0, work = 0; // [J] since the start: I^2 R and K I w (PowerReading)
+        double integral = 0, lastError = 0; // its loop's (DriverObject::loopSensor): the error's sum, unit s; the last error
+        int64_t nextLoopNs = 0;    // when its loop runs next
+        bool looped = false;       // its loop has run once: the derivative has a last error to go from
     };
     std::vector<LivePack> packs_;
     std::vector<LiveDriver> drivers_;
     void buildPower();
     void power(const PhysicsWorld& physics, Real h);
+    void regulate(); // the drivers' loops: each a PID from its sensor's reading to its duty, at its rate
     void setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObject& j);
     struct ControlLive {
         uint32_t controller = 0;

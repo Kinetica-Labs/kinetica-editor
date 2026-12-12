@@ -128,6 +128,13 @@ bool RobotWorld::command(PhysicsWorld& physics, uint32_t id, const std::string& 
         const bool driver = std::any_of(live_.drivers.begin(), live_.drivers.end(), [id](const DriverObject& d) { return d.id == id; });
         return driver || (error = "no driver " + std::to_string(id) + " (duty is a driver's)", false);
     }
+    if (what == "target") // a driver with its own loop: the loop's target, in its sensor's unit (a servo of parts)
+        for (SceneGraph* g : {&graph_, &live_})
+            for (DriverObject& d : g->drivers)
+                if (d.id == id && d.loopSensor) {
+                    d.loopTarget = value;
+                    if (g == &live_) return true;
+                }
     if (what == "strength") { // a force's: the throttle of a thruster, set by the robot's own code
         bool found = false;
         for (SceneGraph* g : {&graph_, &live_})

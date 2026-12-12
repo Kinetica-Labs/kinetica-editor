@@ -98,7 +98,9 @@ std::string jointWords(const SceneGraph& g, const JointObject& j) {
     else if (f.drive.enabled && f.drive.stiffness > 0)
         s += ", серво к " + num(f.drive.target) + (main >= DofRx ? " рад" : " м") + ", жёсткость " + num(f.drive.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м");
     else if (f.drive.enabled) s += ", мотор скорости " + num(f.drive.targetVelocity) + (main >= DofRx ? " рад/с" : " м/с");
-    if (const DriverObject* d = driverOf(g, j.id)) s += ", драйвер " + quoted(d->name) + " ШИМ " + num(d->duty, 2);
+    if (const DriverObject* d = driverOf(g, j.id))
+        s += ", драйвер " + quoted(d->name) + (d->loopSensor ? " держит цель " + num(d->loopTarget, 3) + " по датчику #" + std::to_string(d->loopSensor) + " (PID на плате)"
+                                                              : " ШИМ " + num(d->duty, 2));
     return s + id;
 }
 

@@ -746,6 +746,11 @@ by Kinetica X, newer than this program (Y)…».
 | `radius` | pattern, effect, tyre | радиус, м | stable |  |
 | `range` | kind | дальность света, м | stable |  |
 | `ratio` | dcmotor | редуктор: оборотов мотора на оборот сустава; момент и ЭДС × ratio; нет слова - 1 | testing |  |
+| `loop` | driver | регулятор на плате драйвера (как у ODrive, VESC, Dynamixel): PID от показания датчика к скважности - `sensor`, `kp`, `ki`, `kd`, `target`, `rate_hz`; нет строки - скважность командуется | testing |  |
+| `kp` | loop | скважность на единицу ошибки (на рад или м) | testing |  |
+| `ki` | loop | скважность на единицу ошибки в секунду | testing |  |
+| `kd` | loop | скважность на единицу скорости ошибки | testing |  |
+| `rate_hz` | loop | сколько раз в секунду работает регулятор, Гц | testing |  |
 | `record_from` | world | начало дубля, с времени мира; раньше `duration` | stable |  |
 | `rectify` | камера | кадр выпрямляется обратно (undistort OpenCV, image_rect ROS); число - обрезка alpha 0..1: 0 - все пиксели годные, 1 - все сохранены; нет слова - сырой кадр | testing |  |
 | `reference` | encoder | координата сустава при нулевом счёте, рад или м | stable |  |
