@@ -5550,6 +5550,11 @@ Ground truth: F </translation>
         <translation>effort </translation>
     </message>
     <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="133"/>
+        <source>ток </source>
+        <translation>current </translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="81"/>
         <source>счёт </source>
         <translation>count </translation>

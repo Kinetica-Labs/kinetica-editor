@@ -6,6 +6,7 @@
 #include "scene/Collider.h"
 #include "sim/WorldOps.h"
 #include "scene/SensorSpec.h"
+#include "scene/SceneFiles.h"
 #include "scene/Animation.h"
 #include "scene/Assembly.h"
 #include "scene/SceneActions.h"
@@ -28,7 +29,6 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPointer>
-#include <QSaveFile>
 #include <QSignalBlocker>
 #include <QTreeWidget>
 
@@ -816,15 +816,10 @@ bool SceneBuilder::restoreSnapshot(const QString& text, const QString& baseDirec
     return true;
 }
 
-// Into another folder ("Save as"), the models' and textures' relative paths are written from there (rebaseFiles).
-// Written whole or not at all: a failed save leaves the old file as it was.
+// As the core writes it (writeSceneFile): whole or not at all, the models' paths from its folder.
 bool SceneBuilder::saveFile(const QString& path, QString& error) {
-    SceneGraph saved = graph_;
-    rebaseFiles(saved, QFileInfo(path).absolutePath().toStdString());
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) return error = f.errorString(), false;
-    f.write(QString::fromStdString(saved.save()).toUtf8());
-    if (!f.commit()) return error = f.errorString(), false;
+    std::string savedAs, why;
+    if (!writeSceneFile(graph_, path.toStdString(), savedAs, why)) return error = QString::fromStdString(why), false;
     emit sceneSaved(QFileInfo(path).absoluteFilePath());
     return true;
 }

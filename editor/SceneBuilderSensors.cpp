@@ -129,6 +129,7 @@ QString sensorLiveText(const Simulation& s, uint32_t id) {
     case SensorKind::Sonar: text = (r.value < 0 ? QString(uiText("Kinetica", "эха нет")) : uiText("Kinetica", "дальность ") + n(r.value, 4) + uiText("Kinetica", " м")) + uiText("Kinetica", " · истина ") + (t.value < 0 ? QString(uiText("Kinetica", "нет эха")) : n(t.value, 4) + uiText("Kinetica", " м")); break;
     case SensorKind::Touch: text = uiText("Kinetica", "сила ") + n(r.value, 2) + uiText("Kinetica", " Н, точек ") + QString::number(r.count); break;
     case SensorKind::Effort: text = uiText("Kinetica", "усилие ") + n(r.value, 4); break;
+    case SensorKind::Current: text = uiText("Kinetica", "ток ") + n(r.value, 4) + uiText("Kinetica", " А") + uiText("Kinetica", " · истина ") + n(t.value, 4) + uiText("Kinetica", " А"); break;
     case SensorKind::Encoder:
         text = uiText("Kinetica", "счёт ") + QString::number(r.count) + (r.referenced ? " · " + n(r.value, 5) : uiText("Kinetica", " · от старта ") + n(r.value, 5) + uiText("Kinetica", " (нуль не задан)")) +
                uiText("Kinetica", " · истина ") + n(t.value, 5);
