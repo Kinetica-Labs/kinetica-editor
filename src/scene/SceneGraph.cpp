@@ -508,13 +508,14 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     if (s.kind == SensorKind::Imu || s.kind == SensorKind::Sonar || s.kind == SensorKind::Wrench || s.kind == SensorKind::Lidar || s.kind == SensorKind::OpticalFlow ||
         s.kind == SensorKind::Barometer || s.kind == SensorKind::Gnss) {
         o << "  " << sensorKindKey(s.kind) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed
-          << (s.kind == SensorKind::Lidar && !s.hits ? " hits 0" : "") << (s.kind == SensorKind::Lidar && !s.rays ? " rays 0" : "") << "\n"; // the words only for a drawing turned off
+          << (s.kind == SensorKind::Lidar && !s.hits ? " hits 0" : "") << (s.kind == SensorKind::Lidar && !s.rays ? " rays 0" : "")
+          << (s.kind == SensorKind::Sonar && !s.beam ? " beam 0" : "") << "\n"; // the words only for a drawing turned off
         saveSpec(o, s);
         o << "end\n";
         return;
     }
     if (s.kind == SensorKind::Touch) {
-        o << "  touch\nend\n";
+        o << "  touch" << (s.force ? "" : " force 0") << "\nend\n";
         return;
     }
     if (s.kind == SensorKind::Effort) {
@@ -916,6 +917,14 @@ static const Key<SensorObject> kNoisyKeys[] = {
     {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
 };
+static const Key<SensorObject> kSonarKeys[] = {
+    {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"beam", "flag: the view draws its beam to the echo", "", flag<SensorObject, &SensorObject::beam>},
+};
+static const Key<SensorObject> kTouchKeys[] = {
+    {"force", "flag: the view draws the force pressing it", "", flag<SensorObject, &SensorObject::force>},
+};
 static const Key<SensorObject> kLidarKeys[] = {
     {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
@@ -1194,8 +1203,8 @@ static bool sensorLine(const std::vector<std::string>& w, SensorObject& s, const
 static const Part<SensorObject> kSensorParts[] = { // a sensor's kind is the first word of its line, in the order of SensorKind
     {"encoder", "", [] { return described(kEncoderKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Encoder>(w, s, kEncoderKeys, bad); }},
     {"imu", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Imu>(w, s, kNoisyKeys, bad); }},
-    {"sonar", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Sonar>(w, s, kNoisyKeys, bad); }},
-    {"touch", "", none, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { s.kind = SensorKind::Touch; return w.size() == 1 || fail(bad, w[1]); }},
+    {"sonar", "", [] { return described(kSonarKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Sonar>(w, s, kSonarKeys, bad); }},
+    {"touch", "", [] { return described(kTouchKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Touch>(w, s, kTouchKeys, bad); }},
     {"wrench", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Wrench>(w, s, kNoisyKeys, bad); }},
     {"effort", "", [] { return described(kEffortKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Effort>(w, s, kEffortKeys, bad); }},
     {"stereo", "", [] { return described(kStereoKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Stereo>(w, s, kStereoKeys, bad); }},

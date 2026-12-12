@@ -161,6 +161,15 @@ void testLidarDrawings() {
     SceneGraph flipped = back;
     flipped.sensors[0].hits = false;
     CHECK(liveEdit(back, flipped).reload == LiveEdit::Reload::None, "turning a lidar's dots off does not ask for a restart of the running scene");
+    SceneGraph others; // a sonar's beam, a touch pad's force: the same way
+    SensorObject sonar, pad;
+    sonar.id = 4, sonar.name = "Сонар", sonar.kind = SensorKind::Sonar, sonar.beam = false;
+    pad.id = 5, pad.name = "Касание", pad.kind = SensorKind::Touch, pad.force = false;
+    others.sensors = {sonar, pad};
+    const std::string words = others.save();
+    SceneGraph read;
+    CHECK(read.load(words, error) && read.save() == words && !read.sensors[0].beam && !read.sensors[1].force && words.find("beam 0") != std::string::npos &&
+          words.find("touch force 0") != std::string::npos, "a sonar's beam and a pad's force turned off come back from the file: %s", error.c_str());
 }
 
 void testSceneFormatOnlyGrows() {
@@ -168,11 +177,12 @@ void testSceneFormatOnlyGrows() {
     // 2: what the format gained after 1 - kinematic, tags; 3: a plugin's component on what is no shape; 4: a given mass;
     // 5: a shape's opacity; 6: a body's own gravity and damping; 7: what a collider touches - trigger, ignores; 8: the force block;
     // 9: the world line's play range end, duration; 10: a texture's normal map; 11: the take's start, record_from; 12: a lidar; 13: a mesh collider; 14: a picture laid by the mesh's own UV, uv; 15: a stereo camera's output turned off, depth 0;
-    // 16: a rocket - a body's propellant, a force's isp and feed; 17: a lidar's drawings turned off, hits 0 rays 0
+    // 16: a rocket - a body's propellant, a force's isp and feed; 17: a lidar's drawings turned off, hits 0 rays 0;
+    // 18: a sonar's beam and a pad's force turned off, beam 0, force 0
     for (const char* name : {"scene-format-1.kscene", "scene-format-2.kscene", "scene-format-3.kscene", "scene-format-4.kscene",
                              "scene-format-5.kscene", "scene-format-6.kscene", "scene-format-7.kscene", "scene-format-8.kscene",
                              "scene-format-9.kscene", "scene-format-10.kscene", "scene-format-11.kscene", "scene-format-12.kscene", "scene-format-13.kscene", "scene-format-14.kscene", "scene-format-15.kscene",
-                             "scene-format-16.kscene", "scene-format-17.kscene"}) {
+                             "scene-format-16.kscene", "scene-format-17.kscene", "scene-format-18.kscene"}) {
         std::ifstream file(std::string(KE_TEST_DATA) + "/" + name, std::ios::binary);
         std::stringstream sample;
         sample << file.rdbuf();

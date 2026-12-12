@@ -598,21 +598,24 @@ void EditorOps::addViewOps() {
                          "agents stand in the frame (view_draw: a step's card, a title, an object's glow); labels - what they stand in "
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "
                          "own marks (joints and their ties, sensors, lights, cameras, the selection's outline, colliders' "
-                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's). The ruler and motion paths always shown. The tool "
-                         "shelf's three eyes. lens_grid - the world's angles every 10 degrees over the view, whatever it looks through: straight "
+                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's); signals - the gate over what "
+                         "sensors sense (a lidar's rays and dots, a sonar's beam, a pad's force): off, no sensor draws it; on, each draws what its "
+                         "card has on, the marks on or off. The ruler and motion paths always shown. The tool "
+                         "shelf's eyes. lens_grid - the world's angles every 10 degrees over the view, whatever it looks through: straight "
                          "for the editor's view and a scene camera, bent by a camera sensor's lens (the shelf's own group). Answers what shows",
-            "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool, lens_grid?: bool}", [this](const QJsonObject& a) {
+            "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool, signals?: bool, lens_grid?: bool}", [this](const QJsonObject& a) {
         if (a.contains("drawings")) view_->setCardsShown(a.value("drawings").toBool()), view_->setLabelsShown(a.value("drawings").toBool());
         if (a.contains("cards")) view_->setCardsShown(a.value("cards").toBool());
         if (a.contains("labels")) view_->setLabelsShown(a.value("labels").toBool());
         if (a.contains("marks")) view_->setMarksVisible(a.value("marks").toBool());
+        if (a.contains("signals")) view_->setSignalsShown(a.value("signals").toBool());
         if (a.contains("lens_grid")) view_->setThroughLensGrid(a.value("lens_grid").toBool());
         // the shelf says what the view shows
         for (const auto& [name, on] : {std::pair{"toolDrawings", view_->cardsShown()}, {"toolLabels", view_->labelsShown()}, {"toolMarks", view_->marksVisible()},
-                                       {"toolLensGrid", view_->throughLensGrid()}})
+                                       {"toolSignals", view_->signalsShown()}, {"toolLensGrid", view_->throughLensGrid()}})
             if (auto* act = window_->findChild<QAction*>(name)) act->setChecked(on);
         return ok({{"drawings", view_->cardsShown() && view_->labelsShown()}, {"cards", view_->cardsShown()}, {"labels", view_->labelsShown()},
-                   {"marks", view_->marksVisible()}, {"lens_grid", view_->throughLensGrid()}});
+                   {"marks", view_->marksVisible()}, {"signals", view_->signalsShown()}, {"lens_grid", view_->throughLensGrid()}});
     });
     addSync("ui_actions", "Every button and menu item of the window, a panel's own buttons, an open dialog's buttons and the visible tabs: text, name, on/off, and "
             "for what is shown - an open menu's items too - where it stands: x, y, width, height in the window's picture (the pixels view_screenshot window gives "

@@ -429,6 +429,8 @@ struct SensorObject : SceneObject {
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
     bool hits = true, rays = true;      // a lidar: the view draws its echoes as dots, and its rays from it to them (Isaac Sim's drawPoints,
                                         // drawLines) - with the marks off too; the world reads neither
+    bool beam = true;                   // a sonar: the view draws its beam to the echo (RViz's Range display)
+    bool force = true;                  // a touch pad: the view draws the force pressing it
     LensDistortion lens;              // a camera's lens, OpenCV's D (devices/Lens.h): ideal, 5 or 8 numbers, or a fisheye's 4 - scene word distortion
     Real rectify = -1;                // its picture made straight again, the crop alpha 0..1 (LensDistortion::rectified); below 0 - the raw picture
 };

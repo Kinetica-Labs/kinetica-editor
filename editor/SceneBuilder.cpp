@@ -64,9 +64,8 @@ SceneBuilder::SceneBuilder(SimController* ctrl, QObject* parent) : QObject(paren
 // Every edit ends here
 // ---------------------------------------------------------------------------
 void SceneBuilder::applyEdit(uint32_t entityId) {
-    SensorSignals drawn; // a lidar's drawings are the view's: taken at once, playing or not
-    for (const SensorObject& o : graph_.sensors)
-        if (o.kind == SensorKind::Lidar) drawn[o.id] = {o.hits, o.rays};
+    SensorSignals drawn; // a sensor's drawings are the view's: taken at once, playing or not
+    for (const SensorObject& o : graph_.sensors) drawn[o.id] = {o.hits, o.rays, o.beam, o.force};
     emit sensorSignals(std::move(drawn));
     if (editing()) refreshView();
     else applyEditDuringPlay(entityId);

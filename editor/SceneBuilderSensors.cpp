@@ -467,6 +467,12 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     f.toggle(uiText("Kinetica", "Лучи"), [&s] { return s.rays; }, [&s](double on) { s.rays = on != 0; })
         .name("sensorRays").shown(is({SensorKind::Lidar}))
         .tip(uiText("Kinetica", "Лучи от лидара до того, что они встретили, полупрозрачным веером. Рисуются и с выключенными метками; на показания не влияют"));
+    f.toggle(uiText("Kinetica", "Луч и эхо"), [&s] { return s.beam; }, [&s](double on) { s.beam = on != 0; })
+        .name("sensorBeam").shown(is({SensorKind::Sonar}))
+        .tip(uiText("Kinetica", "Конус луча до эха; эха нет — бледный до предела дальности, как Range в RViz. Рисуется и с выключенными метками; на показания не влияет"));
+    f.toggle(uiText("Kinetica", "Сила нажатия"), [&s] { return s.force; }, [&s](double on) { s.force = on != 0; })
+        .name("sensorForce").shown(is({SensorKind::Touch}))
+        .tip(uiText("Kinetica", "Стрелка силы, что жмёт на площадку, 1 см на ньютон. Рисуется и с выключенными метками; на показания не влияет"));
     // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
     f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
         .name("sensorDepthOn").shown(is({SensorKind::Stereo}))

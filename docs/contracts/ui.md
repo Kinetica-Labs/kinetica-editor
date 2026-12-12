@@ -75,7 +75,7 @@
 | Фигура из «Фигура ▾» на теле под курсором без сочленения: сначала фигура, потом магнит; место грани - точка, центр, ребро, угол | `scene_add {position, size, axis}` (щелчок или протяжка - рисование шагами «Фигура ▾» в плоскости грани; второй щелчок на месте - готовая) | «На грань ▾» на верхней панели (рядом с «Магнит» и «Сустав»; стрелка - место) | `surfaceMagnet` `surfaceMagnet_point` `surfaceMagnet_centre` `surfaceMagnet_edge` `surfaceMagnet_corner` |
 | Следующий шаг после новой фигуры: догадка ядра над ней, её доля по журналу и прогноз первой секунды Пуска; Tab её делает | `scene_suggest {id}`, `sim_preview {ops, ids}`, затем вызов догадки (`scene_role {ids, role: rigid, on}`) | надпись «Tab — сделать телом» над фигурой и точки пути в виде; Tab в виде | `nextHint` |
 | Как рисуется живой вид | `view_set_quality` | «Рендер ▾» на верхней панели ▸ «Для работы» ▸ «Быстро» / «Красиво»; значок кнопки показывает включённое | `renderButton` `qualityQuick` `qualityBeautiful` |
-| Метки, надписи и карточки поверх вида | `view_show` | один глаз на полке инструментов, три переключателя с подписями в его меню | `toolSeen` `toolDrawings` `toolLabels` `toolMarks` |
+| Метки, надписи, карточки и сигналы датчиков поверх вида | `view_show` | один глаз на полке инструментов, четыре переключателя с подписями в его меню; «Сигналы датчиков» - ворота над галочками датчиков | `toolSeen` `toolDrawings` `toolLabels` `toolMarks` `toolSignals` |
 | Плашка производительности | `view_hud` | `F3`, «Вид» | `actionHud` |
 | Просмотр секвенции | `sequence_preview` | ▶ и ■ секвенсора | `sequencerPlay` |
 | Просмотр назад | `sequence_preview` `reverse` | ◀ секвенсора; ▶ во время него - вперёд | `sequencerReverse` |
@@ -84,6 +84,7 @@
 | Стереокамера | `assembly_camera` | «＋ Камера» в панели; «Приём ▾» ▸ «Стереокамера» | `stereoAdd` `addSensor6` |
 | Глубина камеры - выход, один на камеру | `scene_set` (`depth`) | карточка камеры в инспекторе | `sensorDepthOn` `sensorDepth` |
 | Что лидар рисует в виде - точки попаданий и лучи, с метками и без (как drawPoints и drawLines в Isaac Sim) | `scene_set` (`lidar` `hits`, `rays`) | карточка лидара в инспекторе: «Точки попаданий», «Лучи» | `sensorHits` `sensorRays` |
+| Что рисуют сонар и датчик касания - луч до эха, сила нажатия; под воротами «Сигналы датчиков» | `scene_set` (`sonar` `beam`, `touch` `force`) | карточка датчика: «Луч и эхо», «Сила нажатия» | `sensorBeam` `sensorForce` |
 | Кадры камеры в файл | `sensor_frame` | панель «Стерео» ▸ «Сохранить кадр…» | `stereoSave` `actionStereo` |
 | Кто считает глубину, сеть, движок, шкала | - (выбор панели, `QSettings`) | панель «Стерео» | `stereoWho` `stereoModel` `stereoEngine` `stereoFit` |
 

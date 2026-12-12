@@ -550,14 +550,19 @@ void MainWindow::buildToolShelf() {
     // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, outlines, colliders; the gizmo is not one of them) marked
     // with the axes - all three off, the view is what a camera films.
     tb->addSeparator();
-    enum class Eye { Cards, Labels, Marks };
+    enum class Eye { Cards, Labels, Marks, Signals };
     const auto eye = [](bool on, Eye kind) {
         QIcon icon = controlIcon(on ? ControlIcon::Visible : ControlIcon::Hidden, 28);
         if (kind == Eye::Cards) return icon;
         QPixmap pm = icon.pixmap(28, 28);
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing);
-        if (kind == Eye::Labels) {
+        if (kind == Eye::Signals) { // a sensor's fan of rays: what the robot senses
+            for (const QPointF& to : {QPointF(27, 17), QPointF(28, 23), QPointF(26, 28)})
+                p.setPen(QPen(QColor(120, 235, 140), 1.8)), p.drawLine(QPointF(17, 23), to);
+            p.setPen(Qt::NoPen), p.setBrush(QColor(120, 235, 140));
+            for (const QPointF& at : {QPointF(27, 17), QPointF(28, 23), QPointF(26, 28)}) p.drawEllipse(at, 1.6, 1.6);
+        } else if (kind == Eye::Labels) {
             QFont f = p.font();
             f.setBold(true), f.setPixelSize(13);
             p.setFont(f), p.setPen(QColor(255, 214, 90));
@@ -577,14 +582,17 @@ void MainWindow::buildToolShelf() {
          QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи в сцене: выноски, формулы, подписи над деталями, линии плагинов — показать или скрыть")},
         {Eye::Marks, "toolMarks", "marks", QT_TRANSLATE_NOOP("Kinetica", "Метки редактора"),
          QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — "
-                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")}};
+                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")},
+        {Eye::Signals, "toolSignals", "signals", QT_TRANSLATE_NOOP("Kinetica", "Сигналы датчиков"),
+         QT_TRANSLATE_NOOP("Kinetica", "Что датчики чувствуют в мире: лучи и точки лидаров, луч сонара, сила касания. Выключено — не рисует ни один датчик; "
+                                       "включено — рисуют те, у кого это включено в карточке. От меток не зависит")}};
     // One eye on the shelf, its three switches in its menu with their words (Blender's Overlays ▾): three near-alike eyes
     // in a column read as one icon three times, a tester could not tell them apart
     auto* seen = new QToolButton(tb);
     seen->setObjectName("toolSeen");
     seen->setPopupMode(QToolButton::InstantPopup);
     seen->setIconSize(QSize(28, 28));
-    seen->setToolTip(uiText("Kinetica", "Что видно поверх вида: карточки, формулы и надписи, метки редактора"));
+    seen->setToolTip(uiText("Kinetica", "Что видно поверх вида: карточки, формулы и надписи, метки редактора, сигналы датчиков"));
     seen->setStyleSheet("QToolButton::menu-indicator { subcontrol-position: bottom right; width: 7px; }");
     auto* seenMenu = new QMenu(seen);
     seenMenu->setToolTipsVisible(true);

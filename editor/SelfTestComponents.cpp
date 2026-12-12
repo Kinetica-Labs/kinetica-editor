@@ -1044,7 +1044,9 @@ void testLidarDrawings(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v)
         QJsonObject{{"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{1.2, 0.5, 0}}, {"size", QJsonArray{0.2, 1, 3}}, {"fixed", true}}}},
         QJsonObject{{"as", "ring"}, {"op", "assembly_sensor"}, {"args", QJsonObject{{"target", "$post"}, {"kind", "lidar"}, {"face", "+y"}, {"spec", QJsonObject{{"rays_h", 36}}}}}},
         // laid flat, its z up (on the top face it stands as a fan into the floor, which the view does not draw)
-        QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$ring"}, {"line", "pose"}, {"key", "rotation"}, {"values", QJsonArray{-90, 0, 0}}}}}}}});
+        QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$ring"}, {"line", "pose"}, {"key", "rotation"}, {"values", QJsonArray{-90, 0, 0}}}}},
+        QJsonObject{{"as", "sonar"}, {"op", "assembly_sensor"}, {"args", QJsonObject{{"target", "$post"}, {"kind", "sonar"}, {"face", "+x"}}}}}}});
+    const uint32_t sonar = uint32_t(made.value("results").toArray().at(4).toObject().value("id").toInt());
     const uint32_t ring = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
     QWidget* panel = b.inspectorPanel();
     const auto tick = [&](const char* name, bool on) { if (auto* box = panel->findChild<QCheckBox*>(name)) box->setChecked(on); pump(30); };
@@ -1062,11 +1064,23 @@ void testLidarDrawings(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v)
     tick("sensorHits", false);
     const bool none = drawn(false, false);
     const bool kept = b.graph().save().find("hits 0 rays 0") != std::string::npos; // before Stop: it takes the play's edits back
+    // The sonar's beam to the wall: drawn with the marks off; the gate shut, no sensor draws; open, its card's «Луч и эхо» off - gone.
+    const auto beams = [v](bool on) { return waitUntil([&] { v->grabFramebuffer(); return (v->signalBeamsDrawn() > 0) == on; }, 3000); };
+    const bool beam = beams(true);
+    ops->runNow("view_show", {{"signals", false}});
+    const bool gate = beams(false) && !w.findChild<QAction*>("toolSignals")->isChecked();
+    ops->runNow("view_show", {{"signals", true}});
+    b.select(sonar);
+    pump(30);
+    tick("sensorBeam", false);
+    const bool beamOff = beams(false);
     b.stop();
     pump(60);
     v->setMarksVisible(true);
     std::printf("  a lidar's drawings: marks off - rays and dots %s; its card's switches %s; rays off - dots alone %s; dots off - nothing %s; "
-                "the scene's text has them off %s\n", both ? "yes" : "no", cards ? "yes" : "no", dots ? "yes" : "no", none ? "yes" : "no", kept ? "yes" : "no");
+                "the scene's text has them off %s; a sonar's beam %s, the gate shut - none %s, its card's switch off - gone %s\n", both ? "yes" : "no",
+                cards ? "yes" : "no", dots ? "yes" : "no", none ? "yes" : "no", kept ? "yes" : "no", beam ? "yes" : "no", gate ? "yes" : "no", beamOff ? "yes" : "no");
+    c.check(sonar && beam && gate && beamOff, "the gate «Сигналы датчиков» shut, no sensor draws what it senses; open, a sonar's beam goes with its card's switch");
     c.check(ring && both && cards && dots && none && kept, "a lidar's hit points and rays: drawn with the marks off, each turned off in its card while it plays, its line says so");
 }
 

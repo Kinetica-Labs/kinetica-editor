@@ -24,8 +24,9 @@
 #include <utility>
 #include <vector>
 
-// A lidar's drawings in the view by its id: its echoes drawn, its rays drawn (SensorObject::hits, rays; not here: both).
-using SensorSignals = std::map<uint32_t, std::pair<bool, bool>>;
+// What a sensor draws in the view of what it senses, by its id (SensorObject::hits, rays, beam, force; not here: all of it).
+struct SensorSignal { bool hits = true, rays = true, beam = true, force = true; };
+using SensorSignals = std::map<uint32_t, SensorSignal>;
 
 struct SceneMarker {
     enum Kind { Sun, Point, Spot, Camera, Push, Burst, Twist };

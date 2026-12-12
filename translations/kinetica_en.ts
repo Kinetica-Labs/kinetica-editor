@@ -7115,8 +7115,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="560"/>
-        <source>Что видно поверх вида: карточки, формулы и надписи, метки редактора</source>
-        <translation>What shows over the view: cards, formulas and labels, the editor's marks</translation>
+        <source>Что видно поверх вида: карточки, формулы и надписи, метки редактора, сигналы датчиков</source>
+        <translation>What shows over the view: cards, formulas and labels, the editor&apos;s marks, what sensors sense</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="1"/>
@@ -9195,6 +9195,36 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/MainWindow.cpp" line="1"/>
         <source>Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже</source>
         <translation>The orange plate over the view, the console and «[AGENT]» in the title while an agent or a script drives the editor through the API. Turn it off to record the screen: the plate will not be in the frame, and neither will the warning</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Луч и эхо</source>
+        <translation>Beam and echo</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Сила нажатия</source>
+        <translation>Pressing force</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Конус луча до эха; эха нет — бледный до предела дальности, как Range в RViz. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>The beam's cone to the echo; no echo - faint to its range, as RViz&apos;s Range. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стрелка силы, что жмёт на площадку, 1 см на ньютон. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>An arrow of the force pressing the pad, 1 cm a newton. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Сигналы датчиков</source>
+        <translation>Sensor signals</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Что датчики чувствуют в мире: лучи и точки лидаров, луч сонара, сила касания. Выключено — не рисует ни один датчик; включено — рисуют те, у кого это включено в карточке. От меток не зависит</source>
+        <translation>What sensors sense in the world: lidars&apos; rays and dots, a sonar&apos;s beam, a touch&apos;s force. Off - no sensor draws it; on - each that has it on in its card. Apart from the marks</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>

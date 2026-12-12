@@ -16,7 +16,7 @@ std::string devicesText(const SceneGraph& g, bool duties) {
     devices.sensors = g.sensors;
     for (SensorObject& s : devices.sensors) {
         s.depth = true; // a stereo camera's output is the panel's matter, not what the world is built of
-        s.hits = s.rays = true; // a lidar's drawings: the view's, read at each edit
+        s.hits = s.rays = s.beam = s.force = true; // a sensor's drawings: the view's, read at each edit
         if (s.kind == SensorKind::Camera || s.kind == SensorKind::Stereo) s.position = Vector3(0.0_r), s.rotationDeg = Vector3(0.0_r); // where a camera looks from: handed over live (cameraSensors)
     }
     devices.wheels = g.wheels;

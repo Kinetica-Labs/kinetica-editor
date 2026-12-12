@@ -281,6 +281,7 @@
 | `session`              | `str`    | сессия журнала                                                                                                                  | stable   |            |
 | `set`                  | `str`    | что задать: targets - уставки приводов, pose - позу сразу                                                                       | stable   |            |
 | `shape`                | `str`    | форма; значения - у операции                                                                                                    | stable   |            |
+| `signals`              | `bool`   | ворота сигналов датчиков в виде (лучи и точки лидаров, луч сонара, сила касания); false - не рисует ни один                     | testing  |            |
 | `side`                 | `str`    | сторона колеса: front_left, front_right, rear_left, rear_right, left, right                                                     | stable   |            |
 | `size`                 | `number` | размер точки или текста рисунка, пикселей                                                                                       | stable   |            |
 | `size`                 | `[3]`    | полные размеры по x, y, z, м                                                                                                    | stable   |            |
@@ -596,6 +597,7 @@ by Kinetica X, newer than this program (Y)…».
 | `axis` | action | вид действия: одно число -1..1 | stable |  |
 | `b` | link | второе тело сустава - опора; 0 - мир | stable |  |
 | `baseline` | stereo | база стереокамеры, м | stable |  |
+| `beam` | sonar | вид рисует луч сонара до эха (Range в RViz); пишется как `beam 0` у выключенного; на показания не влияет | testing |  |
 | `battery` | строка; bridge | батарея; у драйвера - его батарея | stable |  |
 | `bind` | часть | привязка действия к устройству ввода | stable |  |
 | `box` | shape, collider | коробка | stable |  |
@@ -658,7 +660,7 @@ by Kinetica X, newer than this program (Y)…».
 | `fit` | collider | коллайдер по форме сетки | stable |  |
 | `fixed` | rigid | тело стоит на месте | stable |  |
 | `flip` | dcmotor | мотор колеса крутит в обратную сторону | stable |  |
-| `force` | строка; drive | сила сцены; у привода - предельная сила или момент, Н или Н·м | stable |  |
+| `force` | строка; drive; touch | сила сцены; у привода - предельная сила или момент, Н или Н·м; у датчика касания - вид рисует силу нажатия, пишется как `force 0` у выключенного | stable |  |
 | `fov` | lens, stereo | угол обзора, градусы: у камеры вида - по вертикали, у стереокамеры - по горизонтали (фокус fx = w / 2 / tan(fov / 2)) | stable |  |
 | `frame_a` | link | поворот осей сустава в теле a, градусы | stable |  |
 | `frame_b` | link | поворот осей сустава в теле b, градусы | stable |  |

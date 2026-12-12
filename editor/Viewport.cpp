@@ -485,7 +485,16 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         if (!lookThrough_ || s.id != throughSensor_) { // the eye looked through: not drawn
             const bool picked = s.id == selectedSensor_;
             any = any || picked;
-            appendSensorGlyph(lines[picked], s, picked);
+            SensorGlyphLines own; // its housing and schema: the marks'; what it senses goes to drawSensorSignals
+            appendSensorGlyph(own, s, picked);
+            if (s.kind == int(ke::SensorKind::Sonar)) own.beam.clear(), own.faint.clear();
+            if (s.kind == int(ke::SensorKind::Touch)) own.beam.clear();
+            own.ray.clear(), own.hits.clear();
+            SensorGlyphLines& into = lines[picked];
+            for (auto [from, to] : {std::pair{&own.encoder, &into.encoder}, {&own.chip, &into.chip}, {&own.axis[0], &into.axis[0]}, {&own.axis[1], &into.axis[1]},
+                                    {&own.axis[2], &into.axis[2]}, {&own.beam, &into.beam}, {&own.faint, &into.faint}})
+                to->insert(to->end(), from->begin(), from->end());
+            into.words.insert(into.words.end(), own.words.begin(), own.words.end());
         }
     sensorWords_ = std::move(lines[1].words); // numbers of the selected one only: the others' piled up over the model
     glDisable(GL_DEPTH_TEST);
@@ -500,27 +509,40 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         for (int k = 0; k < 3; ++k) drawLines(l.axis[k], GL_LINES, vp, axes[k]);
         drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
         drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
-    } // a lidar's rays and echoes: drawSensorSignals, with the marks or without
+    } // what the sensors sense - a lidar's rays and echoes, a sonar's beam, a pad's force: drawSensorSignals, marks or not
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
 
-// A lidar's signal: its rays, thin and translucent (the scene shows through the fan), and its echoes, a dot 3 px wide on
-// the surface each ray met - each as its scene says (SensorObject::hits, rays; Isaac Sim's drawLines, drawPoints), the
-// marks on or off: what it sees is the robot's, not the editor's. Behind a body they are hidden, as RViz draws a scan;
-// a dot is lifted toward the eye by its width and 2 cm, so the surface it lies on does not cut it.
+// What the sensors sense, each as its scene says, the marks on or off - it is the robot's, not the editor's: a lidar's rays,
+// thin and translucent (the scene shows through the fan), and its echoes, a dot 3 px wide on the surface each ray met
+// (SensorObject::hits, rays; Isaac Sim's drawPoints, drawLines); a sonar's beam to its echo, faint to its range when nothing
+// answers (beam; RViz's Range); the force pressing a touch pad (force). The gate over them all: signalsShown_ (the shelf's
+// eye). Behind a body they are hidden, as RViz draws a scan; a dot is lifted toward the eye by its width and 2 cm, so the
+// surface it lies on does not cut it.
 void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
-    signalRays_ = signalHits_ = 0;
-    std::vector<float> rays, dots;
+    signalRays_ = signalHits_ = signalBeams_ = 0;
+    if (!signalsShown_) return;
+    std::vector<float> rays, dots, beams, faint;
     const GizmoView view = gizmoView();
     const Vector3 eye = view.eye();
     Vector3 right, up;
     view.screenAxes(right, up);
     for (const auto& s : snap_->sensors) {
-        if (s.kind != int(ke::SensorKind::Lidar) || (lookThrough_ && s.id == throughSensor_)) continue;
-        const auto shown = sensorSignals_.find(s.id);
-        const bool hits = shown == sensorSignals_.end() || shown->second.first, ray = shown == sensorSignals_.end() || shown->second.second;
-        if (!hits && !ray) continue;
+        if (lookThrough_ && s.id == throughSensor_) continue;
+        const auto at = sensorSignals_.find(s.id);
+        const SensorSignal shown = at == sensorSignals_.end() ? SensorSignal{} : at->second;
+        const bool sonar = s.kind == int(ke::SensorKind::Sonar), touch = s.kind == int(ke::SensorKind::Touch);
+        if ((sonar && shown.beam) || (touch && shown.force)) {
+            SensorGlyphLines l;
+            appendSensorGlyph(l, s, false);
+            beams.insert(beams.end(), l.beam.begin(), l.beam.end());
+            if (sonar) faint.insert(faint.end(), l.faint.begin(), l.faint.end());
+            signalBeams_ += (l.beam.size() + (sonar ? l.faint.size() : 0)) / 8;
+            continue;
+        }
+        const bool hits = shown.hits, ray = shown.rays;
+        if (s.kind != int(ke::SensorKind::Lidar) || (!hits && !ray)) continue;
         SensorGlyphLines l;
         appendSensorGlyph(l, s, false);
         if (ray) rays.insert(rays.end(), l.ray.begin(), l.ray.end()), signalRays_ += l.ray.size() / 8;
@@ -534,7 +556,7 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
         }
         signalHits_ += l.hits.size() / 4;
     }
-    if (rays.empty() && dots.empty()) return;
+    if (rays.empty() && dots.empty() && beams.empty() && faint.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
@@ -542,6 +564,8 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     drawLines(rays, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.16f));
     drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f), 3.0f);
+    drawLines(beams, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.8f));
+    drawLines(faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.35f));
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
