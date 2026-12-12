@@ -622,8 +622,8 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
-                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider, held by no other joint - a wheel, not a column) more than 10° off that link's own axis - with (the wheel), off (rad)",
+                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis, mesh_missing), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider, held by no other joint - a wheel, not a column) more than 10° off that link's own axis - with (the wheel), off (rad); a mesh_missing: a model file that cannot be read - a box of its size stands in for it",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
         const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
@@ -764,6 +764,12 @@ SceneOp checkOp() {
         for (const Entity& e : entities)
             if (e.visible && e.rigid.dynamic() && !e.collider.enabled && !e.rigid.autoCollider && !std::binary_search(held.begin(), held.end(), e.id))
                 report("no_collider", e.id, 0, e.name + " is a body with no collider and no joint: at Play it falls through everything - add a collider");
+        // A model file that cannot be read (deleted with a cache, moved): a box of its size stands in, drawn and simulated.
+        for (const Entity& e : entities) {
+            std::string unread;
+            if (e.shape == ShapeKind::Mesh && maxComp(modelFileExtent(e.meshFile, g.baseDirectory, &unread)) <= 0)
+                report("mesh_missing", e.id, 0, e.name + ": " + unread + " - a box of its size stands in");
+        }
         return r.set("clean", problems.items().empty()), r.set("problems", problems), true;
     }, {}};
 }

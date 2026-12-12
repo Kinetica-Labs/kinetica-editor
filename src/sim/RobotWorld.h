@@ -181,7 +181,7 @@ public:
     // would hardly feel it). The target moves with setGrabTarget. A poke of the privileged loop, not a robot's
     // actuator.
     void grab(PhysicsWorld& physics, int body, const Vector3& point);
-    void setGrabTarget(const Vector3& target) { grabTarget_ = target; }
+    void setGrabTarget(const Vector3& target) { if (isFinite(target)) grabTarget_ = target; } // a NaN target is not followed
     void releaseGrab(PhysicsWorld& physics);
     int grabbed() const { return grabBody_; }
     const std::vector<std::string>& notes() const { return notes_; }

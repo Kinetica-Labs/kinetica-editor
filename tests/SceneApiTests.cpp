@@ -880,3 +880,37 @@ void testSceneApiDroneFly() {
           "the place: 0.84), its height within %.2f m RMS by its barometer (0.86)", still, level);
 }
 
+
+// A model file gone from the disk (a cache cleaned, a folder moved) once made the entity's mesh empty - bounds of
+// infinities, a centre of NaN - and the window framed its camera to NaN and drew nothing. Now a box of the entity's
+// size stands in for it: the scene opens, its bounds are numbers, the world steps, and assembly_check names the file.
+void testSceneApiMeshMissing() {
+    namespace fs = std::filesystem;
+    const fs::path file = fs::temp_directory_path() / "ke-mesh-missing.kscene";
+    std::ofstream(file) << "world gravity 0 -9.81 0 size 4 3 4\n"
+                           "entity \"Призрак\"\n"
+                           "  object id 1 visible 1 locked 0\n"
+                           "  shape mesh file \"ke-no-such-dir/gone.obj\" size 0.4 0.4 0.4 position 0 0.5 0 rotation 0 0 0 color 0.5 0.5 0.5\n"
+                           "  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0\n"
+                           "  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0\n"
+                           "end\n";
+    Scene s(KE_DATA);
+    const Value opened = call(s, "scene_open", ("{\"file\": " + toJson(Value(file.generic_u8string())) + "}").c_str());
+    fs::remove(file);
+    CHECK(opened["ok"].truth() && s.graph().entities.size() == 1, "a scene whose model is gone still opens: %s", toJson(opened).c_str());
+    if (s.graph().entities.size() != 1) return;
+    const AABB b = entityLocalMesh(s.graph().entities[0], s.graph().baseDirectory).bounds();
+    CHECK(b.valid() && isFinite(b.lo) && isFinite(b.hi) && std::fabs(b.extent().x - 0.4_r) < 1e-4_r,
+          "a box of its size stands in: bounds %g..%g", double(b.lo.x), double(b.hi.x));
+    const Value told = call(s, "assembly_check");
+    bool said = false;
+    for (const Value& p : told["problems"].items()) said = said || (p["kind"].text("") == "mesh_missing" && p["id"].integer() == 1);
+    CHECK(said, "assembly_check names the missing model: %s", toJson(told).c_str());
+    call(s, "sim_step", R"({"frames": 30})");
+    const Value m = call(s, "sim_measure", R"({"objects": [1]})");
+    double y = NAN;
+    for (const Value& c : m["channels"].items())
+        if (c["id"].text("") == "1/centre y") y = c["value"].number();
+    CHECK(std::isfinite(y) && y > 0.15 && y < 0.5, "the stand-in falls and lands on the floor as a body: height %g m", y);
+}
+

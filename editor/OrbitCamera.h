@@ -29,6 +29,9 @@ public:
 
     float yaw() const { return yaw_; }
     float pitch() const { return pitch_; }
+    bool finite() const { // no NaN in the pose: what a box of infinities once framed it to
+        return std::isfinite(target_.x() + target_.y() + target_.z()) && std::isfinite(distance_) && std::isfinite(yaw_) && std::isfinite(pitch_);
+    }
     QVector3D target() const { return target_; }
 
     void rotate(float dxPixels, float dyPixels);

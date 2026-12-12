@@ -229,7 +229,10 @@ void RobotWorld::build(PhysicsWorld& physics) {
         d.gravityScale = e.rigid.gravityScale;
         if (const auto g = groups.find(e.id); g != groups.end()) d.group = g->second;
         const std::shared_ptr<const TriMesh> mesh = meshOf(e);
-        const int b = physics.addBody(d, colliderShapes(e, *mesh), error);
+        const bool placed = isFinite(d.position) && isFinite(d.velocity) && isFinite(d.angularVelocity) &&
+                            std::isfinite(d.rotation.x + d.rotation.y + d.rotation.z + d.rotation.w);
+        if (!placed) error = "its pose or velocity is not a number"; // the engine would abort on it
+        const int b = placed ? physics.addBody(d, colliderShapes(e, *mesh), error) : -1;
         if (b < 0) {
             notes_.push_back("«" + e.name + "»: " + error);
             continue;
@@ -560,7 +563,7 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
 
 void RobotWorld::grab(PhysicsWorld& physics, int body, const Vector3& point) {
     releaseGrab(physics);
-    if (body < 0 || !physics.alive(body)) return;
+    if (body < 0 || !physics.alive(body) || !isFinite(point)) return; // a NaN point (a view's camera gone NaN) holds nothing
     const BodyState s = physics.state(body);
     if (s.mass <= 0) return;
     Real moved = s.mass; // the robot's, for its link

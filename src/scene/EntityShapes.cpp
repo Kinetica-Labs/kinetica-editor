@@ -83,9 +83,9 @@ namespace {
 TriMesh baseMesh(const Entity& e, const std::string& baseDirectory, std::string* error) {
     if (e.shape != ShapeKind::Mesh) return primitiveMesh(e.shape, e.size);
     const ModelFile& file = modelFile(resolvePath(e.meshFile, baseDirectory));
-    if (!file.mesh) {
+    if (!file.mesh) { // a box of its size stands in: drawn, framed, held - an empty mesh has bounds of infinities and its centre is NaN
         if (error) *error = e.meshFile + ": " + file.error;
-        return TriMesh();
+        return primitiveMesh(ShapeKind::Box, e.size);
     }
     TriMesh m = *file.mesh;
     m.fitTo(Vector3(0.0_r), maxComp(e.size)); // uniform scale: the model keeps its proportions

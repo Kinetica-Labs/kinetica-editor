@@ -44,6 +44,7 @@ int main() {
     run("scene api: sim_preview - Play's first second on a copy, the scene untouched", testSceneApiPreview);
     run("scene api: a car of joints drives on its throttle and steer in the core alone, by its own IMU", testSceneApiCarDrive);
     run("scene api: a drone flies on its four sticks in the core alone and holds its place let go, by its IMU and GNSS", testSceneApiDroneFly);
+    run("scene api: a model file gone from the disk - a box of its size stands in, bounds are numbers, assembly_check names the file", testSceneApiMeshMissing);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);
@@ -168,7 +169,7 @@ int main() {
     run("array: line, grid and circle copies where the pattern puts them, seeded jitter", testExpandArrayPatterns);
     run("actions: a group keeps its members' world poses, ungroup gives them back", testActionsGroupKeepsPoses);
     run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
-    run("actions: a model whose file is missing has no bounds; grouped, nothing turns NaN", testActionsMissingModelHasNoBounds);
+    run("actions: a model whose file is missing has a box of its size; grouped, nothing turns NaN", testActionsMissingModelStandsIn);
     run("actions: instruments are not geometry - a sensor or a force leaves a joint where it was; no joint of a shape with itself; a bare collider call keeps fitting", testActionsInstrumentsAreNotGeometry);
     run("actions: the joints hold - a body moved, turned or grown carries its links, the joint stays on its face; a link moved alone takes its joint", testActionsJointsHold);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);

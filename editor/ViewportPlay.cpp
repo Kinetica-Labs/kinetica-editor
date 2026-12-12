@@ -91,6 +91,7 @@ bool Viewport::followBody(uint32_t object) {
     update(); return true;
 }
 void Viewport::glideTo(const QVector3D& eye, const QVector3D& target, float seconds, float orbit) {
+    if (!camera_.finite()) camera_.lookAt(eye, target); // a glide from NaN stays NaN: be there at once
     OrbitCamera to = camera_;
     to.lookAt(eye, target);
     glide_.target[0] = camera_.target(), glide_.target[1] = to.target();

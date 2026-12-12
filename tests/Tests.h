@@ -43,6 +43,7 @@ void testSceneApiFiles();
 void testSceneApiPreview();
 void testSceneApiCarDrive();
 void testSceneApiDroneFly();
+void testSceneApiMeshMissing();
 void testSceneApiTwoScenesAgree();
 // CoreTests.cpp
 void testProbe();
@@ -171,7 +172,7 @@ void testExpandArrayPatterns();
 void testListUnderParent();
 void testActionsGroupKeepsPoses();
 void testActionsSetParentKeepsPoses();
-void testActionsMissingModelHasNoBounds();
+void testActionsMissingModelStandsIn();
 void testActionsInstrumentsAreNotGeometry();
 void testActionsJointsHold();
 void testActionsDeleteAndDuplicate();

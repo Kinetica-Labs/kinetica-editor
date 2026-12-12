@@ -268,6 +268,15 @@ void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) 
     const QString said = w.statusBar()->currentMessage();
     std::printf("  a lamp turned up while playing, then Stop: «%s»\n", qPrintable(said));
     c.check(!lampName.isEmpty() && said.contains("«" + lampName + "»"), "Stop names what it took back: the lamp edited while the scene ran");
+    // A camera gone NaN (a model file deleted once framed it to bounds of infinities, and the view went blank for good:
+    // a glide from NaN stays NaN) comes back at a look and at a frame.
+    const float nan = std::nanf("");
+    v->camera().set(QVector3D(nan, nan, nan), nan, nan, nan);
+    v->glideTo(QVector3D(2, 1.5f, 2), QVector3D(0, 0.3f, 0), 0, 0);
+    const bool looked = v->camera().finite() && (v->camera().eye() - QVector3D(2, 1.5f, 2)).length() < 1e-3f;
+    v->camera().set(QVector3D(nan, nan, nan), nan, nan, nan);
+    v->frameScene();
+    c.check(looked && v->camera().finite(), "a view camera of NaN comes back at a look (to its very eye) and at a frame of the scene");
 }
 
 // Undo and redo of a component, and ids never given out twice in a session.

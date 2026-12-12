@@ -123,12 +123,13 @@ void testActionsSetParentKeepsPoses() {
     CHECK(findObject(g, a)->parent == 0 && same(pose(a), wasA), "back at the root, still in its place");
 }
 
-void testActionsMissingModelHasNoBounds() {
+void testActionsMissingModelStandsIn() {
     SceneGraph g;
     const uint32_t a = addShape(g, ShapeKind::Box), b = addShape(g, ShapeKind::Box);
     for (Entity& e : g.entities) // turned as the arm's base and forearm are
         e.shape = ShapeKind::Mesh, e.meshFile = "no/such/model.obj", e.rotationDeg = e.id == a ? Vector3(-90, 0, 0) : Vector3(0, -179.99998_r, -90.00001_r);
-    CHECK(!objectBounds(g, a).valid(), "a model whose file is missing has no box (its empty one turned was 0 x inf: NaN)");
+    const AABB box = objectBounds(g, a); // its empty mesh turned was 0 x inf: NaN; a box of its size stands in now
+    CHECK(box.valid() && isFinite(box.lo) && isFinite(box.hi), "a model whose file is missing has the box of its size, numbers");
     const uint32_t group = groupObjects(g, {a, b});
     Vector3 p;
     Quaternion q;

@@ -643,6 +643,15 @@ void testSimGrab() {
     std::printf("  held point at %.4f m (target %.4f); let go: back at %.4f m\n", double(held), double(top.y + 0.5_r), double(dropped));
     CHECK(std::fabs(held - (top.y + 0.5_r)) < 0.002_r, "the held point is at %f, not at the target %f", double(held), double(top.y + 0.5_r));
     CHECK(std::fabs(dropped - 0.1_r) < 0.01_r, "let go, the box is at %f, not on the floor", double(dropped));
+    // A point of NaN - a click through a view whose camera went NaN - holds nothing, and a NaN target is not followed:
+    // Box3D aborts the whole program on a body placed at NaN.
+    const Vector3 nan(std::nanf(""), 0, 0);
+    s.robot()->grab(*s.physics(), box, nan);
+    s.robot()->grab(*s.physics(), box, s.physics()->state(box).position);
+    s.robot()->setGrabTarget(nan);
+    for (int k = 0; k < 30; ++k) s.stepFrame();
+    s.robot()->releaseGrab(*s.physics());
+    CHECK(isFinite(s.physics()->state(box).position), "a NaN grab point or target leaves the box where it is, a number");
 }
 
 // The probe's debug layers drawn from the engine's states: with the contact points and the centres of mass
