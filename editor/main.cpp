@@ -29,6 +29,7 @@
 #include <QAction>
 #include <QCommandLineParser>
 
+#include <csignal>
 #include <cstdio>
 #include <QPalette>
 #include <QScreen>
@@ -369,6 +370,14 @@ int main(int argc, char** argv) {
     std::vector<char*> args = withoutDesktopGrab(argc, argv, nobodyWatches);
     int count = int(args.size()) - 1; // QApplication keeps both: they live as long as main
     QApplication app(count, args.data());
+    // A kill (SIGTERM: kill, a shutdown) ends the window as its close does - the journal's session_end is written - so a
+    // session left without one is a crash, which tools/project_state.py counts. The handler only sets a flag (all a
+    // signal handler may do); the event loop sees it within a fifth of a second.
+    static volatile std::sig_atomic_t terminated = 0;
+    std::signal(SIGTERM, [](int) { terminated = 1; });
+    QTimer* killed = new QTimer(&app);
+    QObject::connect(killed, &QTimer::timeout, &app, [] { if (terminated) QCoreApplication::quit(); });
+    killed->start(200);
     QApplication::setApplicationName("Kinetica");
     QApplication::setOrganizationName("Kinetica");
     QApplication::setDesktopFileName("kinetica"); // packaging/kinetica.desktop: Wayland ties the window to its icon by this name
