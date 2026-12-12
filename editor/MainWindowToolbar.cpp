@@ -11,6 +11,7 @@
 // then the icons get smaller. fitMainToolbar() picks the first step at which everything fits, on
 // every resize of the window.
 #include "MainWindow.h"
+#include "SettingsDialog.h"
 #include "MagnetController.h"
 #include "UiLanguage.h"
 #include "JointTool.h"
@@ -76,6 +77,29 @@ public:
 private:
     int size_;
 };
+
+// A list of the bar's «ПОВЕДЕНИЕ» group - a robot's role (constitution, articles 17-19): its picture over its words, its
+// menu at a press with pictures at 28 px, and over the items the line saying why they are all grey - a tooltip needs a
+// hover, and a finger on a tablet has none. Answers the menu and that line.
+static std::pair<QMenu*, QAction*> roleList(QToolBar* tb, QToolButton* button, const char* name, const QString& text, const QIcon& icon, const QString& tip) {
+    button->setObjectName(name);
+    button->setText(text);
+    button->setIcon(icon);
+    button->setIconSize(tb->iconSize());
+    button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    button->setToolTip(tip);
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(button);
+    menu->setToolTipsVisible(true);
+    auto* icons = new MenuIcons(28);
+    icons->setParent(menu);
+    menu->setStyle(icons);
+    QAction* why = menu->addSection(QString());
+    why->setVisible(false);
+    button->setMenu(menu);
+    tb->addWidget(button);
+    return {menu, why};
+}
 
 // Keep the selection mark and the component picture visible side by side.
 class PhysicsMenuStyle final : public MenuIcons {
@@ -223,9 +247,16 @@ void MainWindow::buildMainToolbar() {
     modelAct->setToolTip(uiText("Kinetica", "Модель из файла OBJ / STL: только форма, роль — плитками справа"));
     connect(modelAct, &QAction::triggered, this, &MainWindow::importModel);
     create.push_back(modelAct);
-    // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): make the things, place them, give
-    // them their physics, join them, bring them to life; the run right of the editing, always in one place (Unity,
-    // Unreal, Godot); what shows the result at the right. Undo and redo are the history, not a tool: Правка and Ctrl+Z, Ctrl+Y.
+    // The order a person works in (Fusion's Create → Modify → Assemble → Inspect): first the history - undo and redo at
+    // the left edge, as Fusion's application bar has them after File and Save (the user chose the world's practice over
+    // the middle, 2026-12-11; also in Правка and on Ctrl+Z, Ctrl+Y); then make the things, place them, give them their
+    // physics, join them, bring them to life; the run right of the editing, always in one place (Unity, Unreal, Godot);
+    // what shows the result at the right.
+    for (QAction* a : {builder_->undoAction(), builder_->redoAction()}) {
+        tb->addAction(a);
+        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
+    }
+    tb->addSeparator();
     addShapeButton(tb, create);
     addLightButtons(tb);
     tb->addSeparator();
@@ -243,14 +274,52 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addTool(joint_->action()); // the bond: a joint, a force
     addForceButton(tb);
-    const auto spring = [tb] { // a gap that takes the room left: the behaviour and the run stand together at the right
-        auto* spacer = new QWidget;
-        spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        tb->addWidget(spacer);
-    };
-    spring();
+    auto* spring = new QWidget; // a gap that takes the room left: the run and the behaviour stand together at the right
+    spring->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    tb->addWidget(spring);
     tb->addSeparator();
-    addSensorButton(tb); // the behaviour: what it senses, its code - beside the run it acts in
+    // The run first, the behaviour after it: ▶ is pressed many times a session and the behaviour set seldom - the frequent
+    // one nearer the view (Fitts: about 460 px from the view's centre instead of 760 on a 1850 px window; Space plays too).
+    const auto addRun = [this, tb](QAction* a) { // a step: «.», Симуляция
+        tb->addAction(a);
+        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
+    };
+    playPauseButton_ = new QToolButton(tb);
+    playPauseButton_->setObjectName("playPauseButton");
+    playPauseButton_->setAutoRaise(true);
+    playPauseButton_->setDefaultAction(playAct_);
+    tb->addWidget(playPauseButton_);
+    runButtons_.push_back(playPauseButton_);
+    for (QAction* a : {recordAct_, stopAct_}) addRun(a);
+    { // the scene built into a game a person installs (game_build): its lines in the «Терминал»
+        auto* build = new QToolButton(tb);
+        build->setObjectName("gameBuildButton");
+        build->setIcon(svgIcon("tools/build", 48)); // Lucide's hammer over ▶, as ▶ and ■ beside it
+        build->setIconSize(tb->iconSize());
+        build->setText(uiText("Kinetica", "Собрать ▾"));
+        build->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        build->setAutoRaise(true);
+        build->setToolTip(uiText("Kinetica", "Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»"));
+        build->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(build);
+        for (const auto& [platform, title] : {std::pair{"linux", uiText("Kinetica", "Linux - папка с программой и её архив")},
+                                              std::pair{"windows", uiText("Kinetica", "Windows - папка с программой .exe и её архив (программа - из CI)")},
+                                              std::pair{"android", uiText("Kinetica", "Android - APK; телефон на USB - ставится и запускается")}}) {
+            QAction* a = menu->addAction(svgIcon(QString("platforms/") + platform, 32), title); // their own marks: Tux, the Windows logo, the Android robot
+            a->setObjectName(QString("gameBuild_") + platform);
+            connect(a, &QAction::triggered, this, [this, platform = QString(platform)] {
+                ops_->run("game_build", {{"platform", platform}}, [this](const QJsonObject& r) {
+                    if (r.contains("error")) statusBar()->showMessage(r.value("error").toString(), 10000);
+                }, "ui");
+            });
+        }
+        build->setMenu(menu);
+        tb->addWidget(build);
+    }
+    tb->addSeparator();
+    addSensorButton(tb); // the behaviour by the robot's roles: what it senses, what acts, what is made of parts, its code
+    addActionButton(tb);
+    addCompositionButton(tb);
     { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
         auto* script = new QToolButton;
         script->setObjectName("scriptButton");
@@ -275,29 +344,31 @@ void MainWindow::buildMainToolbar() {
         createButtons_.push_back(script);
     }
     tb->addSeparator();
-    const auto addRun = [this, tb](QAction* a) { // a step: «.», Симуляция
-        tb->addAction(a);
-        runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
-    };
-    playPauseButton_ = new QToolButton(tb);
-    playPauseButton_->setObjectName("playPauseButton");
-    playPauseButton_->setAutoRaise(true);
-    playPauseButton_->setDefaultAction(playAct_);
-    tb->addWidget(playPauseButton_);
-    runButtons_.push_back(playPauseButton_);
-    for (QAction* a : {recordAct_, stopAct_}) addRun(a);
-    tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
+    // The editor itself, last: its settings window (SettingsDialog.h), as the gear in the menu bar's corner. No separator: its
+    // plate and title part it from «Рендер», and at 1280 px the bar has no room for one more.
+    auto* settings = new QToolButton;
+    settings->setObjectName("toolbarSettingsButton");
+    settings->setText(uiText("Kinetica", "Настройки"));
+    settings->setIcon(deviceIcon(DeviceIcon::Gear, 48));
+    settings->setIconSize(tb->iconSize());
+    settings->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    settings->setToolTip(uiText("Kinetica", "Настройки редактора: язык, вид, рендер, редактор кода, пути сборки игр (Ctrl+,)"));
+    connect(settings, &QToolButton::clicked, this, [this] { SettingsDialog::open(*ops_, this); });
+    tb->addWidget(settings);
+    createButtons_.push_back(settings); // its caption goes with the others' only when the window is narrow
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
     tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 10, 2); // room for the last title at the window's edge
-    new GroupPlates(tb, {{uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
+    new GroupPlates(tb, {{uiText("Kinetica", "ИСТОРИЯ"), "actionUndo", "actionRedo"},
+                         {uiText("Kinetica", "СОЗДАТЬ"), "shapesButton", "camerasButton"},
                          {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
                          {uiText("Kinetica", "ФИЗИКА"), "toolCollider", "toolRigidBody"},
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
+                         {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
                          {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
-                         {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "actionStop"},
-                         {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
+                         {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"},
+                         {uiText("Kinetica", "РЕДАКТОР"), "toolbarSettingsButton", "toolbarSettingsButton"}});
 }
 
 // The button highlight previews the next shape. The menus also edit the selected shapes.
@@ -432,6 +503,10 @@ void MainWindow::refreshPhysicsButtons() {
         }
         button->menu()->actions().first()->setText(heading);
         button->setEnabled(enabled);
+        // A grey button says why: physics is set in edit; its own words come back with it
+        if (!button->property("ownTip").isValid()) button->setProperty("ownTip", button->toolTip());
+        button->setToolTip(builder_->editing() ? button->property("ownTip").toString()
+                                               : QString(uiText("Kinetica", "Физику тел меняют в правке: остановите ■ Стоп")));
         button->setChecked(enabled && draw && !next.isEmpty());
         for (auto* a : button->menu()->actions()) {
             if (a->isSeparator()) continue;
@@ -652,36 +727,25 @@ void MainWindow::addLightButtons(QToolBar* tb) {
     createButtons_.push_back(cameras);
 }
 
-// "Добавить датчик ▾": a sensor has no shape of its own - it is put on the selected shape (a face toward the view) or on the
+// «Приём ▾»: a sensor has no shape of its own - it is put on the selected shape (a face toward the view) or on the
 // joint the shape hangs on, as a property.
 void MainWindow::addSensorButton(QToolBar* tb) {
     auto* sensors = new QToolButton;
-    sensors->setObjectName("sensorsButton");
-    sensors->setText(uiText("Kinetica", "Добавить датчик ▾"));
-    sensors->setIcon(deviceIcon(DeviceIcon::Sensor, 48));
-    sensors->setIconSize(tb->iconSize());
-    sensors->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-    sensors->setToolTip(uiText("Kinetica", "Датчик на выбранное тело или на его сочленение: без своей формы, накидывается как свойство"));
-    sensors->setPopupMode(QToolButton::InstantPopup);
-    auto* menu = new QMenu(sensors);
-    menu->setToolTipsVisible(true);
-    auto* icons = new MenuIcons(28); // as the forces' menu: a picture at 16 px is a smudge
-    icons->setParent(menu);
-    menu->setStyle(icons);
+    const auto [menu, why] = roleList(tb, sensors, "sensorsButton", uiText("Kinetica", "Приём ▾"), deviceIcon(DeviceIcon::Sensor, 48),
+                                      uiText("Kinetica", "Приём — датчики: читают мир и отдают показания (статья 17). На выбранное тело или на его сочленение, без своей формы"));
     const std::vector<QAction*>& kinds = builder_->sensorActions();
-    // Why every item is grey, in the menu itself: a tooltip needs a hover, and a finger on a tablet has none.
-    QAction* why = menu->addSection(QString());
     why->setObjectName("sensorsWhy");
     menu->addSection(uiText("Kinetica", "На тело"));
-    for (int k : {1, 10, 9, 8, 2, 7, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
+    for (int k : {1, 10, 9, 8, 2, 7, 11, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, camera, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     menu->addSection(uiText("Kinetica", "На сочленение тела"));
-    for (int k : {0, 4, 5}) // encoder, wrench, effort
+    for (int k : {0, 4, 12, 5}) // encoder, wrench, current, effort (the true one last: for checking)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     connect(menu, &QMenu::aboutToShow, builder_, &SceneBuilder::updateSensorActions);
-    connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none is on
+    connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none that needs a body is on
         const std::vector<QAction*>& kinds = builder_->sensorActions();
-        const bool none = std::none_of(kinds.begin(), kinds.end(), [](QAction* a) { return a->isEnabled(); });
+        const auto needsBody = [](QAction* a) { const int k = a->data().toInt(); return k != int(ke::SensorKind::Camera) && k != int(ke::SensorKind::Stereo); }; // a camera stands free
+        const bool none = std::none_of(kinds.begin(), kinds.end(), [&](QAction* a) { return needsBody(a) && a->isEnabled(); });
         why->setText(none && !kinds.empty() ? kinds.front()->toolTip() : QString());
         why->setVisible(none);
     });
@@ -697,9 +761,179 @@ void MainWindow::addSensorButton(QToolBar* tb) {
         view_->setDrawing("ghost:sensor dot", std::move(dot)), view_->setDrawing("ghost:sensor ray", std::move(ray));
     });
     connect(menu, &QMenu::aboutToHide, this, [this] { view_->clearDrawings("ghost:sensor"); });
-    sensors->setMenu(menu);
-    tb->addWidget(sensors);
     createButtons_.push_back(sensors);
+}
+
+// The joint the selection names: a selected joint itself, or the one the single selected body hangs on (none: nullptr).
+static const ke::JointObject* jointOfSelection(const SceneBuilder& b) {
+    if (b.selection().size() != 1) return nullptr;
+    const uint32_t id = b.selection().front();
+    for (const ke::JointObject& j : b.graph().joints)
+        if (j.id == id || j.a == id) return &j;
+    return nullptr;
+}
+
+// The active selected body (none: nullptr) - the one a composition goes on.
+static const ke::Entity* selectedBody(const SceneBuilder& b) { return b.selectedId() ? ke::findEntity(b.graph(), b.selectedId()) : nullptr; }
+
+// A role list's item: its action and why the selection takes it not ("": it does). The run checks the same reason itself:
+// the self-test and Ctrl+K trigger an item with no menu opened.
+struct RoleItem {
+    QAction* action;
+    std::function<QString()> misfit;
+};
+
+// Each item greyed with its reason, and the first reason over the menu when every item is grey.
+static void refreshRoleItems(const std::vector<RoleItem>& items, QAction* why) {
+    QString first;
+    bool any = false;
+    for (const RoleItem& i : items) {
+        const QString misfit = i.misfit();
+        i.action->setEnabled(misfit.isEmpty());
+        i.action->setToolTip(misfit.isEmpty() ? i.action->data().toString() : misfit);
+        any = any || misfit.isEmpty();
+        if (first.isEmpty()) first = misfit;
+    }
+    why->setText(first);
+    why->setVisible(!any && !first.isEmpty());
+}
+
+// One item of a role list: an action named for the self-test, its tip kept in its data, its run refused with its reason.
+static void addRoleItem(QMenu* menu, std::vector<RoleItem>& items, QStatusBar* bar, const char* name, const QIcon& icon, const QString& text, const QString& tip,
+                        std::function<QString()> misfit, std::function<void()> run) {
+    QAction* a = menu->addAction(icon, text);
+    a->setObjectName(name);
+    a->setData(tip);
+    a->setToolTip(tip);
+    QObject::connect(a, &QAction::triggered, bar, [misfit, run, bar] {
+        if (const QString why = misfit(); !why.isEmpty()) return bar->showMessage(why, 6000);
+        run();
+    });
+    items.push_back({a, std::move(misfit)});
+}
+
+// A role list's item ran: its one operation, and why it did not go in the status bar.
+void MainWindow::runRoleOp(const QString& op, const QJsonObject& args) {
+    const QJsonObject r = ops_->runNow(op, args);
+    if (!r.value("ok").toBool(true) || r.contains("error")) statusBar()->showMessage(r.value("error").toString(), 6000);
+}
+
+// «Действие ▾» (constitution, article 18): what takes a command and acts on the world - a DC motor on the selected body's
+// joint (turning a hinge or moving a slider; its gearbox and numbers in the joint's card) and the driver with a battery that
+// feeds it. Each item one core operation: assembly_drive, assembly_power.
+void MainWindow::addActionButton(QToolBar* tb) {
+    auto* button = new QToolButton;
+    const auto [menu, why] = roleList(tb, button, "actionsButton", uiText("Kinetica", "Действие ▾"), svgIcon("joints/rotary-motor", 48),
+                                      uiText("Kinetica", "Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела"));
+    auto items = std::make_shared<std::vector<RoleItem>>();
+    const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };
+    const QString noJoint = uiText("Kinetica", "Выберите сочленение или тело, которое на нём висит");
+    const auto motorOn = [this, noJoint](bool turn) {
+        return [this, noJoint, turn]() -> QString {
+            const ke::JointObject* j = jointOfSelection(*builder_);
+            if (!j) return noJoint;
+            const int k = ke::mainFreedom(*j);
+            if (k < 0 || (k >= ke::DofRx) != turn) return turn ? uiText("Kinetica", "Это сочленение не вращается: мотору вращения нужен шарнир")
+                                                               : uiText("Kinetica", "Это сочленение не ходит: линейному мотору нужен ползун");
+            return QString();
+        };
+    };
+    // A small 12 V gear motor (stall K N U / R = 3 N m, 20 rad/s with no load) and a linear one (25 N, 2.4 m/s): the
+    // numbers stand in the joint's card, its gearbox too.
+    addRoleItem(menu, *items, statusBar(), "addMotorTurn", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Мотор вращения — на шарнир"),
+                uiText("Kinetica", "Мотор постоянного тока 12 В с редуктором 30 : 1 (упор 3 Н·м) на сочленение; команда — скважность его драйвера"),
+                motorOn(true), [this, run] {
+                    run("assembly_drive", {{"joint", int(jointOfSelection(*builder_)->id)}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4},
+                                           {"constant", 0.02}, {"ratio", 30}});
+                });
+    addRoleItem(menu, *items, statusBar(), "addMotorLinear", svgIcon("joints/linear-actuator", 48), uiText("Kinetica", "Линейный мотор — на ползун"),
+                uiText("Kinetica", "Линейный мотор постоянного тока 12 В (упор 25 Н) на ползун; команда — скважность его драйвера"),
+                motorOn(false), [this, run] {
+                    run("assembly_drive", {{"joint", int(jointOfSelection(*builder_)->id)}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4}, {"constant", 5}});
+                });
+    menu->addSection(uiText("Kinetica", "Питание"));
+    addRoleItem(menu, *items, statusBar(), "addDriver", deviceIcon(DeviceIcon::Driver, 48), uiText("Kinetica", "Драйвер с батареей"),
+                uiText("Kinetica", "H-мост от батареи сцены (нет батареи — появится 3S) к мотору сочленения: скважность, ток, заряд"),
+                [this, noJoint]() -> QString {
+                    const ke::JointObject* j = jointOfSelection(*builder_);
+                    if (!j) return noJoint;
+                    const int k = ke::mainFreedom(*j);
+                    if (k < 0 || !(j->dof[k].drive.constant > 0)) return uiText("Kinetica", "Сначала мотор постоянного тока на это сочленение");
+                    for (const ke::DriverObject& d : builder_->graph().drivers)
+                        if (d.joint == j->id) return uiText("Kinetica", "У этого мотора уже есть драйвер");
+                    return QString();
+                },
+                [this, run] { run("assembly_power", {{"joint", int(jointOfSelection(*builder_)->id)}}); });
+    connect(menu, &QMenu::aboutToShow, this, [items, why = why] { refreshRoleItems(*items, why); });
+    createButtons_.push_back(button);
+}
+
+// «Композиция ▾» (constitution, article 19): a few parts with their links in one undo step, laid out again in the scene's
+// tree - a joint with its servo, a motor wheel, a stereo camera in its housing. Not whole scenes: an assembly kept as a
+// scene file (a car, a stand) is a scene, not a composition of operators.
+void MainWindow::addCompositionButton(QToolBar* tb) {
+    auto* button = new QToolButton;
+    const auto [menu, why] = roleList(tb, button, "compositionButton", uiText("Kinetica", "Композиция ▾"), deviceIcon(DeviceIcon::Composition, 48),
+                                      uiText("Kinetica", "Композиция — части со связями и кодом одним шагом отмены (статья 19); в дереве сцены видны её части"));
+    auto items = std::make_shared<std::vector<RoleItem>>();
+    const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };
+    const auto oneBody = [this]() -> QString {
+        const ke::Entity* e = selectedBody(*builder_);
+        return e && builder_->selection().size() <= 2 ? QString() : uiText("Kinetica", "Выберите тело: композиция встанет на него");
+    };
+    const auto array = [](const ke::Vector3& v) { return QJsonArray{v.x, v.y, v.z}; };
+    // The servo of parts on the selected joint: a geared DC motor, its driver with a battery, an encoder of 500 lines and
+    // the driver board's PID from the encoder's counts to the duty, holding the joint where it stands - one scene_batch.
+    addRoleItem(menu, *items, statusBar(), "addServoOfParts", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Серво: мотор + энкодер + PID"),
+                uiText("Kinetica", "На сочленение выбранного тела: мотор 12 В с редуктором 30 : 1, драйвер с батареей, энкодер на 500 линий и PID на плате драйвера - "
+                                   "держит угол по счёту энкодера, как настоящее серво; цель - командой драйверу (target), числа PID - в строке loop драйвера"),
+                [this]() -> QString {
+                    const ke::JointObject* j = jointOfSelection(*builder_);
+                    if (!j) return uiText("Kinetica", "Выберите сочленение или тело, которое на нём висит");
+                    const int k = ke::mainFreedom(*j);
+                    return k >= ke::DofRx ? QString() : uiText("Kinetica", "Серво вращения - на шарнир: у этого сочленения нет поворота");
+                },
+                [this, run] {
+                    const int joint = int(jointOfSelection(*builder_)->id);
+                    const auto loop = [](const char* key, QJsonValue v) {
+                        return QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$driver"}, {"line", "loop"}, {"key", key}, {"values", QJsonArray{v}}}}};
+                    };
+                    run("scene_batch", {{"ops", QJsonArray{
+                        QJsonObject{{"op", "assembly_drive"}, {"args", QJsonObject{{"joint", joint}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4},
+                                                                                     {"constant", 0.02}, {"ratio", 30}}}},
+                        QJsonObject{{"as", "driver"}, {"op", "assembly_power"}, {"args", QJsonObject{{"joint", joint}}}},
+                        QJsonObject{{"as", "encoder"}, {"op", "assembly_encoder"}, {"args", QJsonObject{{"joint", joint}, {"lines", 500}}}},
+                        loop("sensor", "$encoder"), loop("kp", 2), loop("kd", 0.05),
+                        loop("deadband", 2 * 3.14159265358979 / 2000), loop("d_hz", 50)}}}); // one count still, the derivative calmed: no dither
+                });
+    addRoleItem(menu, *items, statusBar(), "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с идеальным серво"),
+                uiText("Kinetica", "Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по "
+                                   "истине физики, без энкодера - для проверки; как настоящее - «Серво: мотор + энкодер + PID»"),
+                oneBody, [this, run] {
+                    const std::vector<uint32_t>& s = builder_->selection();
+                    const uint32_t a = selectedBody(*builder_)->id, b = s.size() == 2 ? (s[0] == a ? s[1] : s[0]) : 0;
+                    run("assembly_actuator", {{"kind", "rotary"}, {"a", int(a)}, {"b", int(b)}});
+                });
+    addRoleItem(menu, *items, statusBar(), "addMotorWheel", svgIcon("joints/cylinder", 48), uiText("Kinetica", "Мотор-колесо"),
+                uiText("Kinetica", "Колесо с амортизатором, мотором, энкодером, драйвером и батареей на бок тела, ближний к виду"),
+                oneBody, [this, run] {
+                    const ke::Entity* e = selectedBody(*builder_);
+                    ke::Vector3 at, look, p;
+                    ke::Quaternion q;
+                    builder_->sensorPreview(ke::SensorKind::Sonar, at, look);
+                    ke::worldPose(builder_->graph(), *e, p, q);
+                    const ke::Vector3 local = q.conjugate().rotate(look); // the body's own frame: left is its -z
+                    run("assembly_wheel", {{"target", int(e->id)}, {"side", local.z < 0 ? "left" : "right"}, {"encoder", 500}, {"power", true}});
+                });
+    addRoleItem(menu, *items, statusBar(), "addHousedCamera", deviceIcon(DeviceIcon::Stereo, 48), uiText("Kinetica", "Стереокамера в корпусе"),
+                uiText("Kinetica", "Корпус, крепление и стереопара на грань тела, обращённую к виду"),
+                oneBody, [this, run, array] {
+                    ke::Vector3 at, look;
+                    builder_->sensorPreview(ke::SensorKind::Stereo, at, look);
+                    run("assembly_camera", {{"target", int(selectedBody(*builder_)->id)}, {"point", array(at)}, {"normal", array(look)}});
+                });
+    connect(menu, &QMenu::aboutToShow, this, [items, why = why] { refreshRoleItems(*items, why); });
+    createButtons_.push_back(button);
 }
 
 // "Рендер ▾": how the 3D view is drawn while a person works - «Быстро» or «Красиво», the picture on the button is the one that is on - and, below, the pictures made for

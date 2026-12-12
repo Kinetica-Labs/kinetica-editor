@@ -1,0 +1,12 @@
+<!-- The first rung from C# (hello.cs). From the repository root, the library beside it:
+     LD_LIBRARY_PATH=build dotnet run, with the project examples/csharp -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../clients/csharp/Kinetica.csproj" />
+  </ItemGroup>
+</Project>

@@ -102,7 +102,7 @@ void testMotionFields(Checker& c, QMainWindow& w, SceneBuilder& b) {
         auto* loose = b.inspectorPanel()->findChild<InlineBanner*>("looseBody");
         const bool said = loose && loose->isVisibleTo(b.inspectorPanel()) && !loose->message().isEmpty();
         auto* fix = loose ? loose->findChild<QPushButton*>() : nullptr;
-        const int steps = b.undoTaken();
+        const auto steps = b.undoTaken();
         if (fix) fix->click();
         pump(30);
         c.check(said && last(b).collider.enabled && b.undoTaken() == steps + 1 && loose->message().isEmpty(),
@@ -174,16 +174,27 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* forces = w.findChild<QToolButton*>("forcesButton");
     const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+    // The bar as the user placed it (2026-12-11, as Fusion's application bar): the history (Undo, Redo) at the left edge;
+    // Joint, Force; a gap; the run (2026-12-12: before the behaviour - ▶ is pressed most, Fitts), then the behaviour by the
+    // robot's roles (Приём, Действие, Композиция - constitution, articles 17-19) and Script.
+    const auto* undo = w.findChild<QAction*>("actionUndo");
+    const auto* acts = w.findChild<QToolButton*>("actionsButton");
+    const auto* composition = w.findChild<QToolButton*>("compositionButton");
+    const auto* redo = w.findChild<QAction*>("actionRedo");
+    c.check(at >= 0 && at + 13 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
             !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
-            bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() && bar->widgetForAction(actions[at + 4]) == sensors &&
-            bar->widgetForAction(actions[at + 5]) == script && actions[at + 6]->isSeparator() &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7])) &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction() &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
-            "the bond: Joint, Force; across the room left, the behaviour - Sensor, Script - beside the run");
+            actions[0] == undo && actions[1] == redo && actions[2]->isSeparator() &&
+            at + 13 < actions.size() && acts && composition &&
+            bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4])) &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction()->objectName() == "actionPlay" &&
+            actions[at + 8]->isSeparator() && bar->widgetForAction(actions[at + 9]) == sensors && bar->widgetForAction(actions[at + 10]) == acts &&
+            bar->widgetForAction(actions[at + 11]) == composition && bar->widgetForAction(actions[at + 12]) == script && actions[at + 13]->isSeparator(),
+            "the history - Undo, Redo - at the left edge; the bond: Joint, Force; then the run (▶ nearer the view: pressed most) and the behaviour - "
+            "Приём, Действие, Композиция, Script");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
-    // Nothing selected, every sensor grey: the menu says why at its top, no hover needed; a body selected, the line goes.
+    // Nothing selected, every sensor that needs a body grey (a camera stands free): the menu says why at its top, no hover needed; a body selected, the line goes.
     const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
     const auto whyShown = [&](const QJsonArray& ids) {
         ops->runNow("selection_set", {{"ids", ids}});
@@ -609,7 +620,7 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
     pump(200);
     const QString fourth = mw->firstMinuteText();
     std::printf("  then: «%s…» / «%s…» / «%s…»\n", qPrintable(second.left(40)), qPrintable(third.left(40)), qPrintable(fourth.left(40)));
-    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Добавить датчик ▾") &&
+    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Приём ▾") &&
                 QSettings().value("hints/firstMinuteDone").toBool(),
             "the bubble leads: the arm's keys and ■, the playhead over the take, what is next");
     if (auto* close = w.findChild<FirstStartHint*>()) emit close->closeClicked();
@@ -998,7 +1009,7 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
 
 } // namespace
 
-// «Добавить датчик → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
+// «Приём → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
 // press on a selected joint once answered nothing and made nothing.
 void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.newScene();
@@ -1020,6 +1031,117 @@ void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     const bool closed = encoder && !encoder->isEnabled() && encoder->toolTip().contains("Выберите"); // without its menu opened
     std::printf("  encoder on a selected joint: joint %u, on it %s; with nothing selected the item off: %s\n", joint, onIt ? "yes" : "no", closed ? "yes" : "no");
     c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
+}
+
+// A lidar's drawings (SensorObject::hits, rays; Isaac Sim's drawPoints, drawLines): a ring by a wall, the view's marks off -
+// its dots and rays are drawn all the same; «Лучи» unticked in its card leaves the dots, «Точки попаданий» unticked the
+// rest - while it plays, no restart; its line keeps the words of the drawings turned off only.
+void testLidarDrawings(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "post"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0}}, {"size", QJsonArray{0.2, 0.6, 0.2}}, {"fixed", true}}}},
+        QJsonObject{{"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{1.2, 0.5, 0}}, {"size", QJsonArray{0.2, 1, 3}}, {"fixed", true}}}},
+        QJsonObject{{"as", "ring"}, {"op", "assembly_sensor"}, {"args", QJsonObject{{"target", "$post"}, {"kind", "lidar"}, {"face", "+y"}, {"spec", QJsonObject{{"rays_h", 36}}}}}},
+        // laid flat, its z up (on the top face it stands as a fan into the floor, which the view does not draw)
+        QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$ring"}, {"line", "pose"}, {"key", "rotation"}, {"values", QJsonArray{-90, 0, 0}}}}},
+        QJsonObject{{"as", "sonar"}, {"op", "assembly_sensor"}, {"args", QJsonObject{{"target", "$post"}, {"kind", "sonar"}, {"face", "+x"}}}}}}});
+    const uint32_t sonar = uint32_t(made.value("results").toArray().at(4).toObject().value("id").toInt());
+    const uint32_t ring = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    QWidget* panel = b.inspectorPanel();
+    const auto tick = [&](const char* name, bool on) { if (auto* box = panel->findChild<QCheckBox*>(name)) box->setChecked(on); pump(30); };
+    const auto drawn = [v](bool rays, bool hits) { // a frame painted, what it drew of the lidar
+        return waitUntil([&] { v->grabFramebuffer(); return (v->signalRaysDrawn() > 0) == rays && (v->signalHitsDrawn() > 0) == hits; }, 3000);
+    };
+    v->setMarksVisible(false);
+    b.play();
+    const bool both = drawn(true, true); // the marks off: the robot's sight stays
+    b.select(ring);
+    pump(30);
+    const bool cards = panel->findChild<QCheckBox*>("sensorHits") && panel->findChild<QCheckBox*>("sensorRays");
+    tick("sensorRays", false);
+    const bool dots = drawn(false, true) && b.editing() == false;
+    tick("sensorHits", false);
+    const bool none = drawn(false, false);
+    const bool kept = b.graph().save().find("hits 0 rays 0") != std::string::npos; // before Stop: it takes the play's edits back
+    // The sonar's beam to the wall: drawn with the marks off; the gate shut, no sensor draws; open, its card's «Луч и эхо» off - gone.
+    const auto beams = [v](bool on) { return waitUntil([&] { v->grabFramebuffer(); return (v->signalBeamsDrawn() > 0) == on; }, 3000); };
+    const bool beam = beams(true);
+    ops->runNow("view_show", {{"signals", false}});
+    const bool gate = beams(false) && !w.findChild<QAction*>("toolSignals")->isChecked();
+    ops->runNow("view_show", {{"signals", true}});
+    b.select(sonar);
+    pump(30);
+    tick("sensorBeam", false);
+    const bool beamOff = beams(false);
+    b.stop();
+    pump(60);
+    v->setMarksVisible(true);
+    std::printf("  a lidar's drawings: marks off - rays and dots %s; its card's switches %s; rays off - dots alone %s; dots off - nothing %s; "
+                "the scene's text has them off %s; a sonar's beam %s, the gate shut - none %s, its card's switch off - gone %s\n", both ? "yes" : "no",
+                cards ? "yes" : "no", dots ? "yes" : "no", none ? "yes" : "no", kept ? "yes" : "no", beam ? "yes" : "no", gate ? "yes" : "no", beamOff ? "yes" : "no");
+    c.check(sonar && beam && gate && beamOff, "the gate «Сигналы датчиков» shut, no sensor draws what it senses; open, a sonar's beam goes with its card's switch");
+    c.check(ring && both && cards && dots && none && kept, "a lidar's hit points and rays: drawn with the marks off, each turned off in its card while it plays, its line says so");
+}
+
+// The bar's role lists (constitution, articles 17-19) put what their names say: «Действие → Мотор вращения» a geared DC motor
+// on the hinge the selected arm hangs on, «Линейный мотор» nothing there (a hinge is no slider: the item says why),
+// «Драйвер с батареей» its driver and a pack; «Композиция → Сустав с серво» a joint and its servo on a second arm in one
+// undo step - one Ctrl+Z takes both away.
+void testRoleLists(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "post"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.5, 0}}, {"size", QJsonArray{0.1, 1, 0.1}}, {"fixed", true}}}},
+        QJsonObject{{"as", "arm"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0.2, 1.05, 0}}, {"size", QJsonArray{0.4, 0.04, 0.04}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$arm"}, {"b", "$post"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 1.05, 0}}, {"axis", QJsonArray{0, 0, 1}}}}},
+        QJsonObject{{"as", "free"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0.6}}, {"size", QJsonArray{0.2, 0.2, 0.2}}, {"role", "rigid"}}}}}}});
+    const QJsonArray r = made.value("results").toArray();
+    const uint32_t arm = uint32_t(r.at(1).toObject().value("id").toInt()), joint = uint32_t(r.at(2).toObject().value("id").toInt()),
+                   free = uint32_t(r.at(3).toObject().value("id").toInt());
+    const auto drive = [&] { return ke::findJoint(b.graph(), joint)->dof[ke::DofRx].drive; };
+    b.select(arm);
+    pump(30);
+    trigger(w, "addMotorLinear");
+    pump(30);
+    const bool refused = !(drive().constant > 0);
+    trigger(w, "addMotorTurn");
+    pump(30);
+    const bool motor = drive().constant > 0 && drive().ratio == 30;
+    trigger(w, "addDriver");
+    pump(30);
+    const bool fed = b.graph().drivers.size() == 1 && b.graph().drivers[0].joint == joint && b.graph().batteries.size() == 1;
+    const size_t joints = b.graph().joints.size();
+    b.select(free);
+    pump(30);
+    trigger(w, "addServoJoint");
+    pump(30);
+    const bool servo = b.graph().joints.size() == joints + 1 && b.graph().joints.back().a == free && b.graph().joints.back().dof[ke::DofRx].drive.stiffness > 0;
+    trigger(w, "actionUndo");
+    pump(30);
+    const bool oneStep = b.graph().joints.size() == joints;
+    // the servo of parts on a fresh hinge: motor, driver with its pack, encoder and the driver's loop on that encoder - one step
+    const QJsonObject hinge = ops->runNow("assembly_joint", {{"a", int(free)}, {"b", 0}, {"type", "hinge"}, {"anchor", QJsonArray{0, 0.2, 0.6}}, {"axis", QJsonArray{0, 1, 0}}});
+    const uint32_t servoJoint = uint32_t(hinge.value("id").toInt());
+    b.select(free);
+    pump(30);
+    const size_t drivers = b.graph().drivers.size(), sensors = b.graph().sensors.size();
+    trigger(w, "addServoOfParts");
+    pump(30);
+    const ke::DriverObject* looped = nullptr;
+    for (const ke::DriverObject& d : b.graph().drivers)
+        if (d.joint == servoJoint && d.loopSensor) looped = &d;
+    const bool servoOfParts = looped && b.graph().drivers.size() == drivers + 1 && b.graph().sensors.size() == sensors + 1 &&
+                              ke::findJoint(b.graph(), servoJoint)->dof[ke::DofRx].drive.ratio == 30 && looped->kp > 0;
+    trigger(w, "actionUndo");
+    pump(30);
+    const bool servoUndone = b.graph().drivers.size() == drivers && b.graph().sensors.size() == sensors;
+    std::printf("  role lists: linear on a hinge refused %s, geared motor %s, driver and pack %s, servo joint %s, one undo %s; servo of parts %s, undone %s\n",
+                refused ? "yes" : "no", motor ? "yes" : "no", fed ? "yes" : "no", servo ? "yes" : "no", oneStep ? "yes" : "no", servoOfParts ? "yes" : "no",
+                servoUndone ? "yes" : "no");
+    c.check(refused && motor && fed && servo && oneStep, "«Действие» puts a geared motor and its driver on the selected joint, refuses a linear one on a hinge; "
+                                                          "«Композиция» a servo joint in one undo step");
+    c.check(servoOfParts && servoUndone, "«Композиция → Серво: мотор + энкодер + PID» puts a geared motor, its driver, an encoder and the driver's loop on it; one undo takes all");
 }
 
 // A DC motor at 0 V with no driver says in its joint's card that it stands still, with «Питание от батареи» there; the
@@ -1077,6 +1199,39 @@ void testSceneFilter(Checker& c, QMainWindow& w, SceneBuilder& b) {
             "«Найти по имени…» keeps the rows whose name has the words, any case; cleared, every row again");
 }
 
+// «Связи»: the tree as a robot's chain - the chassis, under it the joint that stands on it, under that the hub it moves,
+// the hub's joint, the wheel; off, the scene as made again (an engineer read the chain only in scene_describe's words).
+void testSceneLinks(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const auto add = [ops](const char* name, double y) {
+        return ops->runNow("scene_add", {{"shape", "box"}, {"name", name}, {"role", "rigid"}, {"position", QJsonArray{0, y, 0}}, {"size", QJsonArray{0.2, 0.1, 0.2}}}).value("id").toInt();
+    };
+    const int chassis = add("Шасси", 0.5), hub = add("Ступица", 0.7), wheel = add("Колесо", 0.9);
+    const auto tie = [ops](int a, int b, double y) {
+        return ops->runNow("assembly_actuator", {{"a", a}, {"b", b}, {"axis", QJsonArray{0, 0, 1}}, {"anchor", QJsonArray{0, y, 0}}}).value("id").toInt();
+    };
+    const int steer = tie(hub, chassis, 0.6), axle = tie(wheel, hub, 0.8);
+    auto* links = w.findChild<QAction*>("sceneLinks");
+    auto* tree = w.findChild<QTreeWidget*>("sceneList");
+    if (!links || !tree || !steer || !axle) return c.check(false, "the scene tree has «Связи», and the chain its two joints");
+    const auto parentOf = [tree](int id) {
+        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            if ((*it)->data(0, Qt::UserRole).toInt() == id) return (*it)->parent() ? (*it)->parent()->data(0, Qt::UserRole).toInt() : 0;
+        return -1;
+    };
+    links->setChecked(true);
+    pump(30);
+    const int steerOn = parentOf(steer), hubOn = parentOf(hub), axleOn = parentOf(axle), wheelOn = parentOf(wheel), chassisOn = parentOf(chassis);
+    links->setChecked(false);
+    pump(30);
+    const bool back = parentOf(hub) != steer;
+    std::printf("  «Связи»: the chassis at %d, its joint under %d, the hub under %d, the axle under %d, the wheel under %d (ids: chassis %d, "
+                "steer %d, hub %d, axle %d); off: the hub off its joint %s\n", chassisOn, steerOn, hubOn, axleOn, wheelOn, chassis, steer, hub, axle, back ? "yes" : "no");
+    c.check(chassisOn == 0 && steerOn == chassis && hubOn == steer && axleOn == hub && wheelOn == axle && back,
+            "«Связи» shows the chain - body, the joint on it, the body it moves - and off the scene as made");
+}
+
 int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir) {
     Checker c;
     if (!shotsDir.isEmpty()) QDir().mkpath(shotsDir);
@@ -1095,8 +1250,11 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testPowerCards(c, w, b);
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
     testSensorOnJoint(c, w, b);  // a scene of its own too
+    testLidarDrawings(c, w, b, v); // and this
     testSceneFilter(c, w, b);
+    testSceneLinks(c, w, b);
     testMotorPower(c, w, b);
+    testRoleLists(c, w, b);
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;

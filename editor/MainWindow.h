@@ -29,6 +29,7 @@ class QAction;
 class QComboBox;
 class QGroupBox;
 class QLabel;
+class QPushButton;
 class QTimer;
 
 class MainWindow : public QMainWindow {
@@ -58,6 +59,9 @@ public:
     void runGalleryShot(const QString& file); // the gallery with all its pictures as a PNG, then quit
     // Only the 3D view, no window on the screen: the gallery's pictures (--thumbnail). Before show().
     void setThumbnailMode();
+    // A scene as a game (--game): the 3D view alone, full screen, none of the editor's marks; Esc ends it. After show().
+    void setGameMode();
+    void hideChrome();
     // The builder starts on this scene file instead of an empty floor (the command line's --scene).
     void setStartScene(const QString& path) { startScene_ = path; }
     void setRestartFile(const QString& path) { restartFile_ = path; }
@@ -118,7 +122,10 @@ private:
     void startCreating(const CreateWhat& what);
     void addDrawn(const CreateWhat& what, const ke::Vector3& position, const ke::Vector3& size, const ke::Vector3& target, const ke::Vector3& axis);
     void addLightButtons(class QToolBar* tb); // "Свет ▾" (Солнце, Лампа, Прожектор) and "Камера"
-    void addSensorButton(class QToolBar* tb); // "Добавить датчик ▾": the six kinds on the selected shape or its joint
+    void addSensorButton(class QToolBar* tb); // «Приём ▾»: the sensors on the selected shape or its joint (constitution, article 17)
+    void addActionButton(class QToolBar* tb); // «Действие ▾»: a DC motor and its driver on the selected joint (article 18)
+    void addCompositionButton(class QToolBar* tb); // «Композиция ▾»: a few parts in one step (article 19)
+    void runRoleOp(const QString& op, const QJsonObject& args); // a role list's item: one operation, its error in the status bar
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
     void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
     void addWorldPhysicsAction();
@@ -236,6 +243,7 @@ private:
     void watchSelected();                     // the selected object's body, while the scene runs
     bool watchArm();                          // an IK goal selected: its arm's motors and miss in the plots
     bool armWatched_ = false;
+    QString plotsRobot_; // the robot whose plots were brought to the front (nothing selected): once a run, not on every frame
     void forgetWatched();                     // editing again or another scene: no body watched
     void saveVisibleCsv();                    // «Сохранить CSV»: the lines on the charts
     void recordFrames(const std::vector<SimController::Reading>& readings); // every simulated frame
@@ -264,6 +272,8 @@ private:
     QAction* playAct_ = nullptr;
     QAction* recordAct_ = nullptr; // ▶ with a take: sim_record (MainWindowPlay.cpp)
     class ControllerKeys* controllerKeys_ = nullptr; // a person's keys to the scene's panels while it plays
+    QLabel* keysCard_ = nullptr;                     // over the view at ▶: the robot waits for these keys
+    void showKeysCard();                             // shown until the first key, hidden otherwise
     class PluginHost* plugins_ = nullptr;            // plugins as processes (MainWindowPlugins.cpp)
     class ScriptRunner* scripts_ = nullptr;          // a script run once: script_run (ScriptRunner.h)
     std::unique_ptr<class RunHooks> runHooks_;       // their hooks of a run: a wire and a thread apart from this one's
@@ -300,11 +310,17 @@ private:
     class QLabel* apiBanner_ = nullptr;
     class QTimer* apiIdle_ = nullptr;
     QString startScene_;
+    bool game_ = false; // --game: the editor's bars, panels and cards stay hidden
     QString restartFile_;
     class QToolBar* createBar_ = nullptr;
     std::vector<class QToolButton*> createButtons_; // shapes, model, lights, camera: first to lose captions
     std::vector<class QToolButton*> runButtons_;    // run / pause / record / stop
     class FirstStartHint* hint_ = nullptr;
+    QWidget* startCard_ = nullptr; // in the middle of an empty scene: open a robot, or all the examples
+    void showStartCard();          // shown while the scene is empty and edited
+    QPushButton* playCard_ = nullptr; // under a scene just opened: «▶ Пуск», the next step, big - until the first run or pick
+    bool sceneFresh_ = false;         // opened and not yet run nor touched
+    void showPlayCard();
     QAction* deleteAct_ = nullptr;
     QAction* duplicateAct_ = nullptr;
     class QActionGroup* schemeGroup_ = nullptr;

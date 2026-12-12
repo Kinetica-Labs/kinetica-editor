@@ -6,6 +6,7 @@
 #include "scene/Collider.h"
 #include "sim/WorldOps.h"
 #include "scene/SensorSpec.h"
+#include "scene/SceneFiles.h"
 #include "scene/Animation.h"
 #include "scene/Assembly.h"
 #include "scene/SceneActions.h"
@@ -16,6 +17,7 @@
 #include "ObjectInspector.h"
 #include "PhysicsRoleUi.h"
 
+#include <set>
 #include <QAction>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -27,7 +29,6 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPointer>
-#include <QSaveFile>
 #include <QSignalBlocker>
 #include <QTreeWidget>
 
@@ -63,6 +64,9 @@ SceneBuilder::SceneBuilder(SimController* ctrl, QObject* parent) : QObject(paren
 // Every edit ends here
 // ---------------------------------------------------------------------------
 void SceneBuilder::applyEdit(uint32_t entityId) {
+    SensorSignals drawn; // a sensor's drawings are the view's: taken at once, playing or not
+    for (const SensorObject& o : graph_.sensors) drawn[o.id] = {o.hits, o.rays, o.beam, o.force};
+    emit sensorSignals(std::move(drawn));
     if (editing()) refreshView();
     else applyEditDuringPlay(entityId);
     scheduleCode();
@@ -104,6 +108,12 @@ void SceneBuilder::applyEditDuringPlay(uint32_t entityId) {
         ctrl_->post([entities](Simulation& s) {
             if (s.robot()) s.robot()->setColours(entities);
         }, "colours");
+    }
+    if (le.cameraSensors) { // a camera sensor moved by hand: the world films from its new place, nothing rebuilt
+        const std::vector<SensorObject> sensors = graph_.sensors;
+        ctrl_->post([sensors](Simulation& s) {
+            if (s.robot()) s.robot()->setCameraSensors(sensors);
+        }, "camera sensors");
     }
     if (le.forces) {
         const std::vector<Force> forces = graph_.forces;
@@ -341,7 +351,8 @@ void SceneBuilder::setMode(Mode m, Mode was) {
     worldPanel_->setEditable(editing());
     liveTargetValid_ = false;
     playHint_->setVisible(!editing());
-    playHint_->setText(uiText("Kinetica", "Идёт симуляция: свет, камеры и приводы суставов меняются на лету, на паузе работает гизмо; "
+    playHint_->setText(uiText("Kinetica", "Правки в игре живут до ■ Стоп.")); // one line read at a glance; the rest on hover
+    playHint_->setToolTip(uiText("Kinetica", "Идёт симуляция: свет, камеры и приводы суставов меняются на лету, на паузе работает гизмо; "
                        "остальное — после ■ Стоп, который вернёт сцену, какой она была до ▶."));
     if (editing()) refreshView();
     else refreshColliderGuides(); // the play-mode lines come with the next snapshot
@@ -488,14 +499,36 @@ void SceneBuilder::refreshView() {
 // cameras too, at the size of their wireframes, or the gizmo could not reach them (the locked floor only
 // when nothing else is there), with a margin - not the whole 4 x 3 x 4 m world box, in which small parts
 // would be dots. After that the camera is free until the next load or add.
+// The robot of the scene, as the view frames it: the bodies physics moves, everything a joint ties to them (an arm's fixed
+// base), and the shapes riding on those (a model's meshes) - not a platform or a wall beside them.
+static std::set<uint32_t> robotParts(const SceneGraph& g) {
+    std::set<uint32_t> parts;
+    for (const Entity& e : g.entities)
+        if (e.rigid.dynamic()) parts.insert(e.id);
+    for (const JointObject& j : g.joints)
+        if (parts.count(j.a) || parts.count(j.b)) parts.insert(j.a), parts.insert(j.b);
+    parts.erase(0);
+    std::set<uint32_t> riding;
+    for (const Entity& e : g.entities)
+        for (const SceneObject* o = &e; o; o = o->parent ? findObject(g, o->parent) : nullptr)
+            if (parts.count(o->id)) {
+                riding.insert(e.id);
+                break;
+            }
+    return riding;
+}
+
 void SceneBuilder::frameObjects() {
-    AABB mine, all;
+    AABB robot, mine, all; // the robot first (a scene opens on what it is about), else every unlocked shape
+    const std::set<uint32_t> parts = robotParts(graph_);
     for (const Entity& w : worldEntities(graph_)) {
         if (!w.visible) continue;
         const AABB box = editView_.worldBounds(graph_, w);
         all.expand(box);
         if (!w.locked) mine.expand(box);
+        if (!w.locked && parts.count(w.id)) robot.expand(box);
     }
+    if (robot.valid()) mine = robot;
     // The lights, cameras and forces only when there is no shape: a sun high over the scene once made the robot 1 % of
     // the view at its opening - what is framed is what is seen (Blender's and Unity's Frame).
     auto mark = [&](const SceneObject& o) {
@@ -510,8 +543,8 @@ void SceneBuilder::frameObjects() {
     }
     AABB box = mine.valid() ? mine : all;
     if (!box.valid()) return;
-    box.lo.y = std::min(box.lo.y, 0.0f); // the floor under them is in the picture
-    const Vector3 minimum(1.2f);          // a lone 20 cm cube is not a close-up
+    if (!robot.valid()) box.lo.y = std::min(box.lo.y, 0.0f); // the floor under them is in the picture; a robot (a drone up high) is framed itself
+    const Vector3 minimum(robot.valid() ? 0.5f : 1.2f);       // a lone 20 cm cube is not a close-up; a robot fills the view
     const Vector3 grow = vmax(minimum - box.extent(), Vector3(0.0f)) * 0.5f;
     const Vector3 margin(std::max(0.1f, 0.08f * maxComp(box.extent())));
     box = AABB(box.lo - grow - margin, box.hi + grow + margin);
@@ -591,7 +624,7 @@ void SceneBuilder::updateGizmoTarget() {
 void SceneBuilder::onSimulationSnapshot(const Frame& s) {
     if (editing()) return;
     const Camera* through = cameraById(throughId_);
-    const bool aimed = through && through->kind == CameraKind::Target && through->target;
+    bool aimed = through && through->kind == CameraKind::Target && through->target;
     if (aimed) {
         for (const Frame::Body& b : s.bodies) liveObjectPositions_[b.object] = b.pos; // where the running world has its target
         for (const GoalVis& g : s.goals) liveObjectPositions_[g.id] = g.position;
@@ -607,6 +640,8 @@ void SceneBuilder::onSimulationSnapshot(const Frame& s) {
                        !std::equal(s.forces.begin(), s.forces.end(), liveForces_.begin(), liveForces_.end(), sameForce);
     liveCameras_ = s.cameras;
     liveForces_ = s.forces;
+    for (const SensorVis& v : s.sensors) liveSensors_[v.id] = {v.position, v.rotation};
+    if (throughId_ && liveSensors_.count(throughId_)) aimed = true; // a camera sensor looked through rides its robot: the view follows every frame
     const bool fired = s.firedForces != firedForces_;
     firedForces_ = s.firedForces;
     if (moved || fired) refreshLightsAndCameras(); // its keys, the body that carries it: the view through it and its mark follow; an impulse spent: its arrow goes
@@ -726,6 +761,7 @@ bool SceneBuilder::openFile(const QString& path, QString& error) {
     selectedId_ = 0;
     fillWorld();
     refreshList();
+    list_->scrollToTop(); // a new scene's tree from its root, not where the last one was scrolled
     fillInspector();
     refreshView();
     frameObjects();
@@ -783,15 +819,10 @@ bool SceneBuilder::restoreSnapshot(const QString& text, const QString& baseDirec
     return true;
 }
 
-// Into another folder ("Save as"), the models' and textures' relative paths are written from there (rebaseFiles).
-// Written whole or not at all: a failed save leaves the old file as it was.
+// As the core writes it (writeSceneFile): whole or not at all, the models' paths from its folder.
 bool SceneBuilder::saveFile(const QString& path, QString& error) {
-    SceneGraph saved = graph_;
-    rebaseFiles(saved, QFileInfo(path).absolutePath().toStdString());
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) return error = f.errorString(), false;
-    f.write(QString::fromStdString(saved.save()).toUtf8());
-    if (!f.commit()) return error = f.errorString(), false;
+    std::string savedAs, why;
+    if (!writeSceneFile(graph_, path.toStdString(), savedAs, why)) return error = QString::fromStdString(why), false;
     emit sceneSaved(QFileInfo(path).absoluteFilePath());
     return true;
 }

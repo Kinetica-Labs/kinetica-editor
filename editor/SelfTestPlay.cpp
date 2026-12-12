@@ -251,11 +251,11 @@ void testGlide(Checker& c, QMainWindow& w, Viewport* v) {
     const bool there = waitUntil([&] { return (v->camera().target() - QVector3D(0, 0.5f, 0)).length() < 1e-3f; }, 5000) &&
                        (halfway - QVector3D(0, 1, 2)).length() > 0.05f;
     pump(100);
+    // The rate by the glide's own clock, its steps' times: a loaded machine steps it late, never slower than asked.
     const float yawThere = v->camera().yaw();
-    QElapsedTimer clock;
-    clock.start();
+    const double clockThere = v->glideSeconds();
     pump(500);
-    const float turned = v->camera().yaw() - yawThere, rate = turned / std::max(0.001f, float(clock.elapsed()) / 1000); // 40°/s asked
+    const float turned = v->camera().yaw() - yawThere, rate = turned / std::max(0.001f, float(v->glideSeconds() - clockThere)); // 40°/s asked
     QMouseEvent press(QEvent::MouseButtonPress, QPointF(5, 5), v->mapToGlobal(QPointF(5, 5)), Qt::MiddleButton, Qt::MiddleButton, Qt::NoModifier);
     QApplication::sendEvent(v, &press);
     QMouseEvent release(QEvent::MouseButtonRelease, QPointF(5, 5), v->mapToGlobal(QPointF(5, 5)), Qt::MiddleButton, Qt::NoButton, Qt::NoModifier);

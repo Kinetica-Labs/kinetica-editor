@@ -3,10 +3,17 @@
 // pauses the scene on the simulation's thread and keeps its state; nothing here moves the robot.
 #include "EditorOps.h"
 #include "EditorRuntime.h"
+#include "Settings.h"
 #include "SceneBuilder.h"
+#include "Resources.h"
 #include "SimController.h"
 
+#include "scene/SceneFiles.h"
+
 #include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QSettings>
 #include <QJsonArray>
 #include <QPointer>
 #include <QTimer>
@@ -58,6 +65,31 @@ void EditorOps::addRuntimeOps() {
     });
     // The program closed by its API: the session stopped first, as runtime_stop does, then the event loop left after the
     // answer is out - the caller gets its answer before the connection goes.
+    // The scene as it is now (unsaved edits too, its file untouched) written beside the build - build-game/<name>.kscene in
+    // the sources, its models' paths rebased there - and packaging/build-game.sh run on it in the «Терминал»: the build's
+    // lines are there, the answer comes at once. A program without its sources cannot build.
+    // Where built games go: the settings' «Папка собранных игр», else ~/Kinetica/games/builds.
+    const auto gamesFolder = [] { return settingValue(*settingSpec("games/folder")).toString(); }; // the settings table's
+    addSync("game_build", "The open scene, as it is now, built into a game a person installs: linux - a folder with its launcher and "
+            "its .tar.gz, android - a signed .apk, installed and started on a phone on adb, windows - a folder with <name>.exe (the program CI built for Windows, the scene beside it) and its .zip; then copied into folder (default: the "
+            "«Папка собранных игр» of the settings, ~/Kinetica/games/builds). Runs packaging/build-game.sh in the «Терминал», where its "
+            "lines go; answers at once with the scene it built from and the folder", "{platform: str, folder?: str}", [this, gamesFolder](const QJsonObject& args) {
+        const QString platform = args.value("platform").toString();
+        if (platform != "linux" && platform != "android" && platform != "windows")
+            return error("platform: linux, android or windows, not «" + platform + "»");
+        const QString script = resourceDir("packaging") + "/build-game.sh";
+        if (!QFileInfo(script).isFile()) return error("a game is built from Kinetica's sources: no " + script);
+        if (!gameBuilder_) return error("this window has no terminal to build in");
+        const QString root = QDir::cleanPath(QFileInfo(script).absolutePath() + "/.."), name = builder_->fileName().isEmpty() ? QStringLiteral("game") : QFileInfo(builder_->fileName()).completeBaseName();
+        const QString scene = root + "/build-game/" + name + ".kscene";
+        std::string savedAs, why;
+        if (!QDir().mkpath(root + "/build-game") || !ke::writeSceneFile(builder_->graph(), scene.toStdString(), savedAs, why))
+            return error("the scene is not written for the build: " + QString::fromStdString(why));
+        const QString folder = args.contains("folder") ? args.value("folder").toString() : gamesFolder();
+        const QString started = gameBuilder_("bash", {script, platform, scene, folder}, root);
+        if (!started.isEmpty()) return error(started);
+        return ok({{"platform", platform}, {"scene", scene}, {"folder", folder}, {"terminal", true}});
+    });
     add("app_quit", "Close the editor: stop the session (the scene paused), answer, then quit", "{}", [this](const QJsonObject& args, const Reply& reply) {
         if (!args.isEmpty()) return reply(error("app_quit takes no arguments"));
         runtime_->stop("app_quit", [reply] {

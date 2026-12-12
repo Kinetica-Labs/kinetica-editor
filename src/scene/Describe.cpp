@@ -94,11 +94,13 @@ std::string jointWords(const SceneGraph& g, const JointObject& j) {
     if (f.spring.on())
         s += ", пружина " + num(f.spring.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м") + ", демпфер " + num(f.spring.damping, 0) +
              (main >= DofRx ? " Н·м·с/рад" : " Н·с/м") + ", покой " + num(f.spring.rest) + (main >= DofRx ? " рад" : " м");
-    if (f.drive.enabled && f.drive.constant > 0) s += ", мотор постоянного тока " + num(f.drive.voltage, 1) + " В";
+    if (f.drive.enabled && f.drive.constant > 0) s += ", мотор постоянного тока " + num(f.drive.voltage, 1) + " В" + (f.drive.ratio != 1 ? ", редуктор " + num(f.drive.ratio, 1) + " : 1" : "");
     else if (f.drive.enabled && f.drive.stiffness > 0)
         s += ", серво к " + num(f.drive.target) + (main >= DofRx ? " рад" : " м") + ", жёсткость " + num(f.drive.stiffness, 0) + (main >= DofRx ? " Н·м/рад" : " Н/м");
     else if (f.drive.enabled) s += ", мотор скорости " + num(f.drive.targetVelocity) + (main >= DofRx ? " рад/с" : " м/с");
-    if (const DriverObject* d = driverOf(g, j.id)) s += ", драйвер " + quoted(d->name) + " ШИМ " + num(d->duty, 2);
+    if (const DriverObject* d = driverOf(g, j.id))
+        s += ", драйвер " + quoted(d->name) + (d->loopSensor ? " держит цель " + num(d->loopTarget, 3) + " по датчику #" + std::to_string(d->loopSensor) + " (PID на плате)"
+                                                              : " ШИМ " + num(d->duty, 2));
     return s + id;
 }
 
@@ -143,11 +145,11 @@ std::string sensors(const SceneGraph& g) {
             out += "энкодер " + std::to_string(s.lines) + " линий " + (j ? "на сочленении " + quoted(j->name) : on ? "на " + quoted(on->name) : "на теле") + "\n";
             continue;
         }
-        if (s.kind == SensorKind::Wrench || s.kind == SensorKind::Effort) {
+        if (s.kind == SensorKind::Wrench || s.kind == SensorKind::Effort || s.kind == SensorKind::Current) {
             const JointObject* j = findJoint(g, s.parent);
             const std::string where = j ? " на сочленении " + quoted(j->name) : " без сочленения";
             const char* names[] = {"tx", "ty", "tz", "rx", "ry", "rz"}; // JointDof
-            out += (s.kind == SensorKind::Wrench ? "сила и момент" : std::string("усилие привода по ") + names[std::clamp(s.dof, 0, 5)]) + where + "\n";
+            out += (s.kind == SensorKind::Wrench ? "сила и момент" : std::string(s.kind == SensorKind::Current ? "ток мотора по " : "усилие привода по ") + names[std::clamp(s.dof, 0, 5)]) + where + "\n";
             continue;
         }
         if (s.kind == SensorKind::Stereo) {
@@ -155,6 +157,12 @@ std::string sensors(const SceneGraph& g) {
             out += "стереокамера " + std::to_string(s.width) + "×" + std::to_string(s.height) + ", база " + format("%.0f мм", double(s.baseline) * 1000) +
                    (s.projector ? ", с проектором" : "") + (s.depth ? "" : ", выход выключен") + (on ? " на " + quoted(on->name) : std::string(" в мире")) + ", смотрит " +
                    direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
+            continue;
+        }
+        if (s.kind == SensorKind::Camera) {
+            const SceneObject* on = findObject(g, s.parent);
+            out += "камера " + std::to_string(s.width) + "×" + std::to_string(s.height) + format(", %.0f°", double(s.fovDeg)) + (on ? " на " + quoted(on->name) : std::string(" в мире")) +
+                   ", смотрит " + direction(objectRotation(s).rotate(Vector3(1, 0, 0))) + "\n";
             continue;
         }
         if (s.kind == SensorKind::Lidar) {

@@ -1,0 +1,159 @@
+# Kinetica scene (Kinetica 0.3.1): the X500 of «X500 — полёт за кубом» built of plain shapes - a plate, blade bars, motor cylinders; the same masses, thrust and controller
+world gravity 0 -9.81 0 size 4 3 4
+entity "Пол"
+  object id 2 visible 1 locked 1
+  shape plane size 4 0.02 4 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Рама X500"
+  object id 3 visible 1 locked 0
+  shape box size 0.2 0.03 0.2 position -7.08334e-05 0.658126 -0.000143678 rotation 0 0 0 color 0.31 0.59 0.92
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.4 center_of_mass 0 0 0
+  collider kind box fit 0 size 0.2 0.03 0.2 offset 0 0 0 rotation 0 0 0
+  component quad_attitude.attitude_hold feedback LQR goal 0 imu 29 moment_1 25 moment_2 26 moment_3 27 moment_4 28 pitch 0 roll 0 thrust_1 21 thrust_2 22 thrust_3 23 thrust_4 24 yaw 0
+  component quad_attitude.position_hold goal 30 tilt_limit 5
+end
+entity "Винт 1 · CW"
+  object id 4 visible 1 locked 0
+  shape box size 0.168 0.006 0.025 position -0.10007081 0.68512647 -0.10015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 -258.2958 0 mass 0.001 center_of_mass 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component quad_attitude.rotor drag 25 shaft 16 thrust 21
+end
+entity "Статор 1"
+  object id 5 visible 1 locked 0 parent 3
+  shape cylinder size 0.028 0.02 0.028 position -0.1 0.0120575 -0.1 rotation 0 0 0 color 0.93 0.77 0.31
+end
+entity "Колокол 1"
+  object id 6 visible 1 locked 0 parent 4
+  shape cylinder size 0.034 0.012 0.034 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.47 0.88
+end
+entity "Винт 2 · CCW"
+  object id 7 visible 1 locked 0
+  shape box size 0.168 0.006 0.025 position 0.09992919 0.68512647 -0.10015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 258.2958 0 mass 0.001 center_of_mass 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component quad_attitude.rotor drag 26 shaft 17 thrust 22
+end
+entity "Статор 2"
+  object id 8 visible 1 locked 0 parent 3
+  shape cylinder size 0.028 0.02 0.028 position 0.1 0.0120575 -0.1 rotation 0 0 0 color 0.93 0.42 0.55
+end
+entity "Колокол 2"
+  object id 9 visible 1 locked 0 parent 7
+  shape cylinder size 0.034 0.012 0.034 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.91 0.5 0.28
+end
+entity "Винт 3 · CW"
+  object id 10 visible 1 locked 0
+  shape box size 0.168 0.006 0.025 position 0.09992919 0.68512647 0.09984886 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 -258.2958 0 mass 0.001 center_of_mass 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component quad_attitude.rotor drag 27 shaft 18 thrust 23
+end
+entity "Статор 3"
+  object id 11 visible 1 locked 0 parent 3
+  shape cylinder size 0.028 0.02 0.028 position 0.1 0.0120575 0.1 rotation 0 0 0 color 0.43 0.77 0.38
+end
+entity "Колокол 3"
+  object id 12 visible 1 locked 0 parent 10
+  shape cylinder size 0.034 0.012 0.034 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.93 0.77 0.31
+end
+entity "Винт 4 · CCW"
+  object id 13 visible 1 locked 0
+  shape box size 0.168 0.006 0.025 position -0.10007081 0.68512647 0.09984886 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 258.2958 0 mass 0.001 center_of_mass 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component quad_attitude.rotor drag 28 shaft 19 thrust 24
+end
+entity "Статор 4"
+  object id 14 visible 1 locked 0 parent 3
+  shape cylinder size 0.028 0.02 0.028 position -0.1 0.0120575 0.1 rotation 0 0 0 color 0.33 0.8 0.8
+end
+entity "Колокол 4"
+  object id 15 visible 1 locked 0 parent 13
+  shape cylinder size 0.034 0.012 0.034 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.93 0.42 0.55
+end
+entity "Куб-цель"
+  object id 30 visible 1 locked 0
+  shape box size 0.26 0.26 0.26 position 0 0.6 0 rotation 0 0 0 color 0.28 0.92 0.5 opacity 0.22
+  goal effector 3
+  path speed 0.18 loop 1 smooth 1
+  waypoint 0.52 0.68 -0.08 turn 0 30.2983 0
+  waypoint 0.8 0.78 -0.44 turn 0 82.6752 0
+  waypoint 0.62 0.84 -0.87 turn 0 135.7593 0
+  waypoint 0.07 0.72 -1.08 turn 0 -179.0972 0
+  waypoint -0.39 0.55 -0.88 turn 0 -155.2378 0
+  waypoint -0.78 0.48 -0.69 turn 0 -114.1315 0
+  waypoint -0.66 0.51 -0.25 turn 0 -47.8317 0
+end
+joint "Вал 1"
+  object id 16
+  link a 4 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b -0.1 0.027 -0.1 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 2"
+  object id 17
+  link a 7 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.1 0.027 -0.1 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 3"
+  object id 18
+  link a 10 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.1 0.027 0.1 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 4"
+  object id 19
+  link a 13 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b -0.1 0.027 0.1 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+sensor "IMU 1"
+  object id 29 visible 1 locked 0 parent 3
+  pose position 0 0 0 rotation -90 0 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 mass_kg 0
+end
+force "Тяга 1"
+  object id 21 visible 1 locked 0 parent 3
+  pose position -0.1 0.027 -0.1 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 2"
+  object id 22 visible 1 locked 0 parent 3
+  pose position 0.1 0.027 -0.1 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 3"
+  object id 23 visible 1 locked 0 parent 3
+  pose position 0.1 0.027 0.1 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 4"
+  object id 24 visible 1 locked 0 parent 3
+  pose position -0.1 0.027 0.1 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Момент 1"
+  object id 25 visible 1 locked 0 parent 4
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 2"
+  object id 26 visible 1 locked 0 parent 7
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 3"
+  object id 27 visible 1 locked 0 parent 10
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 4"
+  object id 28 visible 1 locked 0 parent 13
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end

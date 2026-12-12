@@ -73,13 +73,15 @@ def evaluate(path):
         for session, rows in sessions(path).items():
             if not any(r.get("op") == "scene_add" for r in rows):
                 continue
-            opened, playing, pending = False, False, {}  # pending: by who, the guesses after their last shape
+            opened, playing, pending, whole = False, False, {}, {}  # pending: by who, the guesses after their last shape; whole: print -> scene
             for row in rows:
                 op, args = row.get("op"), {k: v for k, v in (row.get("args") or {}).items() if not k.startswith("_")}
-                if op == "journal_snapshot":
+                if op == "journal_snapshot" and args.get("sha"):
+                    whole[args["sha"]] = args.get("scene", "")
+                if op in ("journal_snapshot", "journal_same"):  # journal_same: the same scene as the whole snapshot of its print
                     scene = os.path.join(tmp, "snapshot.kscene")
                     with open(scene, "w", encoding="utf-8") as f:
-                        f.write(args.get("scene", ""))
+                        f.write(args.get("scene", "") if op == "journal_snapshot" else whole.get(args.get("sha"), ""))
                     try:
                         core.call("scene_open", file=scene)
                         opened, playing = True, False

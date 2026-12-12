@@ -35,13 +35,21 @@ jobs:
       - name: Tests
         run: ctest --test-dir build --output-on-failure
       - name: Python - стенд испытателей, SDK плагинов, сервер MCP и ke.Scene()
-        run: cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_kpkg test_agent_bench test_project_map test_op_algebra
+        run: cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_kpkg test_agent_bench test_project_map test_project_state test_op_algebra
+      - name: Ядро из Rust, C# и Java отвечает байт в байт, как из C (docs/contracts/bindings.md)
+        run: python3 tools/test_bindings.py
       - name: Окно и kinetica-core отвечают одинаково
         timeout-minutes: 10
         env:
           KE_SOFTWARE_GL: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: xvfb-run -a -s "-screen 0 1600x1000x24" python3 tools/test_hosts_agree.py
+      - name: Прогон сцены в скрытом окне - тело у точки, касания (tools/ke_run.py)
+        timeout-minutes: 5
+        env:
+          KE_SOFTWARE_GL: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: cd tools && xvfb-run -a -s "-screen 0 1600x1000x24" python3 -m unittest test_ke_run
       - name: Самотест окна (программный OpenGL)
         timeout-minutes: 20
         env:
@@ -252,7 +260,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/Kinetica-Labs/kinetica-editor/main/install.sh | bash
           ```
           Скрипт ставит последний выпуск редактора и его плагины (формулы, карточки шагов, шахматы, рельеф, моторы, пульт,
-          «Мозг», датчики depz), проверяет Python 3 (его нет - спросит, поставить ли) и подключает Kinetica к Claude, Claude
+          «Мозг»), проверяет Python 3 (его нет - спросит, поставить ли) и подключает Kinetica к Claude, Claude
           Code, ChatGPT и Codex, какие есть на компьютере. Запустите снова - обновит всё. Без скрипта: архив своей системы ниже.
 
           ## Что нового
@@ -266,7 +274,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Нет нежёсткой физики, Box3D только в плагине, ядро без Qt
+      - name: Нет нежёсткой физики, один движок Box3D и только в плагине, ядро без Qt
         run: |
           # each line exits by itself: bash -e passes over a failed command under '!'
           ! git grep -nIiE 'gas|plasma|fluid|cloth|soft ?bod|particle|fracture|mhd|smoke' -- src plugins tests editor shaders tools clients examples CMakeLists.txt ':!tests/AblationTests.cpp' || exit 1
@@ -276,3 +284,4 @@ jobs:
           ! git grep -lI 'openvino/' -- src editor tests || exit 1 # OpenVINO only in plugins/infer/openvino
           ! git grep -lE '#include <(physics\.h|world/|body/|joints/|collision/|dynamics/|math/)' -- src editor tests plugins ':!plugins/physics/kinetica/KpFacade.cpp' || exit 1
           ! git grep -nIE '#include <Q' -- src || exit 1
+          ! git grep -nIE 'std::(sin|cos|tan|asin|acos|atan2?|exp|log|pow|hypot|cbrt)\(' -- src || exit 1 # one result on every compiler: ke:: from math/ElementaryFunctions.h

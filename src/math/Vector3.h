@@ -35,6 +35,7 @@ constexpr Vector3 cross(const Vector3& a, const Vector3& b) {
 }
 // In double: the products of two floats are exact, only the two additions round.
 inline Real length2(const Vector3& a) { return dot(a, a); }
+inline bool isFinite(const Vector3& a) { return std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z); } // no NaN, no infinity
 inline Real length(const Vector3& a) { return std::sqrt(dot(a, a)); }
 inline Vector3 normalize(const Vector3& a) {
     Real l = length(a);

@@ -10,12 +10,12 @@ import threading
 
 from .client import PROTOCOL_VERSION, Client, OperationError
 from .core import Core
-from .objects import (Barometer, Battery, Body, Camera, Controller, Driver, Effort, Encoder, Force, Gnss, Group, Imu, Joint, Lidar, Light, OpticalFlow, PointWheel, SceneObject, Sensor, Sonar, Touch, Wrench,
+from .objects import (Barometer, Battery, Body, Camera, Controller, Current, Driver, Effort, Encoder, Force, Gnss, Group, Imu, Joint, Lidar, Light, OpticalFlow, PointWheel, SceneObject, Sensor, Sonar, Touch, Wrench,
                       _axis,
                       _q, _t)
 
 _KINDS = {"entity": Body, "group": Group, "camera": Camera, "joint": Joint, "battery": Battery, "driver": Driver, "wheel": PointWheel, "controller": Controller, "force": Force, "light": Light}
-_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar, "optical_flow": OpticalFlow, "barometer": Barometer, "gnss": Gnss}
+_SENSORS = {"encoder": Encoder, "imu": Imu, "sonar": Sonar, "touch": Touch, "wrench": Wrench, "effort": Effort, "stereo": Sensor, "lidar": Lidar, "optical_flow": OpticalFlow, "barometer": Barometer, "gnss": Gnss, "camera": Sensor, "current": Current}
 
 
 _frame_live = threading.local()  # a running component's tick on this thread: {part: {id: row}} of its frame (plugin.py)
@@ -428,10 +428,14 @@ class Scene:
         added, a joint changed) is kept; an edit the world took while it ran is gone with it."""
         self._call("sim_stop", "scene.stop()")
 
-    def step(self, frames=1):
+    def step(self, frames=1, until=None):
         """`frames` frames of 1/60 s, then paused; the state after them. One call takes at most 6000 frames (100 s):
-        more is cut to 6000 and the answer's completed_frames says how many ran."""
-        return self._call("sim_step", f"scene.step({frames})", frames=frames)
+        more is cut to 6000 and the answer's completed_frames says how many ran. `until` = {"body": id, "point": [x, y, z],
+        "radius": m (0.3)}: it stops as soon as the body stands that near the point - a wait, not a loop of polls; the
+        answer's reached says whether it got there within the frames."""
+        if until is None:
+            return self._call("sim_step", f"scene.step({frames})", frames=frames)
+        return self._call("sim_step", f"scene.step({frames}, until={until!r})", frames=frames, until=until)
 
     def run(self, seconds):
         """`seconds` of simulation (whole frames, at least one, at most 100 s per call), then paused; the state after them."""

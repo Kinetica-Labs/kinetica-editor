@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from kinetica.client import OperationError
 from kinetica.plugin import component, draw, field, on_change, on_play, on_tick, path_setpoint, show, ui
+from voxel_map import Navigator, centre as voxel_centre
 
 
 @component(label="Ориентация по IMU", help="Вращайте куб-цель кольцами гизмо во время пуска. Без куба задайте углы относительно старта. Начинайте с неподвижного горизонтального корпуса.")
@@ -26,12 +27,15 @@ class AttitudeHold:
     moment_2 = field(ref="force", label="Момент 2 — винта спереди слева")
     moment_3 = field(ref="force", label="Момент 3 — винта спереди справа")
     moment_4 = field(ref="force", label="Момент 4 — винта сзади справа")
+    thrust_labels = field(True, label="Подписи тяги", help="Тяга каждого винта числом у его конца. Выключите для показа: линии пути и карта остаются")
 
 
-@component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты, скорость и опору курса даёт идеальный внешний трекер симулятора, угловую скорость — IMU.")
+@component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты и скорость даёт приёмник GNSS с RTK, ориентацию и курс — IMU от стартовой позы, как у PX4: регулятор не видит истину.")
 class PositionHold:
     goal = field(ref="entity", label="Куб назначения")
+    gnss = field(ref="gnss", label="GNSS на корпусе")
     tilt_limit = field(5.0, unit="°", range=(1., 30.), label="Предельный наклон")
+    lidar = field(0, ref="lidar", label="Лидар для облёта", help="3D-лидар на корпусе, повёрнут -90° по X (его z вверх): из его точек карта препятствий, вокруг них путь к кубу - сбоку, сверху или через проём. Без лидара дрон летит к кубу по прямой.")
 
 
 @component(label="Аэродинамика винта", help="Тяга и момент сопротивления зависят от фактической угловой скорости лопасти относительно корпуса. Коэффициенты Гурьянова, таблица 1.")
@@ -45,7 +49,7 @@ ui.panel("Ориентация", ui.value("phase", "Состояние"), ui.val
          ui.value("roll", "Крен, °"), ui.value("pitch", "Тангаж, °"),
          ui.value("yaw", "Курс корпуса, °"), ui.value("yaw_ref", "Заданный курс, °"),
          ui.value("q", "Кватернион (w, x, y, z)"), ui.value("error_deg", "Ошибка ориентации, °"),
-         ui.value("distance", "До центра куба, м"), ui.value("rotor_rpm", "Винты 1–4, об/мин"),
+         ui.value("distance", "До центра куба, м"), ui.value("avoidance", "Облёт"), ui.value("rotor_rpm", "Винты 1–4, об/мин"),
          ui.chart("Оценка ориентации", {"roll": "Крен", "pitch": "Тангаж", "yaw": "Курс"}, unit="°"))
 
 GRAVITY = 9.81
@@ -65,8 +69,8 @@ MIN_ROTOR_RATE, MAX_ROTOR_RATE = 126.0, 490.0
 CORNERS = ((-1, -1, 1), (1, -1, -1), (1, 1, 1), (-1, 1, -1))
 CALIBRATION_S = 1.25
 LQR_TILT = (18.0, 1.0)
-LQR_YAW = (14.0, 1.0)
-MAX_RATE = math.radians(165)
+LQR_YAW = (18.0, 1.0)
+MAX_RATE = math.radians(165)  # two thirds of a gyro of ±250 °/s, when the IMU's spec says none (Stand.max_rate reads it)
 
 
 def mul(p, q):
@@ -190,6 +194,7 @@ def lqr_moment(error, omega, dt, tilt, yaw, max_rate=MAX_RATE, reference_rate=(0
 class Stand:
     def __init__(self, values):
         self.imu = int(values["imu"])
+        self.max_rate = MAX_RATE  # the fastest turn asked: two thirds of the IMU's gyro range (start() reads its spec)
         self.thrusts = [int(values[f"thrust_{i}"]) for i in range(1, 5)]
         self.moments = [int(values[f"moment_{i}"]) for i in range(1, 5)]
         self.target = from_rpy(*(float(values[k]) for k in ("roll", "pitch", "yaw")))
@@ -201,6 +206,7 @@ class Stand:
         self.goal_elapsed = 0.0
         self.goal_rate = (0., 0., 0.)  # the handle's angular velocity in the startup frame
         self.q = (1.0, 0.0, 0.0, 0.0)
+        self.world_acceleration = (0.0, 0.0, 0.0)
         self.bias_g = [0.0] * 3
         self.bias_a = [0.0] * 3
         self.calibrated_s = 0.0
@@ -214,6 +220,7 @@ class Stand:
         self.owner = 0
         self.lower_thrust, self.upper_thrust = 0., MAX_THRUST
         self.drag_ratio = MOMENT_PER_NEWTON
+        self.thrust_labels = values.get("thrust_labels", True) not in (False, 0, "0", "false", "False")
 
     def bind_rotors(self, rotors):
         if not any(force in rotors for force in self.thrusts):
@@ -277,7 +284,7 @@ class Stand:
         # Difference in a fixed frame so rotations about changing gizmo axes can be combined.
         increment = rotation_vector(mul(target, conjugate(self.target)))
         self.target = target
-        if elapsed <= 0 or math.hypot(*increment) > 1.5*MAX_RATE*elapsed:
+        if elapsed <= 0 or math.hypot(*increment) > 1.5*self.max_rate*elapsed:
             # A pasted pose or a discontinuous jump sets an angle with no requested spin.
             self.goal_rate = (0., 0., 0.)
             return
@@ -319,8 +326,8 @@ class Stand:
                 self.bias_g[i] += weight * (gyro[i] - self.bias_g[i])
                 expected = GRAVITY if i == 2 else 0.0
                 self.bias_a[i] += weight * (accel[i] - expected - self.bias_a[i])
-            if self.guidance and self.guidance.measured_heading is not None:
-                self.q = from_rpy(0, 0, math.degrees(self.guidance.measured_heading))
+            if self.guidance and self.guidance.start_heading is not None:
+                self.q = from_rpy(0, 0, math.degrees(self.guidance.start_heading))
             return self.commands([starting_thrust] * 4)
 
         omega = [g-b for g, b in zip(gyro, self.bias_g)]
@@ -337,14 +344,10 @@ class Stand:
             half_angle = 0.5 * speed * elapsed
             dq = (math.cos(half_angle), *(w * math.sin(half_angle) / speed for w in rate))
             self.q = unit(mul(self.q, dq))
-        if self.guidance and self.guidance.measured_heading is not None:
-            estimate = heading(self.q)
-            if estimate is not None:
-                difference = self.guidance.measured_heading - estimate
-                correction = -math.expm1(-2.2*elapsed) * math.atan2(math.sin(difference), math.cos(difference))
-                # Correct only heading in the estimator. The rotor mixer still owns all physical motion.
-                half = .5*correction
-                self.q = unit(mul((math.cos(half), 0., 0., math.sin(half)), self.q))
+        # The specific force in the level frame (forward, left, up of the start, as the editor's x, -z, y), gravity
+        # taken out: the frame's acceleration in editor axes, for the guidance's place between fixes.
+        f = mul(mul(self.q, (0, *specific)), conjugate(self.q))[1:]
+        self.world_acceleration = (f[0], f[2] - GRAVITY, -f[1])
 
         error = mul(conjugate(self.q), self.target)
         tx, ty, tz = self.moment(error, omega, dt)
@@ -369,7 +372,7 @@ class Stand:
     def moment(self, error, omega, dt):
         if self.feedback == "LQR":
             rate_body = mul(mul(conjugate(self.q), (0, *self.goal_rate)), self.q)[1:]
-            return lqr_moment(error, omega, dt, LQR_TILT, LQR_YAW, reference_rate=rate_body)
+            return lqr_moment(error, omega, dt, LQR_TILT, LQR_YAW, max_rate=self.max_rate, reference_rate=rate_body)
         direction = 1 if error[0] >= 0 else -1
         return [inertia * (wn**2 * 2 * direction * e - 2 * 0.95 * wn * w)
                 for inertia, wn, e, w in zip((INERTIA_XY, INERTIA_XY, INERTIA_Z),
@@ -384,8 +387,44 @@ class Stand:
                     source="Центр и курс куба" if self.guidance else ("Поворот куба" if self.goal else "Углы в компоненте"),
                     yaw_ref=round(math.degrees(self.guidance.heading), 1) if self.guidance else round(to_rpy(self.target)[2],1),
                     distance=round(self.guidance.distance, 3) if self.guidance else "—",
+                    avoidance=self.guidance.navigator.state if self.guidance and self.guidance.navigator else "Без лидара",
                     roll=round(roll, 2), pitch=round(pitch, 2), yaw=round(yaw, 2),
                     q=" ".join(f"{a:+.4f}" for a in self.q), error_deg=round(angle, 2))
+
+
+class AxisKalman:
+    """Where the frame is along one axis and how fast, from two imperfect witnesses - PX4's EKF2 in one dimension.
+    The accelerometer (every frame, smooth, its error growing as it is summed) carries the place on between fixes; each GNSS
+    fix (7 Hz, right on average, each one off by its noise) pulls the estimate towards itself by the share its noise earns
+    against the drift the accelerometer has gathered since. The shares are not tuned: they are the two datasheets' numbers.
+    State p, v; covariance P = [[pp, pv], [pv, vv]]."""
+
+    def __init__(self, p, v, sigma_p, sigma_v):
+        self.p, self.v = p, v
+        self.pp, self.pv, self.vv = sigma_p * sigma_p, 0.0, sigma_v * sigma_v
+
+    def predict(self, a, dt, sigma_a):
+        """p += v dt + a dt²/2, v += a dt; P = F P Fᵀ + Q, Q the white acceleration noise sigma_a over dt."""
+        self.p += self.v * dt + 0.5 * a * dt * dt
+        self.v += a * dt
+        q = sigma_a * sigma_a
+        pp = self.pp + 2 * dt * self.pv + dt * dt * self.vv + q * dt ** 4 / 4
+        pv = self.pv + dt * self.vv + q * dt ** 3 / 2
+        self.pp, self.pv, self.vv = pp, pv, self.vv + q * dt * dt
+
+    def correct(self, z, sigma, of_place):
+        """One measurement - the place (of_place) or the velocity - with its noise sigma: the gain is the estimate's
+        variance against the sum of it and the measurement's, so a noisier witness moves the estimate less."""
+        h_p, h_v = (1.0, 0.0) if of_place else (0.0, 1.0)
+        s = (self.pp if of_place else self.vv) + sigma * sigma
+        k_p, k_v = (self.pp / s, self.pv / s) if of_place else (self.pv / s, self.vv / s)
+        r = z - (self.p if of_place else self.v)
+        self.p += k_p * r
+        self.v += k_v * r
+        hp_p, hp_v = (self.pp, self.pv) if of_place else (self.pv, self.vv)  # H P: the row the measurement reads
+        self.pp -= k_p * hp_p
+        self.pv -= k_p * hp_v
+        self.vv -= k_v * hp_v
 
 
 class Guidance:
@@ -396,9 +435,23 @@ class Guidance:
         self.max_slope = math.tan(math.radians(max(1., min(30., float(values.get("tilt_limit", 5.))))))
         self.target = None
         self.heading = 0.
-        self.measured_heading = None
+        self.cube_heading = None  # the cube's own heading last read: a change is the person turning it
+        self.gnss = int(values.get("gnss") or 0)
+        self.lidar = int(values.get("lidar") or 0)
+        self.navigator = None  # voxel_map.Navigator when a lidar is given (start() reads its spec)
+        self.trail = []        # where the frame flew by its own estimate, drawn orange as the car's odometry
+        self.path = None       # the cube's path through its waypoints (start() reads them), drawn once green
+        self.start_heading = None  # the frame's heading as it was placed: the IMU's yaw starts from it
+        self.fix_ns = -1
+        self.lever = (0., 0., 0.)  # the antenna from the centre of mass, in the frame's axes (PX4's EKF2_GPS_POS_*)
         self.next_read = 0.
         self.position = self.velocity = None
+        self.filters = None  # an AxisKalman an axis, made at the first fix
+        self.fix_velocity = None
+        # The witnesses' noise, from the datasheets (start() reads the frame's own GNSS spec): the place 1.1 cm (RTK), the
+        # velocity's 0.05 m/s median as a sigma (/0.6745), the accelerometer 400 ug/sqrt(Hz) over 260 Hz with half a degree
+        # of attitude error tilting gravity into it - 0.1 m/s².
+        self.sigma_place, self.sigma_height, self.sigma_velocity, self.sigma_accel = .011, .011, .05 / .6745, .1
         self.acceleration = (0., 0., 0.)
         self.specific_direction = (0., 0., 1.)
         self.integral = [0., 0., 0.]
@@ -407,14 +460,41 @@ class Guidance:
         # trails a moving cube by Kv v*/Kp (13 cm at 0.18 m/s) and swings wide of every turn.
         self.previous_target, self.reference_velocity, self.reference_acceleration = None, (0., 0., 0.), (0., 0., 0.)
 
-    def observe(self, position, velocity, dt, measured_heading=None):
-        # An ideal external pose tracker. Only its scalar heading aids the IMU attitude estimate.
-        self.measured_heading = measured_heading
-        if self.velocity is not None and dt > 0:
+    def receive(self, fix, dt, acceleration=(0., 0., 0.)):
+        """The GNSS reading of this frame and the accelerometer's world acceleration (editor axes, gravity taken out):
+        every frame the place is carried on by the acceleration, each new fix corrects it (AxisKalman) - the controller
+        never sees where the frame truly is, and a fix's centimetre of noise is no longer a step it chases 7 times a second."""
+        if self.filters is not None:
+            for f, a in zip(self.filters, acceleration):
+                f.predict(a, dt, self.sigma_accel)
+        stamp = fix.get("sample_ns", -1)
+        if fix.get("position") is not None and stamp > 0 and stamp != self.fix_ns:
+            elapsed = (stamp - self.fix_ns) / 1e9 if self.fix_ns > 0 else dt
+            # The fix is the antenna's place; the centre of mass is the lever below it. The lever stands nearly upright and
+            # the frame tilts at most tilt_limit, so it is taken unturned: 5° moves a 2 cm lever 2 mm.
+            centre = tuple(a - l for a, l in zip(fix["position"], self.lever))
+            self.fix_ns = stamp
+            sigmas = (self.sigma_place, self.sigma_height, self.sigma_place)
+            if self.filters is None:
+                self.filters = [AxisKalman(p, v, sp, self.sigma_velocity) for p, v, sp in zip(centre, fix["velocity"], sigmas)]
+            else:
+                for f, p, v, sp in zip(self.filters, centre, fix["velocity"], sigmas):
+                    f.correct(p, sp, True)
+                    f.correct(v, self.sigma_velocity, False)
+            # The tilt reference from the filter's velocity, not the fix's: a fix's velocity is white noise (5 cm/s at
+            # 7 Hz), differenced it is 0.7 m/s² - a 4° false tilt the frame flew; held still, 8-10 cm of wander -> 3-4 cm.
+            self.observe(tuple(f.v for f in self.filters), elapsed)
+        if self.filters is not None:
+            self.position = tuple(f.p for f in self.filters)
+            self.velocity = tuple(f.v for f in self.filters)
+
+    def observe(self, velocity, dt):
+        """The fixes' own velocity, differenced: the frame's acceleration the attitude filter takes gravity's way from."""
+        if self.fix_velocity is not None and dt > 0:
             blend = -math.expm1(-dt/.07)
             self.acceleration = tuple(a + blend*((v-old)/dt - a)
-                                      for a,v,old in zip(self.acceleration,velocity,self.velocity))
-        self.position, self.velocity = position, velocity
+                                      for a,v,old in zip(self.acceleration,velocity,self.fix_velocity))
+        self.fix_velocity = velocity
         x,y,z = self.acceleration
         proper = (x, -z, GRAVITY + y)  # editor X,Y,Z -> IMU forward,left,up
         if math.hypot(*proper) > .3*GRAVITY:
@@ -447,15 +527,24 @@ class Guidance:
                 p, r = shape.index("position") + 1, shape.index("rotation") + 1
                 self.target = shape[p:p+3]
                 requested = heading(editor_turn(shape[r:r+3]))
-                if requested is not None:
-                    self.heading = requested
+                if requested is not None and requested != self.cube_heading:  # the person turned the cube: its heading
+                    self.heading = self.cube_heading = requested
             except (OperationError, StopIteration, ValueError):
                 if self.goal:
                     self.target, self.goal = self.position, 0  # hold where the handle disappeared
         if self.position is None or self.target is None:
             return
-        error = [ref-p for ref,p in zip(self.target,self.position)]
-        self.distance = math.hypot(*error)
+        target = self.target
+        if self.navigator:  # something between the frame and the cube: chase the carrot round it, its own speed fed forward by nothing
+            target, detour = self.navigator.steer(self.position, self.target, dt)
+            if detour:
+                self.reference_velocity, self.reference_acceleration = (0., 0., 0.), (0., 0., 0.)
+        error = [ref-p for ref,p in zip(target,self.position)]
+        self.distance = math.dist(self.target, self.position)
+        # A cube moved by hand and far off: the nose turns to it, as a drone's «fly to a point» does - the camera in the nose
+        # looks where it goes. Within 25 cm the heading stays: so close, each centimetre of the estimate would swing it.
+        if (reference is None or target is not self.target) and math.hypot(error[0], error[2]) > .25:
+            self.heading = math.atan2(-error[2], error[0])  # forward x, left -z (the IMU's axes, as heading() reads them)
         if stand.calibrated_s < CALIBRATION_S:
             return
         # a = a* + Kp (p* - p) + Kv (v* - v). Integrate only near the target to trim a steady tilt bias.
@@ -519,8 +608,28 @@ def start(scene):
             stand = Stand(values)
             stand.owner = owner
             stand.bind_rotors(rotors)
+            try:  # the turn's limit from this IMU's own datasheet: two thirds of its gyro's range, the rest a margin before it saturates
+                stand.max_rate = math.radians(scene.ed.scene_get(id=stand.imu, line="spec", key="gyro_range_dps", count=1)["values"][0]) * 2 / 3
+            except (OperationError, IndexError, KeyError, TypeError):
+                pass
             if owner in guidance and guidance[owner].get("goal"):
                 stand.guidance = Guidance(owner,guidance[owner])
+                stand.guidance.start_heading = heading(editor_turn(shape_field(scene, owner, "rotation")))
+                if stand.guidance.gnss:
+                    antenna = scene.ed.scene_get(id=stand.guidance.gnss, line="pose", key="position", count=3)["values"]
+                    centre = scene.ed.scene_get(id=owner, line="rigid", key="center_of_mass", count=3)["values"]
+                    stand.guidance.lever = tuple(a - c for a, c in zip(antenna, centre))
+                    try:  # the filter's trust in the fixes: this receiver's own datasheet, not a number in the code
+                        spec = lambda key: scene.ed.scene_get(id=stand.guidance.gnss, line="spec", key=key, count=1)["values"][0]
+                        g = stand.guidance
+                        g.sigma_place, g.sigma_height, g.sigma_velocity = spec("h_acc_m"), spec("v_acc_m"), spec("vel_acc_m_s") / .6745
+                    except (OperationError, IndexError, KeyError, TypeError):
+                        pass  # a spec without them: the RTK receiver's numbers stay
+                    if stand.guidance.lidar:
+                        stand.guidance.navigator = navigator_for(scene, owner, stand.guidance.lidar)
+                    stand.guidance.path = goal_path(scene, stand.guidance.goal)
+                else:
+                    print(f"«Полёт к точке» на {owner}: нет GNSS - координатам неоткуда взяться: корпус держит только ориентацию, и его сносит")
             else:
                 stand.bind_goal(scene, owner)
             active.append(stand)
@@ -530,16 +639,36 @@ def start(scene):
         show(**active[0].readings())
 
 
+def goal_path(scene, goal):
+    """The cube's path as its waypoints draw it (closed when it loops); None when it has none."""
+    try:
+        lines = scene.ed.scene_get(id=goal)["lines"]
+    except OperationError:
+        return None
+    points = [tuple(float(v) for v in line[1:4]) for line in lines if line[0] == "waypoint"]
+    loops = any(line[0] == "path" and "loop" in line and line[line.index("loop") + 1] in (1, "1") for line in lines)
+    return points + points[:1] if len(points) > 1 and loops else points if len(points) > 1 else None
+
+
+def navigator_for(scene, owner, lidar):
+    """The obstacle map of this frame's lidar: its rays from its spec, its place from the centre of mass in the IMU's axes."""
+    get = lambda ident, line, key, count: scene.ed.scene_get(id=ident, line=line, key=key, count=count)["values"]
+    turn = get(lidar, "pose", "rotation", 3)
+    if any(abs(a - b) > 1 for a, b in zip(turn, (-90, 0, 0))):
+        print(f"«Полёт к точке» на {owner}: лидар повёрнут {turn[0]:g} {turn[1]:g} {turn[2]:g}, нужен -90 0 0 (его z вверх) - без облёта")
+        return None
+    spec = {key: get(lidar, "spec", key, 1)[0] for key in ("rays_h", "fov_h_deg", "rays_v", "fov_v_deg")}
+    x, y, z = (a - c for a, c in zip(get(lidar, "pose", "position", 3), get(owner, "rigid", "center_of_mass", 3)))
+    return Navigator(lidar, spec, (x, -z, y))
+
+
 @on_tick(world=True)
-def external_position(scene, dt, bodies):
+def rotor_air(scene, dt, bodies):
+    # The air of the rotors - physics, not the controller's view: each blade's thrust and drag from its true spin.
     for stand in active:
         body = bodies.get(stand.owner)
-        if body is None:
-            continue
-        stand.read_shafts(body, bodies)
-        if stand.guidance:
-            measured_heading = heading(editor_turn(body["rotation"]))
-            stand.guidance.observe(body["position"], body["velocity"], dt, measured_heading)
+        if body is not None:
+            stand.read_shafts(body, bodies)
 
 
 @on_tick
@@ -547,6 +676,10 @@ def control(scene, dt, sensors):
     commands = {}
     for index, stand in enumerate(active):
         if stand.guidance:
+            stand.guidance.receive(sensors.get(stand.guidance.gnss, {}), dt, stand.world_acceleration)
+            nav = stand.guidance.navigator
+            if nav and nav.observe(sensors.get(nav.lidar, {}), stand.guidance.position, stand.q):
+                draw.points(f"quad/map/{stand.owner}", [voxel_centre(v) for v in nav.map.obstacles], colour="#ff5d5d", size=4)
             stand.guidance.update(scene, stand, dt)
         else:
             stand.update_goal(scene, dt)
@@ -556,14 +689,29 @@ def control(scene, dt, sensors):
         if stand.report_s >= 0.1:
             if index == 0:
                 show(**stand.readings())
-            if stand.rotors:
+            if stand.rotors and stand.thrust_labels:
                 for number, force in enumerate(stand.thrusts, 1):
                     if force not in applied:
                         continue
                     newtons = applied[force]["strength"]
                     # Native constant-force marks use 10 N per kg of their owning body per metre.
                     height = newtons / (10 * stand.body_mass)
-                    draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.3f} Н",
-                               object=force, space="world", size=10, colour="#e4dcfd", background=(0.07,0.08,0.12,0.85))
+                    # a quiet number at each thrust's tip, not a card: the drone is the picture, its forces its footnotes
+                    draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.2f} Н",
+                               object=force, space="world", size=8, colour="#d6cdf7", opacity=0.75)
+            g = stand.guidance
+            if g and g.position is not None and stand.calibrated_s >= CALIBRATION_S:
+                if g.path:  # drawn once a run: a drawing's key holds it till Stop
+                    draw.line(f"quad/path/{stand.owner}", g.path, colour="#7fe3a0")
+                    g.path = []
+                if not g.trail or math.dist(g.trail[-1], g.position) > 0.02:
+                    g.trail.append(tuple(g.position))
+                    draw.line(f"quad/trail/{stand.owner}", g.trail[-2000:], colour="#ffac49")
+            nav = stand.guidance.navigator if stand.guidance else None
+            if nav:
+                if nav.path and nav.carrot is not None:
+                    draw.line(f"quad/plan/{stand.owner}", nav.path, colour="#5ec8ff")
+                else:
+                    draw.clear(f"quad/plan/{stand.owner}")
             stand.report_s = 0.0
     return commands

@@ -18,6 +18,14 @@ struct Quaternion {
     static Quaternion fromEuler(Real yaw, Real pitch, Real roll) {
         return fromAxisAngle({0, 1, 0}, yaw) * fromAxisAngle({0, 0, 1}, pitch) * fromAxisAngle({1, 0, 0}, roll);
     }
+    // fromEuler's inverse: {yaw, pitch, roll} [rad], the pitch within ±pi/2. Straight up or down (the pitch ±pi/2) the yaw
+    // and the roll turn about one axis: the roll is 0 then, the yaw takes the whole turn.
+    Vector3 toEuler() const {
+        const Matrix3x3 R = toMatrix3x3();
+        const Real s = R.m[1][0] > 1 ? 1 : R.m[1][0] < -1 ? -1 : R.m[1][0];
+        if (std::fabs(s) > 0.999999_r) return {ke::atan2(R.m[0][2], R.m[2][2]), ke::asin(s), 0};
+        return {ke::atan2(-R.m[2][0], R.m[0][0]), ke::asin(s), ke::atan2(-R.m[1][2], R.m[1][1])};
+    }
     static Quaternion fromMatrix3x3(const Matrix3x3& R) {
         const auto& m = R.m;
         Real tr = m[0][0] + m[1][1] + m[2][2];

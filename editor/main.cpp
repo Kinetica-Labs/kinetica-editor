@@ -5,6 +5,7 @@
 #include "NumberField.h"
 #include "Icons.h"
 #include "MainWindow.h"
+#include "Resources.h"
 #include "EditorOps.h"
 #include "AgentInstanceGuard.h"
 #include "SelfTest.h"
@@ -28,11 +29,13 @@
 #include <QAction>
 #include <QCommandLineParser>
 
+#include <csignal>
 #include <cstdio>
 #include <QPalette>
 #include <QScreen>
 #include <QStyleFactory>
 #include <QSettings>
+#include <QtGui/qtgui-config.h>
 #include <QSurfaceFormat>
 
 #include <cstring>
@@ -86,12 +89,15 @@ static QString windowStyle() {
            "QHeaderView::section { background: #2c3038; padding: 4px; border: none; }"
            // The big toolbar: airy, 8 px rhythm, readable contrast.
            "QToolBar#createBar { spacing: 4px; padding: 6px 8px; background: #2a2e36; border-bottom: 1px solid #3a3f48; }"
+           // between its groups a gap 2-3 times the buttons' own (proximity, Wertheimer 1923; the ribbons of Office and
+           // Fusion): the eye sees the groups before it reads their titles
+           "QToolBar#createBar::separator:horizontal { width: 1px; margin: 12px 10px; background: #474d59; }"
            // the run's colour (MainWindow::syncRecord) on the status bar alone, with the view's frame: the bar of groups once
            // turned green too - a third sign of one state, its plates on another theme
            "QStatusBar[run=\"play\"] { background: #1f3428; }"
            "QStatusBar[run=\"pause\"] { background: #3a3220; }"
            "QStatusBar[run=\"record\"] { background: #3b2224; }"
-           "QToolBar#createBar QToolButton { padding: 4px 10px; border-radius: 8px; min-width: 64px; }"
+           "QToolBar#createBar QToolButton { padding: 4px 8px; border-radius: 8px; min-width: 64px; }"
            "QToolBar#createBar QToolButton:hover { background: #394150; }"
            "QToolBar#createBar QToolButton:pressed { background: #2d5c99; }"
            "QToolBar#createBar QToolButton::menu-indicator { image: none; width: 0; }"
@@ -133,9 +139,10 @@ static QString builderStyle() {
            "QFrame#simulationBar QPushButton#keepButton { background: #303642; border: 1px solid #4a5260;"
            " border-radius: 4px; padding: 3px 9px; color: #dcdfe4; }"
            "QFrame#simulationBar QPushButton#keepButton:hover { background: #3a4350; border-color: #4096ff; }"
-           "QFrame#cameraPicker { background: rgba(18, 20, 24, 190); border: 1px solid rgba(64, 150, 255, 150); border-radius: 8px; }"
-           "QFrame#cameraPicker QLabel { color: #b8c4d0; }"
-           "QFrame#cameraPicker QComboBox { min-width: 150px; font-weight: 600; }"
+           "QFrame#cameraPicker { background: transparent; border: none; }"
+           "QFrame#cameraPicker QComboBox { background: rgba(18, 20, 24, 150); border: 1px solid rgba(255, 255, 255, 40); border-radius: 4px;"
+           " padding: 1px 6px; color: #d0d8e0; font-size: 11px; }"
+           "QFrame#cameraPicker QComboBox:hover { border-color: rgba(64, 150, 255, 160); }"
            "QFrame#commandSearch { background: #22262c; border: 1px solid #4096ff; border-radius: 10px; }"
            "QFrame#commandSearch QLineEdit { padding: 8px; font-size: 11pt; border-radius: 6px; }"
            "QFrame#commandSearch QListWidget#commandList { border: none; background: #1d2025; }"
@@ -205,8 +212,13 @@ static bool unattendedArgs(int argc, char** argv) {
 
 static void setSurfaceFormat(bool software, bool watched) {
     QSurfaceFormat fmt;
-    fmt.setVersion(3, 3);
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
+    // A phone's Qt is built for OpenGL ES: ES 3. Known from how Qt is built, not asked of QOpenGLContext::openGLModuleType():
+    // this runs before QApplication, and Windows' Qt (dynamic GL) then asks a platform not there yet and crashes.
+#if QT_CONFIG(opengles2)
+    fmt.setRenderableType(QSurfaceFormat::OpenGLES), fmt.setVersion(3, 0);
+#else
+    fmt.setVersion(3, 3), fmt.setProfile(QSurfaceFormat::CoreProfile);
+#endif
     fmt.setDepthBufferSize(24);
     fmt.setSamples(software ? 0 : 4); // multisampling is costly on the CPU
     // A swap waits for the screen only in a window a person watches. A run nobody watches is not held to a screen: one
@@ -229,6 +241,8 @@ struct Options {
     QCommandLineOption window{"window", "The screenshot shows the whole window, panels too."};
     QCommandLineOption scene{"scene", "Open a scene file (*.kscene) in the scene builder.", "file"};
     QCommandLineOption play{"play", "Start the opened builder scene in simulation mode."};
+    QCommandLineOption game{"game", "Play a scene as a game: the 3D view alone, full screen, the world running once its plugins are up, "
+                                    "seen through the scene's camera or a chase camera behind what its controller drives, the physics drawn as hints (H hides them); Esc quits.", "file"};
     QCommandLineOption focusObject{"focus-object", "Frame a named group in the opened scene.", "name"};
     QCommandLineOption selfTest{"self-test", "Press the scene builder's buttons, check the results, quit (exit code = failures)."};
     QCommandLineOption shots{"shots", "With --self-test: also save screenshots (gizmo, edit and play) into the directory.", "dir"};
@@ -247,7 +261,7 @@ struct Options {
 
     void addTo(QCommandLineParser& cli) const {
         cli.addOptions({frames, shot, size, software, window, scene, selfTest, shots, gizmoShots, edit, camera,
-                        firstStart, thumbnail, galleryShot, physics, play, focusObject, api, agentEval, language, script});
+                        firstStart, thumbnail, galleryShot, physics, play, game, focusObject, api, agentEval, language, script});
         auto resume = resumeEditor;
         resume.setFlags(QCommandLineOption::HiddenFromHelp);
         cli.addOption(resume);
@@ -311,7 +325,7 @@ static bool unattended(const QCommandLineParser& cli, const Options& o) {
 }
 
 // What the window does after it is shown: a test, pictures, automation, or the builder for a person.
-static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, const Options& o) {
+static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, const Options& o, const QString& game) {
     if (cli.isSet(o.selfTest)) return runBuilderSelfTest(w, cli.value(o.shots)); // its journal: KE_JOURNAL (main sets a temporary one, removed at the end)
     if (cli.isSet(o.gizmoShots)) return runGizmoShots(w, cli.value(o.gizmoShots));
     w.setScreenshotWholeWindow(cli.isSet(o.window));
@@ -320,8 +334,14 @@ static int run(QApplication& app, MainWindow& w, const QCommandLineParser& cli, 
     w.setForceFirstStart(cli.isSet(o.firstStart));
     if (cli.isSet(o.scene)) w.setStartScene(cli.value(o.scene));
     if (cli.isSet(o.resumeEditor)) w.setRestartFile(cli.value(o.resumeEditor));
-    if (cli.isSet(o.galleryShot)) {
+    if (!game.isEmpty()) {
+        w.setStartScene(game);
         w.startBuilder(false);
+        w.startPlugins();
+        w.setGameMode();
+        return app.exec();
+    }
+    if (cli.isSet(o.galleryShot)) {
         w.runGalleryShot(cli.value(o.galleryShot));
     } else if (cli.isSet(o.shot)) {
         w.runAutomation(cli.value(o.frames).toInt(), cli.value(o.shot));
@@ -346,10 +366,23 @@ int main(int argc, char** argv) {
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     const bool nobodyWatches = unattendedArgs(argc, argv);
     setSurfaceFormat(software, !nobodyWatches);
+    // A run nobody watches is a ROS 2 network of its own (1..100 by its process id): its plugins' topics - a walker's /goal_pose -
+    // never reach a window a person works in; an agent's hidden window moved a person's goal cube so (2026-12-12). A
+    // ROS_DOMAIN_ID set outside wins.
+    if (nobodyWatches && qEnvironmentVariableIsEmpty("ROS_DOMAIN_ID"))
+        qputenv("ROS_DOMAIN_ID", QByteArray::number(1 + QCoreApplication::applicationPid() % 100));
 
     std::vector<char*> args = withoutDesktopGrab(argc, argv, nobodyWatches);
     int count = int(args.size()) - 1; // QApplication keeps both: they live as long as main
     QApplication app(count, args.data());
+    // A kill (SIGTERM: kill, a shutdown) ends the window as its close does - the journal's session_end is written - so a
+    // session left without one is a crash, which tools/project_state.py counts. The handler only sets a flag (all a
+    // signal handler may do); the event loop sees it within a fifth of a second.
+    static volatile std::sig_atomic_t terminated = 0;
+    std::signal(SIGTERM, [](int) { terminated = 1; });
+    QTimer* killed = new QTimer(&app);
+    QObject::connect(killed, &QTimer::timeout, &app, [] { if (terminated) QCoreApplication::quit(); });
+    killed->start(200);
     QApplication::setApplicationName("Kinetica");
     QApplication::setOrganizationName("Kinetica");
     QApplication::setDesktopFileName("kinetica"); // packaging/kinetica.desktop: Wayland ties the window to its icon by this name
@@ -366,6 +399,13 @@ int main(int argc, char** argv) {
     const Options o;
     o.addTo(cli);
     cli.process(app);
+    // A game: the scene --game names, or the one its package carries (a phone's APK: no command line), or game.kscene
+    // next to the program (a Windows game: <name>.exe beside it) - played at once.
+    unpackShipped();
+    const QString beside = QCoreApplication::applicationDirPath() + "/game.kscene";
+    const QString game = cli.isSet(o.game) ? cli.value(o.game)
+                       : QFileInfo::exists(shippedDir() + "/game.kscene") ? shippedDir() + "/game.kscene"
+                       : QFileInfo::exists(beside) ? beside : QString();
     const QString language = cli.isSet(o.language) ? cli.value(o.language)
         : cli.isSet(o.selfTest) ? QString("ru") : UiLanguage::preference();
     if (language != "ru" && language != "en") {
@@ -389,13 +429,15 @@ int main(int argc, char** argv) {
             if (!settings.isEmpty()) QDir(settings).removeRecursively();
         }
     } runFiles;
-    if (unattended(cli, o)) {
+    const QVariant pluginFolders = QSettings().value("plugins/folders"); // where the person's plugins are: a game needs them
+    if (unattended(cli, o) || !game.isEmpty()) {
         const QString pid = QString::number(QCoreApplication::applicationPid());
         if (qEnvironmentVariableIsEmpty("KE_JOURNAL"))
             runFiles.journal = QDir::tempPath() + "/kinetica-journal-" + pid + ".jsonl", qputenv("KE_JOURNAL", runFiles.journal.toUtf8());
         runFiles.settings = QDir::tempPath() + "/kinetica-settings-" + pid;
         for (const QSettings::Format format : {QSettings::NativeFormat, QSettings::IniFormat})
             QSettings::setPath(format, QSettings::UserScope, runFiles.settings);
+        if (!game.isEmpty()) QSettings().setValue("plugins/folders", pluginFolders);
         app.setProperty("keRunFolder", runFiles.settings); // its new plugins too: a self-test's «Новый скрипт…» is not the person's
     }
 
@@ -438,5 +480,5 @@ int main(int argc, char** argv) {
                 if (!r.value("ok").toBool()) std::fprintf(stderr, "%s\n", qPrintable(r.value("error").toString()));
             }, "ui");
         });
-    return run(app, w, cli, o);
+    return run(app, w, cli, o, game);
 }

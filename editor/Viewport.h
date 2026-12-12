@@ -14,6 +14,7 @@
 // Needs only OpenGL 3.0 (GLSL 1.30): runs on any GPU of the last ~15 years and on the CPU through
 // Mesa llvmpipe (--software-gl). A 3.3 core context is used when the driver offers one.
 
+#include "devices/Lens.h"
 #include "ColliderGuides.h"
 #include "ControlScheme.h"
 #include "EditView.h"
@@ -60,6 +61,9 @@ struct LineLayer {
 // The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
 inline const QVector4D kMirrorPreviewColour{0.45f, 0.78f, 1.0f, 0.95f};
 inline const QVector4D kJointColour{1.0f, 0.82f, 0.3f, 1.0f};
+// The opacity of every 2D plate over the scene (a label's, a hint's, the performance plate), 0..255: the scene shows
+// through (the user: at 190-215 they were black slabs). A plugin's plate asks its own and gets at most this.
+inline constexpr int kPlateAlpha = 140;
 
 class Viewport : public QOpenGLWidget, protected QOpenGLExtraFunctions {
     Q_OBJECT
@@ -69,12 +73,7 @@ public:
 
     void setSnapshot(std::shared_ptr<const ke::Frame> s);
     const std::shared_ptr<const ke::Frame>& snapshot() const { return snap_; }
-    // The scene as one eye of a camera sees it, into a picture of its own size (not the widget's), no overlays and no editor marks: what
-    // a camera films. `up` turns the picture, `verticalFovDeg` is the lens's. With `depth` also the distance of every pixel along the
-    // eye's axis, metres (0: nothing), rows from the top - the renderer's truth, for the one who verifies. Null when nothing is drawn yet.
-    QImage renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int width, int height,
-                     std::vector<float>* depth = nullptr);
-    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as renderEye's.
+    // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as drawEye's. A camera (kind 11): its one picture as left, right untouched.
     // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
     // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
     bool renderStereo(const ke::SensorVis& sensor, QImage& left, QImage& right, std::vector<float>* leftDepth = nullptr, std::vector<float>* rightDepth = nullptr,
@@ -127,6 +126,7 @@ public:
     void glideTo(const QVector3D& eye, const QVector3D& target, float seconds, float orbit);
     void stopGlide();
     bool gliding() const;
+    double glideSeconds() const { return glide_.last; } // the glide's own clock at its last step, s: a turntable's yaw is orbit times it
     // The chase camera, as games make it (Cinemachine's recentering, a SpringArm's lag): no jump - it starts where it
     // looks; going forward, after a second with no hand on the orbit, it swings behind the motion, the faster the faster;
     // it aims a little ahead of the body. Off: the plain follow.
@@ -165,6 +165,21 @@ public:
     // get an outline; in edit mode the body under the mouse a lighter one and geometry without a role a faint one.
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
     void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
+    void setSelectedSensor(uint32_t id) { selectedSensor_ = id; update(); } // drawn with its numbers (0: none)
+    // What each sensor draws of what it senses (the scene's SensorObject::hits, rays, beam, force) - with the marks off too; and
+    // the gate over them all: off, no sensor draws its signal (the shelf's eye «Сигналы датчиков», view_show signals).
+    void setSignalsShown(bool on) { signalsShown_ = on; update(); }
+    bool signalsShown() const { return signalsShown_; }
+    void setSensorSignals(SensorSignals shown) { sensorSignals_ = std::move(shown); update(); }
+    size_t signalRaysDrawn() const { return signalRays_; } // what the last frame drew of them: rays, echoes, beams (a check reads them)
+    size_t signalHitsDrawn() const { return signalHits_; }
+    size_t signalBeamsDrawn() const { return signalBeams_; }
+    // Looking through a camera sensor: its own glyph is not drawn (it would hang before the eye); its numbers are one line in the corner.
+    void setThroughSensor(uint32_t id, const QString& numbers) { throughSensor_ = id, throughNumbers_ = numbers; update(); }
+    void setThroughLensGrid(bool on) { throughGrid_ = on; update(); } // the looked-through camera's angle grid over its eye's view
+    bool throughLensGrid() const { return throughGrid_; }
+    void setThroughLens(const ke::LensDistortion& lens, float frameX = 0, float frameY = 0); // the looked-through camera's lens and its picture's half extent (z = 1): the view bends as its picture does (D all 0: straight)
+    void drawGraticule(class QPainter& p);                // the world's angles over the eye's view, through its lens
     void setHoverBodies(const std::vector<int>& bodies) { hoverBodies_ = bodies; update(); }
     void setGhostBodies(const std::vector<int>& bodies) { ghostBodies_ = bodies; update(); }
     // Per body (index into the frame's bodies): locked, the mouse passes through it to what is behind.
@@ -281,6 +296,8 @@ public:
     void setMarksVisible(bool on) { marksVisible_ = on; update(); }
     void setGizmoHidden(bool on) { gizmoHidden_ = on; } // a picture of what a camera would film (view_screenshot marks: false): no gizmo in it either
     bool marksVisible() const { return marksVisible_; }
+    // What is drawn: the marks asked for, except in a camera sensor's eye - it films the world, as the robot sees it, not the editor's marks
+    bool marksDrawn() const { return marksVisible_ && !(lookThrough_ && throughSensor_); }
     // What plugins and agents draw over the view (view_draw), shown or hidden by kind:
     // the cards (what stands in the frame - a step's card, a title - and an object's glow) and the labels (what stands in
     // the scene - formulas, leaders, words over the parts, a plugin's lines). The editor's own (editor/, sequencer/: the
@@ -366,6 +383,7 @@ public:
     void setLookThrough(bool on, const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float fovDeg,
                         float nearClip, float farClip);
     bool lookingThrough() const { return lookThrough_; }
+
     bool sunShadowDrawn() const { return sunShadowDrawn_; } // the last frame had a sun's shadow map
     // Shadows are drawn for at most this many lights a frame: each costs a render pass (a lamp six).
     static constexpr int kMaxShadowLights = 4;
@@ -374,6 +392,7 @@ public:
     const std::vector<int>& lightsWithoutShadow() const { return shadowLess_; }
 
 signals:
+    void titleEnds(int x); // where the scene's name in the corner ends, when that changes: the camera list stands beside it
     void stereoPair(quint64 ticket, QImage left, QImage right, double ms); // a pair asked for by requestStereo, from a frame of the window: connect it queued
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
@@ -472,11 +491,14 @@ private:
     void setFrameState(int pixelsWide, int pixelsHigh);   // the viewport and the GL state a frame is drawn with, nothing cleared
     void beginFrameSized(int pixelsWide, int pixelsHigh); // the GL state of a frame, for a target of this size
     void prepareScene();                                  // the frame's meshes, shadow maps and shader before anything is drawn
-    // One eye into the cached target (the context current, the scene prepared): the picture, rows from the top; with `depth` its distances as renderEye's.
+    // One eye into the cached target (the context current, the scene prepared): what a camera films, no overlays and no editor marks,
+    // rows from the top; with `depth` the distance of every pixel along the eye's axis, metres (0: nothing) - the renderer's truth, for
+    // the one who verifies.
     QImage drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth);
     std::shared_ptr<const ke::Frame> shadowsOf_; // the frame the shadow maps in the slots were drawn for
     std::unique_ptr<QOpenGLFramebufferObject> eyeTarget_; // the camera's picture is drawn into this one, kept between passes
     void paintEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h); // into eyeTarget_; lens: the projection
+    const ke::SensorVis* dots_ = nullptr; // the stereo camera whose eyes are being drawn, when its projector is on: paintEye lights the scene with its dots
     // The GPU-resident pair's targets (renderStereoOnGpu), kept: the network's input planes of each eye and the answer, with the shader that fills them.
     struct GpuPair {
         int width = 0, height = 0;
@@ -526,6 +548,7 @@ private:
     void drawGizmo(const QMatrix4x4& vp);
     void drawJoints(const QMatrix4x4& vp);
     void drawSensors(const QMatrix4x4& vp);
+    void drawSensorSignals(const QMatrix4x4& vp);
     void drawGhosts(const QMatrix4x4& vp); // what a click would make: the magnet's link, the shape being drawn
     // ViewportLights.cpp: the wireframes of lights and cameras, the view through a camera, the lights.
     void drawSceneMarkers(const QMatrix4x4& vp);
@@ -581,9 +604,10 @@ private:
     static constexpr size_t kContactDotsMost = 3000; // more contacts than this: no dots
     void countFrame(qint64 paintNs);
     void recordFrameInterval();
-    void beginGpuFrame();  // ViewportHud.cpp: the finished frames' GPU times read, this frame's first mark
+    void beginGpuFrame();  // ViewportGpuClock.cpp: the finished frames' GPU times read, this frame's first mark
     void markGpuShadows(); // after the shadow pass
     void endGpuFrame();
+    void releaseGpuClock(); // its queries, while the context is current
     void drawHud(QPainter& p);
     void updateBodyOrbit();
     static QMatrix4x4 modelMatrix(const ke::Frame::Body& b); // the body's pose: its mesh into the world
@@ -604,6 +628,23 @@ private:
     bool glOk_ = true;   // OpenGL 3.0 or newer available
     RenderQuality quality_ = RenderQuality::Quick;
     PostChain post_;
+    // A camera's lens over the view looked through it (ViewportLens.cpp): the frame drawn wider by an ideal lens into its own
+    // target, then each window pixel taken through the lens (shaders/lens.frag). Off: an ideal camera, drawn straight.
+    struct LensView {
+        ke::LensDistortion model;          // the lens of the camera looked through (ideal: none)
+        bool on = false;                   // looking through a camera whose lens bends
+        unsigned fbo = 0, tex = 0, depth = 0;
+        int w = 0, h = 0;
+        std::unique_ptr<QOpenGLShaderProgram> program;
+        unsigned vao = 0;
+        float fs = 0, fw = 0;              // the camera's focal length in window pixels, and the wide drawing's (this frame)
+        float fold = 1e6f;                 // where the lens folds back, as the ray's tangent: no ray beyond (LensDistortion::foldRadius)
+        float frameX = 0, frameY = 0;      // the camera's picture's half extent on the plane z = 1 (its pixels over its focal length)
+        float savedFov = 0;
+    } lens_;
+    unsigned frameTarget() { return lens_.on && lens_.fbo ? lens_.fbo : defaultFramebufferObject(); } // where this frame is drawn
+    bool lensBegin(int w, int h);  // the wide drawing bound and the camera's lens widened; false: drawn straight
+    void lensFinish(int w, int h); // the window's pixels taken through the lens
     QString glslHeader_; // "#version 330 core" on 3.3 core contexts, "#version 130" on 3.0
     OrbitCamera camera_;
     OrbitCamera sceneOrbit_, bodyOrbit_;
@@ -614,6 +655,7 @@ private:
     double chaseTime_ = -1;     // the world's time of the last frame the chase moved on (-1: start anew)
     double chaseTouched_ = 0;   // when the mouse last turned the orbit [s of the world]
     float chaseYaw_ = 0;        // the yaw the chase left: another one next frame - the mouse turned it
+    float chaseNose_ = 0;       // the yaw behind the body's nose last frame: how fast it turns by itself
     QVector3D chaseCentre_, chaseVelocity_; // the body's centre last frame, its velocity smoothed
 
     CameraTool cameraTool_;
@@ -631,6 +673,14 @@ private:
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
     uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
+    SensorSignals sensorSignals_;
+    size_t signalRays_ = 0, signalHits_ = 0, signalBeams_ = 0;
+    bool signalsShown_ = true;
+    uint32_t selectedSensor_ = 0;  // the sensor selected (or the eyes of the housing selected): its glyph's numbers
+    uint32_t throughSensor_ = 0;   // the camera sensor looked through: not drawn (its lens's grid alone when throughGrid_)
+    bool throughGrid_ = false;
+    QString throughNumbers_;       // its angle, pixels, focus and lens, in the corner
+    std::vector<struct SensorWord> sensorWords_; // those numbers, written over the view after the frame
     std::vector<int> hoverBodies_, ghostBodies_;
     bool overlayVisible_ = true, marksVisible_ = true, gizmoHidden_ = false, agentDriving_ = false, cardsShown_ = true, labelsShown_ = true;
     QColor runFrame_;                   // the frame round the view while the scene runs (invalid: none)
@@ -741,6 +791,7 @@ private:
     class QOpenGLTimeMonitor* gpuClock_[2] = {}; // two frames' marks in turn: one read while the other records
     bool gpuPending_[2] = {};
     int gpuAt_ = 0;
+    int titleEnd_ = -1;     // where the scene's name ended when last drawn (titleEnds)
     bool gpuTimed_ = false;                      // this frame records marks
     float gpuMs_ = -1, gpuShadowMs_ = -1;
 };

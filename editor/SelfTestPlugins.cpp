@@ -119,14 +119,16 @@ def floor_contact(scene, hit):
 
 
 ticks = 0
-last = 0  # when the last tick was answered, ms of the wall clock
+answered = []  # when each tick was answered, ms of the wall clock
 frames = []  # the frame each tick's encoder reading is of (the frame the run starts from, none yet: its -1 ns rounds to 0)
 
 
 @on_play
 def start(scene):
     global ticks, lifted
+    time.sleep(0.7)  # a slow start (imports, a model loaded): past the patience of a frame, not of the run's first
     ticks = 0
+    answered.clear()
     lifted = False
     frames.clear()
     phases.clear()
@@ -143,9 +145,9 @@ def hold(scene, dt, bodies):
 
 @on_tick
 def control(scene, dt, sensors):
-    global ticks, last
+    global ticks
     ticks += 1
-    last = int(time.time() * 1000)
+    answered.append(int(time.time() * 1000))
     frames.extend(round(s["sample_ns"] * 60e-9) for s in sensors.values() if s["kind"] == "encoder")
     if ticks == 5:
         kinds = sorted(s["kind"] for s in sensors.values())
@@ -159,7 +161,7 @@ def stop(scene):
     print("ticks", ticks)
     print("rotation", all(turned) and len(turned) > 0)
     print("frames", frames[:6], frames == list(range(len(frames))) and len(frames) > 10)
-    print("last", last)
+    print("answered", *answered)
 )py").replace("CUBE", QString::number(cube)).replace("DROP", QString::number(drop)).replace("PLATFORM", QString::number(platform)).replace("JOINT", QString::number(joint)));
     QStringList printed;
     const auto heard = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
@@ -170,7 +172,7 @@ def stop(scene):
     const float y0 = findObject(b.graph(), cube)->position.y;
     QJsonObject stepped;
     ops->run("sim_step", {{"frames", 60}}, [&stepped](const QJsonObject& r) { stepped = r; }, "ui");
-    QThread::msleep(800); // the window's thread asleep, as in a paint that waits for the screen: the frames go on without it
+    QThread::msleep(1500); // the window's thread asleep, as in a paint that waits for the screen: the frames go on without it
     const qint64 awake = QDateTime::currentMSecsSinceEpoch();
     waitUntil([&] { return !stepped.isEmpty(); }, 20000);
     QJsonObject state;
@@ -182,10 +184,13 @@ def stop(scene):
     for (const QJsonValue& v : state.value("joints").toArray())
         if (uint32_t(v.toObject().value("id").toInt()) == joint) angle = float(v.toObject().value("angle").toDouble());
     b.stop();
-    const bool told = waitUntil([&] { return printed.filter("last ").size() > 0; }, 5000);
+    const bool told = waitUntil([&] { return printed.filter("answered ").size() > 0; }, 5000);
     QObject::disconnect(heard);
     const QString seen = printed.filter("seen").value(0), counted = printed.filter("ticks").value(0), frames = printed.filter("frames").value(0);
-    const qint64 last = printed.filter("last ").value(0).mid(5).toLongLong();
+    // Ticks answered while the window's thread slept: a lockstep through that thread would answer one at most (the
+    // first, posted before it fell asleep); a loaded machine answers fewer than all sixty, never none.
+    int asleep = 0;
+    for (const QString& t : printed.filter("answered ").value(0).split(' ', Qt::SkipEmptyParts).mid(1)) asleep += t.toLongLong() <= awake;
     // The lines the run added - those after the last one seen before it (the journal shows its last 500, so their
     // number says nothing once it is full): the run's own time, the window's selection and the journal's own snapshot
     // after a stop - nothing of the ticks.
@@ -197,9 +202,9 @@ def stop(scene):
     const bool lines = std::all_of(added.begin(), added.end(), [](const QString& op) { return op == "sim_step" || op == "sim_stop" || op.startsWith("selection_") || op.startsWith("journal_"); });
     const float after = float(findJoint(b.graph(), joint)->dof[DofRx].drive.target);
     std::printf("  60 frames with the run's hooks: the cube %.4f -> %.4f m (held), the joint at %.3f rad (commanded 0.5); %s; %s; "
-                "the last tick answered %lld ms before the window's thread woke; the journal + %s; the servo's authored "
+                "%d ticks answered while the window's thread slept; the journal + %s; the servo's authored "
                 "target %.3f -> %.3f\n", double(y0), double(y), double(angle), qPrintable(seen), qPrintable(counted),
-                static_cast<long long>(awake - last), qPrintable(added.join(", ")), double(authored), double(after));
+                asleep, qPrintable(added.join(", ")), double(authored), double(after));
     c.check(std::fabs(y - y0) < 0.01f, "a physics plugin's on_tick(world=True) pushes a body every frame: m g up holds a cube in the air");
     c.check(printed.filter("rotation").value(0) == "rotation True", "...and sees each body's rotation, to push it along its own axes");
     c.check(std::fabs(angle - 0.5f) < 0.05f && seen.contains("encoder") && seen.endsWith("False"),
@@ -208,19 +213,22 @@ def stop(scene):
     std::printf("  %s\n", qPrintable(contactTrace));
     c.check(contactTrace.contains("'begin', 'stay', 'end'") && contactTrace.endsWith("True"), "scene contact hooks see begin/stay/end and a returned force lifts the cube");
     c.check(told && counted == "ticks 61", "the lockstep: one tick a frame - the starting one too -, before the next is stepped");
+    const int late = state.value("frame_timing").toObject().value("controllers_late").toInt(-1);
+    std::printf("  a start() of 0.7 s: frames gone on without the controllers' answer %d\n", late);
+    c.check(late == 0, "a slow start() is waited for: the run's first frame goes on with its answer (the run repeats itself)");
     c.check(frames.endsWith("True"), "sim_step's run: the ticks see the frame it starts from, then each frame once, in order");
     // ▶ as a person presses it: the same - the frame it starts from first, no frame twice, none passed (the lockstep is set
     // before the simulation's thread is let run: a run repeats exactly)
     printed.clear();
     const auto heardPlay = QObject::connect(host, &PluginHost::output, [&printed](const QString&, const QString& line) { printed << line; });
     b.play();
-    pump(500);
+    pump(1300); // the plugin's start() takes 0.7 s, waited for
     b.stop();
     const bool toldPlay = waitUntil([&] { return printed.filter("frames").size() > 0; }, 5000);
     QObject::disconnect(heardPlay);
     std::printf("  ▶ with the run's hooks: %s\n", qPrintable(printed.filter("frames").value(0)));
     c.check(toldPlay && printed.filter("frames").value(0).endsWith("True"), "▶: the ticks see the frame the run starts from, then each frame once, in order");
-    c.check(last > 0 && last <= awake, "the lockstep does not pass through the window's thread: every tick answered while it slept");
+    c.check(asleep >= 10, "the lockstep does not pass through the window's thread: the ticks are answered while it sleeps");
     c.check(lines && std::fabs(after - authored) < 1e-6f, "Stop: the scene as authored, no journal line of what the ticks did");
     QDir(folder + "/ticker").removeRecursively();
 }
@@ -1010,6 +1018,56 @@ def redraw(scene):
     waitUntil([&] { return b.componentType("signs.sign").isEmpty(); }, 5000);
 }
 
+// A plugin's process isolation (ProcessGroup.h): what a plugin starts ends with it - a child beating a file every 0.1 s stops
+// beating once its plugin is restarted, as a Nav2 must once its window goes; and a run nobody watches is a ROS 2 network of
+// its own (main.cpp: ROS_DOMAIN_ID), so its plugins' topics never reach a window a person works in.
+void testProcessIsolation(Checker& c, EditorOps* ops, const QString& folder) {
+    QDir().mkpath(folder + "/spawner");
+    write(folder + "/spawner/plugin.py", R"py(import os, subprocess, sys
+from kinetica.plugin import command
+
+here = os.path.dirname(os.path.abspath(__file__))
+beat = "import os, sys, time\nwhile True:\n    open(sys.argv[1], 'w').write(str(time.time()))\n    time.sleep(0.1)\n"
+child = subprocess.Popen([sys.executable, "-c", beat, os.path.join(here, f"beat-{os.getpid()}.txt")])
+
+
+@command(label="Где я")
+def where(scene):
+    return {"domain": os.environ.get("ROS_DOMAIN_ID", ""), "beat": os.path.join(here, f"beat-{os.getpid()}.txt")}
+)py");
+    ops->runNow("plugin_scan", {});
+    const auto ask = [ops] { // a plugin's command answers later: through run()
+        auto got = std::make_shared<QJsonObject>();
+        ops->run("spawner_where", {}, [got](const QJsonObject& r) { *got = r; }, "ui");
+        waitUntil([got] { return !got->isEmpty(); }, 5000);
+        return *got;
+    };
+    QJsonObject first;
+    waitUntil([&] { first = ask(); return first.value("ok").toBool(); }, 15000);
+    const QString beat = first.value("beat").toString(), domain = first.value("domain").toString();
+    const auto stamp = [](const QString& f) { return QFileInfo(f).lastModified(); };
+    const bool beating = waitUntil([&] { return QFileInfo::exists(beat); }, 5000) && [&] { const QDateTime a = stamp(beat); pump(400); return stamp(beat) > a; }();
+    const auto running = [&] {
+        for (const QJsonValue& v : ops->runNow("plugin_list", {}).value("plugins").toArray())
+            if (v.toObject().value("name").toString() == "spawner") return v.toObject().value("state").toString() == "работает";
+        return false;
+    };
+    ops->runNow("plugin_reload", {{"name", "spawner"}});
+    pump(300);
+    waitUntil(running, 10000); // up again: no call is sent to the one ending
+    pump(1200);
+    const QDateTime after = stamp(beat);
+    pump(800);
+    const bool stopped = stamp(beat) == after; // the old child: no beat since its plugin was restarted
+    const bool separate = !domain.isEmpty() && domain != "0";
+    std::printf("  a plugin's child: beating %s, after the plugin's restart still %s; this run's ROS domain: %s%s\n", beating ? "yes" : "no",
+                stopped ? "no" : "yes", domain.isEmpty() ? "(none)" : qPrintable(domain),
+                first.value("ok").toBool() ? "" : qPrintable(" - its command: " + first.value("error").toString()));
+    c.check(beating && stopped, "what a plugin starts ends with it: its child is gone once the plugin restarts");
+    c.check(separate, "a run nobody watches is a ROS 2 network of its own: its plugins see a ROS_DOMAIN_ID other than 0");
+    QDir(folder + "/spawner").removeRecursively();
+}
+
 void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, const QString& folder) {
     const char* hello = "from kinetica.plugin import command\n\n\n@command(label=\"Привет\")\ndef hello(scene):\n    return {\"said\": True}\n";
     QDir().mkpath(folder + "/late");
@@ -1023,7 +1081,13 @@ void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, cons
     write(repository.path() + "/extra/plugin.py", hello);
     const QVariant remembered = QSettings().value("plugins/folders");
     const QJsonObject added = ops->runNow("plugin_scan", {{"folder", repository.path()}});
+    pump(800);
+    const bool waits = action(w, "plugin:extra_hello") == nullptr && host->library().contains("extra"); // an added folder's: not the scene's yet
+    const QString hint = ops->runNow("extra_hello", {}).value("error").toString();
+    ops->runNow("world_set", {{"line", "plugins"}, {"values", QJsonArray{"extra"}}});
     const bool extra = waitUntil([&] { return action(w, "plugin:extra_hello") != nullptr; }, 10000);
+    ops->runNow("world_set", {{"line", "plugins"}, {"values", QJsonArray{}}});
+    const bool stopped = waitUntil([&] { return action(w, "plugin:extra_hello") == nullptr; }, 10000);
     const bool kept = host->folders().contains(repository.path());
     if (remembered.isValid()) QSettings().setValue("plugins/folders", remembered); // the person's own folders, as they were
     else QSettings().remove("plugins/folders");
@@ -1035,8 +1099,10 @@ void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, cons
                 qPrintable(QJsonDocument(added.value("started").toArray()).toJson(QJsonDocument::Compact)), kept ? "yes" : "no", qPrintable(none),
                 static_cast<long long>(where.size()));
     c.check(unseen && came && looked.value("started").toArray().contains("late"), "plugin_scan starts a plugin whose folder was made while the editor runs");
-    c.check(extra && kept && added.value("started").toArray().contains("extra") && none.contains("нет папки") && where.contains(folder),
+    c.check(extra && kept && !added.value("started").toArray().contains("extra") && none.contains("нет папки") && where.contains(folder),
             "plugin_scan with a folder adds a plugins' repository and remembers it; a folder there is not is refused; plugin_list says where plugins are looked for");
+    c.check(waits && hint.contains("plugins") && extra && stopped,
+            "an added folder's plugin waits until the scene names it (its command says how), starts when named and stops when dropped");
     QDir(folder + "/late").removeRecursively();
 }
 
@@ -1173,6 +1239,45 @@ void testAssistants(Checker& c, QMainWindow& w, EditorOps* ops, const QString& f
             "dialog's button and taken out again, the rest of its settings kept; an unknown one refused by name");
     if (dialog) dialog->close();
     qunsetenv("KE_ASSISTANTS");
+}
+
+// Observability (constitution, article 2): the X500's controller flies by its sensors, not the engine's truth. Its cube
+// followed for 8 s with its GNSS (RTK, 7 Hz), then again with the GNSS blinded - its first fix only after 1000 s: a
+// controller that read the true pose would fly the same both times; this one loses its cube.
+void testObservability(Checker& c, SceneBuilder& b, EditorOps* ops, PluginHost* host) {
+    const QString scene = resourceDir("examples") + "/scenes/X500 — полёт за кубом.kscene";
+    host->start(false); // the examples' plugins too, as a person's window has them: the scene names quad_attitude
+    const auto flight = [&](bool blind) {
+        QJsonObject opened;
+        ops->run("scene_open", {{"file", scene}}, [&opened](const QJsonObject& r) { opened = r; }, "ui");
+        waitUntil([&] { return !opened.isEmpty(); }, 20000);
+        waitUntil([&] { return host->ticking(); }, 15000);
+        if (blind) ops->runNow("scene_set", {{"id", 32}, {"line", "spec"}, {"key", "ttff_s"}, {"values", QJsonArray{1000}}});
+        double sum = 0, worst = 0;
+        int counted = 0;
+        for (int k = 0; k < 16; ++k) {
+            QJsonObject state;
+            ops->run("sim_step", {{"frames", 30}}, [&state](const QJsonObject& r) { state = r; }, "ui");
+            waitUntil([&] { return !state.isEmpty(); }, 30000);
+            QJsonArray at, goal = state.value("goals").toObject().value("30").toObject().value("position").toArray();
+            for (const QJsonValue& v : state.value("shapes").toArray())
+                if (v.toObject().value("id").toInt() == 3) at = v.toObject().value("position").toArray();
+            if (k < 6 || at.size() != 3 || goal.size() != 3) continue; // the first 3 s: the IMU calibrates, the GNSS's first fix
+            const double d = std::hypot(at[0].toDouble() - goal[0].toDouble(), at[1].toDouble() - goal[1].toDouble(), at[2].toDouble() - goal[2].toDouble());
+            sum += d, worst = std::max(worst, d), ++counted;
+        }
+        b.stop();
+        pump(50);
+        return std::pair<double, double>(counted ? sum / counted : 1e9, worst);
+    };
+    const auto [seen, seenWorst] = flight(false);
+    const auto [blind, blindWorst] = flight(true);
+    std::printf("  X500 after its cube, 3..8 s: by its GNSS mean %.3f m, worst %.3f m; the GNSS blinded mean %.3f m, worst %.3f m\n", seen, seenWorst,
+                blind, blindWorst);
+    c.check(seen < 0.2 && seenWorst < 0.3, "the X500 follows its cube by its own sensors - the GNSS's fix and the IMU -, within 20 cm");
+    c.check(blind > 3 * seen && blindWorst > 0.5, "...and its GNSS blinded, it loses the cube: the controller reads its sensors, never the truth");
+    b.newScene();
+    host->start(true);
 }
 
 int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&) {
@@ -1312,7 +1417,9 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testGizmos(c, w, b, v, ops, host, dir.path());
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
+    testProcessIsolation(c, ops, dir.path());
     testAssistants(c, w, ops, dir.path());
+    testObservability(c, b, ops, host);
     { // A script being built says so in its card's place, not «не запущен»; the words go when it is up
         b.newScene();
         const uint32_t cube = uint32_t(ops->runNow("scene_add", {{"shape", "box"}}).value("id").toInt()); // not the bar's «Куб»: a mode left on draws

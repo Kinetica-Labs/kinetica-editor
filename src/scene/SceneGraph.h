@@ -8,6 +8,7 @@
 // and shows the graph again. Creating a shape makes geometry only: without roles it is drawn but takes
 // no part in the simulation. Many objects at once - hierarchy, instances, arrays - are in
 // SceneHierarchy.cpp; an entity's mesh in EntityShapes.cpp.
+#include "devices/Lens.h"
 #include "core/Mesh.h"
 #include "core/SurfaceTexture.h"
 #include "math/Math.h"
@@ -306,6 +307,15 @@ struct DriverObject {
     Real switches = 0.1_r;              // the bridge's on-resistance, both switches in the path [Ohm]
     Real currentLimit = 0;              // [A], 0: none
     bool brake = false;                 // at duty 0: shorted (brake), not open (coast)
+    // Its board's position loop, as an ODrive's, a VESC's or a Dynamixel's firmware runs one (constitution, article 19: a
+    // servo is a motor, an encoder and this code): a PID from the reading of `loopSensor` (an encoder: what the robot
+    // sees, never the joint's truth) to the duty, `loopRateHz` times a second; the duty above is then its output.
+    uint32_t loopSensor = 0;            // 0: none - the duty is commanded
+    Real kp = 0, ki = 0, kd = 0;        // duty per unit of error (per rad or m), per unit s, per unit/s
+    Real loopTarget = 0;                // in the sensor's unit
+    Real loopRateHz = 1000;
+    Real deadband = 0;                  // an error within it is none: no dither between two counts (in the sensor's unit)
+    Real derivativeHz = 0;              // the derivative's low-pass cut-off - a count's step is no speed (0: none)
 };
 
 // A controller of the scene (src/sim): an operator's panel as an abstract thing - named actions, each with a value (a button, an axis, a 2-D vector)
@@ -396,8 +406,10 @@ struct ControllerObject {
 // A lidar is a pattern of rays sent out of its x at once - a beam, a ring, a sphere, a narrow grid as a flashlight's
 // - by how many rays and how wide a field across each axis (devices/Lidar.h); each reads the distance to the first
 // surface at any angle, a scan `rate_hz` times a second.
-enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss };
-inline constexpr SensorKind kLastSensorKind = SensorKind::Gnss;
+// A current sensor reads a joint's DC motor's winding current through its datasheet (devices/CurrentSensor.h): the one
+// honest way a robot learns what its motor pulls (K N I) - an effort sensor reads the drive's own torque, the truth.
+enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Camera, Current };
+inline constexpr SensorKind kLastSensorKind = SensorKind::Current;
 struct SensorObject : SceneObject {
     SensorKind kind = SensorKind::Encoder;
     std::string model;                  // the catalog's model the datasheet was copied from ("": its own numbers)
@@ -409,12 +421,18 @@ struct SensorObject : SceneObject {
     uint32_t against = 0;               // an encoder on an entity: what it is measured against (0: the world)
     bool noise = true;                  // the unit's noise and offsets as its datasheet has them (off: an ideal reference)
     uint32_t seed = 0;                  // of its noise and offsets: the same seed, the same unit (0: its id)
-    int width = 320, height = 240;      // a stereo camera: its images, pixels
+    int width = 320, height = 240;      // a stereo camera, a camera (one lens of it, no depth): its images, pixels
     Real fovDeg = 65;                   // ... its horizontal field of view
     Real baseline = 0.10_r;             // ... the distance between its two cameras, m (a ZED-like rig: 65 degrees, 10 cm)
     Real cx = -1, cy = -1;              // ... its principal point, px from the centre of the top left pixel as OpenCV counts (below 0: the picture's centre, (w - 1) / 2)
     bool projector = true;              // ... its pattern of dots on
     bool depth = true;                  // ... its output on: the «Стерео» panel serves it, its pictures and the depth found from them (off: it has no row there)
+    bool hits = true, rays = true;      // a lidar: the view draws its echoes as dots, and its rays from it to them (Isaac Sim's drawPoints,
+                                        // drawLines) - with the marks off too; the world reads neither
+    bool beam = true;                   // a sonar: the view draws its beam to the echo (RViz's Range display)
+    bool force = true;                  // a touch pad: the view draws the force pressing it
+    LensDistortion lens;              // a camera's lens, OpenCV's D (devices/Lens.h): ideal, 5 or 8 numbers, or a fisheye's 4 - scene word distortion
+    Real rectify = -1;                // its picture made straight again, the crop alpha 0..1 (LensDistortion::rectified); below 0 - the raw picture
 };
 
 // A wheel as a point of its body - the fast model of a wheel module (Assembly.h): no body of
@@ -445,6 +463,8 @@ struct WorldSettings {
     Real recordFrom = 0;        // where a take starts, s of the world's time (record_from): before it the world runs and
                                 // nothing is kept; before `duration`, when that is set
     PhysicsSettings physics;
+    std::vector<std::string> plugins; // the plugins of the added folders this scene runs with (its line 'plugins'); a plugin
+                                      // whose component an object carries is the scene's too - the window starts no other
 };
 
 // A sequence - the Sequencer's (scene/Animation.h): an object of the scene that holds an

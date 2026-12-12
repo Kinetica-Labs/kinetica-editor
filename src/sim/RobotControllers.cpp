@@ -3,7 +3,8 @@
 // moved so (plane, lift, turn) takes its arm along, as leadGoals leads any goal; the goal starts where it is and is held
 // on a leash: a move that would put it farther than kLeash from the hand does not happen, so a goal pushed into the
 // table or out of reach waits for the hand instead of running off. The gripper's fingers close by the value's share
-// (grip), a joint's servo target walks (jog), a driver's duty is set (duty); a value is only held, for a plugin (value). Deterministic: the same values in the same
+// (grip), a joint's servo target walks (jog), a driver's duty is set (duty); a value is held, for a plugin (value) - a car's
+// `throttle` and `steer` on its chassis drive the car (RobotCar.cpp). Deterministic: the same values in the same
 // steps give the same bits, in a window or without one.
 #include "sim/RobotWorld.h"
 
@@ -57,7 +58,7 @@ void RobotWorld::driveControllers(PhysicsWorld& physics, Real dt) {
         const ControllerAction* a = actionOf(graph_, live.controller, live.action, ignored);
         if (!a) continue;
         const Vector3 v = live.value;
-        if (a->drive == ControlDrive::Value) continue; // a plugin's to read (controlValue)
+        if (a->drive == ControlDrive::Value) continue; // a plugin's to read (controlValue), a car's (driveCars)
         if (a->drive == ControlDrive::Grip) {
             const Real part = std::clamp(v.x, 0.0_r, 1.0_r);
             if (live.applied != part) driveGrip(physics, *a, part), live.applied = part;
@@ -71,6 +72,8 @@ void RobotWorld::driveControllers(PhysicsWorld& physics, Real dt) {
             moveGoal(physics, *a, v, dt);
         }
     }
+    driveCars(physics, dt);
+    driveDrones(physics, dt);
 }
 
 // A goal moved by one action over the step, from where it stands; held when the hand has not caught up.
@@ -125,6 +128,13 @@ bool RobotWorld::command(PhysicsWorld& physics, uint32_t id, const std::string& 
         const bool driver = std::any_of(live_.drivers.begin(), live_.drivers.end(), [id](const DriverObject& d) { return d.id == id; });
         return driver || (error = "no driver " + std::to_string(id) + " (duty is a driver's)", false);
     }
+    if (what == "target") // a driver with its own loop: the loop's target, in its sensor's unit (a servo of parts)
+        for (SceneGraph* g : {&graph_, &live_})
+            for (DriverObject& d : g->drivers)
+                if (d.id == id && d.loopSensor) {
+                    d.loopTarget = value;
+                    if (g == &live_) return true;
+                }
     if (what == "strength") { // a force's: the throttle of a thruster, set by the robot's own code
         bool found = false;
         for (SceneGraph* g : {&graph_, &live_})
@@ -132,15 +142,24 @@ bool RobotWorld::command(PhysicsWorld& physics, uint32_t id, const std::string& 
                 if (f.id == id) f.strength = std::clamp(value, -kForceMaxStrength, kForceMaxStrength), found = true;
         return found || (error = "no force " + std::to_string(id) + " (strength is a force's)", false);
     }
-    if (what != "target" && what != "velocity") return error = "a command is target, velocity, duty or strength, not " + what, false;
+    const bool gain = what == "stiffness" || what == "damping" || what == "effort"; // MIT's motor command: Kp, Kd, tau_ff
+    if (what != "target" && what != "velocity" && !gain)
+        return error = "a command is target, velocity, stiffness, damping, effort, duty or strength, not " + what, false;
+    if (gain && (!std::isfinite(value) || (what != "effort" && value < 0)))
+        return error = what + (what == "effort" ? " is a finite number" : " is a number at least 0"), false;
     for (LiveJoint& live : joints_) {
         if (live.spec.id != id) continue;
         if (live.dof < 0) return error = "joint " + std::to_string(id) + " has no free motion to command", false;
         JointObject j = live.spec;
         JointFreedom& f = j.dof[live.dof];
         if (!f.drive.enabled) return error = "joint " + std::to_string(id) + " has no drive: add a servo or a motor", false;
+        if (gain && f.drive.constant > 0)
+            return error = "joint " + std::to_string(id) + " is a DC motor: its torque is its current's - command its driver's duty", false;
         if (what == "target") f.drive.target = f.motion == JointMotion::Limited ? std::clamp(value, f.lower, f.upper) : value;
-        else f.drive.targetVelocity = value;
+        else if (what == "velocity") f.drive.targetVelocity = value;
+        else if (what == "stiffness") f.drive.stiffness = value;
+        else if (what == "damping") f.drive.damping = value;
+        else f.drive.effort = value;
         drove(id, ByCommand);
         handed_.insert(id); // an edit of the scene while it runs leaves the command, as it leaves the panel's
         setDrive(physics, live, j);

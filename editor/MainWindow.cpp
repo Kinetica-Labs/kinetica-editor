@@ -5,6 +5,8 @@
 // (keys, mouse schemes, many objects), MainWindowToolbar.cpp (the top bar) and MainWindowPlay.cpp
 // (the simulation status row, K, Ctrl+K, the white-window check).
 #include "MainWindow.h"
+#include "Settings.h"
+#include "SettingsDialog.h"
 #include "KeySheet.h"
 #include "CodeEditor.h"
 #include <utility>
@@ -40,9 +42,11 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QScrollArea>
 #include <QSplitter>
+#include <memory>
 #include <QSettings>
 #include <QDir>
 #include <QStatusBar>
@@ -78,6 +82,8 @@ MainWindow::MainWindow() {
     buildSceneBuilderDock();
     connectSceneBuilder();
     buildOperators();
+    showStartCard(); // the empty scene's card, made now: hidden until the scene is empty
+    showPlayCard();  // and the opened scene's next step
     buildConsoleDock();
     buildTerminalDock();
     buildSequencerDock();
@@ -221,6 +227,9 @@ void MainWindow::buildMenus() {
     assistants->setObjectName("fileAssistants");
     assistants->setToolTip(uiText("Kinetica", "Claude, ChatGPT и Codex на этом компьютере: Kinetica — их инструмент, вы просите в чате ассистента"));
     file->addSeparator();
+    auto* settingsAct = file->addAction(uiText("Kinetica", "Настройки…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] { SettingsDialog::open(*ops_, this); });
+    settingsAct->setObjectName("actionSettings");
+    file->addSeparator();
     file->addAction(uiText("Kinetica", "Выход"), QKeySequence::Quit, this, &QWidget::close);
 
     auto* sim = menuBar()->addMenu(uiText("Kinetica", "&Симуляция"));
@@ -237,6 +246,8 @@ void MainWindow::buildMenus() {
 
     auto* settings = menuBar()->addMenu(uiText("Kinetica", "Настройки"));
     settings->setObjectName("settingsMenu");
+    settings->addAction(settingsAct); // the window of them all, first
+    settings->addSeparator();
     auto* language = settings->addMenu(uiText("Kinetica", "Язык"));
     language->setObjectName("languageMenu");
     auto* languages = new QActionGroup(language);
@@ -257,6 +268,15 @@ void MainWindow::buildMenus() {
     codeEditor->setObjectName("actionCodeEditor");
     connect(codeEditor, &QAction::triggered, this, [this] {
         if (configureCodeEditor(this)) builder_->refreshCodeEditorShortcuts();
+    });
+    auto* games = settings->addAction(uiText("Kinetica", "Папка собранных игр…"));
+    games->setObjectName("gamesFolder");
+    connect(games, &QAction::triggered, this, [this] { // game_build copies each game there (QSettings games/folder)
+        const QString now = settingValue(*settingSpec("games/folder")).toString();
+        const QString chosen = QFileDialog::getExistingDirectory(this, uiText("Kinetica", "Папка собранных игр"), now);
+        if (chosen.isEmpty()) return;
+        QSettings().setValue("games/folder", chosen);
+        statusBar()->showMessage(QString(uiText("Kinetica", "Собранные игры кладутся в %1")).arg(chosen), 8000);
     });
     // The orange plate and the console that open while an agent or a script drives the window (showDrivenByApi): a person recording the screen turns them off.
     auto* plate = settings->addAction(uiText("Kinetica", "Плашка «Агент управляет»"));
@@ -530,14 +550,19 @@ void MainWindow::buildToolShelf() {
     // the parts) marked Σ, and the editor's own marks (joints, sensors, lights, outlines, colliders; the gizmo is not one of them) marked
     // with the axes - all three off, the view is what a camera films.
     tb->addSeparator();
-    enum class Eye { Cards, Labels, Marks };
+    enum class Eye { Cards, Labels, Marks, Signals };
     const auto eye = [](bool on, Eye kind) {
         QIcon icon = controlIcon(on ? ControlIcon::Visible : ControlIcon::Hidden, 28);
         if (kind == Eye::Cards) return icon;
         QPixmap pm = icon.pixmap(28, 28);
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing);
-        if (kind == Eye::Labels) {
+        if (kind == Eye::Signals) { // a sensor's fan of rays: what the robot senses
+            for (const QPointF& to : {QPointF(27, 17), QPointF(28, 23), QPointF(26, 28)})
+                p.setPen(QPen(QColor(120, 235, 140), 1.8)), p.drawLine(QPointF(17, 23), to);
+            p.setPen(Qt::NoPen), p.setBrush(QColor(120, 235, 140));
+            for (const QPointF& at : {QPointF(27, 17), QPointF(28, 23), QPointF(26, 28)}) p.drawEllipse(at, 1.6, 1.6);
+        } else if (kind == Eye::Labels) {
             QFont f = p.font();
             f.setBold(true), f.setPixelSize(13);
             p.setFont(f), p.setPen(QColor(255, 214, 90));
@@ -557,21 +582,39 @@ void MainWindow::buildToolShelf() {
          QT_TRANSLATE_NOOP("Kinetica", "Формулы и надписи в сцене: выноски, формулы, подписи над деталями, линии плагинов — показать или скрыть")},
         {Eye::Marks, "toolMarks", "marks", QT_TRANSLATE_NOOP("Kinetica", "Метки редактора"),
          QT_TRANSLATE_NOOP("Kinetica", "Метки редактора: суставы и их связи, датчики, свет, камеры, обводка выбранного, каркасы коллайдеров — "
-                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")}};
+                                       "показать или скрыть (гизмо остаётся: оно для руки); все три глаза закрыты — вид как в кадре камеры")},
+        {Eye::Signals, "toolSignals", "signals", QT_TRANSLATE_NOOP("Kinetica", "Сигналы датчиков"),
+         QT_TRANSLATE_NOOP("Kinetica", "Что датчики чувствуют в мире: лучи и точки лидаров, луч сонара, сила касания. Выключено — не рисует ни один датчик; "
+                                       "включено — рисуют те, у кого это включено в карточке. От меток не зависит")}};
+    // One eye on the shelf, its three switches in its menu with their words (Blender's Overlays ▾): three near-alike eyes
+    // in a column read as one icon three times, a tester could not tell them apart
+    auto* seen = new QToolButton(tb);
+    seen->setObjectName("toolSeen");
+    seen->setPopupMode(QToolButton::InstantPopup);
+    seen->setIconSize(QSize(28, 28));
+    seen->setToolTip(uiText("Kinetica", "Что видно поверх вида: карточки, формулы и надписи, метки редактора, сигналы датчиков"));
+    seen->setStyleSheet("QToolButton::menu-indicator { subcontrol-position: bottom right; width: 7px; }");
+    auto* seenMenu = new QMenu(seen);
+    seenMenu->setToolTipsVisible(true);
+    seen->setMenu(seenMenu);
+    tb->addWidget(seen);
+    const auto seenIcon = [seen, seenMenu] { // the eye open while everything shows, shut when something is hidden
+        const QList<QAction*> all = seenMenu->actions();
+        seen->setIcon(controlIcon(std::all_of(all.begin(), all.end(), [](QAction* a) { return a->isChecked(); }) ? ControlIcon::Visible
+                                                                                                                  : ControlIcon::Hidden, 28));
+    };
     for (const Switch& sw : switches) {
-        QAction* a = tb->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
+        QAction* a = seenMenu->addAction(eye(true, sw.kind), uiText("Kinetica", sw.label));
         a->setObjectName(sw.name);
         a->setCheckable(true);
         a->setChecked(true);
         a->setToolTip(uiText("Kinetica", sw.tip));
         const Eye kind = sw.kind;
         const QString word = sw.word;
-        connect(a, &QAction::toggled, this, [a, eye, kind](bool on) { a->setIcon(eye(on, kind)); });
-        // its state is its eye, open or shut (Blender's overlays): no tool's blue fill - it read as a fourth tool picked
-        if (QWidget* button = tb->widgetForAction(a))
-            button->setStyleSheet("QToolButton:checked { background: transparent; border: none; } QToolButton:checked:hover { background: #3a4252; }");
+        connect(a, &QAction::toggled, this, [a, eye, kind, seenIcon](bool on) { a->setIcon(eye(on, kind)), seenIcon(); });
         connect(a, &QAction::triggered, this, [this, word](bool on) { operators()->run("view_show", {{word, on}}, [](const QJsonObject&) {}, "ui"); });
     }
+    seenIcon();
     // What the engine sees, a group of its own under a line: «Лаборатория» (F8), the contact points (its layer, the same box as the
     // panel's) and the colliders' wireframes - where the eye finds them, not only in «Вид» (a person looked there twice)
     tb->addSeparator();
@@ -588,6 +631,34 @@ void MainWindow::buildToolShelf() {
     }
     collidersAct_->setIcon(roleIcon(RoleIcon::Collider, 28));
     tb->addAction(collidersAct_);
+    // The researcher's instrument, a group of its own: the world's angles over the view looked through a camera sensor, bent by its
+    // lens - open only while looking through one (MainWindowControls.cpp)
+    tb->addSeparator();
+    QPixmap grid(56, 56);
+    grid.fill(Qt::transparent);
+    {
+        QPainter p(&grid);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor(205, 212, 224), 2.0));
+        for (int k = 0; k < 4; ++k) { // a graticule bowed as a barrel lens bows it
+            QPainterPath across, up;
+            const qreal t = 10 + k * 12;
+            across.moveTo(6, t), across.quadTo(28, t + (t < 28 ? -5 : 5), 50, t);
+            up.moveTo(t, 6), up.quadTo(t + (t < 28 ? -5 : 5), 28, t, 50);
+            p.drawPath(across), p.drawPath(up);
+        }
+        p.setPen(Qt::NoPen), p.setBrush(QColor(60, 66, 78)); // a camera in the corner, its glass blue
+        p.drawRoundedRect(QRectF(30, 34, 24, 18), 4, 4);
+        p.setBrush(QColor(205, 210, 218)), p.drawEllipse(QPointF(42, 43), 6.5, 6.5);
+        p.setBrush(QColor(80, 140, 240)), p.drawEllipse(QPointF(42, 43), 4, 4);
+    }
+    grid.setDevicePixelRatio(2);
+    QAction* lensGrid = tb->addAction(QIcon(grid), uiText("Kinetica", "Сетка линзы"));
+    lensGrid->setObjectName("toolLensGrid");
+    lensGrid->setCheckable(true);
+    lensGrid->setToolTip(uiText("Kinetica", "Прибор вида: углы мира через каждые 10° поверх того, через что вы смотрите. У вида редактора и камеры сцены линии "
+                                            "прямые, у камеры-датчика изогнуты её линзой — где в её кадре лежит «30° вправо»"));
+    connect(lensGrid, &QAction::triggered, this, [this](bool on) { operators()->run("view_show", {{"lens_grid", on}}, [](const QJsonObject&) {}, "ui"); });
     setTool(GizmoMode::Translate);
 }
 
@@ -624,6 +695,25 @@ void MainWindow::buildSceneBuilderDock() {
     split->addWidget(under);
     split->setStretchFactor(0, 1), split->setStretchFactor(1, 2);
     split->setSizes({300, 600}); // the card two thirds: a tester scrolled it in its 270 px under a 400 px tree
+    // Nothing selected, the card has nothing to say: the tree takes the height (a tester saw six rows over an empty card).
+    // Something selected: the card two thirds again. Only when that changes - a split the person dragged stays.
+    const auto fit = [split, picked = std::make_shared<int>(-1)](uint32_t id) {
+        if (*picked == int(id != 0)) return;
+        *picked = int(id != 0);
+        QTimer::singleShot(0, split, [split, id] { // after the layout: the split's height is known
+            const int total = split->height();
+            split->setSizes(id ? QList<int>{total / 3, total - total / 3} : QList<int>{total - 90, 90});
+        });
+    };
+    connect(builder_, &SceneBuilder::selectionChanged, split, fit);
+    connect(builder_, &SceneBuilder::sceneFileChanged, split, [fit] { fit(0); }); // a scene opened: nothing selected in it
+    // Another scene opened: the last run's plots were another robot's (a run's own stay after ■, to be studied)
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { if (plots_) plots_->clear(); });
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { sceneFresh_ = true, showPlayCard(); });
+    connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) { if (id) sceneFresh_ = false, showPlayCard(); });
+    connect(builder_, &SceneBuilder::modeChanged, this, [this] { if (!builder_->editing()) sceneFresh_ = false; showPlayCard(); });
+    connect(builder_, &SceneBuilder::editSnapshot, this, &MainWindow::showStartCard);
+    connect(builder_, &SceneBuilder::modeChanged, this, &MainWindow::showStartCard);
     under->layout()->addWidget(card);
     sceneTab_ = split, objectTab_ = alone, worldTab_ = scrolled(builder_->worldPanel());
     split->setProperty("tabKey", "scene"), alone->setProperty("tabKey", "object"), worldTab_->setProperty("tabKey", "world");
@@ -773,12 +863,17 @@ void MainWindow::connectSceneBuilder() {
     });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) {
         view_->setSelectedJoint(ke::findJoint(builder_->graph(), id) ? id : 0);
+        uint32_t sensor = 0; // a sensor, or the eyes of the housing it rides on: drawn with its numbers
+        for (const ke::SensorObject& s : builder_->graph().sensors)
+            if (id != 0 && (s.id == id || (s.parent == id && s.kind == ke::SensorKind::Stereo && !sensor))) sensor = s.id;
+        view_->setSelectedSensor(sensor);
         // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
         // («Сцена» shows the card under the tree: it stays)
         if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_) inspectorTabs_->setCurrentWidget(objectTab_);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);
+    connect(builder_, &SceneBuilder::sensorSignals, view_, &Viewport::setSensorSignals);
     connect(builder_, &SceneBuilder::shapeHandles, view_, &Viewport::setShapeHandles);
     connect(view_, &Viewport::shapeHandleDragged, builder_, &SceneBuilder::onShapeHandle);
     connect(builder_, &SceneBuilder::pathLines, view_, &Viewport::setPathLines);
@@ -823,7 +918,8 @@ void MainWindow::buildSceneMenu() {
     file->insertSeparator(anchor);
     menu->addSection(uiText("Kinetica", "Добавить"));
     const std::pair<const char*, const char*> lists[] = {{"shapesButton", uiText("Kinetica", "Фигура")}, {"lightsButton", uiText("Kinetica", "Свет")},
-                                                         {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Датчик на выбранное")},
+                                                         {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Приём")},
+                                                         {"actionsButton", uiText("Kinetica", "Действие")}, {"compositionButton", uiText("Kinetica", "Композиция")},
                                                          {"forcesButton", uiText("Kinetica", "Сила")}};
     const std::vector<QAction*> instant = shapeAddActions();
     for (const auto& [button, title] : lists)

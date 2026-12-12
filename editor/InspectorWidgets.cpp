@@ -42,7 +42,7 @@ void clearMixed(QWidget* panel) {
     for (QDoubleSpinBox* s : panel->findChildren<QDoubleSpinBox*>()) {
         if (!s->property("realMinimum").isValid()) continue;
         const QSignalBlocker quiet(s);
-        s->setSpecialValueText(QString());
+        s->setSpecialValueText(s->property("ownSpecial").toString()); // a field's own words at its minimum come back
         s->setMinimum(s->property("realMinimum").toDouble());
     }
     for (QCheckBox* c : panel->findChildren<QCheckBox*>()) {

@@ -45,9 +45,11 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStyle>
+#include <QSettings>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QStandardItemModel>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QTimer>
@@ -288,7 +290,21 @@ void SceneBuilder::buildSceneList() {
     listFilter_->setPlaceholderText(uiText("Kinetica", "Найти по имени…"));
     listFilter_->setClearButtonEnabled(true);
     connect(listFilter_, &QLineEdit::textChanged, this, [this] { applyListFilter(); });
-    col->addWidget(listFilter_);
+    // «Связи»: a robot's tree as URDF's and Gazebo's - the chassis, under it its joint, under that the hub it moves, its
+    // wheel's joint, the wheel (an engineer found the chain only in scene_describe's words). Off: the scene as made.
+    linksView_ = new QAction(uiText("Kinetica", "Связи"), list_);
+    linksView_->setObjectName("sceneLinks");
+    linksView_->setCheckable(true);
+    linksView_->setChecked(QSettings().value("scene/links", false).toBool());
+    linksView_->setToolTip(uiText("Kinetica", "Дерево как цепь робота: тело, под ним его сустав, под суставом тело, которое он двигает (как link и joint в URDF)"));
+    connect(linksView_, &QAction::toggled, this, [this](bool on) { QSettings().setValue("scene/links", on), refreshList(); });
+    auto* links = new QToolButton;
+    links->setDefaultAction(linksView_);
+    links->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    auto* search = new QHBoxLayout;
+    search->addWidget(listFilter_, 1);
+    search->addWidget(links);
+    col->addLayout(search);
     col->addWidget(list_, 1);
 
     auto* row = new QHBoxLayout;
@@ -876,6 +892,7 @@ void SceneBuilder::refreshList() {
         row(c, sceneIcon(SceneIcon::Camera, 22), QString::fromStdString(c.name) + (c.id == throughId_ ? uiText("Kinetica", " — вид через неё") : c.active ? uiText("Kinetica", " — активная") : ""));
     for (const SensorObject& s : graph_.sensors) row(s, deviceIcon(DeviceIcon(int(s.kind)), 22), QString::fromStdString(s.name));
     addJointRows(rows, under); // between the bodies they tie, a joint's sensors under it
+    if (linksView_ && linksView_->isChecked()) linkRows(rows, under);
     for (auto& [id, item] : rows) {
         const auto parent = rows.find(under[id]);
         if (parent != rows.end() && parent->second != item) parent->second->addChild(item);

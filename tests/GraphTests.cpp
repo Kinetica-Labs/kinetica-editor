@@ -142,16 +142,47 @@ void testStereoDepthOutput() {
     CHECK(liveEdit(back, flipped).reload == LiveEdit::Reload::None, "turning a camera's output off does not ask for a restart of the running scene");
 }
 
+// A lidar's drawings (SensorObject::hits, rays): on unless the file says `hits 0`, `rays 0`, written for one turned off only;
+// the world reads neither, so turning them over a running scene is no reason to restart it.
+void testLidarDrawings() {
+    SceneGraph g;
+    SensorObject ring;
+    ring.id = 2, ring.name = "Лидар", ring.kind = SensorKind::Lidar;
+    SensorObject quiet = ring;
+    quiet.id = 3, quiet.name = "Без лучей", quiet.rays = false;
+    g.sensors.push_back(ring), g.sensors.push_back(quiet);
+    const std::string text = g.save();
+    SceneGraph back;
+    std::string error;
+    CHECK(back.load(text, error) && back.save() == text && back.sensors[0].rays && back.sensors[0].hits && !back.sensors[1].rays && back.sensors[1].hits,
+          "a lidar's drawings come back from the file: %s", error.c_str());
+    CHECK(text.find("rays 0") != std::string::npos && text.find("rays 1") == std::string::npos && text.find("hits") == std::string::npos,
+          "the words are written for a drawing turned off only");
+    SceneGraph flipped = back;
+    flipped.sensors[0].hits = false;
+    CHECK(liveEdit(back, flipped).reload == LiveEdit::Reload::None, "turning a lidar's dots off does not ask for a restart of the running scene");
+    SceneGraph others; // a sonar's beam, a touch pad's force: the same way
+    SensorObject sonar, pad;
+    sonar.id = 4, sonar.name = "Сонар", sonar.kind = SensorKind::Sonar, sonar.beam = false;
+    pad.id = 5, pad.name = "Касание", pad.kind = SensorKind::Touch, pad.force = false;
+    others.sensors = {sonar, pad};
+    const std::string words = others.save();
+    SceneGraph read;
+    CHECK(read.load(words, error) && read.save() == words && !read.sensors[0].beam && !read.sensors[1].force && words.find("beam 0") != std::string::npos &&
+          words.find("touch force 0") != std::string::npos, "a sonar's beam and a pad's force turned off come back from the file: %s", error.c_str());
+}
+
 void testSceneFormatOnlyGrows() {
     std::string error;
     // 2: what the format gained after 1 - kinematic, tags; 3: a plugin's component on what is no shape; 4: a given mass;
     // 5: a shape's opacity; 6: a body's own gravity and damping; 7: what a collider touches - trigger, ignores; 8: the force block;
     // 9: the world line's play range end, duration; 10: a texture's normal map; 11: the take's start, record_from; 12: a lidar; 13: a mesh collider; 14: a picture laid by the mesh's own UV, uv; 15: a stereo camera's output turned off, depth 0;
-    // 16: a rocket - a body's propellant, a force's isp and feed
+    // 16: a rocket - a body's propellant, a force's isp and feed; 17: a lidar's drawings turned off, hits 0 rays 0;
+    // 18: a sonar's beam and a pad's force turned off, beam 0, force 0
     for (const char* name : {"scene-format-1.kscene", "scene-format-2.kscene", "scene-format-3.kscene", "scene-format-4.kscene",
                              "scene-format-5.kscene", "scene-format-6.kscene", "scene-format-7.kscene", "scene-format-8.kscene",
                              "scene-format-9.kscene", "scene-format-10.kscene", "scene-format-11.kscene", "scene-format-12.kscene", "scene-format-13.kscene", "scene-format-14.kscene", "scene-format-15.kscene",
-                             "scene-format-16.kscene"}) {
+                             "scene-format-16.kscene", "scene-format-17.kscene", "scene-format-18.kscene"}) {
         std::ifstream file(std::string(KE_TEST_DATA) + "/" + name, std::ios::binary);
         std::stringstream sample;
         sample << file.rdbuf();

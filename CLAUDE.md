@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Kinetica Editor — редактор робототехники: рука-манипулятор, дрон, колёсный робот, их суставы, приводы
 и неидеальные датчики. Твёрдые тела считает Box3D (`extern/box3d`) за границей `src/physics/PhysicsWorld.h`;
-своей физики нет. Газа, жидкостей, ткани, мягких тел, частиц, разрушения нет и не будет — даже выключенных.
+своей физики нет. Газ, огонь, жидкость, ткань, мягкие тела — только готовым движком в своём плагине, сперва в
+лаборатории `dev-<тема>`; ядро, окно и тесты их не знают (конституция, ст. 1).
 Ветка `dev-physics` — лаборатория движков: что пробуем, как сравниваем и её правила — `docs/physics-manifest.md`.
 
 ## Сборка и проверка
@@ -15,11 +16,13 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOM
 cmake --build build -j
 build/ke_tests                                   # ядро; KE_TEST=<подстрока> — выборочно
 build/kinetica --self-test                       # окно: жмёт кнопки, тащит гизмо; KE_EDITOR_TEST=<группа>
-cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_collada test_urdf test_kpkg test_agent_bench test_project_map test_op_algebra test_hosts_agree   # стенд испытателей, SDK, MCP, ke.Scene() - без окна; test_hosts_agree поднимает одно скрытое окно
+cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_collada test_urdf test_kpkg test_agent_bench test_project_map test_op_algebra test_hosts_agree test_bindings test_ke_run test_project_state   # стенд испытателей, SDK, MCP, ke.Scene() - без окна; test_bindings - Rust, C#, Java байт в байт как C; test_hosts_agree поднимает одно скрытое окно
 build/kinetica --agent-eval --api 47801 --scene examples/scenes/ur5e.kscene   # окно без показа; без --agent-eval - человеку; к --api ходят клиент и MCP ke-editor (.mcp.json)
 build/kinetica-core --version; python3 examples/python/01_hello.py          # без окна: ke.Scene()
 python3 tools/ke_editor.py scene_list                                  # одна операция из терминала: <операция> ['<JSON аргументов>']
+python3 tools/ke_run.py сцена.kscene --body Корпус --to x,y,z [--touch Стена] [--plugins DIR --ready имя] [--step]   # прогон в скрытом окне: дошло ли тело до точки, за сколько, что задело
 python3 tools/project_map.py [--html F]                               # карта проекта: правила порядка (слои src/, бюджеты, у файла есть читатель) и энтропия; навык /order
+python3 tools/project_state.py [--card] [--watch 300]                  # табло: CI, карта, падения окна за сутки, диск, незакоммиченное - один вердикт; --card - карточкой в окне
 python3 tools/op_algebra.py                                            # законы правок в ядре: каждая и каждая пара - отмена обратна, сохранение - изоморфизм, ответ словами; коммутаторы (2 мин); --walk 3 - автомат состояний: проходы покрывают каждую тройку действий, кривая покрытия (1 мин); --reach - каждая сцена репозитория собирается заново одними операциями, без текста блоков (2 с)
 ```
 
@@ -28,7 +31,7 @@ python3 tools/op_algebra.py                                            # зак�
 Код выхода тестов = число ошибок. Тест ядра: функция в `tests/*Tests.cpp`, строка в `tests/Tests.h`,
 `run(...)` в `tests/main.cpp`. Группы самотеста — `runBuilderSelfTest()` в `editor/SelfTest.cpp`.
 CI проверяет абляцию `git grep` (задача `ablation` в `.github/workflows/ci.yml`; локально те же, пустой
-вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; Box3D, OpenCV,
+вывод = чисто): словарь нежёсткой физики только в `tests/AblationTests.cpp`, в `src/` нет Qt; в `dev` один движок - Box3D (папка, строка реестра, подмодуль); Box3D, OpenCV,
 TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugins/physics/box3d/`, `plugins/vision/opencv`,
 `plugins/infer/tensorrt`, `plugins/infer/openvino`), не в `src`, `editor`, `tests`; заголовки kinetica-physics - только в
 его фасаде `KpFacade.cpp`. Закон, которого движок ещё не держит, - строка списка `gaps` в `tests/main.cpp`: идёт, не
@@ -65,7 +68,8 @@ TensorRT/CUDA и OpenVINO - только в своих плагинах (`plugin
   Имена не переименовываются и не исчезают: реестр, словарь слов и грамматика - `docs/contracts/names.md`, только
   дополняется; новое имя или слово - сначала его строка (замок `test_names`). Сменилась строка `args` или справка -
   `python3 tools/record_window_transcript.py` перезаписывает `tests/data/ops-list.json` и стенограмму окна (иначе
-  падает `ke_tests`; `--check` сверяет).
+  падает `ke_tests`; `--check` сверяет); операция ядра - ещё `python3 tools/gen_bindings.py` (классы Rust, C#, Java; иначе
+  падает `test_bindings`).
 - **Элемент окна** - с `objectName` и строкой таблицы `<!-- ui-names -->` в `docs/contracts/ui.md` (имя оттуда, которого
   нет в окне, роняет группу самотеста `layout`). Строка `uiText(...)` - запись в `translations/kinetica_en.ts` руками:
   сборка только компилирует его.

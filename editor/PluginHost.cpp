@@ -10,6 +10,7 @@
 #include "RunHooks.h"
 
 #include "PluginPanel.h"
+#include "ProcessGroup.h"
 #include "Resources.h"
 #include "PythonRuntime.h"
 #include "SceneBuilder.h"
@@ -149,6 +150,10 @@ PluginHost::PluginHost(EditorOps* ops, SceneBuilder* builder, QWidget* window, Q
             if (p->state == "запускается") return "плагин «" + p->name + "» ещё запускается: «" + op + "» появится через секунду";
             if (p->state == "остановлен") return "плагин «" + p->name + "» остановлен: plugin_reload {name: \"" + p->name + "\"} запустит его";
         }
+        for (const auto& [name, file] : library_) // known, not wanted by this scene
+            if (op.startsWith(name + "_") && !find(name))
+                return "«" + op + uiText("Kinetica", "» - команда плагина «") + name + uiText("Kinetica", "», а эта сцена его не включила: world_set {line: \"plugins\", values: [..., \"") + name +
+                       uiText("Kinetica", "\"]} или «Плагины → В этой сцене»");
         return QString();
     });
     commandsEnd_ = menu_->addSeparator();
@@ -175,11 +180,11 @@ PluginHost::~PluginHost() {
     // Each plugin is asked to end first - its @on_quit stops what must not be left behind (a device's stream, its port) -
     // and killed only if it has not, 0.7 s after for them all together.
     for (auto& p : plugins_)
-        if (p->process) p->process->disconnect(this), p->process->terminate();
+        if (p->process) p->process->disconnect(this), processgroup::end(*p->process, false); // and what it started: its group
     QElapsedTimer waited;
     waited.start();
     for (auto& p : plugins_)
-        if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) p->process->kill(), p->process->waitForFinished(500);
+        if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) processgroup::end(*p->process, true), p->process->waitForFinished(500);
 }
 
 QString PluginHost::userFolder() const {
@@ -207,17 +212,23 @@ PluginHost::Plugin* PluginHost::authorised(const QJsonObject& a, QJsonObject& re
 }
 
 // The folders plugins are looked for in, in this order: KE_PLUGINS; then, in a person's window, the editor's own (URDF),
-// the added ones (a plugins' repository, kinetica-plugins: Плагины → Добавить папку…), the user's.
+// the examples' (their scenes' components: a library, started when an opened scene wants one), the added ones (a plugins'
+// repository, kinetica-plugins: Плагины → Добавить папку…), the user's.
 QStringList PluginHost::lookedThrough() const {
     QStringList out;
     if (const QString given = qEnvironmentVariable("KE_PLUGINS"); !given.isEmpty()) out << given;
-    if (!onlyGiven_) out << resourceDir("plugins") << folders() << userFolder();
+    if (!onlyGiven_) out << resourceDir("plugins") << examplesFolder() << folders() << userFolder();
     return out;
 }
 
+// The examples' plugins: the start card opens their scenes in one click, and a drone whose controller was not in any
+// folder fell to the floor without a word (a newcomer and a researcher, both).
+QString PluginHost::examplesFolder() { return resourceDir("examples") + "/plugins"; }
+
 void PluginHost::start(bool onlyGiven) {
     onlyGiven_ = onlyGiven;
-    for (const QString& folder : lookedThrough()) scan(folder);
+    const QStringList added = folders();
+    for (const QString& folder : lookedThrough()) scan(folder, false, added.contains(folder) || folder == examplesFolder());
     if (sceneScripts_.isEmpty()) setSceneFile({});
 }
 
@@ -267,16 +278,17 @@ QStringList PluginHost::folders() const { return QSettings().value("plugins/fold
 void PluginHost::addFolder(const QString& folder) {
     QStringList all = folders();
     if (!all.contains(folder)) all << folder, QSettings().setValue("plugins/folders", all);
-    scan(folder);
+    scan(folder, false, true);
 }
 
-void PluginHost::scan(const QString& folder, bool scene) {
+void PluginHost::scan(const QString& folder, bool scene, bool library) {
     for (const QFileInfo& d : QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         // plugin.py - Python; Cargo.toml - Rust: any language that speaks the same two wires (docs/contracts/editor-plugin.md)
         QString file = d.absoluteFilePath() + "/plugin.py";
         if (!QFileInfo::exists(file)) file = d.absoluteFilePath() + "/Cargo.toml";
         const QString name = slug(d.fileName());
         if (!QFileInfo::exists(file) || find(name)) continue;
+        if (library && (library_.emplace(name, file), !wanted(name))) continue; // known; started when the scene wants it
         auto p = std::make_unique<Plugin>();
         p->name = name, p->file = file, p->scene = scene;
         plugins_.push_back(std::move(p));
@@ -379,6 +391,7 @@ void PluginHost::launch(Plugin& p) {
     if (QFileInfo::exists(catalogOf(p.file))) env.insert("KE_PLUGIN_WORDS", catalogOf(p.file)); // tr() in it: the words it makes up
     hooks_->expect(p.name, p.token);
     p.process->setProcessEnvironment(env);
+    processgroup::lead(*p.process); // what it starts ends with it: a Nav2 outlived its window by two days
     p.process->setWorkingDirectory(QFileInfo(p.file).absolutePath());
     p.process->setProcessChannelMode(QProcess::MergedChannels); // its prints and its traceback, one tail
     const QString name = p.name;
@@ -453,8 +466,8 @@ void PluginHost::forget(const QString& file) {
 
 void PluginHost::stop(Plugin& p) {
     if (!p.process) return;
-    p.process->terminate();
-    if (!p.process->waitForFinished(700)) p.process->kill();
+    processgroup::end(*p.process, false);
+    if (!p.process->waitForFinished(700)) processgroup::end(*p.process, true);
 }
 
 // The process ended: its commands go, its calls fail; restarted when its file was saved, said on a banner when it fell.
@@ -658,7 +671,33 @@ QByteArray componentsOf(const ke::SceneGraph& g, const QString& plugin) {
 // last told of - one put on an object, changed or taken off, by a hand, a script, an undo, a scene opened - and once
 // when it starts. Told as a call of its own, «@change», that makes no undo step. Not while the scene plays: what a run
 // changed is told after Stop, if it stayed.
+QStringList PluginHost::library() const {
+    QStringList out;
+    for (const auto& [name, file] : library_) out << name;
+    return out;
+}
+
+bool PluginHost::wanted(const QString& name) const {
+    const auto& named = builder_->graph().world.plugins;
+    return std::find(named.begin(), named.end(), name.toStdString()) != named.end() || !componentsOf(builder_->graph(), name).isEmpty();
+}
+
+void PluginHost::sync() {
+    for (const auto& [name, file] : library_) {
+        const Plugin* running = find(name);
+        if (wanted(name) && !running) {
+            auto p = std::make_unique<Plugin>();
+            p->name = name, p->file = file;
+            plugins_.push_back(std::move(p));
+            launch(*plugins_.back());
+        } else if (!wanted(name) && running && running->file == file) {
+            forget(file);
+        }
+    }
+}
+
 void PluginHost::componentsChanged() {
+    sync(); // the scene's plugins first: a scene opened, a plugin named or its component put on
     if (!builder_->editing()) return;
     for (const auto& p : plugins_) {
         if (!p->watches || !p->process || p->changeOpen) continue;
@@ -1032,7 +1071,8 @@ void PluginHost::addOps() {
     ops_->addOp("plugin_scan", "The plugins' folders looked through again: a folder with a plugin.py that came since they were is started (a "
                                "saved plugin.py restarts its plugin by itself, a deleted one is forgotten by itself). With folder - that "
                                "plugins' folder first added to them and remembered for the next starts: every folder in it with a plugin.py "
-                               "is a plugin (a repository's checkout), as «Плагины → Добавить папку плагинов…»",
+                               "is a plugin (a repository's checkout), as «Плагины → Добавить папку плагинов…». An added folder's plugin starts when the "
+                               "scene wants it (its line plugins - world_set -, or an object carrying its component): started names only those",
                 "{folder?: str}", [this](const QJsonObject& a, const EditorOps::Reply& reply) {
         const QString folder = a.value("folder").toString();
         if (a.contains("folder") && !QFileInfo(folder).isDir()) return reply(EditorOps::error(uiText("Kinetica", "нет папки «") + folder + "»"));

@@ -21,6 +21,7 @@ import struct
 import tempfile
 from urllib.parse import unquote
 
+from shared import degrees, plural, rot
 
 ENGLISH = os.environ.get("KE_UI_LANGUAGE") == "en"
 TYPES = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}
@@ -87,20 +88,6 @@ def quat_matrix(q):
             (2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)))
 
 
-def rot(m, v):
-    return tuple(sum(m[i][k] * v[k] for k in range(3)) for i in range(3))
-
-
-def degrees(m):
-    """The editor's rotation words of a turn: yaw about y, then pitch about x, then roll about z (entityRotation)."""
-    pitch = math.asin(max(-1.0, min(1.0, -m[1][2])))
-    if abs(m[1][2]) < 0.999999:
-        yaw, roll = math.atan2(m[0][2], m[2][2]), math.atan2(m[1][0], m[1][1])
-    else:  # looking straight up or down: the roll folded into the yaw
-        yaw, roll = math.atan2(-m[2][0], m[0][0]), 0.0
-    return tuple(math.degrees(a) for a in (pitch, yaw, roll))
-
-
 def trs(node):
     """A node's translation, rotation (x, y, z, w) and scale - from its own words or its matrix (column-major)."""
     if "matrix" in node:
@@ -146,12 +133,6 @@ def word(x):
 
 def words(v):
     return " ".join(word(x) for x in v)
-
-
-def plural(n, one, few, many):
-    tail = n % 100
-    form = one if tail % 10 == 1 and tail != 11 else few if 2 <= tail % 10 <= 4 and not 12 <= tail <= 14 else many
-    return f"{n} {form}"
 
 
 def quote(name):

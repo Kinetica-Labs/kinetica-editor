@@ -42,17 +42,28 @@ bool turnArg(const Value& a, Quaternion& q, bool& given, std::string& e) {
     return true;
 }
 
-bool reachOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
-    const uint32_t effector = uint32_t(a["effector"].number());
+// assembly_reach's and assembly_can_reach's question: which effector, to where, turned how (if given).
+struct Reach {
+    uint32_t effector = 0;
     Vector3 position;
     Quaternion turn;
     bool turned = false;
-    if (!findObject(g, effector)) return e = "no effector " + std::to_string(effector), false;
-    if (!vectorArg(a, "position", position)) return e = "position is [x, y, z], metres in the world", false;
-    if (!turnArg(a, turn, turned, e)) return false;
+    const Quaternion* turnOrNull() const { return turned ? &turn : nullptr; }
+};
+
+bool reachArgs(const SceneGraph& g, const Value& a, Reach& q, std::string& e) {
+    q.effector = uint32_t(a["effector"].number());
+    if (!findObject(g, q.effector)) return e = "no effector " + std::to_string(q.effector), false;
+    if (!vectorArg(a, "position", q.position)) return e = "position is [x, y, z], metres in the world", false;
+    return turnArg(a, q.turn, q.turned, e);
+}
+
+bool reachOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    Reach q;
+    if (!reachArgs(g, a, q, e)) return false;
     const bool pose = a["set"].text("targets") == "pose";
     std::vector<uint32_t> loose;
-    const IkResult ik = reachTargets(g, effector, position, turned ? &turn : nullptr, pose, &loose);
+    const IkResult ik = reachTargets(g, q.effector, q.position, q.turnOrNull(), pose, &loose);
     if (ik.links.empty()) return e = "the effector hangs on no joint: nothing to move", false;
     Value joints = Value::list(), undriven = Value::list();
     for (uint32_t j : loose) undriven.push(j);
@@ -70,15 +81,10 @@ bool reachOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 // how far from a singularity, and each joint's room to its limits (the least of them: the tightest) - an agent's
 // question before it moves the arm.
 bool canReachOp(const SceneGraph& g, const Value& a, Value& r, std::string& e) {
-    const uint32_t effector = uint32_t(a["effector"].number());
-    Vector3 position;
-    Quaternion turn;
-    bool turned = false;
-    if (!findObject(g, effector)) return e = "no effector " + std::to_string(effector), false;
-    if (!vectorArg(a, "position", position)) return e = "position is [x, y, z], metres in the world", false;
-    if (!turnArg(a, turn, turned, e)) return false;
+    Reach q;
+    if (!reachArgs(g, a, q, e)) return false;
     SceneGraph trial = g;
-    const IkResult ik = reachTargets(trial, effector, position, turned ? &turn : nullptr, false, nullptr);
+    const IkResult ik = reachTargets(trial, q.effector, q.position, q.turnOrNull(), false, nullptr);
     if (ik.links.empty()) return e = "the effector hangs on no joint: nothing to move", false;
     Value joints = Value::list();
     Real tightest = 1e9_r;

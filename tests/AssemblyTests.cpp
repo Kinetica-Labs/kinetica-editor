@@ -2,6 +2,7 @@
 // a shape put against any of the six faces of a turned box touches it exactly, the core edits of the
 // API undo each other, posing a joint turns its chain, inverse kinematics answers the closed forms, an
 // IK goal's path is walked as asked. The joints as the physics engine runs them are tested with it.
+#include "TestBodies.h"
 #include "TestRunner.h"
 
 #include "scene/Assembly.h"
@@ -795,15 +796,10 @@ void testSensorDatasheet() {
 void testAssemblyJointFixesOnlyANewBase() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto shape = [&](Real x, Real y, Real z, Real side, const char* role) {
         Value s = Value::map();
-        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(side, side, side));
+        s.set("shape", "box"), s.set("position", vec3(x, y, z)), s.set("size", vec3(side, side, side));
         if (role) s.set("role", role);
         return uint32_t(run("scene_add", s)["id"].integer());
     };
@@ -830,15 +826,10 @@ void testAssemblyJointFixesOnlyANewBase() {
 void testAssemblyConnectTouchingAndChain() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto box = [&](Real x, Real y, Real z, Real sx, Real sy, Real sz) {
         Value s = Value::map();
-        s.set("shape", "box"), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz));
+        s.set("shape", "box"), s.set("position", vec3(x, y, z)), s.set("size", vec3(sx, sy, sz));
         return run("scene_add", s)["id"].integer();
     };
     const auto connect = [&](std::initializer_list<int64_t> list, const char* type, const char* pattern) {
@@ -870,15 +861,10 @@ void testAssemblyConnectTouchingAndChain() {
 void testAssemblyJointAxesByTheMechanism() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto add = [&](const char* shape, Real x, Real y, Real z, Real sx, Real sy, Real sz, Real turnX = 0) {
         Value s = Value::map();
-        s.set("shape", shape), s.set("position", vec(x, y, z)), s.set("size", vec(sx, sy, sz)), s.set("rotation", vec(turnX, 0, 0));
+        s.set("shape", shape), s.set("position", vec3(x, y, z)), s.set("size", vec3(sx, sy, sz)), s.set("rotation", vec3(turnX, 0, 0));
         return run("scene_add", s)["id"].integer();
     };
     const auto join = [&](int64_t a, int64_t b, const char* type) {

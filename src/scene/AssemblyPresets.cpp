@@ -254,6 +254,7 @@ bool cornerOf(const SceneGraph& g, uint32_t body, Side side, Real radius, Corner
     c.along = std::fabs(dot(snapAxis(c.f, 0), c.forward)) >= std::fabs(dot(snapAxis(c.f, 1), c.forward)) ? 0 : 1;
     const Real end = side == Side::FrontLeft || side == Side::FrontRight ? 1.0_r : side == Side::Left || side == Side::Right ? 0.0_r : -1.0_r;
     c.r = radius > 0 ? radius : wheelRadius(c.f), c.carried = 0.25_r * bodyMass(resolveInstance(g, *t));
+    if (!(c.r >= kWheelRadiusLeast && c.r <= kWheelRadiusMost)) return false; // a body of a kilometre would give a wheel of one
     c.offset = end * std::max(0.0_r, c.f.halfAcross[c.along] - 1.2_r * c.r) * (dot(snapAxis(c.f, c.along), c.forward) >= 0 ? 1.0_r : -1.0_r);
     c.where = sideName(side);
     return true;

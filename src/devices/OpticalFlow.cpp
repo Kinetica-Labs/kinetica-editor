@@ -6,7 +6,7 @@
 namespace ke {
 
 Vector3 OpticalFlow::read(const Vector3& slide, double distance, int& quality) {
-    const double fast = std::hypot(double(slide.y), double(slide.z));
+    const double fast = std::sqrt(double(slide.y) * slide.y + double(slide.z) * slide.z);
     if (distance < spec_.minM || distance > spec_.maxM || fast > spec_.maxRadS) return quality = 0, Vector3(0.0_r);
     quality = 255;
     if (!noise_) return Vector3(0.0_r, slide.y, slide.z);

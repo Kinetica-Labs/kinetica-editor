@@ -17,6 +17,7 @@ JSON lines. Every button of the editor, its magnet and this client call the same
 From the shell: ``python3 tools/ke_editor.py [--port N] <op> ['{"json": "args"}']`` prints the answer;
 ``python3 tools/ke_editor.py ops_list`` names every operation.
 """
+import contextlib
 import json
 import os
 import socket
@@ -80,6 +81,44 @@ def launch(port=DEFAULT_PORT, scene=None, display=None, wait=60.0):
             raise RuntimeError(f"the editor exited with code {proc.returncode}")
         time.sleep(0.2)
     raise TimeoutError(f"the editor did not open port {port} within {wait} s")
+
+
+@contextlib.contextmanager
+def hidden(port=0, plugins=None, ready=(), env=None, wait=60.0):
+    """A hidden editor (--agent-eval: it shows nothing) for a check, closed at the end: `with hidden() as ed: ...`.
+    port 0: a free one. plugins: a folder of plugins (KE_PLUGINS); ready: the plugins' names that must run before it
+    is given (a plugin that restarts itself inside ROS 2 takes a while). env: more of the environment - ROS_DOMAIN_ID,
+    say, so that a hidden window never talks to the visible one's ROS 2."""
+    if not port:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+    environ = dict(os.environ, **(env or {}))
+    if plugins:
+        environ["KE_PLUGINS"] = plugins
+    proc = subprocess.Popen([binary(), "--agent-eval", "--api", str(port)], cwd=EDITOR_DIR, env=environ,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + wait
+        while not reachable(port):
+            if proc.poll() is not None or time.time() > deadline:
+                raise RuntimeError(f"the hidden editor did not open port {port}")
+            time.sleep(0.2)
+        ed = Editor(port=port)
+        while ready:  # each named plugin running with its commands (a plugin answers only once it has them)
+            running = {p["name"] for p in ed.plugin_list()["plugins"] if p.get("state") == "работает" and p.get("commands")}
+            if set(ready) <= running:
+                break
+            if time.time() > deadline:
+                raise RuntimeError(f"plugins not running: {sorted(set(ready) - running)}")
+            time.sleep(0.5)
+        yield ed
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 def main(argv):

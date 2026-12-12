@@ -4,6 +4,7 @@
 // mesh of tens of thousands of points becomes a collider an engine can take (Box3D builds 128 vertices at most,
 // plugins/physics/box3d) and a guide can draw at once (editor/ColliderGuides.h): both see the same points.
 #include "math/Math.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +19,7 @@ inline std::vector<Vector3> extremePoints(const std::vector<Vector3>& points, in
     std::vector<Vector3> picked;
     for (int k = 0; k < directions; ++k) {
         const Real y = 1 - 2 * (Real(k) + 0.5_r) / Real(directions), r = std::sqrt(std::max(0.0_r, 1 - y * y)), a = 2.39996323_r * Real(k);
-        const Vector3 d(r * std::cos(a), y, r * std::sin(a));
+        const Vector3 d(r * ke::cos(a), y, r * ke::sin(a));
         const Vector3& extreme = *std::max_element(points.begin(), points.end(), [&](const Vector3& p, const Vector3& q) { return dot(p, d) < dot(q, d); });
         if (std::none_of(picked.begin(), picked.end(), [&](const Vector3& p) { return p.x == extreme.x && p.y == extreme.y && p.z == extreme.z; }))
             picked.push_back(extreme);

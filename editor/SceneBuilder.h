@@ -126,6 +126,7 @@ public:
     void assignImage(uint32_t id, const QString& file);
     bool openFile(const QString& path, QString& error);
     bool saveFile(const QString& path, QString& error); // sceneSaved: its scripts go beside it
+    QString fileName() const { return fileName_; } // the open scene's file, its name alone (its folder: graph().baseDirectory); "" - a new one
     // The scene as a snapshot of the journal (EditorJournal.cpp): the scene file, its folder, the next id the builder gives out - all a replay needs to give the same ids; and back, as one
     // undo step (a restore can be undone).
     QString snapshotText() const;
@@ -261,7 +262,7 @@ public:
     // Lights and cameras (SceneBuilderLights.cpp). A new light or camera is one undo step.
     const std::vector<QAction*>& lightActions() const { return lightActions_; } // Солнце, Лампа, Прожектор
     QAction* cameraAction() const { return cameraAct_; }
-    // «Добавить датчик ▾» of the top bar: the six kinds (ke::SensorKind order), each put on the selected shape or on the joint
+    // «Приём ▾» of the top bar: the six kinds (ke::SensorKind order), each put on the selected shape or on the joint
     // it hangs on; updateSensorActions greys out what does not fit and says why.
     const std::vector<QAction*>& sensorActions();
     void updateSensorActions();
@@ -344,6 +345,7 @@ public:
     // step; when `change` fails the graph is put back as it was and no step is left.
     // A stereo camera on the selected body's face toward the view; with nothing selected, free, standing where the view is and looking at the scene's things.
     void addStereoCameraHere();
+    void addCameraHere(ke::SensorKind kind); // free when nothing is selected, else on the selected body
     bool transact(const std::function<bool(ke::SceneGraph&, std::string&)>& change, std::string& error);
     // The shape under a ray as drawn (not its group: the magnet needs the shape itself), the point and the polygon hit.
     bool pickShape(const Ray& ray, PickHit& hit);
@@ -374,6 +376,7 @@ signals:
     void gizmoTarget(bool visible, ke::Vector3 position, ke::Quaternion rotation);
     void frameRequested(const ke::AABB& box);              // show these objects (after a load or an add)
     void selectionChanged(uint32_t id);                    // the "Объект" tab shows it (0: nothing selected)
+    void sensorSignals(SensorSignals shown);               // the lidars' drawings, at every edit
     void colliderGuides(std::vector<float> lines);         // green wireframes: pairs of points, x y z 0 each
     void shapeHandles(std::vector<ShapeHandle> handles);   // the collider mode's points (none: the mode is off)
     void keysMoved();                                      // a key's point or handle dragged in the view: the path is drawn again
@@ -516,6 +519,7 @@ private:
     void fillDeviceCards();
     // Joints as meta-objects (SceneBuilderJoints.cpp): rows in the list between the bodies they tie, a card of their own.
     ke::JointObject* jointById(uint32_t id);
+    void linkRows(const std::map<uint32_t, class QTreeWidgetItem*>& rows, std::map<uint32_t, uint32_t>& under);
     void addJointRows(std::map<uint32_t, QTreeWidgetItem*>& rows, std::map<uint32_t, uint32_t>& under);
     void buildJointCard(QVBoxLayout* body);
     void fillJointCard();
@@ -741,6 +745,7 @@ private:
     QWidget* listPanel_ = nullptr;
     QTreeWidget* list_ = nullptr;
     class QLineEdit* listFilter_ = nullptr; // «Найти по имени…» over the tree: rows whose name has it, with their parents
+    class QAction* linksView_ = nullptr;    // «Связи»: the tree as a robot's links - body, its joint, the body it moves (URDF's)
     void applyListFilter();
     class WorldPanel* worldPanel_ = nullptr;
 
@@ -783,6 +788,7 @@ private:
     std::pair<double, double> cameraAim_{0, 0}; // the card's kind (0 free, 1 target) and target (0: its own cube)
     std::unordered_map<uint32_t, ke::Vector3> liveObjectPositions_; // in play, for a target camera looked through: its target's pose
     std::vector<ke::Frame::CameraPose> liveCameras_;
+    std::unordered_map<uint32_t, std::pair<ke::Vector3, ke::Quaternion>> liveSensors_; // in play, a camera sensor looked through: where its body carries it
     std::vector<ke::Frame::ForcePose> liveForces_;
     std::vector<uint32_t> firedForces_;                             // in play: the impulses that have fired (Frame::firedForces) - their arrows are not drawn
     ke::Light lightDraft_;
@@ -799,6 +805,7 @@ private:
     ComponentCard* sensorCard_ = nullptr;
     QLabel *sensorMount_ = nullptr, *sensorLive_ = nullptr;
     QPushButton* sensorDepth_ = nullptr; // a stereo camera's card: opens the «Стерео» panel on it
+    QPushButton* sensorThrough_ = nullptr; // a camera sensor's card: the view becomes its eye
     class FieldForm* sensorFields_ = nullptr;
     ke::SensorObject sensorDraft_; // the sensor the card shows, its edits written here first
     class QFileSystemWatcher* catalogWatch_ = nullptr;

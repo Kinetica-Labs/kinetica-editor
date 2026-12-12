@@ -14,6 +14,7 @@ struct LiveEdit {
     enum class Reload { None, World, Groups, Arrays, Devices, Bodies, Joints } reload = Reload::None;
     bool duties = false, lights = false, goals = false, joints = false, forces = false; // what to hand to the running world
     bool colours = false; // only the colours of entities changed: looks, the physics never sees them (RobotWorld::setColours)
+    bool cameraSensors = false; // a camera sensor's pose (on its parent) changed: no physics, only where it films from (RobotWorld::setCameraSensors)
 };
 
 LiveEdit liveEdit(const SceneGraph& running, const SceneGraph& edited);

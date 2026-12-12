@@ -43,7 +43,34 @@ void RobotWorld::buildPower() {
     }
 }
 
+// A driver board's position loop: from its sensor's last reading - what the robot sees, its counts and its delay, never the
+// joint's truth - a PID to the duty, sample and hold at its rate. The integral is held where its own share would pass the
+// duty's +-1 (no wind-up); the derivative is of the error, the first run has none, low-passed at d_hz; an error within the
+// deadband counts as none (a board's way out of the dither between two encoder counts).
+void RobotWorld::regulate() {
+    for (LiveDriver& d : drivers_) {
+        const DriverObject& spec = graph_.drivers[d.spec];
+        const LiveSensor* s = spec.loopSensor ? sensor(spec.loopSensor) : nullptr;
+        if (!s || clockNs_ < d.nextLoopNs || s->reading().sampleNs < 0 || !s->reading().problem.empty()) continue;
+        const double rate = std::max(double(spec.loopRateHz), 1.0), dt = 1 / rate;
+        d.nextLoopNs = clockNs_ + std::llround(1e9 / rate);
+        double error = double(spec.loopTarget) - double(s->reading().value);
+        if (std::fabs(error) <= double(spec.deadband)) error = 0; // within the deadband: still, no dither between two counts
+        const double raw = d.looped ? (error - d.lastError) / dt : 0.0;
+        const double a = spec.derivativeHz > 0 ? dt / (dt + 1 / (2 * 3.14159265358979 * double(spec.derivativeHz))) : 1.0; // first-order low-pass
+        d.derivative += a * (raw - d.derivative);
+        const double derivative = d.derivative;
+        d.lastError = error, d.looped = true;
+        if (spec.ki != 0) d.integral = std::clamp(d.integral + error * dt, -1 / std::fabs(double(spec.ki)), 1 / std::fabs(double(spec.ki)));
+        const Real duty = Real(std::clamp(double(spec.kp) * error + double(spec.ki) * d.integral + double(spec.kd) * derivative, -1.0, 1.0));
+        for (SceneGraph* g : {&graph_, &live_})
+            for (DriverObject& x : g->drivers)
+                if (x.id == spec.id) x.duty = duty;
+    }
+}
+
 void RobotWorld::power(const PhysicsWorld& physics, Real h) {
+    regulate();
     struct Motor {
         LiveDriver* live;
         double duty, K, R, w, limit;
@@ -58,11 +85,11 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
             const JointDrive& m = j.spec.dof[j.dof].drive;
             const DriverObject& spec = graph_.drivers[d.spec];
             if (m.constant <= 0 || !physics.jointAlive(j.joint)) {
-                d.voltage = d.current = 0;
+                d.voltage = d.current = d.emf = 0;
                 continue;
             }
             const bool open = p >= 0 && packs_[size_t(p)].battery.spent(); // the pack's protection opened the bus
-            motors.push_back({&d, open ? 0.0 : std::clamp(double(spec.duty), -1.0, 1.0), double(m.constant),
+            motors.push_back({&d, open ? 0.0 : std::clamp(double(spec.duty), -1.0, 1.0), double(m.jointConstant()), // K N with the freedom's speed
                               std::max(double(m.resistance) + double(spec.switches), 1e-6), double(axisOf(physics, j).speed),
                               double(spec.currentLimit), spec.brake, false});
         }
@@ -78,6 +105,7 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
                 const double V = std::fabs(double(joints_[m.live->joint].spec.dof[joints_[m.live->joint].dof].drive.voltage)); // a supply's: the duty's sign turns it, as on a pack
                 const double free = m.duty != 0 ? (m.duty * V - m.K * m.w) / m.R : m.brake ? -m.K * m.w / m.R : 0.0, I = held(m, free);
                 m.live->current = Real(I);
+                m.live->emf = Real((m.duty != 0 || m.brake) && I == free ? m.K * m.K / m.R : 0.0);
                 m.live->voltage = Real(m.duty == 0 && !m.brake ? m.K * m.w : I == free && m.duty != 0 ? m.duty * V : I * m.R + m.K * m.w);
             }
             books();
@@ -117,9 +145,12 @@ void RobotWorld::power(const PhysicsWorld& physics, Real h) {
                 const double I = double(m.live->current), u = m.fixed ? I * m.R + m.K * m.w : m.duty * V; // on the winding
                 bus += u * I / V;
                 m.live->voltage = Real(u);
+                m.live->emf = Real(m.fixed ? 0.0 : m.K * m.K / m.R);
             } else {
-                m.live->current = Real(m.brake ? held(m, -m.K * m.w / m.R) : 0.0);
+                const double braked = -m.K * m.w / m.R;
+                m.live->current = Real(m.brake ? held(m, braked) : 0.0);
                 m.live->voltage = Real(m.brake ? 0.0 : m.K * m.w);
+                m.live->emf = Real(m.brake && held(m, braked) == braked ? m.K * m.K / m.R : 0.0);
             }
         }
         books();

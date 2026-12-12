@@ -6,7 +6,7 @@
 // camera's frame, moving the view moves the camera, Esc gives the editor's view back; play and stop
 // keep the lights, and a light edited while playing reaches the next frame. Each check prints one
 // line; with a directory, the pictures lights-edit.png, lights-lit.png and camera-through.png. The
-// "Смотрю через:" list in the view's corner names the camera and switches to it (testCameraPicker).
+// The camera list in the view's corner names the camera and switches to it (testCameraPicker).
 #include "SelfTestSupport.h"
 
 #include <QComboBox>
@@ -188,7 +188,7 @@ void testLookThrough(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     testCameraPicker(c, b, v, cam);
 }
 
-// "Смотрю через:" in the corner of the view: it lists the camera, a pick there looks through it,
+// The camera list in the corner of the view: it lists the camera, a pick there looks through it,
 // and when the view goes back another way (here: the builder, as the menu or Esc do) it follows.
 void testCameraPicker(Checker& c, SceneBuilder& b, Viewport* v, uint32_t cam) {
     auto* list = v->findChild<QComboBox*>("cameraPickerList");

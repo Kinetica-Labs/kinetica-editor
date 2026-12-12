@@ -57,6 +57,10 @@ const std::vector<HostOp>& hostOps() {
         {"assembly_save", "The objects ids with all under them and what belongs to them - joints between them, their sensors, drivers and "
                           "batteries, the controllers that drive only them - kept as the user's assembly of this name (a scene file "
                           "standing about the origin on the floor). Answers its file", "{ids: [int], name: str}", "action"},
+        {"scene_pack", "Every model and picture the scene names by a path outside its folder - an importer's cache, a download, a scratch "
+                       "folder - copied with its materials into models/ beside the scene and named from there: the scene travels and "
+                       "outlives any cache (one undo step; the copies stay). Answers copied: each file's from and to. The scene needs a "
+                       "folder - opened or saved", "{}", "edit"},
         {"edit_undo", "Undo the last step. Answers what it changed: the objects' ids, whether the world did; undone false: nothing left to undo", "{}", "edit"},
         {"edit_redo", "Redo the step undone last. Answers what it changed, as edit_undo", "{}", "edit"},
         {"sim_stop", "Stop: the scene as it was before play", "{}", "window"},
@@ -67,7 +71,9 @@ const std::vector<HostOp>& hostOps() {
          "{ops?: [{op, args}], ids?: [int], time?: number (1, up to 5)}", "query"},
         {"sim_step", "Step N frames (1/60 s each) on pause and answer the live state, as sim_state gives it (frames 0: the scene built as play "
                      "builds it, its state at time 0); state false: only the time, the frame and the frames stepped - for a client that "
-                     "steps often and reads what it needs by sensor_read or sim_measure", "{frames?: int, state?: bool (true)}", "window"},
+                     "steps often and reads what it needs by sensor_read or sim_measure; until {body, point, radius (0.3 m)}: it stops as soon as the "
+                     "body stands nearer the point than radius, frames the most it waits (6000: 100 s) - reached says whether it did",
+         "{frames?: int, state?: bool (true), until?: {body: int, point: [x,y,z], radius?: m (0.3)}}", "window"},
         {"sim_state",
          "The live state: time and frame, every body's pose (position of its frame, rotation: Euler degrees [x, y, z], the "
          "turn R = Ry Rx Rz - as the scene file), velocity and spin (asleep: at rest, put to sleep; fixed: a static body; kinematic: one led by its own velocity or by a sequence), every "
@@ -228,7 +234,7 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         std::string file;
         if (!writeSceneFile(doc_.graph, args["file"].text(), file, error)) return false;
         answer.set("file", file);
-    } else if (name.compare(0, 9, "assembly_") == 0) {
+    } else if (name.compare(0, 9, "assembly_") == 0 || name == "scene_pack") {
         if (name == "assembly_add" && doc_.mode != PlayMode::Edit) stopWorld(false);
         return assemblyCall(name, args, doc_.graph, dataDir_, [this](const auto& change, std::string& why) { return doc_.transact(change, why); }, answer, error);
     } else if (name == "edit_undo" || name == "edit_redo") {
@@ -242,8 +248,11 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
             startWorld(*sim_, doc_.beginPlay());
         }
         const int frames = framesArg(args);
-        for (int k = 0; k < frames; ++k) sim_->stepFrame();
-        answer = stepAnswer(*sim_, frames, frames, args["state"].truth(true));
+        if (const std::string why = untilError(args["until"]); !why.empty()) return error = why, false;
+        int k = 0;
+        for (; k < frames && !untilMet(*sim_, args["until"]); ++k) sim_->stepFrame(); // until: the wait ends when it is met
+        answer = stepAnswer(*sim_, frames, k, args["state"].truth(true));
+        if (args.has("until")) answer.set("reached", untilMet(*sim_, args["until"]));
     } else if (name == "sim_preview") {
         return previewPlay(doc_.graph, args, answer, error);
     } else if (name == "sim_stop") {

@@ -1,7 +1,7 @@
-// The running world of a robot (src/sim) against exact answers. A box of the scene falls onto the
-// floor and rests on it. A servo of our own code on a hinge goes to its target and, with gravity on,
-// droops by the gravity torque over its stiffness, m g d / k. A DC motor spins a free wheel up to its
-// no-load speed U / K with the time constant I R / K^2. The frame holds every body, every joint's glyph
+// The running world of a robot (src/sim) against exact answers; its sensors and the plots of them - SensorSimTests.cpp.
+// A box of the scene falls onto the floor and rests on it. A servo of our own code on a hinge goes to its target and, with gravity on,
+// droops by the gravity torque over its stiffness, m g d / k (DC motors, drivers and batteries: DriveTests.cpp). The
+// frame holds every body, every joint's glyph
 // and the scene's lights. The channels the plots draw read the engine's own numbers (energy, height,
 // speed, the weight on the contacts, a joint's coordinate and effort); a servo's new target is taken
 // while the world runs; the mouse's hand holds a body under its target; the probe's debug layers draw
@@ -22,22 +22,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <sstream>
 #include <filesystem>
 #include <fstream>
 #include <cstdio>
 
 using namespace ke;
-
-namespace {
-
-Real armAngle(const Simulation& s) {
-    const BodyState a = s.physics()->state(s.robot()->bodyOf(2));
-    const Vector3 along = a.rotation.rotate(Vector3(1, 0, 0));
-    return std::atan2(along.y, along.x);
-}
-
-} // namespace
 
 void testSimBoxRestsOnFloor() {
     SceneGraph g;
@@ -435,106 +426,39 @@ void testSimServoHoldsAndDroops() {
     CHECK(f.joints.size() == 1, "the frame holds %zu joint glyphs, not 1", f.joints.size());
 }
 
-void testSimDcMotorSpinsUp() {
+// MIT's motor command through robot_command (q, q', Kp, Kd, tau_ff): an effort equal to gravity's torque takes the
+// servo's droop away; twice the stiffness halves it; stiffness and damping 0 leave the effort alone, a pure torque.
+void testSimServoEffortAndGains() {
     JointDrive d;
-    d.enabled = true, d.voltage = 6, d.resistance = 2, d.constant = 0.8_r;
-    SceneGraph g = armOnPost(d);
-    g.world.gravity = Vector3(0.0_r);
-    g.entities[1].size = {0.4_r, 0.04_r, 0.4_r};
-    Simulation s;
-    s.load(g);
-    const int arm = s.robot()->bodyOf(2);
-    const Real I = s.physics()->state(arm).mass * (0.4_r * 0.4_r + 0.04_r * 0.04_r) / 12 + s.physics()->state(arm).mass * 0.04_r;
-    const Real tau = I * d.resistance / (d.constant * d.constant), noLoad = d.voltage / d.constant;
-    const int frames = int(std::lround(tau / s.frameDt));
-    for (int k = 0; k < frames; ++k) s.stepFrame();
-    const Real atTau = s.physics()->state(arm).angularVelocity.z;
-    for (int k = 0; k < 6 * frames; ++k) s.stepFrame();
-    const Real settled = s.physics()->state(arm).angularVelocity.z;
-    std::printf("  DC motor U = 6 V, R = 2 Ohm, K = 0.8: after tau = I R / K^2 = %.3f s %.3f rad/s ((1 - 1/e) U / K = %.3f); settled "
-                "%.3f rad/s (U / K = %.1f)\n", double(tau), double(atTau), double((1 - std::exp(-1.0_r)) * noLoad), double(settled), double(noLoad));
-    CHECK(std::fabs(settled / noLoad - 1) < 0.01_r, "the motor settles at %f, not U / K = %f", double(settled), double(noLoad));
-    CHECK(std::fabs(atTau / ((1 - std::exp(-1.0_r)) * noLoad) - 1) < 0.03_r, "at tau the motor is at %f, not (1 - 1/e) U / K", double(atTau));
-}
-
-// A DC motor through a driver from a battery (RobotPower.cpp). The bridge draws d I from the pack while the motor's
-// torque K I spins the arm, so the charge the pack gave is d times the motor's charge: Q = d J w / K exactly, J w the
-// arm's angular momentum - Coulomb counting against the engine. Spun up free, the current dies away and the arm runs
-// at d E / K, E the pack's voltage with no load. A spent pack opens the bus: the motor gets one substep's kick and no
-// more. With no battery the driver runs on an ideal bus at the motor's line voltage: d U / K.
-void testSimBatteryDrivesMotor() {
-    JointDrive m;
-    m.enabled = true, m.voltage = 6, m.resistance = 2, m.constant = 0.8_r;
-    auto scene = [&](Real soc, bool battery) {
-        SceneGraph g = armOnPost(m);
-        g.world.gravity = Vector3(0.0_r);
-        g.entities[1].size = {0.4_r, 0.04_r, 0.4_r};
-        BatteryObject b;
-        b.id = 10, b.name = "Пак", b.series = 2, b.capacityAh = 0.001_r, b.soc = soc; // 3.6 C: the spin-up drains a third
-        if (battery) g.batteries.push_back(b);
-        DriverObject d;
-        d.id = 11, d.name = "Мост", d.joint = 3, d.dof = DofRx, d.battery = battery ? 10 : 0, d.duty = 0.5_r;
-        g.drivers.push_back(d);
-        return g;
+    d.enabled = true, d.stiffness = 60, d.damping = 4, d.target = 0.5_r, d.maxForce = 100;
+    const auto droop = [&](const char* word, Real value, Real value2 = 0, const char* word2 = nullptr) {
+        Simulation s;
+        s.load(armOnPost(d));
+        std::string why;
+        if (word) CHECK(s.robot()->command(*s.physics(), 3, word, value, why), "%s: %s", word, why.c_str());
+        if (word2) CHECK(s.robot()->command(*s.physics(), 3, word2, value2, why), "%s: %s", word2, why.c_str());
+        for (int k = 0; k < 360; ++k) s.stepFrame();
+        const Real m = s.physics()->state(s.robot()->bodyOf(2)).mass;
+        return std::pair<Real, Real>{d.target - armAngle(s), m};
     };
+    const auto [sag, m] = droop(nullptr, 0);
+    const Real gravity = m * 9.81_r * 0.2_r * std::cos(d.target - sag); // m g d cos(theta): the torque the servo holds
+    const Real fed = droop("effort", gravity).first, stiff = droop("stiffness", 2 * d.stiffness).first;
+    std::string why;
     Simulation s;
-    s.load(scene(1, true));
-    const int arm = s.robot()->bodyOf(2);
-    const Real mass = s.physics()->state(arm).mass, J = mass * (0.4_r * 0.4_r + 0.04_r * 0.04_r) / 12 + mass * 0.04_r;
-    for (int k = 0; k < 600; ++k) s.stepFrame();
-    RobotWorld::PowerReading pack, bridge;
-    const bool read = s.robot()->powerReading(10, pack) && s.robot()->powerReading(11, bridge);
-    const double w = s.physics()->state(arm).angularVelocity.z, Q = 0.001 * 3600;
-    const double drawn = (1.0 - double(pack.soc)) * Q, momentum = 0.5 * double(J) * w / double(m.constant);
-    std::printf("  2S pack, duty 0.5, K = 0.8: charge drawn %.4f C, d J w / K = %.4f C; settled %.3f rad/s at %.3f V (d V / K = %.3f), "
-                "%.4f A left\n", drawn, momentum, w, double(pack.voltage), 0.5 * double(pack.voltage) / double(m.constant), double(bridge.current));
-    CHECK(read && !pack.spent, "the pack and its driver read in the running world");
-    CHECK(std::fabs(drawn / momentum - 1) < 0.02, "the pack gave %f C, not d J w / K = %f C", drawn, momentum);
-    CHECK(std::fabs(w / (0.5 * double(pack.voltage) / double(m.constant)) - 1) < 0.01, "the arm runs at %f, not d V / K", w);
-    const double spin = 0.5 * double(J) * w * w; // the shaft's work went into the arm's spin, free of friction
-    std::printf("  books: pack delivered %.4f J = motor heat %.4f J + shaft work %.4f J; spin energy %.4f J\n", pack.energy, bridge.heat, bridge.work, spin);
-    // The same to a step's order: the motor's current holds through a step at the bus voltage of its start, while the
-    // pack's books integrate within it (its OCV with the charge, its V1 decaying) - 2e-5 of it here.
-    CHECK(std::fabs(pack.energy - bridge.heat - bridge.work) < 1e-4 * pack.energy, "what the pack delivered is the motor's heat and work");
-    CHECK(std::fabs(bridge.work / spin - 1) < 0.02, "the shaft's work %f J is the arm's spin %f J", bridge.work, spin);
-
-    SceneGraph limited = scene(1, true); // an ESC's current limit: the bridge cuts its duty, the bus gives only what the motor takes
-    limited.drivers[0].currentLimit = 0.5_r;
-    Simulation held;
-    held.load(limited);
-    for (int k = 0; k < 120; ++k) held.stepFrame();
-    RobotWorld::PowerReading heldPack, heldBridge;
-    held.robot()->powerReading(10, heldPack), held.robot()->powerReading(11, heldBridge);
-    std::printf("  at a 0.5 A limit: pack delivered %.4f J = heat %.4f J + work %.4f J, the motor at %.3f A\n", heldPack.energy, heldBridge.heat,
-                heldBridge.work, double(heldBridge.current));
-    CHECK(std::fabs(double(heldBridge.current)) <= 0.5 + 1e-6 && std::fabs(heldPack.energy - heldBridge.heat - heldBridge.work) < 1e-4 * heldPack.energy,
-          "held at its limit, the motor still takes all the pack delivers: %f J against %f J", heldPack.energy, heldBridge.heat + heldBridge.work);
-
-    Simulation dead;
-    dead.load(scene(0, true));
-    for (int k = 0; k < 120; ++k) dead.stepFrame();
-    RobotWorld::PowerReading spent;
-    dead.robot()->powerReading(10, spent);
-    const double still = dead.physics()->state(dead.robot()->bodyOf(2)).angularVelocity.z;
-    CHECK(spent.spent && std::fabs(still) < 0.05, "a spent pack opens the bus: %f rad/s, spent %d", still, int(spent.spent));
-
-    Simulation ideal;
-    ideal.load(scene(1, false));
-    for (int k = 0; k < 600; ++k) ideal.stepFrame();
-    const double free = ideal.physics()->state(ideal.robot()->bodyOf(2)).angularVelocity.z, expected = 0.5 * double(m.voltage / m.constant);
-    CHECK(std::fabs(free / expected - 1) < 0.01, "with no battery the driver gives d U / K = %f, not %f", expected, free);
-    DriverObject full = ideal.robot()->graph().drivers[0];
-    full.duty = 1; // slid while the world runs
-    ideal.robot()->setDuties({full});
-    for (int k = 0; k < 600; ++k) ideal.stepFrame();
-    const double faster = ideal.physics()->state(ideal.robot()->bodyOf(2)).angularVelocity.z;
-    CHECK(std::fabs(faster / double(m.voltage / m.constant) - 1) < 0.01, "a duty of 1 set while running gives U / K, not %f", faster);
-    m.voltage = -6; // its line's sign is not the supply's: the duty alone turns it, as on a pack (a car's two motors agree)
-    Simulation negative;
-    negative.load(scene(1, false));
-    for (int k = 0; k < 600; ++k) negative.stepFrame();
-    const double same = negative.physics()->state(negative.robot()->bodyOf(2)).angularVelocity.z;
-    CHECK(std::fabs(same / expected - 1) < 0.01, "a line of -6 V on an ideal bus turns as one of 6 V: %f, not %f", same, expected);
+    s.load(armOnPost(d));
+    const bool torqueOnly = s.robot()->command(*s.physics(), 3, "stiffness", 0, why) && s.robot()->command(*s.physics(), 3, "damping", 0, why) &&
+                            s.robot()->command(*s.physics(), 3, "effort", 5, why);
+    for (int k = 0; k < 8; ++k) s.stepFrame(); // a short while: the free arm spins on and its angle wraps past pi
+    const Real spun = armAngle(s);
+    std::printf("  servo k = 60 to 0.5 rad: droop %.4f rad; with effort %.3f N m (= m g d cos) %.5f; with k = 120 %.4f (half: %.4f); "
+                "k = c = 0, effort 5 N m: the arm turned to %.2f rad in 0.13 s\n", double(sag), double(gravity), double(fed), double(stiff),
+                double(sag / 2), double(spun));
+    CHECK(sag > 0.005_r, "the arm did not droop under gravity (%f rad): the test proves nothing", double(sag));
+    CHECK(std::fabs(fed) < 0.1_r * sag, "the effort of gravity's torque left a droop of %f rad (without it %f)", double(fed), double(sag));
+    CHECK(std::fabs(stiff - sag / 2) < 0.15_r * sag, "twice the stiffness drooped %f rad, not about half of %f", double(stiff), double(sag));
+    CHECK(torqueOnly && spun > d.target + 0.3_r, "a pure torque (k = c = 0, effort 5 N m) did not turn the arm past its target: %f rad", double(spun));
+    CHECK(!s.robot()->command(*s.physics(), 3, "stiffness", -1, why) && why == "stiffness is a number at least 0", "a negative stiffness: %s", why.c_str());
 }
 
 // assembly_actuator - "join these two with a motor" - on two shapes that are geometry only, as a newcomer draws them:
@@ -719,6 +643,15 @@ void testSimGrab() {
     std::printf("  held point at %.4f m (target %.4f); let go: back at %.4f m\n", double(held), double(top.y + 0.5_r), double(dropped));
     CHECK(std::fabs(held - (top.y + 0.5_r)) < 0.002_r, "the held point is at %f, not at the target %f", double(held), double(top.y + 0.5_r));
     CHECK(std::fabs(dropped - 0.1_r) < 0.01_r, "let go, the box is at %f, not on the floor", double(dropped));
+    // A point of NaN - a click through a view whose camera went NaN - holds nothing, and a NaN target is not followed:
+    // Box3D aborts the whole program on a body placed at NaN.
+    const Vector3 nan(std::nanf(""), 0, 0);
+    s.robot()->grab(*s.physics(), box, nan);
+    s.robot()->grab(*s.physics(), box, s.physics()->state(box).position);
+    s.robot()->setGrabTarget(nan);
+    for (int k = 0; k < 30; ++k) s.stepFrame();
+    s.robot()->releaseGrab(*s.physics());
+    CHECK(isFinite(s.physics()->state(box).position), "a NaN grab point or target leaves the box where it is, a number");
 }
 
 // The probe's debug layers drawn from the engine's states: with the contact points and the centres of mass
@@ -936,168 +869,6 @@ void testSimGoalPoseSettles() {
 // 0.2 m box resting on the floor: an IMU on its top reads 1 g up on its z and no turn, a touch pad under it its weight
 // m g, a sonar on its side the wall 0.85 m away; an IMU on a box falling free reads no force at all. A hinge spun by a
 // velocity motor past a full turn: its encoder counts on (the turn unwrapped), its reading within a step of the truth.
-// A servo holding an arm against gravity: the wrench sensor on its hinge reads the arm's weight, the effort sensor the
-// servo's torque m g d cos x. With its datasheet's noise an IMU reads other than the truth - the robot's input is never
-// the physics' number.
-// A lidar in a running world. A fixed box with a wall turned 45 degrees ahead of its +x face: the sonar on that face
-// hears nothing (its mirror blind spot), the lidar's one beam reads the wall at 0.829 m (the face plane 0.05 m before
-// the wall's middle at 1 m, along the beam 0.9 - 0.05 / cos 45). A ring of 4 rays over a full turn on the same face:
-// back to a wall 1.05 m away, right (+z, its z the world's up) to one 0.95 m away, ahead the turned wall, left nothing.
-// 10 scans a second: 10 or 11 scans in a second of the world, the last one taken in its last tenth.
-void testSimLidar() {
-    SceneGraph g;
-    g.world.physics.sleeping = false;
-    g.entities.push_back(solid(1, "Ящик", Vector3(0.2_r), {0, 0.1_r, 0}, true));
-    g.entities.push_back(solid(2, "Косая стена", {0.1_r, 1, 2}, {1, 0.5_r, 0}, true));
-    g.entities.back().rotationDeg = {0, 45, 0};
-    g.entities.push_back(solid(3, "Стена сзади", {0.1_r, 1, 2}, {-1, 0.5_r, 0}, true));
-    g.entities.push_back(solid(4, "Стена справа", {2, 1, 0.1_r}, {0, 0.5_r, 1}, true));
-    const auto put = [&g](SensorKind kind, int rays) {
-        const uint32_t id = attachSensor(g, 1, snapToFace(g, 1, BoxFace::PlusX, Vector3(0.0_r)), kind);
-        SensorObject& s = g.sensors.back();
-        s.noise = false;
-        if (kind == SensorKind::Lidar) s.spec = {{"rays_h", Real(rays)}, {"fov_h_deg", rays > 1 ? 360.0_r : 0.0_r}, {"rays_v", 1}, {"fov_v_deg", 0}, {"rate_hz", 10}};
-        return id;
-    };
-    const uint32_t sonar = put(SensorKind::Sonar, 0), beam = put(SensorKind::Lidar, 1), ring = put(SensorKind::Lidar, 4);
-    Simulation s;
-    s.load(g);
-    for (int k = 0; k < 60; ++k) s.stepFrame();
-    const RobotWorld& w = *s.robot();
-    const SensorReading& b = w.sensor(beam)->reading();
-    const std::vector<Real>& r = w.sensor(ring)->reading().ranges;
-    const Real slanted = 0.9_r - 0.05_r / Real(std::sqrt(0.5));
-    std::printf("  lidar: sonar before a 45° wall %.3f (none: -1); one beam %.4f m (%.4f); a ring of 4: %.3f %.3f %.3f %.3f m (1.05 0.95 %.3f -1); "
-                "%lld scans in 1 s, the last at %.3f s\n", double(w.sensor(sonar)->truth().value), b.ranges.empty() ? -9.0 : double(b.ranges[0]), double(slanted),
-                r.size() > 3 ? double(r[0]) : -9.0, r.size() > 3 ? double(r[1]) : -9.0, r.size() > 3 ? double(r[2]) : -9.0, r.size() > 3 ? double(r[3]) : -9.0,
-                double(slanted), static_cast<long long>(b.count), double(b.sampleNs) * 1e-9);
-    CHECK(w.sensor(sonar)->truth().value < 0, "the sonar hears a wall turned 45 degrees from its beam");
-    CHECK(b.ranges.size() == 1 && std::fabs(b.ranges[0] - slanted) < 2e-3_r, "the lidar's beam reads the turned wall at %f m, not %f", b.ranges.empty() ? -1.0 : double(b.ranges[0]), double(slanted));
-    CHECK(r.size() == 4 && std::fabs(r[0] - 1.05_r) < 2e-3_r && std::fabs(r[1] - 0.95_r) < 2e-3_r && std::fabs(r[2] - slanted) < 2e-3_r && r[3] == -1,
-          "the ring of 4 does not read back, right, ahead and nothing");
-    CHECK(b.count >= 10 && b.count <= 11 && b.sampleNs > 900000000, "%lld scans in a second at 10 a second", static_cast<long long>(b.count));
-
-    // Many cars in one world, each only with the track: tagged car, their colliders ignoring car - the lidar of the one
-    // behind sees the wall 3 m ahead through the car before it.
-    SceneGraph h;
-    h.world.physics.sleeping = false;
-    for (uint32_t id : {1u, 2u}) {
-        h.entities.push_back(solid(id, id == 1 ? "Машинка 1" : "Машинка 2", {0.4_r, 0.2_r, 0.3_r}, {id == 1 ? 0.0_r : 1.0_r, 0.1_r, 0}, false));
-        h.entities.back().tags = {"car"}, h.entities.back().collider.ignores = {"car"};
-    }
-    h.entities.push_back(solid(3, "Стена", {0.1_r, 1, 2}, {3.2_r, 0.5_r, 0}, true));
-    const uint32_t eye = attachSensor(h, 1, snapToFace(h, 1, BoxFace::PlusX, Vector3(0.0_r)), SensorKind::Lidar);
-    h.sensors.back().noise = false;
-    h.sensors.back().spec = {{"rays_h", 1}, {"fov_h_deg", 0}, {"rays_v", 1}, {"fov_v_deg", 0}, {"rate_hz", 30}};
-    Simulation cars;
-    cars.load(h);
-    for (int k = 0; k < 6; ++k) cars.stepFrame();
-    const std::vector<Real>& seen = cars.robot()->sensor(eye)->reading().ranges;
-    std::printf("  two cars that ignore each other: the lidar of the one behind reads %.3f m (the wall at 2.95, the other car at 0.8)\n",
-                seen.empty() ? -9.0 : double(seen[0]));
-    CHECK(seen.size() == 1 && std::fabs(seen[0] - 2.95_r) < 2e-3_r, "a lidar sees a car its body does not touch");
-}
-
-// An optical flow sensor under a box gliding level at 1 m/s, 0.5 m over the floor, no gravity: the floor slides across its
-// view at v / h = 2 rad/s, about the axis across the motion; a box turning 1 rad/s about a level axis slides it at its turn
-// plus its lens swinging 0.1 m under the centre, 1 + 0.1 / 0.5 = 1.2 rad/s; 5 cm over the floor (under its 8 cm) it has nothing to follow.
-void testOpticalFlow() {
-    SceneGraph g;
-    g.world.gravity = Vector3(0.0_r), g.world.physics.sleeping = false;
-    g.entities.push_back(solid(1, "Пол", {40, 0.1_r, 40}, {0, -0.05_r, 0}, true));
-    g.entities.push_back(solid(2, "Ящик", Vector3(0.2_r), {0, 0.6_r, 0}, false));      // its bottom at 0.5 m
-    g.entities.push_back(solid(3, "Волчок", Vector3(0.2_r), {5, 0.6_r, 0}, false));
-    g.entities.push_back(solid(4, "Низко", Vector3(0.2_r), {-5, 0.15_r, 0}, false));   // its bottom at 0.05 m
-    for (Entity& e : g.entities)
-        if (e.id == 2) e.rigid.velocity = Vector3(1, 0, 0);
-        else if (e.id == 3) e.rigid.angularVelocity = Vector3(0, 0, 1);
-    const auto put = [&g](uint32_t on) { return attachSensor(g, on, snapToFace(g, on, BoxFace::MinusY, Vector3(0.0_r)), SensorKind::OpticalFlow); };
-    const uint32_t glide = put(2), spin = put(3), low = put(4);
-    Simulation s;
-    s.load(g);
-    for (int k = 0; k < 6; ++k) s.stepFrame();
-    const RobotWorld& w = *s.robot();
-    const SensorReading a = w.sensor(glide)->reading(), b = w.sensor(spin)->reading(), c = w.sensor(low)->reading();
-    std::printf("  flow over the floor: gliding 1 m/s at 0.5 m (%.4f, %.4f) rad/s quality %lld; turning 1 rad/s (%.4f, %.4f); 5 cm up quality %lld\n",
-                double(a.a.y), double(a.a.z), static_cast<long long>(a.count), double(b.a.y), double(b.a.z), static_cast<long long>(c.count));
-    CHECK(std::fabs(std::hypot(double(a.a.y), double(a.a.z)) - 2.0) < 0.01 && a.count == 255 && a.sampleNs > 0,
-          "a box gliding 1 m/s 0.5 m over the floor reads a flow of %f rad/s, not v / h = 2", std::hypot(double(a.a.y), double(a.a.z)));
-    CHECK(std::fabs(std::hypot(double(b.a.y), double(b.a.z)) - 1.2) < 0.05, "a box turning 1 rad/s in place reads %f rad/s, not its turn and its lens' swing 1.2",
-          std::hypot(double(b.a.y), double(b.a.z)));
-    CHECK(c.count == 0 && length(c.a) == 0, "5 cm over the floor, under its 8 cm, it still reads a flow");
-    const Value readings = sensorReadings(s);
-    Value answer; // what a controller gets: the flow a pair, its quality
-    for (const Value& row : readings.items())
-        if (uint32_t(row["id"].number(0)) == glide) answer = row;
-    CHECK(answer["flow"].size() == 2 && std::fabs(answer["flow"].items()[0].number(0) - double(a.a.y)) < 1e-6 && answer["quality"].number(0) == 255,
-          "the answer's flow is not the pair it reads");
-}
-
-void testSimSensors() {
-    SceneGraph g;
-    g.world.physics.sleeping = false;
-    g.entities.push_back(solid(1, "Ящик", Vector3(0.2_r), {0, 0.1_r, 0}, false));
-    g.entities.push_back(solid(2, "Стена", {0.1_r, 1, 2}, {1, 0.5_r, 0}, true));
-    g.entities.push_back(solid(3, "Камень", Vector3(0.2_r), {-1, 2.5_r, 0}, false));
-    const auto put = [&g](uint32_t on, BoxFace face, SensorKind kind, bool noise) {
-        const uint32_t id = attachSensor(g, on, snapToFace(g, on, face, Vector3(0.0_r)), kind);
-        g.sensors.back().noise = noise;
-        return id;
-    };
-    const uint32_t imu = put(1, BoxFace::PlusY, SensorKind::Imu, false), noisy = put(1, BoxFace::PlusY, SensorKind::Imu, true);
-    const uint32_t touch = put(1, BoxFace::MinusY, SensorKind::Touch, false), sonar = put(1, BoxFace::PlusX, SensorKind::Sonar, false);
-    const uint32_t falling = put(3, BoxFace::PlusY, SensorKind::Imu, false);
-    Simulation s;
-    s.load(g);
-    for (int k = 0; k < 20; ++k) s.stepFrame();
-    const SensorReading fall = s.robot()->sensor(falling)->reading();
-    for (int k = 0; k < 100; ++k) s.stepFrame();
-    const RobotWorld& w = *s.robot();
-    const SensorReading rest = w.sensor(imu)->reading(), pad = w.sensor(touch)->reading(), echo = w.sensor(sonar)->reading();
-    const Real weight = s.physics()->state(w.bodyOf(1)).mass * 9.81_r, range = w.sensor(sonar)->truth().value;
-    const Vector3 off = w.sensor(noisy)->reading().a - w.sensor(noisy)->truth().a;
-    std::printf("  resting box: IMU accel (%.4f %.4f %.4f) m/s^2, gyro |%.5f| rad/s; touch pad %.2f N on %lld points (m g %.2f N); sonar %.4f m "
-                "(truth %.4f, 0.85); falling IMU |a| %.4f m/s^2; with noise the IMU reads %.3f m/s^2 off the truth\n", double(rest.a.x), double(rest.a.y),
-                double(rest.a.z), double(length(rest.b)), double(pad.value), static_cast<long long>(pad.count), double(weight), double(echo.value),
-                double(range), double(length(fall.a)), double(length(off)));
-    CHECK(std::fabs(rest.a.z - 9.81_r) < 0.05_r && std::fabs(rest.a.x) < 0.05_r && std::fabs(rest.a.y) < 0.05_r && length(rest.b) < 0.01_r,
-          "an IMU at rest does not read 1 g up");
-    CHECK(length(fall.a) < 0.05_r && fall.sampleNs > 0, "an IMU falling free reads %f m/s^2, not none", double(length(fall.a)));
-    CHECK(std::fabs(pad.value / weight - 1) < 0.02_r && pad.count > 0, "the pad under the box reads %f N, not its weight %f", double(pad.value), double(weight));
-    CHECK(std::fabs(range - 0.85_r) < 1e-3_r && std::fabs(echo.value - range) < 1e-6_r, "the sonar reads %f m, the wall is 0.85 m away", double(echo.value));
-    CHECK(length(off) > 0.01_r, "an IMU with its datasheet's noise reads the truth itself");
-
-    JointDrive spin;
-    spin.enabled = true, spin.targetVelocity = 2, spin.maxForce = 100;
-    SceneGraph motor = armOnPost(spin);
-    motor.world.gravity = Vector3(0.0_r);
-    const uint32_t encoder = attachEncoder(motor, 3, 500);
-    Simulation m;
-    m.load(motor);
-    for (int k = 0; k < 240; ++k) m.stepFrame();
-    const LiveSensor& e = *m.robot()->sensor(encoder);
-    const double step = 2 * kPi / 2000;
-    std::printf("  encoder 500 lines on a hinge spun 4 s at 2 rad/s: count %lld, reads %.4f rad, the hinge turned %.4f rad (unwrapped); "
-                "referenced: %s\n", static_cast<long long>(e.reading().count), double(e.reading().value), double(e.truth().value), e.reading().referenced ? "yes" : "no");
-    CHECK(e.truth().value > 2 * kPi && std::fabs(double(e.reading().value - e.truth().value)) <= step, "the encoder past a turn: %f vs %f",
-          double(e.reading().value), double(e.truth().value));
-
-    JointDrive servo;
-    servo.enabled = true, servo.stiffness = 60, servo.damping = 4, servo.target = 0.5_r, servo.maxForce = 100;
-    SceneGraph held = armOnPost(servo);
-    const uint32_t wrench = attachJointSensor(held, 3, SensorKind::Wrench), effort = attachJointSensor(held, 3, SensorKind::Effort);
-    held.sensors[0].noise = false;
-    Simulation h;
-    h.load(held);
-    for (int k = 0; k < 360; ++k) h.stepFrame();
-    const Real armWeight = h.physics()->state(h.robot()->bodyOf(2)).mass * 9.81_r, x = armAngle(h);
-    const SensorReading load = h.robot()->sensor(wrench)->reading(), drive = h.robot()->sensor(effort)->reading();
-    std::printf("  servo holding the arm at %.4f rad: wrench |F| %.4f N (m g %.4f), effort %.5f N m (m g d cos x %.5f)\n", double(x),
-                double(length(load.a)), double(armWeight), double(drive.value), double(armWeight * 0.2_r * std::cos(x)));
-    CHECK(std::fabs(length(load.a) / armWeight - 1) < 0.02_r, "the wrench reads %f N, not the arm's weight %f", double(length(load.a)), double(armWeight));
-    CHECK(std::fabs(drive.value / (armWeight * 0.2_r * std::cos(x)) - 1) < 0.02_r, "the effort reads %f N m", double(drive.value));
-}
-
 // The active sequence in the running world: a pusher it moves from x 0 to 2 m in 2 s, a free box in its way at 0.6 m.
 // The pusher is a kinematic body led along its track: at 1 s it stands at 1 m, at 2 s at 2 m and stays there (held);
 // the box it meets is pushed ahead of it, past 2 m - the animation moves the world, it is not a ghost.
@@ -1360,12 +1131,7 @@ void testSimController() {
 void testSimShockCarriesItsWeight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        const SceneOp* o = findSceneOp(op);
-        if (!o->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     Value base = Value::map(), hub = Value::map(), at = Value::list(), size = Value::list(), joint = Value::map(), anchor = Value::list();
     base.set("shape", "box"), base.set("role", "rigid"), base.set("fixed", true);
     for (Real v : {0.0_r, 1.0_r, 0.0_r}) at.push(v);
@@ -1396,21 +1162,16 @@ void testSimShockCarriesItsWeight() {
 void testSimShocksShareTheChassis() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     Value chassis = Value::map();
-    chassis.set("shape", "box"), chassis.set("role", "rigid"), chassis.set("position", vec(0, 0.4_r, 0)), chassis.set("size", vec(0.8_r, 0.06_r, 0.36_r));
+    chassis.set("shape", "box"), chassis.set("role", "rigid"), chassis.set("position", vec3(0, 0.4_r, 0)), chassis.set("size", vec3(0.8_r, 0.06_r, 0.36_r));
     const int c = run("scene_add", chassis)["id"].integer();
     for (Real x : {-0.3_r, 0.3_r})
         for (Real z : {-0.21_r, 0.21_r}) {
             Value hub = Value::map(), joint = Value::map();
-            hub.set("shape", "box"), hub.set("role", "rigid"), hub.set("fixed", true), hub.set("position", vec(x, 0.4_r, z)), hub.set("size", vec(0.06_r, 0.06_r, 0.06_r));
+            hub.set("shape", "box"), hub.set("role", "rigid"), hub.set("fixed", true), hub.set("position", vec3(x, 0.4_r, z)), hub.set("size", vec3(0.06_r, 0.06_r, 0.06_r));
             const int h = run("scene_add", hub)["id"].integer();
-            joint.set("a", h), joint.set("b", c), joint.set("type", "shock"), joint.set("anchor", vec(x, 0.4_r, z < 0 ? -0.18_r : 0.18_r)), joint.set("axis", vec(0, 1, 0));
+            joint.set("a", h), joint.set("b", c), joint.set("type", "shock"), joint.set("anchor", vec3(x, 0.4_r, z < 0 ? -0.18_r : 0.18_r)), joint.set("axis", vec3(0, 1, 0));
             run("assembly_joint", joint);
         }
     Real low = 1e9_r, high = 0;
@@ -1437,12 +1198,7 @@ void testSimShocksShareTheChassis() {
 void testSimMirroredCarStandsAndRunsStraight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto ids = [](std::initializer_list<int64_t> list) { Value v = Value::list(); for (int64_t id : list) v.push(id); return v; };
     const auto add = [&](const char* shape, Value position, Value size, Value rotation, const char* role) {
         Value a = Value::map();
@@ -1450,9 +1206,9 @@ void testSimMirroredCarStandsAndRunsStraight() {
         if (role) a.set("role", role);
         return run("scene_add", a)["id"].integer();
     };
-    const int64_t body = add("box", vec(0, 0.3_r, 0), vec(1, 0.1_r, 0.5_r), vec(0, 0, 0), "rigid");
-    const int64_t hub = add("box", vec(0.35_r, 0.2_r, 0.22_r), vec(0.06_r, 0.1_r, 0.06_r), vec(0, 0, 0), nullptr);
-    const int64_t wheel = add("cylinder", vec(0.35_r, 0.15_r, 0.28_r), vec(0.3_r, 0.06_r, 0.3_r), vec(90, 0, 0), nullptr);
+    const int64_t body = add("box", vec3(0, 0.3_r, 0), vec3(1, 0.1_r, 0.5_r), vec3(0, 0, 0), "rigid");
+    const int64_t hub = add("box", vec3(0.35_r, 0.2_r, 0.22_r), vec3(0.06_r, 0.1_r, 0.06_r), vec3(0, 0, 0), nullptr);
+    const int64_t wheel = add("cylinder", vec3(0.35_r, 0.15_r, 0.28_r), vec3(0.3_r, 0.06_r, 0.3_r), vec3(90, 0, 0), nullptr);
     Value connect = Value::map(), axle = Value::map(), side = Value::map(), back = Value::map();
     connect.set("ids", ids({hub, body})), connect.set("type", "shock"), axle.set("ids", ids({wheel, hub}));
     CHECK(run("assembly_connect", connect)["joints"].size() == 1 && run("assembly_connect", axle)["joints"].size() == 1, "connected: %s", error.c_str());
@@ -1460,9 +1216,9 @@ void testSimMirroredCarStandsAndRunsStraight() {
     jointWorldFrame(g, g.joints.back(), bearing, along);
     CHECK(length(bearing - Vector3(0.35_r, 0.15_r, bearing.z)) < 1e-3_r && std::fabs(along.z) > 0.99_r,
           "the wheel's bearing on the wheel's axis: at (%f %f %f), not where the hub's face is", double(bearing.x), double(bearing.y), double(bearing.z));
-    side.set("ids", ids({hub, wheel})), side.set("normal", vec(0, 0, 1));
+    side.set("ids", ids({hub, wheel})), side.set("normal", vec3(0, 0, 1));
     const Value mirrored = run("scene_mirror", side)["ids"];
-    back.set("ids", ids({hub, wheel, mirrored.at(0).integer(), mirrored.at(1).integer()})), back.set("normal", vec(1, 0, 0));
+    back.set("ids", ids({hub, wheel, mirrored.at(0).integer(), mirrored.at(1).integer()})), back.set("normal", vec3(1, 0, 0));
     CHECK(run("scene_mirror", back)["ids"].size() == 4 && g.joints.size() == 8, "two mirrors: 8 joints, %zu", g.joints.size());
     const Entity* copy = findEntity(g, uint32_t(mirrored.at(1).integer()));
     CHECK(copy && std::fabs(copy->position.z + 0.28_r) < 1e-4_r && std::fabs(copy->position.x - 0.35_r) < 1e-4_r, "the wheel's image across z = 0");
@@ -1496,15 +1252,10 @@ void testSimMirroredCarStandsAndRunsStraight() {
 void testSimEightJointKindsUnderWeight() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto box = [&](Real x, Real z, Real side, bool fixed) {
         Value a = Value::map();
-        a.set("shape", "box"), a.set("position", vec(x, 0.3_r, z)), a.set("size", side > 1 ? vec(side, 0.1_r, 0.5_r) : vec(side, side, side));
+        a.set("shape", "box"), a.set("position", vec3(x, 0.3_r, z)), a.set("size", side > 1 ? vec3(side, 0.1_r, 0.5_r) : vec3(side, side, side));
         a.set("role", "rigid");
         if (fixed) a.set("fixed", true);
         return run("scene_add", a)["id"].integer();
@@ -1516,7 +1267,7 @@ void testSimEightJointKindsUnderWeight() {
         const Real x = -0.84_r + 0.24_r * Real(k);
         cubes[k] = box(x, 0.35_r, 0.2_r, false);
         Value j = Value::map();
-        j.set("a", cubes[k]), j.set("b", chassis), j.set("type", kinds[k]), j.set("anchor", vec(x, 0.3_r, 0.25_r));
+        j.set("a", cubes[k]), j.set("b", chassis), j.set("type", kinds[k]), j.set("anchor", vec3(x, 0.3_r, 0.25_r));
         CHECK(run("assembly_joint", j)["joint"].integer() > 0, "%s: %s", kinds[k], error.c_str());
     }
     Simulation s;
@@ -1547,21 +1298,16 @@ void testSimEightJointKindsUnderWeight() {
 void testSimRopeAndSpring() {
     SceneGraph g;
     std::string error;
-    const auto run = [&g, &error](const char* op, const Value& a) {
-        Value r = Value::map();
-        if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
-        return r;
-    };
-    const auto vec = [](Real x, Real y, Real z) { Value v = Value::list(); v.push(x), v.push(y), v.push(z); return v; };
+    const auto run = [&g, &error](const char* op, const Value& a) { return opAnswer(g, op, a, error); };
     const auto cube = [&](Real x, Real y) {
         Value c = Value::map();
-        c.set("shape", "box"), c.set("role", "rigid"), c.set("position", vec(x, y, 0)), c.set("size", vec(0.1_r, 0.1_r, 0.1_r)), c.set("density", 500);
+        c.set("shape", "box"), c.set("role", "rigid"), c.set("position", vec3(x, y, 0)), c.set("size", vec3(0.1_r, 0.1_r, 0.1_r)), c.set("density", 500);
         return run("scene_add", c)["id"].integer();
     };
     const int weight = cube(0, 1.75_r), bob = cube(1, 0.9_r);
     Value rope = Value::map(), spring = Value::map();
-    rope.set("a", weight), rope.set("b", 0), rope.set("type", "rope"), rope.set("anchor", vec(0, 1.8_r, 0)), rope.set("to", vec(0, 2, 0)), rope.set("length", 0.5_r);
-    spring.set("a", bob), spring.set("b", 0), spring.set("type", "spring"), spring.set("anchor", vec(1, 0.95_r, 0)), spring.set("to", vec(1, 1.25_r, 0));
+    rope.set("a", weight), rope.set("b", 0), rope.set("type", "rope"), rope.set("anchor", vec3(0, 1.8_r, 0)), rope.set("to", vec3(0, 2, 0)), rope.set("length", 0.5_r);
+    spring.set("a", bob), spring.set("b", 0), spring.set("type", "spring"), spring.set("anchor", vec3(1, 0.95_r, 0)), spring.set("to", vec3(1, 1.25_r, 0));
     spring.set("stiffness", 100);
     CHECK(run("assembly_joint", rope)["id"].integer() > 0, "assembly_joint type rope: %s", error.c_str());
     const Value made = run("assembly_joint", spring);

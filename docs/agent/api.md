@@ -32,4 +32,4 @@
 - **Плагины** — `<плагин>_<команда>`, каждая — инструмент: `narration_say {title, text, target}`, `narration_stage`,
   `formula_callout {latex, target}` (формула в стороне, выноска к детали; цель — фигура или сустав; простые слова —
   `view_draw {key, text, object, leader: {point}}`), `terrain_make`, `textures_apply`, `chess_board`,
-  `chess_move {move}`, `depz_imu_connect`, `depz_arm`; какие работают — `plugin_list`.
+  `chess_move {move}`; какие работают — `plugin_list`.

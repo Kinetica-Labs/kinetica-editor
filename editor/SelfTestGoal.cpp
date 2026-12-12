@@ -10,6 +10,7 @@
 #include "EditorOps.h"
 #include "IkSolverView.h"
 #include "ControllerKeys.h"
+#include "Gamepad.h"
 #include "MainWindow.h"
 #include "PlotPanel.h"
 #include "PlotSeries.h"
@@ -89,18 +90,20 @@ void testGoalInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, co
     QString error;
     c.check(b.restoreSnapshot(QString::fromStdString(arm.save()), QString(), nextId(arm), error), ("the arm loads: " + error).toStdString().c_str());
     v->camera().lookAt(QVector3D(0.9f, 0.9f, 1.9f), QVector3D(0.1f, 0.55f, 0));
-    // The top bar: «Фигура ▾» holds the primitives and a model; «Добавить датчик ▾» the six kinds - greyed with nothing selected,
+    // The top bar: «Фигура ▾» holds the primitives and a model; «Приём ▾» the six kinds - greyed with nothing selected,
     // all six for the hand, which hangs on a joint.
     auto* shapes = w.findChild<QToolButton*>("shapesButton");
     auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     b.select(0);
     b.updateSensorActions();
-    const bool greyed = std::none_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
+    const auto camera = [](QAction* a) { return a->data().toInt() == int(SensorKind::Camera) || a->data().toInt() == int(SensorKind::Stereo); }; // they stand free
+    const bool greyed = std::none_of(b.sensorActions().begin(), b.sensorActions().end(), [&](QAction* a) { return !camera(a) && a->isEnabled(); }) &&
+                        std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [&](QAction* a) { return !camera(a) || a->isEnabled(); });
     b.select(4);
     b.updateSensorActions();
     const bool open = std::all_of(b.sensorActions().begin(), b.sensorActions().end(), [](QAction* a) { return a->isEnabled(); });
     c.check(shapes && shapes->menu() && shapes->menu()->actions().size() == 7 && sensors && sensors->menu() && greyed && open,
-            "the top bar groups the shapes under «Фигура ▾» and puts the six sensors under «Добавить датчик ▾», greyed until a body is selected");
+            "the top bar groups the shapes under «Фигура ▾» and the sensors under «Приём ▾», greyed until a body is selected - but the cameras, which stand free");
     // Before the click, the place: the IMU's item under the cursor shows a dot on the hand's top face and a ray up from it.
     QAction* imuItem = nullptr;
     for (QAction* a : sensors ? sensors->menu()->actions() : QList<QAction*>())
@@ -284,9 +287,17 @@ void testGoalDragInPlay(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v
     pump(100);
 }
 
-// The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s takes the IK goal 0.15 m
-// along x and the arm after it; Space closes the gripper - it does not pause; T gives the keys back to the window, and
-// Space pauses again.
+// A pad held as a test says: its controls are what the test set, never unplugged.
+class HeldPad : public Gamepad {
+public:
+    void set(const std::string& control, double v) { state_[control] = v; }
+    bool read() override { return !gone; }
+    bool gone = false; // unplugged
+};
+
+// The UR5e's panel by hand: ▶ gives it the keys (the simulation bar says them); D held 1 s of the simulation takes the IK goal 0.15 m
+// along x and the arm after it, and so does the pad's left stick held to the right (its binding left_stick); Space closes
+// the gripper - it does not pause; T gives the keys back to the window, and Space pauses again.
 void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     QString error;
     if (!b.openFile(MainWindow::scenesDir() + "/ur5e.kscene", error)) {
@@ -312,14 +323,42 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
         QKeyEvent e(t, k, Qt::NoModifier, text);
         QCoreApplication::sendEvent(to, &e);
     };
+    // So many seconds of the simulation's own time pass (the panel moves its goal a step at a time, so a loaded machine
+    // moves it as far, only later); a wall-clock cap of ten times as long.
+    const auto simSeconds = [v](double seconds) {
+        const double t0 = v->snapshot() ? double(v->snapshot()->time) : 0;
+        QElapsedTimer wall;
+        wall.start();
+        while (wall.elapsed() < qint64(seconds * 10000) && (!v->snapshot() || double(v->snapshot()->time) - t0 < seconds)) pump(10);
+    };
     auto* keys = w.findChild<ControllerKeys*>();
     const QString note = keys ? keys->note() : QString();
     const double x0 = goalX();
     key(QEvent::KeyPress, Qt::Key_D, "d");
-    pump(1000);
+    simSeconds(1);
     key(QEvent::KeyRelease, Qt::Key_D, "d");
-    pump(300);
+    simSeconds(0.3);
     const double moved = goalX() - x0;
+    double padMoved = 0, runOn = 1;
+    if (keys) {
+        auto pad = std::make_unique<HeldPad>();
+        HeldPad* held = pad.get();
+        keys->usePad(std::move(pad));
+        const double x1 = goalX();
+        held->set("left_x", 1);
+        simSeconds(1);
+        held->set("left_x", 0);
+        simSeconds(0.3);
+        padMoved = goalX() - x1;
+        held->set("left_x", 1); // pulled out with the stick held: the arm stops, it does not run on
+        pump(300);
+        held->gone = true;
+        pump(300);
+        const double x2 = goalX();
+        pump(700);
+        runOn = goalX() - x2;
+        keys->usePad(nullptr);
+    }
     key(QEvent::KeyPress, Qt::Key_Space, " ");
     key(QEvent::KeyRelease, Qt::Key_Space, " ");
     pump(200);
@@ -330,9 +369,13 @@ void testPanelKeys(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     // The terminal takes text as a field does: its «t» is its own, not the pult's T (it once lost it while a scene played).
     if (auto* terminal = w.findChild<QWidget*>("terminalView"))
         c.check(terminal->testAttribute(Qt::WA_InputMethodEnabled), "the terminal says it takes text: the window's letter keys leave it its keys");
-    std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x; Space - still playing %s\n",
-                note.left(60).toUtf8().constData(), moved, stillPlaying ? "yes" : "no");
+    std::printf("  the UR5e's panel: the bar says «%s»; D held 1 s - the hand %.3f m along x, the pad's stick %.3f m; Space - still playing %s\n",
+                note.left(60).toUtf8().constData(), moved, padMoved, stillPlaying ? "yes" : "no");
     c.check(!note.isEmpty() && moved > 0.1 && moved < 0.2 && stillPlaying, "▶ gives the panel the keys: D moves the arm, Space grips, not pauses");
+    c.check(padMoved > 0.1 && padMoved < 0.2, "the pad's left stick to the right moves the arm as D does (its binding left_stick)");
+    std::printf("  the pad pulled out with its stick held: the hand %.3f m on in 0.7 s (held on: about 0.1 m, the hand settling\n"
+                "  on its goal: a few mm)\n", runOn);
+    c.check(std::fabs(runOn) < 0.03, "a pad pulled out with its stick held lets go: the arm stops");
     b.stop();
     pump(100);
 }

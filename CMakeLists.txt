@@ -72,7 +72,7 @@ target_link_libraries(ke_kp_facade PRIVATE kinetica-physics)
 add_library(kecore STATIC
   src/math/Math.h src/math/Real.h src/math/AABB.h
   src/math/ElementaryFunctions.h src/math/ElementaryFunctions.cpp
-  src/math/Vector2.h src/math/Vector3.h src/math/Quaternion.h
+  src/math/Vector2.h src/math/Vector3.h src/math/Quaternion.h src/math/KalmanAxis.h
   src/math/Matrix3x3.h
   src/core/Format.h        src/core/Format.cpp
   src/core/Value.h         src/core/Value.cpp
@@ -94,8 +94,10 @@ add_library(kecore STATIC
   src/devices/Sonar.h      src/devices/Sonar.cpp
   src/devices/OpticalFlow.h src/devices/OpticalFlow.cpp
   src/devices/Barometer.h src/devices/Barometer.cpp
+  src/devices/CurrentSensor.h src/devices/CurrentSensor.cpp
   src/devices/Gnss.h src/devices/Gnss.cpp
   src/devices/Lidar.h      src/devices/Lidar.cpp
+  src/devices/Lens.h
   src/devices/ForceTorque.h src/devices/ForceTorque.cpp
   src/electro/Battery.h    src/electro/Battery.cpp
   src/scene/JointModel.h   src/scene/JointModel.cpp src/scene/Visuals.h
@@ -123,7 +125,7 @@ add_library(kecore STATIC
   src/devices/Inference.h plugins/infer/InferenceEngines.cpp plugins/infer/reference/ReferenceEngine.cpp
   plugins/physics/box3d/Box3dWorld.cpp
   plugins/physics/kinetica/KineticaWorld.cpp
-  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotPower.cpp
+  src/sim/Frame.h          src/sim/RobotWorld.h src/sim/RobotWorld.cpp src/sim/ContactEvents.cpp src/sim/RobotControllers.cpp src/sim/RobotCar.cpp src/sim/RobotDrone.cpp src/sim/RobotPower.cpp
   src/sim/LiveSensors.h    src/sim/LiveSensors.cpp
   src/sim/Channels.h       src/sim/Channels.cpp
   src/sim/Simulation.h     src/sim/Simulation.cpp
@@ -240,6 +242,20 @@ set_target_properties(kinetica_c PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 add_executable(ke-hello-c examples/c/hello.c)
 target_link_libraries(ke-hello-c PRIVATE kinetica_c)
 set_target_properties(ke-hello-c PROPERTIES C_STANDARD 99)
+# kinetica_jni: Java's bridge to kinetica_c (clients/java), when a JDK is there; its classes go to build/java.
+find_package(JNI QUIET)
+find_package(Java QUIET COMPONENTS Development)
+if(JNI_FOUND AND Java_FOUND)
+  add_library(kinetica_jni SHARED clients/java/kinetica_jni.c)
+  target_include_directories(kinetica_jni PRIVATE ${JNI_INCLUDE_DIRS})
+  target_link_libraries(kinetica_jni PRIVATE kinetica_c)
+  set_target_properties(kinetica_jni PROPERTIES C_STANDARD 99)
+  set(KE_JAVA clients/java/kinetica/Scene.java clients/java/kinetica/Ops.java clients/java/kinetica/Json.java)
+  list(TRANSFORM KE_JAVA PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/java/kinetica/Scene.class
+    COMMAND ${Java_JAVAC_EXECUTABLE} -encoding UTF-8 -d ${CMAKE_BINARY_DIR}/java ${KE_JAVA} DEPENDS ${KE_JAVA})
+  add_custom_target(kinetica_java ALL DEPENDS ${CMAKE_BINARY_DIR}/java/kinetica/Scene.class)
+endif()
 if(MSVC)
   target_compile_options(kinetica-core PRIVATE /W4 /wd4100 /utf-8)
   target_compile_options(ke-hello PRIVATE /W4 /wd4100 /utf-8)
@@ -275,9 +291,10 @@ if(Qt6_FOUND)
     editor/TerminalPty.h     editor/TerminalView.h     editor/TerminalView.cpp     editor/MainWindowTerminal.cpp
     editor/SceneBuilder.h    editor/SceneBuilder.cpp editor/SceneBuilderPanels.cpp editor/SceneBuilderObjects.cpp
     editor/SceneBuilderClone.cpp editor/SceneBuilderMulti.cpp editor/SceneBuilderLights.cpp editor/SceneBuilderForces.cpp editor/SceneBuilderKeep.cpp
-    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp
+    editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp editor/Gamepad.h editor/GlDesktopNames.h editor/TouchSticks.h editor/TouchSticks.cpp
     editor/ScriptRunner.h editor/ScriptRunner.cpp
     editor/CodeEditor.h editor/CodeEditor.cpp
+    editor/Settings.h editor/Settings.cpp editor/SettingsDialog.h editor/SettingsDialog.cpp editor/EditorOpsSettings.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
     editor/SequencerViews.h editor/SequencerTimeline.cpp editor/SequencerCurves.cpp
     editor/SceneBuilderSelection.cpp editor/SceneBuilderApi.cpp editor/SceneBuilderCode.cpp
@@ -317,7 +334,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
-    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
+    editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/ViewportLens.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
     editor/ControlScheme.h   editor/ControlScheme.cpp
@@ -355,7 +372,7 @@ if(Qt6_FOUND)
   qt_add_resources(kinetica shaders PREFIX "/shaders" BASE shaders FILES
     shaders/background.vert shaders/background.frag shaders/outline.frag shaders/mesh.vert shaders/mesh.frag
     shaders/shadow.vert shaders/shadow.frag shaders/shadow-distance.vert shaders/shadow-distance.frag shaders/lines.vert shaders/lines.frag
-    shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
+    shaders/lens.frag shaders/post.vert shaders/post-ao.frag shaders/post-aoblur.frag shaders/post-bright.frag shaders/post-blur.frag shaders/post-composite.frag shaders/post-fxaa.frag)
   # Embed the application and toolbar icons so they travel with the executable.
   qt_add_resources(kinetica app_identity PREFIX "/app" BASE resources FILES
     resources/icons/kinetica-16.png resources/icons/kinetica-24.png resources/icons/kinetica-32.png resources/icons/kinetica-48.png
@@ -368,11 +385,51 @@ if(Qt6_FOUND)
   if(WIN32) # the program's own icon: what Explorer, the taskbar and a shortcut show
     target_sources(kinetica PRIVATE resources/kinetica.rc)
   endif()
+  # the GPU clock's: desktop OpenGL's timer queries, none on a phone's OpenGL ES - whose names come from GLES 3's header
+  # (Qt's include GLES 2's)
+  if(ANDROID)
+    target_sources(kinetica PRIVATE editor/ViewportGpuClock_es.cpp)
+    target_compile_options(kinetica PRIVATE -include GLES3/gl3.h)
+    # the package carries data/ and the scene it plays (KE_GAME: game.kscene) as assets:/kinetica - unpackShipped
+    # (Resources.h) puts them where the program reads files
+    set(KE_GAME "" CACHE FILEPATH "the scene an Android package plays at its start")
+    set(package ${CMAKE_CURRENT_BINARY_DIR}/android-package)
+    file(REMOVE_RECURSE ${package}/assets/kinetica)
+    file(COPY data DESTINATION ${package}/assets/kinetica)
+    configure_file(packaging/android/AndroidManifest.xml ${package}/AndroidManifest.xml COPYONLY) # held sideways
+    configure_file(packaging/android/src/org/kinetica/game/GameActivity.java ${package}/src/org/kinetica/game/GameActivity.java COPYONLY) # a pad's sticks
+    if(KE_GAME) # and its files/ beside it, as build-game.sh packs them
+      configure_file(${KE_GAME} ${package}/assets/kinetica/game.kscene COPYONLY)
+      get_filename_component(game_dir ${KE_GAME} DIRECTORY)
+      if(EXISTS ${game_dir}/files)
+        file(COPY ${game_dir}/files DESTINATION ${package}/assets/kinetica)
+      endif()
+    endif()
+    set_target_properties(kinetica PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR ${package})
+  else()
+    target_sources(kinetica PRIVATE editor/ViewportGpuClock.cpp)
+  endif()
+  # a game controller's platform half (Gamepad.h)
+  if(ANDROID)
+    target_sources(kinetica PRIVATE editor/Gamepad_android.cpp)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(kinetica PRIVATE editor/Gamepad_linux.cpp)
+  else()
+    target_sources(kinetica PRIVATE editor/Gamepad_none.cpp)
+  endif()
   # the pseudo-terminal's platform half: one file each, no #ifdef (TerminalPty.h)
   if(WIN32)
     target_sources(kinetica PRIVATE editor/TerminalPty_win.cpp)
   else()
     target_sources(kinetica PRIVATE editor/TerminalPty_posix.cpp)
+  endif()
+  # a plugin and what it starts, one group (ProcessGroup.h)
+  if(WIN32)
+    target_sources(kinetica PRIVATE editor/ProcessGroup_win.cpp)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(kinetica PRIVATE editor/ProcessGroup_linux.cpp)
+  else()
+    target_sources(kinetica PRIVATE editor/ProcessGroup_posix.cpp)
   endif()
   target_link_libraries(kinetica PRIVATE kecore vterm Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
   # examples/, data/ and clients/python/ of the source tree when the program runs from the build (resourceDir).
@@ -398,7 +455,7 @@ if(KE_TESTS)
     tests/RuntimePolicyTests.cpp
     tests/DeviceTests.cpp tests/StereoTests.cpp tests/InferenceTests.cpp tests/RenderTests.cpp
     tests/ElectroTests.cpp
-    tests/PhysicsTests.cpp tests/SimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
+    tests/PhysicsTests.cpp tests/SimTests.cpp tests/DriveTests.cpp tests/SensorSimTests.cpp tests/ColliderTests.cpp tests/ForceTests.cpp tests/MetamorphicTests.cpp
     tests/GraphTests.cpp tests/AblationTests.cpp
     tests/ArrayTests.cpp
     tests/SceneActionTests.cpp

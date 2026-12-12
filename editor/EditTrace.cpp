@@ -58,6 +58,7 @@ EditTrace::EditTrace(EditorOps* ops, SceneBuilder* builder, Viewport* view, QObj
     timer_->setInterval(kTickMs);
     connect(timer_, &QTimer::timeout, this, &EditTrace::fade);
     ops->addListener([this, ops](const QString&, const QString& name, const QJsonObject& args, const QJsonObject& answer, bool query) {
+        if (name == "sim_play" || name == "sim_stop") return status(); // the status is the edited graph's: gone at ▶, back at ■
         if (query || ops->kind(name) != "edit") return;
         edited(name, args, answer);
     });

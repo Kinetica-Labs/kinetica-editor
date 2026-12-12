@@ -612,7 +612,7 @@ Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity
 // "Сонар 2": the kind's word and one more than the sensors of that kind there are.
 static std::string sensorName(const SceneGraph& g, SensorKind kind) {
     static const char* const words[] = {"Энкодер", "IMU", "Сонар", "Касание", "Сила-момент", "Усилие", "Стереокамера", "Лидар", "Оптический поток",
-                                        "Барометр", "GNSS"}; // in the order of SensorKind
+                                        "Барометр", "GNSS", "Камера", "Датчик тока"}; // in the order of SensorKind
     static_assert(sizeof(words) / sizeof(words[0]) == size_t(kLastSensorKind) + 1, "a name for every SensorKind");
     const char* word = words[int(kind)];
     int n = 1;
@@ -627,19 +627,20 @@ static std::string sensorName(const SceneGraph& g, SensorKind kind) {
 uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, SensorKind kind) {
     const Entity* e = findEntity(g, target);
     if (!e || !at.found || (kind != SensorKind::Imu && kind != SensorKind::Sonar && kind != SensorKind::Touch && kind != SensorKind::Stereo && kind != SensorKind::Lidar && kind != SensorKind::OpticalFlow &&
-                              kind != SensorKind::Barometer && kind != SensorKind::Gnss)) return 0;
+                              kind != SensorKind::Barometer && kind != SensorKind::Gnss && kind != SensorKind::Camera)) return 0;
     Vector3 p;
     Quaternion q;
     worldPose(g, *e, p, q);
     const Vector3 n = normalize(at.normal), up = Vector3(0, 1, 0) - n * n.y;
     Vector3 u = normalize(at.across[0] - n * dot(at.across[0], n));
-    if ((kind == SensorKind::Stereo || kind == SensorKind::Lidar) && length(up) > 0.3_r) u = normalize(cross(up, n)); // then n x u = up
+    if ((kind == SensorKind::Stereo || kind == SensorKind::Camera || kind == SensorKind::Lidar) && length(up) > 0.3_r) u = normalize(cross(up, n)); // then n x u = up
     const Vector3 w = cross(n, u);
     const Matrix3x3 frame = kind != SensorKind::Imu ? Matrix3x3::fromColumns(n, u, w) : Matrix3x3::fromColumns(u, w, n); // x out: a beam, a pad, a lens
     SensorObject s;
     s.id = nextId(g);
     s.name = sensorName(g, kind);
     s.kind = kind;
+    if (kind == SensorKind::Camera) s.width = 640, s.height = 360; // a robot's camera of today is 16:9 (a stereo camera keeps 320 x 240: its depth network's size)
     applyDefaultModel(s); // the first model of its table, else a generic unit
     s.parent = target;
     s.position = q.conjugate().rotate(at.anchor - p);
@@ -650,7 +651,7 @@ uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, Sensor
 
 uint32_t attachJointSensor(SceneGraph& g, uint32_t joint, SensorKind kind, int dof) {
     const JointObject* j = findJoint(g, joint);
-    if (!j || (kind != SensorKind::Wrench && kind != SensorKind::Effort)) return 0;
+    if (!j || (kind != SensorKind::Wrench && kind != SensorKind::Effort && kind != SensorKind::Current)) return 0;
     SensorObject s;
     s.id = nextId(g);
     s.name = sensorName(g, kind);
@@ -684,8 +685,9 @@ std::vector<SensorVis> sensorVisuals(const SceneGraph& g) {
         v.id = s.id;
         v.kind = int(s.kind);
         v.reading = s.kind == SensorKind::Sonar ? Real(sonarSpec(s).maxM) : 0.0_r;
-        if (s.kind == SensorKind::Stereo) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width), v.width = s.width, v.height = s.height,
-                                            v.cx = s.cx >= 0 ? s.cx : Real(s.width - 1) / 2, v.cy = s.cy >= 0 ? s.cy : Real(s.height - 1) / 2;
+        if (s.kind == SensorKind::Stereo || s.kind == SensorKind::Camera) v.fovDeg = s.fovDeg, v.baseline = s.baseline, v.aspect = Real(s.height) / Real(s.width), v.width = s.width, v.height = s.height,
+                                            v.cx = s.cx >= 0 ? s.cx : Real(s.width - 1) / 2, v.cy = s.cy >= 0 ? s.cy : Real(s.height - 1) / 2,
+                                            v.lens = s.lens, v.rectify = s.rectify, v.projector = s.kind == SensorKind::Stereo && s.projector;
         if (s.kind == SensorKind::Lidar) v.lidar = lidarSpec(s);
         if (const JointObject* j = findJoint(g, s.parent)) {
             Vector3 oa, ob;

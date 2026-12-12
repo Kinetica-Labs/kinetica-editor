@@ -1,6 +1,7 @@
 // Time and the view in the API (EditorOps.h): play, pause, stop, N frames stepped, the live state and the world's
 // own operations (src/sim/WorldOps.h) put on the simulation's thread; a screenshot, framing, an agent's note in the
 // console, and every button of the window by its text (what the UI can do, a script can).
+#include "devices/Lens.h"
 #include "TracedFrame.h"
 
 #include <QThreadPool>
@@ -405,43 +406,124 @@ void EditorOps::addViewOps() {
         }
         return ok({{"objects", objects}, {"joints", joints}, {"unknown", unknown}});
     });
-    addSync("sensor_frame", "A stereo camera's pair as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
+    addSync("sensor_frame", "A camera's picture - a stereo camera's pair - as it films the scene now - the editor's own picture of it, in the camera's own size: the left "
             "picture and the right as PNG files (the sensor's width and height, its baseline between the two lenses), and what a matcher needs "
             "with them: two ideal pinholes, already rectified - fx, fy, cx, cy (pixels, OpenCV's: the top left pixel's centre is 0, 0; focal_px is fx), "
             "baseline_m, fov_deg, and the left eye's pose in the world (left_position, left_rotation [w, x, y, z]: its x the optical axis, y to the "
-            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a stereo sensor "
-            "(scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
+            "left eye, z up; the right eye baseline_m along its -y). The same answer goes to <file>_camera.json. `sensor`: the id of a camera or a stereo "
+            "sensor (scene_list kind sensor). truth: true also writes, for the left picture and for the one who verifies - never for a robot's input - "
             "the renderer's true depth of every pixel (<file>_depth.f32: float32, metres along the optical axis, rows from the top, 0: nothing "
             "drawn), its disparity fx B / Z (<file>_disparity.f32, pixels, 0 where the depth is) and seen: the pixels the right eye sees too - in "
             "its frame and not hidden there by something nearer (<file>_seen.png, 255 seen, 0 not). file: where to put them (prefix; none: the "
             "temporary folder). samples: odd, 1..7 (1) - each picture drawn samples x samples times finer and a pixel the mean of its block in "
-            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres",
+            "linear light, as a sensor's pixel gathers its whole area; the truth stays at the pixels' centres. A camera (one lens, kind camera) "
+            "answers the same with its one picture as left, its own pose as left_position and left_rotation and baseline_m 0; no right, no seen; "
+            "its lens (scene word distortion, OpenCV's D) bends the picture as the lens would, and distortion gives D: 5 numbers [k1, k2, p1, "
+            "p2, k3] (ROS' plumb_bob) or 8 with k4 k5 k6 (rational_polynomial); a pair: zeros - rectified. A camera with rectify (crop "
+            "alpha 0..1) gives rectified too: the picture made straight again (<file>_rect.png) and its ideal camera fx fy cx cy",
             "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
         const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
         const ke::SensorVis* found = nullptr;
         if (frame)
             for (const ke::SensorVis& s : frame->sensors)
-                if (int(s.id) == id && s.kind == 6) found = &s;
-        if (!found) return error(QString("no stereo sensor %1 in the scene (scene_list kind sensor names them)").arg(id));
-        const ke::SensorVis& s = *found;
+                if (int(s.id) == id && (s.kind == 6 || s.kind == 11)) found = &s;
+        if (!found) return error(QString("no camera sensor %1 in the scene - stereo or camera (scene_list kind sensor names them)").arg(id));
+        ke::SensorVis s = *found;
+        const bool mono = s.kind == 11; // one lens: the pair's left eye at the sensor itself
+        if (mono) s.baseline = 0;
         QImage left, right;
         std::vector<float> depth, rightDepth;
         const bool truth = a.value("truth").toBool(false);
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
-        if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
+        const ke::LensDistortion& lensModel = s.lens;
+        QImage straight; // the picture made straight again (rectify): drawn from the same wide drawing by the rectified camera's K
+        ke::LensDistortion::Rectified rect;
+        if (mono && !lensModel.ideal()) { // a lens that bends: drawn wider by an ideal one, each pixel of the picture taken through the lens
+            const double f = double(lensModel.focalFor(s.width, s.fovDeg));
+            double reach[2] = {0, 0}; // how far the picture's border looks, in the ideal plane, across and down
+            for (int k = 0; k <= 64; ++k)
+                for (const auto& [u, v] : {std::pair<double, double>{k * (s.width - 1) / 64.0, 0}, {k * (s.width - 1) / 64.0, s.height - 1.0},
+                                           {0, k * (s.height - 1) / 64.0}, {s.width - 1.0, k * (s.height - 1) / 64.0}}) {
+                    ke::Real x, y;
+                    lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
+                    if (std::isfinite(double(x)) && std::isfinite(double(y))) // a border pixel the lens has no ray for is left out
+                        reach[0] = std::max(reach[0], std::abs(double(x))), reach[1] = std::max(reach[1], std::abs(double(y)));
+                }
+            ke::SensorVis wide = s;
+            wide.width = std::clamp(int(std::ceil(2 * reach[0] * f)) + 3, s.width, 4 * s.width), wide.height = std::clamp(int(std::ceil(2 * reach[1] * f)) + 3, s.height, 4 * s.height);
+            wide.fovDeg = ke::Real(2 * std::atan(0.5 * wide.width / f) * 180 / M_PI), wide.cx = ke::Real((wide.width - 1) / 2.0), wide.cy = ke::Real((wide.height - 1) / 2.0);
+            QImage source, unused;
+            std::vector<float> sourceDepth;
+            if (!view_->renderStereo(wide, source, unused, truth ? &sourceDepth : nullptr, nullptr, samples))
+                return error("the view could not draw the picture (no OpenGL, or nothing in the scene yet)");
+            source = source.convertToFormat(QImage::Format_RGB888);
+            const auto sample = [&](double su, double sv, uchar* to) { // bilinear in the wide drawing; black where it has nothing
+                if (!std::isfinite(su) || !std::isfinite(sv) || su < -1 || sv < -1 || su > wide.width || sv > wide.height) return void(std::fill_n(to, 3, uchar(0)));
+                const int u0 = std::clamp(int(std::floor(su)), 0, wide.width - 2), v0 = std::clamp(int(std::floor(sv)), 0, wide.height - 2);
+                const double a = std::clamp(su - u0, 0.0, 1.0), b = std::clamp(sv - v0, 0.0, 1.0);
+                for (int c = 0; c < 3; ++c) {
+                    const auto px = [&](int x, int y) { return double(source.constScanLine(y)[3 * x + c]); };
+                    to[c] = uchar(std::lround((1 - b) * ((1 - a) * px(u0, v0) + a * px(u0 + 1, v0)) + b * ((1 - a) * px(u0, v0 + 1) + a * px(u0 + 1, v0 + 1))));
+                }
+            };
+            if (s.rectify >= 0) {
+                rect = lensModel.rectified(s.width, s.height, ke::Real(f), s.cx, s.cy, s.rectify);
+                straight = QImage(s.width, s.height, QImage::Format_RGB888);
+                for (int v = 0; v < s.height; ++v)
+                    for (int u = 0; u < s.width; ++u)
+                        sample((u - double(rect.cx)) / double(rect.f) * f + wide.cx, (v - double(rect.cy)) / double(rect.f) * f + wide.cy, straight.scanLine(v) + 3 * u);
+            }
+            left = QImage(s.width, s.height, QImage::Format_RGB888);
+            if (truth) depth.assign(size_t(s.width) * size_t(s.height), 0.0f);
+            for (int v = 0; v < s.height; ++v)
+                for (int u = 0; u < s.width; ++u) {
+                    ke::Real x, y;
+                    lensModel.undistort(ke::Real((u - s.cx) / f), ke::Real((v - s.cy) / f), x, y);
+                    const double su = double(x) * f + wide.cx, sv = double(y) * f + wide.cy; // bilinear, as a lens blurs the in-between
+                    if (!std::isfinite(su) || !std::isfinite(sv) || su < -1 || sv < -1 || su > wide.width || sv > wide.height) { // no ray: black
+                        std::fill_n(left.scanLine(v) + 3 * u, 3, uchar(0));
+                        continue;
+                    }
+                    const int u0 = std::clamp(int(std::floor(su)), 0, wide.width - 2), v0 = std::clamp(int(std::floor(sv)), 0, wide.height - 2);
+                    const double a = std::clamp(su - u0, 0.0, 1.0), b = std::clamp(sv - v0, 0.0, 1.0);
+                    uchar* out = left.scanLine(v) + 3 * u;
+                    for (int c = 0; c < 3; ++c) {
+                        const auto px = [&](int x, int y) { return double(source.constScanLine(y)[3 * x + c]); };
+                        out[c] = uchar(std::lround((1 - b) * ((1 - a) * px(u0, v0) + a * px(u0 + 1, v0)) + b * ((1 - a) * px(u0, v0 + 1) + a * px(u0 + 1, v0 + 1))));
+                    }
+                    if (truth) depth[size_t(v) * size_t(s.width) + size_t(u)] = sourceDepth[size_t(std::clamp(int(std::lround(sv)), 0, wide.height - 1)) * size_t(wide.width) +
+                                                                            size_t(std::clamp(int(std::lround(su)), 0, wide.width - 1))];
+                }
+        } else if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
-        const double fx = 0.5 * s.width / std::tan(double(s.fovDeg) * M_PI / 360.0), B = double(s.baseline);
+        const double fx = double(s.lens.focalFor(s.width, s.fovDeg)), B = double(s.baseline);
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
         QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
                         {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
+
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
                         {"left_rotation", QJsonArray{double(s.rotation.w), double(s.rotation.x), double(s.rotation.y), double(s.rotation.z)}}};
-        if (!left.save(out["left"].toString()) || !right.save(out["right"].toString())) return error("could not write the pictures: " + base);
-        if (truth) {
+        QJsonArray D; // OpenCV's order; 8 only when the rational part is there
+        const int count = s.lens.count() ? s.lens.count() : 5; // 4 a fisheye, 8 the rational model, else 5 (an ideal lens: zeros)
+        for (int k = 0; k < count; ++k) D.append(double(s.lens.D[size_t(k)]));
+        out["distortion"] = D;
+        if (mono && s.rectify >= 0) { // the straight picture beside the raw one, as ROS' image_proc gives image_rect, and its camera
+            if (straight.isNull()) straight = left, rect = {ke::Real(fx), s.cx, s.cy}; // an ideal lens: already straight
+            if (!straight.save(base + "_rect.png")) return error("could not write the straight picture: " + base);
+            out["rectified"] = QJsonObject{{"file", base + "_rect.png"}, {"fx", double(rect.f)}, {"fy", double(rect.f)}, {"cx", double(rect.cx)}, {"cy", double(rect.cy)}, {"alpha", double(s.rectify)}};
+        }
+        if (mono) out.remove("right");
+        if (!left.save(out["left"].toString()) || (!mono && !right.save(out["right"].toString()))) return error("could not write the pictures: " + base);
+        if (truth && mono) {
+            QFile f(base + "_depth.f32");
+            if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(depth.data()), qint64(depth.size() * sizeof(float))) != qint64(depth.size() * sizeof(float)))
+                return error("could not write the truth: " + base);
+            out["depth"] = base + "_depth.f32";
+        } else if (truth) {
             const int w = s.width, h = s.height;
             std::vector<float> disparity(depth.size(), 0.0f);
             QImage seen(w, h, QImage::Format_Grayscale8);
@@ -516,18 +598,24 @@ void EditorOps::addViewOps() {
                          "agents stand in the frame (view_draw: a step's card, a title, an object's glow); labels - what they stand in "
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "
                          "own marks (joints and their ties, sensors, lights, cameras, the selection's outline, colliders' "
-                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's). The ruler and motion paths always shown. The tool "
-                         "shelf's three eyes. Answers what shows",
-            "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool}", [this](const QJsonObject& a) {
+                         "wireframes): off, the view is what a camera would film (the gizmo stays: it is the hand's); signals - the gate over what "
+                         "sensors sense (a lidar's rays and dots, a sonar's beam, a pad's force): off, no sensor draws it; on, each draws what its "
+                         "card has on, the marks on or off. The ruler and motion paths always shown. The tool "
+                         "shelf's eyes. lens_grid - the world's angles every 10 degrees over the view, whatever it looks through: straight "
+                         "for the editor's view and a scene camera, bent by a camera sensor's lens (the shelf's own group). Answers what shows",
+            "{drawings?: bool, cards?: bool, labels?: bool, marks?: bool, signals?: bool, lens_grid?: bool}", [this](const QJsonObject& a) {
         if (a.contains("drawings")) view_->setCardsShown(a.value("drawings").toBool()), view_->setLabelsShown(a.value("drawings").toBool());
         if (a.contains("cards")) view_->setCardsShown(a.value("cards").toBool());
         if (a.contains("labels")) view_->setLabelsShown(a.value("labels").toBool());
         if (a.contains("marks")) view_->setMarksVisible(a.value("marks").toBool());
+        if (a.contains("signals")) view_->setSignalsShown(a.value("signals").toBool());
+        if (a.contains("lens_grid")) view_->setThroughLensGrid(a.value("lens_grid").toBool());
         // the shelf says what the view shows
-        for (const auto& [name, on] : {std::pair{"toolDrawings", view_->cardsShown()}, {"toolLabels", view_->labelsShown()}, {"toolMarks", view_->marksVisible()}})
+        for (const auto& [name, on] : {std::pair{"toolDrawings", view_->cardsShown()}, {"toolLabels", view_->labelsShown()}, {"toolMarks", view_->marksVisible()},
+                                       {"toolSignals", view_->signalsShown()}, {"toolLensGrid", view_->throughLensGrid()}})
             if (auto* act = window_->findChild<QAction*>(name)) act->setChecked(on);
         return ok({{"drawings", view_->cardsShown() && view_->labelsShown()}, {"cards", view_->cardsShown()}, {"labels", view_->labelsShown()},
-                   {"marks", view_->marksVisible()}});
+                   {"marks", view_->marksVisible()}, {"signals", view_->signalsShown()}, {"lens_grid", view_->throughLensGrid()}});
     });
     addSync("ui_actions", "Every button and menu item of the window, a panel's own buttons, an open dialog's buttons and the visible tabs: text, name, on/off, and "
             "for what is shown - an open menu's items too - where it stands: x, y, width, height in the window's picture (the pixels view_screenshot window gives "
@@ -642,12 +730,16 @@ void EditorOps::addStepOp() {
         if (builder_->mode() == SceneBuilder::Mode::Playing) builder_->pause();
         const int frames = framesArg(coreValue(a)); // 0: built, not stepped
         const bool state = coreValue(a)["state"].truth(true);
+        const ke::Value until = coreValue(a)["until"];
+        if (const std::string why = untilError(until); !why.empty()) return reply(error(QString::fromStdString(why)));
         const auto cancellation = runtime_->cancellationEpoch();
         const auto epoch = cancellation->load();
-        // Through the simulation's loop, frame by frame: a plugin's on_tick answers each before the next (the lockstep).
-        ctrl_->stepFrames(frames, [cancellation, epoch] { return cancellation->load() != epoch; },
-                          [this, reply, frames, state](Simulation& after, int completed) {
-            const QJsonObject answer = coreAnswerJson(stepAnswer(after, frames, completed, state));
+        // Through the simulation's loop, frame by frame: a plugin's on_tick answers each before the next (the lockstep);
+        // `until` met before a frame ends the wait there, as a cancellation does.
+        ctrl_->stepFrames(frames, [cancellation, epoch, until](const Simulation& s) { return cancellation->load() != epoch || untilMet(s, until); },
+                          [this, reply, frames, state, until](Simulation& after, int completed) {
+            QJsonObject answer = coreAnswerJson(stepAnswer(after, frames, completed, state));
+            if (!until.isNull()) answer.insert("reached", untilMet(after, until));
             QMetaObject::invokeMethod(this, [this, reply, answer] {
                 if (refresh_) refresh_();
                 reply(answer);
@@ -669,6 +761,7 @@ void EditorOps::addStateOp() {
                 const auto t = ctrl_->timing();
                 state.insert("frame_timing", QJsonObject{{"frames", t.frames}, {"frame_dt_ms", t.frameDtMs}, {"commands_ms", t.commandsMs},
                                                           {"controllers_ms", t.controllersMs},
+                                                          {"controllers_late", ctrl_->late()}, // > 0: this run will not repeat itself
                                                           {"step_ms", t.stepMs}, {"step_max_ms", t.stepMaxMs}, {"publish_ms", t.publishMs},
                                                           {"commands_per_frame", t.commandsPerFrame}, {"slowest_command_ms", t.slowestCommandMs},
                                                           {"slowest_command", QString::fromStdString(t.slowestCommand)},

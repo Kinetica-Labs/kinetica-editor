@@ -899,6 +899,78 @@ void drawControllerIcon(QPainter& p) {
     for (int k = 0; k < 4; ++k) p.setBrush(buttons[k]), p.drawEllipse(at[k], 4.5, 4.5);
 }
 
+// A composition: two bricks of a construction set, one put onto the other - parts that make one thing, as an assembly of
+// a CAD program. Not a joint: a joint joins two bodies, a composition is made of parts. Drawn isometric, studs on top.
+void drawCompositionIcon(QPainter& p) {
+    const qreal s = 14, ox = 37.9, oy = 48.6; // the isometric unit and where the origin falls
+    const auto at = [&](qreal x, qreal y, qreal z) { return QPointF(ox + (x - z) * 0.866 * s, oy + (x + z) * 0.5 * s - y * s); };
+    const auto brick = [&](qreal x0, qreal y0, qreal z0, qreal w, qreal h, qreal d, const QColor& c) {
+        const qreal x1 = x0 + w, y1 = y0 + h, z1 = z0 + d;
+        const QPointF top[] = {at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)};
+        const QPointF right[] = {at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x1, y0, z1)};
+        const QPointF left[] = {at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1)};
+        p.setPen(outline(c));
+        p.setBrush(shade(c, 135)), p.drawPolygon(top, 4);
+        p.setBrush(shade(c, 70)), p.drawPolygon(right, 4);
+        p.setBrush(c), p.drawPolygon(left, 4);
+        for (int i = 0; i < int(w); ++i) // its studs, back to front
+            for (int j = 0; j < int(d); ++j) {
+                const QPointF base = at(x0 + 0.5 + i, y1, z0 + 0.5 + j), up = at(x0 + 0.5 + i, y1 + 0.28, z0 + 0.5 + j);
+                const qreal rx = 0.34 * s, ry = 0.2 * s;
+                p.setBrush(shade(c, 95));
+                p.drawRect(QRectF(base.x() - rx, up.y(), 2 * rx, base.y() - up.y()));
+                p.drawEllipse(base, rx, ry);
+                p.setBrush(shade(c, 150));
+                p.drawEllipse(up, rx, ry);
+            }
+    };
+    shadow(p, 50, 91, 40);
+    brick(0, 0, 0, 4, 1.4, 2, QColor(96, 150, 230));
+    brick(1, 1.4, 0, 2, 1.4, 2, QColor(240, 150, 60));
+}
+
+// The editor's settings: a steel gear seen face on, as macOS's and Fusion 360's settings draw it - eight broad rounded teeth
+// filling the icon, a bevel lit from the upper left round its edge, a groove ring, and one deep bore with its inner wall in
+// shadow. Big shapes: it reads at 48 px.
+void drawGearIcon(QPainter& p) {
+    shadow(p, 50, 93, 38);
+    const QColor steel(150, 162, 180);
+    const qreal c = 49, outer = 45, root = 35, bore = 12;
+    const auto at = [&](qreal deg, qreal r) { const qreal t = qDegreesToRadians(deg - 90); return QPointF(c + r * std::cos(t), c + r * std::sin(t)); };
+    QPainterPath teeth;
+    for (int k = 0; k < 8; ++k) { // a tooth: its flanks from the root circle, a rounded tip
+        const qreal a = k * 45.0;
+        if (k == 0) teeth.moveTo(at(a - 22.5, root));
+        teeth.lineTo(at(a - 13, root));
+        teeth.lineTo(at(a - 9, outer - 3));
+        teeth.quadTo(at(a, outer + 1.5), at(a + 9, outer - 3));
+        teeth.lineTo(at(a + 13, root));
+        teeth.lineTo(at(a + 22.5, root));
+    }
+    teeth.closeSubpath();
+    QPainterPath body = teeth.united([&] { QPainterPath r; r.addEllipse(QPointF(c, c), root + 0.5, root + 0.5); return r; }());
+    QLinearGradient metal(QPointF(16, 10), QPointF(84, 90)); // the bevel: light upper left, dark lower right
+    metal.setColorAt(0, shade(steel, 175)), metal.setColorAt(0.5, steel), metal.setColorAt(1, shade(steel, 55));
+    p.setPen(QPen(shade(steel, 40), 1.6));
+    p.setBrush(metal);
+    p.drawPath(body);
+    QRadialGradient face(QPointF(c - 8, c - 10), root); // the face inside the bevel, a softer light
+    face.setColorAt(0, shade(steel, 150)), face.setColorAt(1, shade(steel, 88));
+    p.setPen(Qt::NoPen);
+    p.setBrush(face);
+    p.drawEllipse(QPointF(c, c), root - 5, root - 5);
+    p.setBrush(Qt::NoBrush); // the groove ring: a dark line and its lit lower edge
+    p.setPen(QPen(shade(steel, 55), 2.4));
+    p.drawEllipse(QPointF(c, c), bore + 9, bore + 9);
+    p.setPen(QPen(shade(steel, 170), 1.2));
+    p.drawArc(QRectF(c - bore - 10.5, c - bore - 10.5, 2 * (bore + 10.5), 2 * (bore + 10.5)), 200 * 16, 140 * 16);
+    QRadialGradient deep(QPointF(c - 4, c - 4), bore * 1.4); // the bore: its wall dark at the top, the light falling in below
+    deep.setColorAt(0, QColor(18, 20, 26)), deep.setColorAt(0.75, QColor(32, 36, 44)), deep.setColorAt(1, QColor(70, 78, 92));
+    p.setPen(QPen(shade(steel, 45), 1.6));
+    p.setBrush(deep);
+    p.drawEllipse(QPointF(c, c), bore, bore);
+}
+
 // Add sensor: a board with a sensing window and a plus in its lower-right corner.
 void drawSensorIcon(QPainter& p) {
     shadow(p, 50, 91, 40);
@@ -973,6 +1045,28 @@ void drawOpticalFlowIcon(QPainter& p) {
 }
 
 // A barometer: its chip, and on it a dial whose needle stands for the air's pressure - with height it falls, the arrow up.
+// A current sensor: a board, the motor's wire through it, and «A» on its chip (an ACS712's Hall chip on its breakout).
+void drawCurrentIcon(QPainter& p) {
+    const QColor board(38, 128, 96), chip(46, 52, 64), copper(232, 150, 70);
+    QLinearGradient g(QPointF(16, 30), QPointF(84, 80));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(18, 30, 64, 46), 6, 6);
+    p.setPen(QPen(copper, 7, Qt::SolidLine, Qt::RoundCap)); // the motor's wire, through the sensor
+    p.drawLine(QPointF(6, 53), QPointF(94, 53));
+    p.setPen(outline(chip));
+    p.setBrush(chip);
+    p.drawRoundedRect(QRectF(34, 38, 32, 30), 3, 3);
+    QFont f = p.font();
+    f.setBold(true);
+    f.setPixelSize(24);
+    p.setFont(f);
+    p.setPen(QColor(236, 240, 246));
+    p.drawText(QRectF(34, 38, 32, 30), Qt::AlignCenter, "A");
+}
+
 void drawBarometerIcon(QPainter& p) {
     const QColor board(38, 128, 96), face(236, 240, 246), needle(255, 120, 60), sky(90, 175, 255);
     QLinearGradient g(QPointF(16, 54), QPointF(84, 92));
@@ -1035,6 +1129,20 @@ void drawGnssIcon(QPainter& p) {
     p.restore();
 }
 
+// A camera: a body with one lens - the stereo camera's glass, alone.
+void drawCameraSensorIcon(QPainter& p) {
+    const QColor body(60, 66, 78), glass(80, 140, 240);
+    p.setPen(outline(body));
+    p.setBrush(body);
+    p.drawRoundedRect(QRectF(18, 28, 64, 44), 12, 12);
+    p.setPen(outline(QColor(205, 210, 218)));
+    p.setBrush(QColor(205, 210, 218));
+    p.drawEllipse(QPointF(50, 50), 16, 16);
+    p.setPen(Qt::NoPen);
+    p.setBrush(glass);
+    p.drawEllipse(QPointF(50, 50), 10, 10);
+}
+
 void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     switch (kind) {
     case DeviceIcon::Encoder: drawEncoderIcon(p); break;
@@ -1048,11 +1156,15 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::OpticalFlow: drawOpticalFlowIcon(p); break;
     case DeviceIcon::Barometer: drawBarometerIcon(p); break;
     case DeviceIcon::Gnss: drawGnssIcon(p); break;
+    case DeviceIcon::Camera: drawCameraSensorIcon(p); break;
+    case DeviceIcon::Current: drawCurrentIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;
     case DeviceIcon::Controller: drawControllerIcon(p); break;
     case DeviceIcon::Sensor: drawSensorIcon(p); break;
+    case DeviceIcon::Composition: drawCompositionIcon(p); break;
+    case DeviceIcon::Gear: drawGearIcon(p); break;
     case DeviceIcon::Count: break;
     }
 }
@@ -1127,6 +1239,7 @@ QIcon panelIcon(PanelIcon kind, int size) {
 
 QIcon svgIcon(const QString& name, int size) {
     QSvgRenderer svg(resourceDir("data") + "/icons/" + name + ".svg");
+    svg.setAspectRatioMode(Qt::KeepAspectRatio); // a mark taller than wide (Tux) is not squeezed
     QIcon icon;
     for (const qreal scale : {1.0, 2.0}) {
         QPixmap pm(int(size * scale), int(size * scale));

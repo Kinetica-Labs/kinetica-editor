@@ -38,6 +38,20 @@ struct ShapeDesc {
     bool trigger = false; // a zone: it touches nothing; triggered() tells the bodies whose shapes are inside it
 };
 
+// How far a shape reaches from its own centre, m: half its size, at the most.
+inline Real shapeHalfSize(const ShapeDesc& s) {
+    switch (s.kind) {
+    case ShapeDesc::Kind::Box: return maxComp(s.halfExtents);
+    case ShapeDesc::Kind::Sphere: return s.radius;
+    case ShapeDesc::Kind::Capsule: return s.radius + s.halfHeight;
+    default: {
+        Real most = 0;
+        for (const Vector3& p : s.points) most = std::max({most, std::fabs(p.x), std::fabs(p.y), std::fabs(p.z)});
+        return most;
+    }
+    }
+}
+
 // A body: static (the floor, a table), kinematic (moved by hand) or dynamic. Its mass is the shapes'
 // volume times `density`, or given, each part by itself: the mass (without a given inertia the shapes' own is
 // scaled with it), the centre of mass in the body's frame, the inertia tensor about it in the body's axes.

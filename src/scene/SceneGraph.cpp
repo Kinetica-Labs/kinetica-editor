@@ -422,7 +422,9 @@ static void saveFreedom(std::ostringstream& o, const char* name, const JointFree
     if (!d.enabled) return;
     if (d.constant > 0) {
         o << "  dcmotor " << name << " voltage " << num(d.voltage) << " resistance " << num(d.resistance) << " constant "
-          << num(d.constant) << "\n";
+          << num(d.constant);
+        if (d.ratio != 1) o << " ratio " << num(d.ratio);
+        o << "\n";
         return;
     }
     o << "  drive " << name << " stiffness " << num(d.stiffness) << " damping " << num(d.damping) << " target "
@@ -461,7 +463,12 @@ static void saveDriver(std::ostringstream& o, const DriverObject& d) {
     saveTags(o, d.tags);
     saveComponents(o, d.components);
     o << "  bridge joint " << d.joint << " dof " << kDofNames[std::clamp(d.dof, 0, 5)] << " battery " << d.battery << " duty " << num(d.duty)
-      << " switches " << num(d.switches) << " limit " << num(d.currentLimit) << " stop " << (d.brake ? "brake" : "coast") << "\nend\n";
+      << " switches " << num(d.switches) << " limit " << num(d.currentLimit) << " stop " << (d.brake ? "brake" : "coast") << "\n";
+    if (d.loopSensor)
+        o << "  loop sensor " << d.loopSensor << " kp " << num(d.kp) << " ki " << num(d.ki) << " kd " << num(d.kd) << " target " << num(d.loopTarget)
+          << " rate_hz " << num(d.loopRateHz) << (d.deadband != 0 ? " deadband " + num(d.deadband) : std::string())
+          << (d.derivativeHz != 0 ? " d_hz " + num(d.derivativeHz) : std::string()) << "\n";
+    o << "end\n";
 }
 
 // A controller: one line an action (what value it has, what it drives, how fast), one line a binding of it.
@@ -500,17 +507,37 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
     saveObjectHead(o, "sensor", s);
     if (s.kind == SensorKind::Imu || s.kind == SensorKind::Sonar || s.kind == SensorKind::Wrench || s.kind == SensorKind::Lidar || s.kind == SensorKind::OpticalFlow ||
         s.kind == SensorKind::Barometer || s.kind == SensorKind::Gnss) {
-        o << "  " << sensorKindKey(s.kind) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << "\n";
+        o << "  " << sensorKindKey(s.kind) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed
+          << (s.kind == SensorKind::Lidar && !s.hits ? " hits 0" : "") << (s.kind == SensorKind::Lidar && !s.rays ? " rays 0" : "")
+          << (s.kind == SensorKind::Sonar && !s.beam ? " beam 0" : "") << "\n"; // the words only for a drawing turned off
         saveSpec(o, s);
         o << "end\n";
         return;
     }
     if (s.kind == SensorKind::Touch) {
-        o << "  touch\nend\n";
+        o << "  touch" << (s.force ? "" : " force 0") << "\nend\n";
         return;
     }
     if (s.kind == SensorKind::Effort) {
         o << "  effort dof " << kDofNames[std::clamp(s.dof, 0, 5)] << "\nend\n";
+        return;
+    }
+    if (s.kind == SensorKind::Current) {
+        o << "  current dof " << kDofNames[std::clamp(s.dof, 0, 5)] << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << "\n";
+        saveSpec(o, s);
+        o << "end\n";
+        return;
+    }
+    if (s.kind == SensorKind::Camera) { // one lens of a stereo camera: its picture, no depth
+        o << "  camera width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
+        if (s.cx >= 0) o << " cx " << num(s.cx);
+        if (s.cy >= 0) o << " cy " << num(s.cy);
+        if (const int count = s.lens.count()) { // only a lens that bends: 4 numbers a fisheye, 5 or 8 a pinhole's
+            o << " distortion";
+            for (int k = 0; k < count; ++k) o << ' ' << num(s.lens.D[size_t(k)]);
+        }
+        if (s.rectify >= 0) o << " rectify " << num(s.rectify);
+        o << "\nend\n";
         return;
     }
     if (s.kind == SensorKind::Stereo) {
@@ -551,7 +578,14 @@ static std::string worldLine(const WorldSettings& w) {
            (w.recordFrom > 0 ? " record_from " + num(w.recordFrom) : "") + "\n";
 }
 
-std::string worldText(const WorldSettings& w) { return worldLine(w) + physicsText(w.physics); }
+static std::string pluginsText(const WorldSettings& w) {
+    if (w.plugins.empty()) return {};
+    std::string out = "plugins";
+    for (const std::string& p : w.plugins) out += ' ' + p;
+    return out + '\n';
+}
+
+std::string worldText(const WorldSettings& w) { return worldLine(w) + physicsText(w.physics) + pluginsText(w); }
 
 // The program that writes or reads: its version as the first line of a file names it. Words only grow
 // (docs/contracts/names.md), so a file of an older program always reads; a newer one's may hold a word this program
@@ -580,6 +614,7 @@ std::string SceneGraph::save() const {
     o << "# Kinetica scene (Kinetica " << versionText(kProgram) << ")\n";
     o << worldLine(world);
     if (physicsText(world.physics) != physicsText(PhysicsSettings{})) o << physicsText(world.physics);
+    o << pluginsText(world);
     for (const Entity& e : entities) saveEntity(o, e);
     for (const Group& g : groups) saveGroup(o, g);
     for (const ArrayObject& a : arrays) saveArray(o, a);
@@ -866,6 +901,7 @@ static const Key<JointDrive> kMotorKeys[] = {
     {"voltage", "number", "V", number<JointDrive, &JointDrive::voltage>},
     {"resistance", "number", "Ω", number<JointDrive, &JointDrive::resistance>},
     {"constant", "number", "N·m/A", number<JointDrive, &JointDrive::constant>},
+    {"ratio", "number: the gearbox, motor turns per turn of the freedom (1: none)", "", number<JointDrive, &JointDrive::ratio>},
 };
 static const Key<BatteryObject> kBatteryObjectKeys[] = {{"id", "id", "", whole<BatteryObject, &BatteryObject::id>}};
 static const Key<BatteryObject> kCellsKeys[] = {
@@ -882,10 +918,31 @@ static const Key<SensorObject> kNoisyKeys[] = {
     {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
 };
+static const Key<SensorObject> kSonarKeys[] = {
+    {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"beam", "flag: the view draws its beam to the echo", "", flag<SensorObject, &SensorObject::beam>},
+};
+static const Key<SensorObject> kTouchKeys[] = {
+    {"force", "flag: the view draws the force pressing it", "", flag<SensorObject, &SensorObject::force>},
+};
+static const Key<SensorObject> kLidarKeys[] = {
+    {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"hits", "flag: the view draws its echoes, a dot where each ray met a surface", "", flag<SensorObject, &SensorObject::hits>},
+    {"rays", "flag: the view draws its rays, from it to what each met", "", flag<SensorObject, &SensorObject::rays>},
+};
+// A camera's horizontal field of view, its range said when it is out of it.
+static bool lensField(LineReader& r, SensorObject& s, std::string& why) {
+    if (!r.number(s.fovDeg)) return false;
+    if (s.fovDeg > 1 && s.fovDeg < 170) return true;
+    return why = "fov: above 1, below 170 degrees, got " + numberText(s.fovDeg), false;
+}
+
 static const Key<SensorObject> kStereoKeys[] = {
     {"width", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.width, 16, 4096); }},
     {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
-    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.fovDeg) && s.fovDeg > 1 && s.fovDeg < 170; }},
+    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string& why) { return lensField(r, s, why); }},
     {"baseline", "number above 0", "m", [](LineReader& r, SensorObject& s, std::string&) { return r.number(s.baseline) && s.baseline > 0; }},
     {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
     {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
@@ -894,8 +951,34 @@ static const Key<SensorObject> kStereoKeys[] = {
     {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
     {"depth", "flag: its pictures and depth are shown", "", flag<SensorObject, &SensorObject::depth>},
 };
+static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without what two lenses add
+    {"width", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.width, 16, 4096); }},
+    {"height", "count 16..4096", "px", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.height, 16, 4096); }},
+    {"fov", "number above 1, below 170: the horizontal field of view", "°", [](LineReader& r, SensorObject& s, std::string& why) { return lensField(r, s, why); }},
+    {"cx", "number: the principal point across, from the left pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cx>},
+    {"cy", "number: the principal point down, from the top pixel's centre; below 0 - the centre", "px", number<SensorObject, &SensorObject::cy>},
+    {"noise", "flag", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+    {"distortion", "4, 5 or 8 numbers: OpenCV's D - 5: k1 k2 p1 p2 k3 (ROS' plumb_bob), 8: and k4 k5 k6 (the rational model), 4: a fisheye's k1 k2 k3 k4 (cv::fisheye, ROS' equidistant)", "", [](LineReader& r, SensorObject& s, std::string& why) {
+        s.lens = {};
+        std::vector<Real> d;
+        for (Real x; d.size() < 8 && r.number(x);) d.push_back(x);
+        if (d.size() != 4 && d.size() != 5 && d.size() != 8)
+            return why = "distortion: 5 numbers (k1 k2 p1 p2 k3), 8 (and k4 k5 k6) or a fisheye's 4 (k1 k2 k3 k4), got " + std::to_string(d.size()), false;
+        std::copy(d.begin(), d.end(), s.lens.D.begin());
+        s.lens.fisheye = d.size() == 4;
+        return true;
+    }},
+    {"rectify", "number 0..1: the picture made straight again, the crop - 0 every pixel valid, 1 every pixel kept; none - the raw picture", "",
+     [](LineReader& r, SensorObject& s, std::string&) { return within(r, s.rectify, 0, 1); }},
+};
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
+};
+static const Key<SensorObject> kCurrentKeys[] = {
+    {"dof", "one of: tx ty tz rx ry rz - the freedom whose DC motor it is on", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
+    {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
 };
 static const Key<SensorObject> kEncoderKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
@@ -1121,15 +1204,17 @@ static bool sensorLine(const std::vector<std::string>& w, SensorObject& s, const
 static const Part<SensorObject> kSensorParts[] = { // a sensor's kind is the first word of its line, in the order of SensorKind
     {"encoder", "", [] { return described(kEncoderKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Encoder>(w, s, kEncoderKeys, bad); }},
     {"imu", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Imu>(w, s, kNoisyKeys, bad); }},
-    {"sonar", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Sonar>(w, s, kNoisyKeys, bad); }},
-    {"touch", "", none, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { s.kind = SensorKind::Touch; return w.size() == 1 || fail(bad, w[1]); }},
+    {"sonar", "", [] { return described(kSonarKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Sonar>(w, s, kSonarKeys, bad); }},
+    {"touch", "", [] { return described(kTouchKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Touch>(w, s, kTouchKeys, bad); }},
     {"wrench", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Wrench>(w, s, kNoisyKeys, bad); }},
     {"effort", "", [] { return described(kEffortKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Effort>(w, s, kEffortKeys, bad); }},
     {"stereo", "", [] { return described(kStereoKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Stereo>(w, s, kStereoKeys, bad); }},
-    {"lidar", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Lidar>(w, s, kNoisyKeys, bad); }},
+    {"lidar", "", [] { return described(kLidarKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Lidar>(w, s, kLidarKeys, bad); }},
+    {"camera", "", [] { return described(kCameraKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Camera>(w, s, kCameraKeys, bad); }},
     {"optical_flow", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::OpticalFlow>(w, s, kNoisyKeys, bad); }},
     {"barometer", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Barometer>(w, s, kNoisyKeys, bad); }},
     {"gnss", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Gnss>(w, s, kNoisyKeys, bad); }},
+    {"current", "", [] { return described(kCurrentKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Current>(w, s, kCurrentKeys, bad); }},
     {"model", "text: a row of data/sensors/<kind>.csv", none, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) {
          return w.size() == 2 ? (s.model = w[1], true) : fail(bad, "model");
      }},
@@ -1149,10 +1234,21 @@ static const Part<WheelObject> kWheelParts[] = {
     {"spring", "", [] { return described(kSpringKeys); }, [](const std::vector<std::string>& w, WheelObject& x, std::string& bad) { return keysFrom(w, 1, x, kSpringKeys, bad); }},
     {"dcmotor", "", [] { return described(kWheelMotorKeys); }, [](const std::vector<std::string>& w, WheelObject& x, std::string& bad) { return keysFrom(w, 1, x, kWheelMotorKeys, bad); }},
 };
+static const Key<DriverObject> kLoopKeys[] = {
+    {"sensor", "id: the sensor whose reading it holds at the target (an encoder)", "", whole<DriverObject, &DriverObject::loopSensor>},
+    {"kp", "number: duty per unit of error", "", number<DriverObject, &DriverObject::kp>},
+    {"ki", "number: duty per unit of error and second", "", number<DriverObject, &DriverObject::ki>},
+    {"kd", "number: duty per unit of error a second", "", number<DriverObject, &DriverObject::kd>},
+    {"target", "number: in the sensor's unit", "", number<DriverObject, &DriverObject::loopTarget>},
+    {"rate_hz", "number: how often the loop runs", "Hz", number<DriverObject, &DriverObject::loopRateHz>},
+    {"deadband", "number: an error within it is none, in the sensor's unit", "", number<DriverObject, &DriverObject::deadband>},
+    {"d_hz", "number: the derivative's low-pass cut-off, 0 none", "Hz", number<DriverObject, &DriverObject::derivativeHz>},
+};
 static const Part<DriverObject> kDriverParts[] = {
     {"object", "", [] { return described(kDriverObjectKeys); },
      [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kDriverObjectKeys, bad); }},
     {"bridge", "", [] { return described(kBridgeKeys); }, [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kBridgeKeys, bad); }},
+    {"loop", "", [] { return described(kLoopKeys); }, [](const std::vector<std::string>& w, DriverObject& d, std::string& bad) { return keysFrom(w, 1, d, kLoopKeys, bad); }},
 };
 static const Part<ControllerObject> kControllerParts[] = {
     {"object", "id <id>", none, [](const std::vector<std::string>& w, ControllerObject& c, std::string& bad) {
@@ -1291,6 +1387,16 @@ static bool readLine(const std::vector<std::string>& w, SceneGraph& g, Block& bl
         if (w[0] == "physics") {
             LineReader r(w, 1);
             return readKeys(r, g.world.physics, kPhysicsKeys, bad);
+        }
+        if (w[0] == "plugins") { // the plugins' names, as their folders are named: letters, digits, '_'
+            g.world.plugins.clear();
+            const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; };
+            for (size_t i = 1; i < w.size(); ++i) {
+                if (w[i].empty() || !std::all_of(w[i].begin(), w[i].end(), letter))
+                    return bad = "plugins: '" + w[i] + "' is no plugin's name (letters a-z, digits, '_')", false;
+                if (std::find(g.world.plugins.begin(), g.world.plugins.end(), w[i]) == g.world.plugins.end()) g.world.plugins.push_back(w[i]);
+            }
+            return true;
         }
         if (w[0] == "world") {
             LineReader r(w, 1);

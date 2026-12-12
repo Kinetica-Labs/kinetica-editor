@@ -12,6 +12,7 @@
 #include "scene/SensorSpec.h"
 #include "core/Format.h"
 #include "core/Units.h"
+#include "math/ElementaryFunctions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -145,7 +146,7 @@ SceneOp wheelModuleOp() {
     return {"assembly_wheel", "A wheel module at a side of a body (forward +x, left -z of its own frame): a shock absorber, a motor wheel "
                    "whose positive duty drives forward, an encoder counting forward as positive, a driver at duty 0 on the battery",
                    "{target: int, side: front_left|front_right|rear_left|rear_right|left|right, model?: bodies|point, suspension?: bool, "
-                   "encoder?: lines (0: none), power?: bool, battery?: int, radius?: m, rolling?: number (C_rr of a point wheel)}", {},
+                   "encoder?: lines (0: none), power?: bool, battery?: int, radius?: m (0.002 to 5; none: from the body), rolling?: number (C_rr of a point wheel)}", {},
                    [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         Side side = Side::FrontLeft;
         if (!entityOf(g, a) || !sideFromWord(a["side"].text(""), side)) return e = "needs a shape's id and a side: front_left, front_right, rear_left, rear_right, left, right", false;
@@ -155,12 +156,14 @@ SceneOp wheelModuleOp() {
         const std::string model = a["model"].text("bodies");
         if (model != "bodies" && model != "point") return e = "model is bodies (links and joints) or point (a point wheel: fast)", false;
         o.point = model == "point", o.rolling = Real(a["rolling"].number(double(o.rolling)));
-        if (o.radius < 0 || o.encoderLines < 0) return e = "radius and encoder lines are not negative", false;
+        if (o.encoderLines < 0) return e = "encoder lines are not negative", false;
+        if (o.radius != 0 && !(o.radius >= kWheelRadiusLeast && o.radius <= kWheelRadiusMost))
+            return e = "radius: " + format("%g", double(o.radius)) + " m - a wheel is 0.002 to 5 m (none: from the body)", false;
         const WheelModule m = addWheelModule(g, uint32_t(a["target"].integer()), side, o);
         r.set("wheel", m.wheel), r.set("axle", m.axle), r.set("shock", m.shock), r.set("strut", m.strut);
         r.set("encoder", m.encoder), r.set("driver", m.driver), r.set("battery", m.battery);
         r.set("ids", idsValue({m.wheel})), r.set("id", m.wheel);
-        return m.wheel != 0 || (e = "no wheel could be put there", false);
+        return m.wheel != 0 || (e = "no wheel could be put there (its radius from the body is out of 0.002 to 5 m, or the body is gone)", false);
     }};
 }
 
@@ -188,13 +191,13 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     // constant: a DC motor); else the drive's own - never guessed from what the call did not give.
     const std::string own = d.constant > 0 ? "dcmotor" : !d.enabled || d.stiffness > 0 || d.damping > 0 ? "servo" : "velocity";
     const std::string kind = a["kind"].text(a.has("stiffness") || a.has("target") ? "servo"
-                                            : a.has("voltage") || a.has("resistance") || a.has("constant") ? "dcmotor" : own);
+                                            : a.has("voltage") || a.has("resistance") || a.has("constant") || a.has("ratio") ? "dcmotor" : own);
     if (kind != "servo" && kind != "velocity" && kind != "dcmotor") return e = "kind is servo, velocity or dcmotor", false;
     if (kind == "velocity" && (a.has("stiffness") || a.has("target")))
         return e = "a velocity motor has no stiffness or target: it holds a speed (velocity, force). A position: kind servo", false;
     const struct { const char* name; Real* to; bool positive; } fields[] = {
         {"stiffness", &d.stiffness, true}, {"damping", &d.damping, true}, {"target", &d.target, false}, {"velocity", &d.targetVelocity, false},
-        {"force", &d.maxForce, true}, {"voltage", &d.voltage, false}, {"resistance", &d.resistance, true}, {"constant", &d.constant, true}};
+        {"force", &d.maxForce, true}, {"voltage", &d.voltage, false}, {"resistance", &d.resistance, true}, {"constant", &d.constant, true}, {"ratio", &d.ratio, true}};
     for (const auto& f : fields) {
         if (!a.has(f.name)) continue;
         const double v = a[f.name].number(std::nan(""));
@@ -204,6 +207,7 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     if (kind == "velocity") d.stiffness = d.damping = 0;
     if (kind != "dcmotor") d.constant = 0;
     if (kind == "dcmotor" && !(d.constant > 0 && d.resistance > 0)) return e = "a DC motor needs constant > 0 and resistance > 0", false;
+    if (kind == "dcmotor" && !(d.ratio > 0)) return e = "a gearbox's ratio is above 0 (1: none)", false;
     const bool turn = dof >= DofRx;
     if (kind == "servo" && !(d.stiffness > 0) && a.has("stiffness"))
         return e = std::string("a servo needs stiffness > 0 (") + (turn ? "N m/rad" : "N/m") + ") to hold its target; none given: tuned to its "
@@ -224,7 +228,7 @@ bool driveOne(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     drive.set("on", d.enabled), drive.set("unit", turn ? "rad" : "m");
     if (kind == "servo") drive.set("stiffness", d.stiffness), drive.set("damping", d.damping), drive.set("target", d.target);
     if (kind != "dcmotor") drive.set("velocity", d.targetVelocity);
-    if (kind == "dcmotor") drive.set("voltage", d.voltage), drive.set("resistance", d.resistance), drive.set("constant", d.constant);
+    if (kind == "dcmotor") drive.set("voltage", d.voltage), drive.set("resistance", d.resistance), drive.set("constant", d.constant), drive.set("ratio", d.ratio);
     if (std::isfinite(d.maxForce)) drive.set("force", d.maxForce);
     r.set("drive", drive);
     if (!tuned.empty()) r.set("note", tuned);
@@ -386,6 +390,8 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     } else {
         anchor = boxA.valid() ? boxA.center() : link->position;
     }
+    if (!within(anchor, WorldLimits::reach)) // a lever of 1e20 m once tuned the servo's damping to infinity
+        return e = "anchor is out of the world (" + format("%g", double(WorldLimits::reach)) + " m from the origin at most)", false;
     const std::string note = bodiesForJoint(g, ea, eb);
     const bool rotary = kind == "rotary";
     const uint32_t id = addJoint(g, rotary ? JointType::Hinge : JointType::Slider, ea, eb, anchor, axis);
@@ -408,12 +414,13 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 SceneOp driveSceneOp() {
     return {"assembly_drive", "A drive on a joint's freedom (none: its main one - a hinge's turn, a slider's travel), its output a "
                    "generalised force the robot's own code puts on the joint: servo (stiffness > 0, damping, target, velocity, force), velocity motor "
-                   "(velocity, force) or DC motor (voltage, resistance, constant; a driver feeds it: assembly_power); a turn in rad and N m, a "
+                   "(velocity, force) or DC motor (voltage, resistance, constant, ratio - its gearbox, motor turns per turn of the joint: torque and back "
+                   "EMF times ratio; a driver feeds it: assembly_power); a turn in rad and N m, a "
                    "travel in m and N. The kind: as given, else as the fields given say (stiffness or target: servo; voltage, resistance or "
-                   "constant: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)",
+                   "constant or ratio: DC motor), else the drive's own. Fields not given keep their values; the answer gives the drive as it now stands; joints: several at once, in the same step of a running scene (a gripper's fingers)",
                    "{joint: int | joints: [int], dof?: tx|ty|tz|rx|ry|rz, kind?: servo|velocity|dcmotor, stiffness?: number (N m/rad or N/m), "
                    "damping?: number (N m s/rad or N s/m), target?: number (rad or m), velocity?: number (rad/s or m/s), force?: number (N m or N), "
-                   "voltage?: number (V), resistance?: number (ohm), constant?: number (N m/A), on?: bool}", {}, driveOp};
+                   "voltage?: number (V), resistance?: number (ohm), constant?: number (N m/A), ratio?: number (motor turns per joint turn; 1), on?: bool}", {}, driveOp};
 }
 
 // assembly_grip: a gripper closed or opened - a target and a force limit: closing,
@@ -518,21 +525,22 @@ static bool sensorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 
 static bool placeSensor(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::string kind = a["kind"].text("");
-    if (kind == "wrench" || kind == "effort") {
+    if (kind == "wrench" || kind == "effort" || kind == "current") {
         const char* names[] = {"tx", "ty", "tz", "rx", "ry", "rz"}; // JointDof
         int dof = -1;
         const std::string name = a["dof"].text("");
         for (int k = 0; k < 6; ++k)
             if (name == names[k]) dof = k;
         if (!name.empty() && dof < 0) return e = "dof is one of tx, ty, tz, rx, ry, rz", false;
-        const uint32_t id = attachJointSensor(g, uint32_t(a["joint"].integer()), kind == "wrench" ? SensorKind::Wrench : SensorKind::Effort, dof);
+        const uint32_t id = attachJointSensor(g, uint32_t(a["joint"].integer()), kind == "wrench" ? SensorKind::Wrench : kind == "current" ? SensorKind::Current : SensorKind::Effort, dof);
         return r.set("id", id), id != 0 || (e = "no joint " + std::to_string(a["joint"].integer()), false);
     }
     const Entity* t = entityOf(g, a);
-    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "lidar" && kind != "optical_flow" && kind != "barometer" && kind != "gnss"))
-        return e = "needs a shape's id and kind imu, sonar, touch, stereo, lidar, optical_flow, barometer or gnss - or a joint's id and kind wrench or effort", false;
+    if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "camera" && kind != "lidar" && kind != "optical_flow" && kind != "barometer" && kind != "gnss"))
+        return e = "needs a shape's id and kind imu, sonar, touch, stereo, camera, lidar, optical_flow, barometer or gnss - or a joint's id and kind wrench, effort or current", false;
     const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar
-                       : kind == "optical_flow" ? SensorKind::OpticalFlow : kind == "barometer" ? SensorKind::Barometer : kind == "gnss" ? SensorKind::Gnss : SensorKind::Stereo;
+                       : kind == "optical_flow" ? SensorKind::OpticalFlow : kind == "barometer" ? SensorKind::Barometer : kind == "gnss" ? SensorKind::Gnss
+                       : kind == "camera" ? SensorKind::Camera : SensorKind::Stereo;
     const bool placed = a.has("face") || a.has("point"), onTop = k == SensorKind::Imu || k == SensorKind::Barometer || k == SensorKind::Gnss;
     if (!placed && !onTop) return e = "face: '+x'..'-z' (or point and normal) - the side a " + kind + " looks out of", false;
     const FaceSnap at = placed ? placeFrom(g, a, Vector3(0.0_r)) : snapToFace(g, t->id, BoxFace::PlusY, Vector3(0.0_r)); // an IMU, a barometer, a GNSS antenna: flat on top
@@ -549,6 +557,9 @@ static bool cameraOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     h.fovDeg = Real(a["fov"].number(double(h.fovDeg)));
     h.width = int(a["width"].integer(h.width)), h.height = int(a["height"].integer(h.height));
     h.housed = a["housed"].truth(true);
+    const std::string kind = a["kind"].text("stereo");
+    if (kind != "stereo" && kind != "camera") return e = "kind: stereo or camera", false;
+    if (kind == "camera") h.kind = SensorKind::Camera, h.name = a["name"].text("Камера"), h.width = int(a["width"].integer(640)), h.height = int(a["height"].integer(360)); // 16:9
     if (!(h.baseline > 0 && h.baseline < 2 && h.fovDeg > 1 && h.fovDeg < 170 && h.width >= 16 && h.height >= 16 && h.width <= 4096 && h.height <= 4096))
         return e = "baseline 0..2 m, fov 1..170 degrees, width and height 16..4096 pixels", false;
     Vector3 position, lookAt;
@@ -615,8 +626,8 @@ SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
                               "mechanism whose bounding boxes cross by more than 5 mm. Answers clean (nothing found; the answer's own ok only says the check ran) and problems: kind (joint_apart, joint_link, "
-                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
-                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider, held by no other joint - a wheel, not a column) more than 10° off that link's own axis - with (the wheel), off (rad)",
+                              "overlap, joint_weak, mass_ratio, no_collider, wheel_axis, mesh_missing), id, with (the other body), text; a joint_apart also dof (tx..rz) and off (m or rad), its coordinate as a number; an overlap off (m), how deep; "
+                              "a joint_weak (a driven turn whose most torque - the servo's limit, a DC motor's stall K U / R - is below the weight past it at its worst lever; not said when a model past it has no mass of its own) dof, off (N m, the torque it needs) and most (N m, what it gives); a mass_ratio (a joint whose links' masses differ over 20 000 times: from about 40 000 the light one is thrown about) with (the light link) and off (the ratio); a no_collider: a free body (no joint holds it) with no collider - it falls through everything; a wheel_axis: a hinge turning its one round link (a cylinder shape or collider, held by no other joint - a wheel, not a column) more than 10° off that link's own axis - with (the wheel), off (rad); a mesh_missing: a model file that cannot be read - a box of its size stands in for it",
             "{}", [](const SceneGraph& g, const Value&, Value& r, std::string&) {
         Value problems = Value::list();
         const auto report = [&](const char* kind, uint32_t id, uint32_t with, const std::string& text, int dof = -1, Real off = 0, Real most = 0) {
@@ -657,26 +668,31 @@ SceneOp checkOp() {
             Quaternion qA, qB;
             jointWorldFrames(g, j, oA, qA, oB, qB);
             const Vector3 turn = qB.rotate(Vector3(1, 0, 0));
-            Vector3 axisA, axisB, centre;
-            const bool roundA = roundAxis(g, j.a, centre, axisA), roundB = roundAxis(g, j.b, centre, axisB);
+            Vector3 axisA, axisB, centreA, centreB;
+            const bool roundA = roundAxis(g, j.a, centreA, axisA), roundB = roundAxis(g, j.b, centreB, axisB);
             if (roundA == roundB) continue; // a body and its wheel: two rounds (gears) or none are not this case
             const uint32_t wheel = roundA ? j.a : j.b;
+            // A wheel turns about a point inside it; a rod hinged at its end (a dog's shin, a pendulum) is not a wheel:
+            // its joint stands off its middle by about half its length (a quadruped's four shins were all called wheels).
+            const Entity* round = findEntity(g, wheel);
+            const Real reach = std::max({round->size.x, round->size.y, round->size.z});
+            if (length((roundA ? oA : oB) - (roundA ? centreA : centreB)) > Real(0.25) * reach) continue;
             // A wheel hangs on its axle alone; a round part with other joints is a column, a post - its joints say how it
             // turns (a crane's boom on its cylinder column was taken for a wheel).
             if (std::count_if(g.joints.begin(), g.joints.end(), [&](const JointObject& o) { return o.a == wheel || o.b == wheel; }) > 1) continue;
-            const Real off = std::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
+            const Real off = ke::acos(std::min(Real(1), std::fabs(dot(turn, roundA ? axisA : axisB))));
             if (off <= Real(10) * kPi / 180) continue;
             const Entity* e = findEntity(g, wheel);
             report("wheel_axis", j.id, wheel, "joint " + std::to_string(j.id) + " turns " + e->name + " " + format("%.0f°", double(off) * 180 / double(kPi)) +
                    " off its own axis: it spins like a weathervane, it does not roll - put the joint's axis along the wheel's", 3, off);
         }
-        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K U / R)
+        // A driven turn too weak to hold what hangs on it: its most torque (a servo's limit, a DC motor's stall K N U / R)
         // below the weight of everything past it at its worst lever, M |g⊥| |c⊥| about the axis - the motor that «does
         // nothing» with no word why.
         for (const JointObject& j : g.joints)
             for (int k = 3; k < 6; ++k) {
                 const JointDrive& d = j.dof[k].drive;
-                const Real most = d.constant > 0 ? d.constant * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
+                const Real most = d.constant > 0 ? d.jointConstant() * d.voltage / d.resistance : d.enabled ? d.maxForce : 0;
                 if (j.dof[k].motion == JointMotion::Locked || !(most > 0) || !std::isfinite(most)) continue;
                 Vector3 oA, oB;
                 Quaternion qA, qB;
@@ -752,6 +768,12 @@ SceneOp checkOp() {
         for (const Entity& e : entities)
             if (e.visible && e.rigid.dynamic() && !e.collider.enabled && !e.rigid.autoCollider && !std::binary_search(held.begin(), held.end(), e.id))
                 report("no_collider", e.id, 0, e.name + " is a body with no collider and no joint: at Play it falls through everything - add a collider");
+        // A model file that cannot be read (deleted with a cache, moved): a box of its size stands in, drawn and simulated.
+        for (const Entity& e : entities) {
+            std::string unread;
+            if (e.shape == ShapeKind::Mesh && maxComp(modelFileExtent(e.meshFile, g.baseDirectory, &unread)) <= 0)
+                report("mesh_missing", e.id, 0, e.name + ": " + unread + " - a box of its size stands in");
+        }
         return r.set("clean", problems.items().empty()), r.set("problems", problems), true;
     }, {}};
 }
@@ -886,18 +908,21 @@ std::vector<SceneOp> assemblySceneOps() {
                    "{kind?: rotary|linear, a: int, b?: int, axis?: [x,y,z], anchor?: [x,y,z]}", {}, actuatorOp});
     ops.push_back({"assembly_sensor", "A sensor put on a thing, no shape of its own: on a face of a shape a sonar looks out of it (x along the "
                                       "normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo "
-                                      "camera looks out of it (its two lenses across the face; sensor_capture takes its frame), a lidar "
+                                      "camera looks out of it (its two lenses across the face; sensor_frame takes its pair), a camera too with one lens (a picture, no "
+                                      "depth), a lidar "
                                       "sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, "
                                       "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "
                                       "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its "
                                       "height, a gnss its fix - position, velocity, lat, lon, alt (both with no face: on top); on a joint "
-                                      "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom",
-                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'lidar'|'optical_flow'|'barometer'|'gnss', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
-                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow, a barometer or a gnss model?: str (a row of "
+                                      "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom (the truth: no device "
+                                      "measures it so), a current its DC motor's winding current through a current sensor's datasheet (A; the torque is the motor's "
+                                      "K N times it)",
+                   "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'camera'|'lidar'|'optical_flow'|'barometer'|'gnss', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
+                   "{joint: int, kind: 'wrench'|'effort'|'current', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow, a barometer, a gnss or a current model?: str (a row of "
                    "its table, sensor_models; none: the table's first), spec?: {key: number} over it", {}, sensorOp});
     ops.push_back({"sensor_models", "The tables of sensor models (data/sensors/<kind>.csv, a row per model as its datasheet states it) "
                                     "and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one",
-                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'|'gnss'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
+                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'|'gnss'|'current'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
         Value kinds = Value::list();
         for (SensorKind k : kTableKinds) {
             if (a.has("kind") && a["kind"].text("") != sensorKindKey(k)) continue;
@@ -935,9 +960,9 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "the mount's frame - +x out of the lenses, +y along the baseline, lenses on its mid-line, metres; none: a "
                                       "box about the lenses) and the stereo sensor its child on the lenses' axis, 1 mm before its front. On a "
                                       "face of a shape: its back on the face, looking out, welded to the shape when that moves. Free: fixed at "
-                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids. housed false: the eyes alone - a sensor with a pose, free in the world or the child of the shape, no housing and no weld (housing 0)",
+                                      "position, looking at look_at, its baseline level. Answers the housing's, the sensor's and the weld's ids. housed false: the eyes alone - a sensor with a pose, free in the world or the child of the shape, no housing and no weld (housing 0). kind camera: one lens, no depth (baseline unused) - the same camera, placed the same way",
                    "{target?: int, face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z], position?: [x,y,z], look_at?: [x,y,z], model?: str, "
-                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320), height?: px (240), housed?: bool (true)}", {}, cameraOp});
+                   "name?: str, baseline?: m (0.10), fov?: degrees (65), width?: px (320; a camera 640), height?: px (240; a camera 360), housed?: bool (true), kind?: 'stereo'|'camera'}", {}, cameraOp});
     ops.push_back(encoderSceneOp());
     ops.push_back(wheelModuleOp());
     ops.push_back(driveSceneOp());

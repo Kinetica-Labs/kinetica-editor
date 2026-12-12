@@ -7,6 +7,7 @@
 // keeps its own copy of the numbers (SensorObject::spec), so a scene reads the same with no table at hand.
 #include "core/Field.h"
 #include "devices/Barometer.h"
+#include "devices/CurrentSensor.h"
 #include "devices/Gnss.h"
 #include "devices/ForceTorque.h"
 #include "devices/Imu.h"
@@ -23,7 +24,7 @@ namespace ke {
 
 // The fields of a kind's datasheet (core/Field.h: key with its unit's suffix, UCUM unit, range, the value with no model).
 const std::vector<Field>& specFields(SensorKind kind); // empty: the kind has no datasheet (yet)
-inline constexpr SensorKind kTableKinds[] = {SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer, SensorKind::Gnss}; // the kinds that have a table file
+inline constexpr SensorKind kTableKinds[] = {SensorKind::Imu, SensorKind::Sonar, SensorKind::Wrench, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer, SensorKind::Gnss, SensorKind::Current}; // the kinds that have a table file
 const char* sensorKindKey(SensorKind kind);                // "imu", "sonar", "wrench"...: its table's name, its file word
 
 Real specValue(const SensorObject& s, const std::string& key); // the sensor's number, else its field's value
@@ -34,6 +35,7 @@ OpticalFlowSpec opticalFlowSpec(const SensorObject& s);
 BarometerSpec barometerSpec(const SensorObject& s);
 GnssSpec gnssSpec(const SensorObject& s);
 ForceTorqueSpec wrenchSpec(const SensorObject& s);
+CurrentSpec currentSpec(const SensorObject& s);
 Real sensorMass(const SensorObject& s); // kg
 
 // A model as its table has it: the numbers its datasheet states (a cell left empty: not stated, the field's value).

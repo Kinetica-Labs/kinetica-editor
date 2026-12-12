@@ -8,13 +8,9 @@ import os
 import re
 import zipfile
 
+from shared import plural
+
 FILE = re.compile(r'(\bfile ")([^"]*)(")')  # every path the scene file holds: a model's, a texture's
-
-
-def plural(n, one, few, many):
-    if n % 10 == 1 and n % 100 != 11:
-        return f"{n} {one}"
-    return f"{n} {few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many}"
 
 
 def sidecars(model):

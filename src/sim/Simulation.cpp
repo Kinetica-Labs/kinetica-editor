@@ -11,8 +11,8 @@ namespace ke {
 void Simulation::load(const SceneGraph& graph) {
     if (robot_ && robot_->recording()) endedTake_ = std::make_unique<SequenceObject>(robot_->takeRecording(""));
     robot_.reset();
-    physics_ = makePhysicsWorld(graph.world.physics, graph.world.gravity);
-    robot_ = std::make_unique<RobotWorld>(graph);
+    robot_ = std::make_unique<RobotWorld>(graph); // first: it keeps the world's gravity within what an engine holds
+    physics_ = makePhysicsWorld(graph.world.physics, robot_->graph().world.gravity);
     robot_->build(*physics_);
     time_ = 0, frame_ = 0, stepMs_ = 0;
     measurements_.clear();

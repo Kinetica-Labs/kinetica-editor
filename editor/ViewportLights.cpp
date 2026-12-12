@@ -84,6 +84,8 @@ void Viewport::drawSceneMarkers(const QMatrix4x4& vp) {
         QVector4D c = m.kind == SceneMarker::Camera ? QVector4D(0.80f, 0.86f, 0.95f, 0.95f) : force ? QVector4D(0.72f, 0.62f, 0.97f, 0.95f) : QVector4D(warm.x, warm.y, warm.z, 0.95f);
         if (m.selected) c = QVector4D(0.98f, 0.62f, 0.2f, 1.0f);
         if (m.idle) c.setW(0.38f * c.w()); // it pushes nothing yet
+        const bool quiet = force && !m.selected; // a force not picked: a faint sign, its lever only when picked (a drone's eight hid its frame)
+        if (quiet) c.setW(0.5f * c.w());
         QVector4D hidden = c, faint = c;
         hidden.setW(0.3f);
         faint.setW(0.35f);
@@ -93,7 +95,7 @@ void Viewport::drawSceneMarkers(const QMatrix4x4& vp) {
         drawLines(markerSolid_, GL_LINES, vp, c);
         drawLines(markerFaint_, GL_LINES, vp, faint);
         markerSolid_.clear();
-        applicationLines(m, markerSolid_); // a push's point and lever, over the body it is inside of: as the joints' glyphs
+        if (!quiet) applicationLines(m, markerSolid_); // a push's point and lever, over the body it is inside of: as the joints' glyphs
         if (markerSolid_.empty()) continue;
         glDisable(GL_DEPTH_TEST);
         drawThick(markerSolid_, vp, QVector4D(0.05f, 0.06f, 0.08f, 0.6f), 4.0f);

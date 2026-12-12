@@ -82,7 +82,7 @@ class EditorMcp(unittest.TestCase):
     def test_the_guide_is_whole_and_its_topics_are_asked_for(self):
         said = mcp.handle({"method": "initialize", "params": {}})["instructions"]
         self.assertLess(len(said), 3800)  # Claude Code cuts a server's instructions at about 4 000 characters
-        for topic in ("car", "arm", "power"):  # each topic the instructions name is one the tool gives
+        for topic in ("car", "arm", "power", "lessons"):  # each topic the instructions name is one the tool gives
             self.assertIn(f"`{topic}`", said)
             parts, failed = mcp.call_tool("guide", {"topic": topic})
             self.assertFalse(failed)

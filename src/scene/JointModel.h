@@ -38,9 +38,16 @@ struct JointDrive {
     Real target = 0;           // m, rad
     Real targetVelocity = 0;   // m/s, rad/s
     Real maxForce = std::numeric_limits<Real>::infinity(); // N, N m
+    // A command's feed-forward added to a servo's pull, N m or N - MIT's motor command is (q, q', Kp, Kd, tau_ff), and
+    // ros2_control calls this interface effort. Only robot_command sets it: it is never written to the scene.
+    Real effort = 0;
     // An electric DC motor instead (when constant > 0): voltage U [V], winding resistance R [Ohm] and
     // the motor constant K [N m/A = V s/rad] - the same in SI for the torque and the back EMF.
     Real voltage = 0, resistance = 1, constant = 0;
+    // Its gearbox: the motor turns `ratio` times per turn of the freedom (1: none). To the freedom the motor is then one of
+    // constant K N - torque N K I, back EMF K N v, the shaft's work K I (N v) the same; no losses, no rotor inertia.
+    Real ratio = 1;
+    Real jointConstant() const { return constant * ratio; } // K N [N m/A = V s/rad], as the freedom sees it
 };
 
 // The six coordinates of frame a (origin oA, turn QA) relative to frame b (oB, QB) in the world:

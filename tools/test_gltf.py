@@ -19,6 +19,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "clients", "python"))
+sys.path.insert(0, os.path.join(ROOT, "plugins", "io_formats"))  # the formats import their shared.py
 import kinetica as ke  # noqa: E402
 from kinetica.core import find_core  # noqa: E402
 

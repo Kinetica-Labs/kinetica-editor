@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -54,6 +55,68 @@ bool isWhole(const std::string& s) { return !s.empty() && std::all_of(s.begin(),
 
 template <class T>
 constexpr bool kPosed = std::is_base_of_v<SceneObject, T>;
+
+bool sameBytes(const fs::path& a, const fs::path& b) {
+    std::error_code ec;
+    if (fs::file_size(a, ec) != fs::file_size(b, ec) || ec) return false;
+    std::ifstream x(a, std::ios::binary), y(b, std::ios::binary);
+    return std::equal(std::istreambuf_iterator<char>(x), {}, std::istreambuf_iterator<char>(y));
+}
+
+// The file copied into `folder` under its own name, or its name with -2, -3... when another file holds that name; an equal
+// file already there is taken as it is. The name it has there, empty when it cannot be copied.
+std::string copyInto(const fs::path& file, const fs::path& folder) {
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    for (int n = 1; n < 100; ++n) {
+        const std::string name = n == 1 ? file.filename().u8string() : file.stem().u8string() + "-" + std::to_string(n) + file.extension().u8string();
+        const fs::path there = folder / fs::u8path(name);
+        if (fs::exists(there, ec)) {
+            if (sameBytes(file, there)) return name;
+            continue;
+        }
+        return fs::copy_file(file, there, ec) ? name : std::string();
+    }
+    return {};
+}
+
+// The files an OBJ names beside it - its materials (mtllib), and theirs their pictures (map_*) - copied with it under
+// their own names (the OBJ finds them by those); what is already there stays.
+void copyCompanions(const fs::path& file, const fs::path& folder) {
+    std::ifstream in(file, std::ios::binary);
+    const bool obj = file.extension() == ".obj" || file.extension() == ".OBJ";
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!(obj ? line.compare(0, 7, "mtllib ") == 0 : line.compare(0, 4, "map_") == 0)) continue;
+        const fs::path rel = fs::u8path(line.substr(line.find_last_of(' ') + 1)), from = file.parent_path() / rel, to = folder / rel;
+        std::error_code ec;
+        if (rel.is_absolute() || !fs::is_regular_file(from, ec) || fs::exists(to, ec)) continue;
+        fs::create_directories(to.parent_path(), ec);
+        if (fs::copy_file(from, to, ec) && obj) copyCompanions(from, to.parent_path());
+    }
+}
+
+// scene_pack: every model and picture named by an absolute path outside the scene's folder copied into models/ beside it
+// and named from there (relative). Each copy is a row {from, to} of `copied`; a file gone stays as it is named.
+void packFiles(SceneGraph& g, Value& copied) {
+    const fs::path dir = fs::u8path(g.baseDirectory).lexically_normal(), folder = dir / "models";
+    const std::string inside = dir.generic_u8string() + "/";
+    const auto pack = [&](std::string& file) {
+        const fs::path p = fs::u8path(file);
+        std::error_code ec;
+        if (file.empty() || !p.is_absolute() || !fs::is_regular_file(p, ec)) return;
+        const std::string whole = p.lexically_normal().generic_u8string();
+        if (whole.compare(0, inside.size(), inside) == 0) return void(file = whole.substr(inside.size())); // already beside it
+        const std::string name = copyInto(p, folder);
+        if (name.empty()) return;
+        copyCompanions(p, folder);
+        Value row = Value::map();
+        row.set("from", whole), row.set("to", "models/" + name);
+        copied.push(row);
+        file = "models/" + name;
+    };
+    for (Entity& e : g.entities) pack(e.meshFile), pack(e.texture.file), pack(e.texture.heightFile), pack(e.texture.normalFile);
+}
 
 } // namespace
 
@@ -258,6 +321,15 @@ std::vector<AssemblyFile> assemblyFiles(const std::vector<std::string>& folders)
 
 bool assemblyCall(const std::string& op, const Value& args, const SceneGraph& g, const std::string& dataDir, const AssemblyEdit& edit,
                   Value& answer, std::string& error) {
+    if (op == "scene_pack") { // the files copied, then the paths changed - one undo step; the copies stay (files are added, none erased)
+        if (g.baseDirectory.empty()) return refuse(error, "the scene has no folder yet: save it first (scene_save) - its models go beside it");
+        Value copied = Value::list();
+        SceneGraph probe = g;
+        packFiles(probe, copied);
+        answer.set("copied", copied);
+        if (probe.save() == g.save()) return true; // nothing outside its folder: no step
+        return edit([](SceneGraph& s, std::string&) { Value again = Value::list(); packFiles(s, again); return true; }, error);
+    }
     const std::string mine = userDataFolder() + "/assemblies";
     const std::vector<AssemblyFile> all = assemblyFiles({dataDir + "/assemblies", mine});
     if (op == "assembly_list") {

@@ -3,6 +3,7 @@
 // window said it (the machine's timing and the operating system's words masked). Around it, what the recording cannot
 // say: the operations list, a world that takes an edit and one that does not, the words of this host's own refusals, its
 // files, and that two scenes given one script say one thing.
+#include "devices/Lens.h"
 #include "TestRunner.h"
 
 #include "api/Scene.h"
@@ -10,6 +11,7 @@
 #include "api/kinetica.h"
 #include "core/Format.h"
 #include "core/Json.h"
+#include "scene/SceneEdits.h"
 #include "scene/SceneOps.h"
 
 #include <algorithm>
@@ -241,6 +243,18 @@ void testSceneApiBuiltWorld() {
               scene.graph().lights.front().intensity == 7,
           "a light is taken by the world on the way: until_stop, still built");
     CHECK(call(scene, "sim_step", R"({"frames": 1})")["frame"].integer() == 4, "and the world goes on");
+    // until: a wait instead of a loop of polls - the box falls from y 1 to the floor; stepping until it is near y 0.2 ends
+    // the wait before the frames' limit, and a point it never reaches waits the whole limit and says so.
+    const std::string fall = "{\"frames\": 600, \"state\": false, \"until\": {\"body\": " + id + ", \"point\": [0, 0.2, 0], \"radius\": 0.15}}";
+    const Value waited = call(scene, "sim_step", fall.c_str());
+    CHECK(waited["ok"].truth() && waited["reached"].truth() && waited["completed_frames"].integer() > 0 && waited["completed_frames"].integer() < 600,
+          "sim_step until stops as soon as the body is near the point: reached, %d of 600 frames", waited["completed_frames"].integer());
+    const std::string far = "{\"frames\": 30, \"state\": false, \"until\": {\"body\": " + id + ", \"point\": [5, 5, 5]}}";
+    const Value never = call(scene, "sim_step", far.c_str());
+    CHECK(never["ok"].truth() && !never["reached"].truth() && never["completed_frames"].integer() == 30, "a point it never reaches: the whole limit, reached false");
+    CHECK(!call(scene, "sim_step", R"({"until": {"body": 0, "point": [0, 0, 0]}})")["error"].text().empty() &&
+              !call(scene, "sim_step", ("{\"until\": {\"body\": " + id + ", \"point\": [0, 0]}}").c_str())["error"].text().empty(),
+          "a wrong until is refused in words: no body, a point of two numbers");
     CHECK(call(scene, "sim_stop")["mode"].text() == "edit" && scene.graph().lights.front().intensity == was && !scene.simulation(),
           "Stop brings the scene back: what the world took is gone");
     CHECK(call(scene, "sim_stop")["mode"].text() == "edit", "Stop in edit mode answers the mode too");
@@ -419,6 +433,88 @@ void testSceneApiHyperOperations() {
           "a scene names its engine in the physics line: %s", named["error"].text("").c_str());
     CHECK(!other["ok"].truth() && other["error"].text("").find("box3d") != std::string::npos && scene.graph().world.physics.engine == "box3d",
           "an engine not built in is refused, naming those there are: %s", other["error"].text("").c_str());
+    // The scene's plugins: world_set line plugins names them in the line 'plugins', world_get reads them back, a file keeps them; a
+    // name that is no folder's is refused, and none named writes no line.
+    const Value named2 = call(scene, "world_set", R"({"line": "plugins", "values": ["chess", "textures", "chess"]})");
+    const Value badPlugin = call(scene, "world_set", R"({"line": "plugins", "values": ["Шахматы"]})");
+    SceneGraph withPlugins;
+    std::string pluginsError;
+    CHECK(named2["ok"].truth() && call(scene, "world_get", "{}")["plugins"].items().size() == 2 &&
+              scene.graph().save().find("\nplugins chess textures\n") != std::string::npos && !badPlugin["ok"].truth() &&
+              withPlugins.load(scene.graph().save(), pluginsError) && withPlugins.world.plugins.size() == 2,
+          "world_set line plugins names the scene's plugins in its line 'plugins', once each; world_get reads them; a wrong name is refused: %s", pluginsError.c_str());
+    call(scene, "world_set", R"({"line": "plugins", "values": []})");
+    CHECK(scene.graph().save().find("\nplugins") == std::string::npos, "a scene naming no plugin writes no line 'plugins'");
+    // A camera - one lens, no depth: assembly_sensor puts it on a face looking out, its line keeps its picture's numbers.
+    const Value block = call(scene, "scene_add", R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.2, 0.2, 0.2]})");
+    const Value lens = call(scene, "assembly_sensor", ("{\"target\": " + std::to_string(block["id"].integer()) + R"(, "kind": "camera", "face": "+x"})").c_str());
+    const SensorObject* cam = nullptr;
+    for (const SensorObject& o : scene.graph().sensors)
+        if (lens["ok"].truth() && o.id == uint32_t(lens["id"].integer())) cam = &o;
+    SceneGraph withCamera;
+    std::string cameraError;
+    CHECK(cam && cam->kind == SensorKind::Camera && scene.graph().save().find("  camera width 640 height 360 fov 65") != std::string::npos &&
+              withCamera.load(scene.graph().save(), cameraError) && withCamera.sensors.back().kind == SensorKind::Camera,
+          "a camera sensor goes on a face and its line survives a round trip: %s %s", lens["error"].text("").c_str(), cameraError.c_str());
+    // Its lens: OpenCV's distortion, written only when not ideal, and the model inverts - a point distorted and undistorted is
+    // where it was (a barrel of a wide lens, to the frame's corner).
+    const Value bent = call(scene, "scene_set", ("{\"id\": " + std::to_string(lens["id"].integer()) + R"(, "line": "camera", "key": "distortion", "values": [-0.28, 0.07, 0.001, -0.0005, 0]})").c_str());
+    const Value straightened = call(scene, "scene_set", ("{\"id\": " + std::to_string(lens["id"].integer()) + R"(, "line": "camera", "key": "rectify", "values": [0.5]})").c_str());
+    SceneGraph rectified;
+    std::string rectifiedError;
+    CHECK(straightened["ok"].truth() && scene.graph().save().find(" rectify 0.5\n") != std::string::npos && rectified.load(scene.graph().save(), rectifiedError) &&
+              rectified.sensors.back().rectify == 0.5_r,
+          "a camera's picture made straight: rectify 0.5 written and read back: %s", rectifiedError.c_str());
+    const LensDistortion wide{{-0.28_r, 0.07_r, 0.001_r, -0.0005_r, 0, 0, 0, 0}};
+    const LensDistortion rational{{0.12_r, -0.35_r, 0.0004_r, -0.0006_r, 0.4_r, 0.05_r, -0.1_r, 0.3_r}}; // eight numbers: OpenCV's rational model
+    Real mx, my, ux, uy;
+    rational.distort(0.4_r, -0.3_r, mx, my);
+    rational.undistort(mx, my, ux, uy);
+    Real xd, yd, x, y;
+    wide.distort(0.6_r, 0.45_r, xd, yd);
+    wide.undistort(xd, yd, x, y);
+    CHECK(bent["ok"].truth() && scene.graph().save().find(" distortion -0.28 0.07 0.001 -0.0005 0") != std::string::npos && std::fabs(double(x - 0.6_r)) < 1e-5 &&
+              std::fabs(double(y - 0.45_r)) < 1e-5 && xd < 0.6_r && std::fabs(double(ux - 0.4_r)) < 1e-5 && std::fabs(double(uy + 0.3_r)) < 1e-5,
+          "a camera's lens: distortion written as given, the barrel pulls the corner in (%.4f) and undistort brings it back (%.6f, %.6f); "
+          "the rational model of 8 inverts too (%.6f, %.6f)", double(xd), double(x), double(y), double(ux), double(uy));
+    // A fisheye (4 numbers): written as 4, read back as one; its angle mapping inverts; 80 degrees off the axis still has a
+    // ray (a pinhole's tangent is 5.7 there), and its focal length puts a 160 degree field on the frame's width.
+    std::string fishText = scene.graph().save();
+    fishText.replace(fishText.find(" distortion -0.28 0.07 0.001 -0.0005 0"), std::string(" distortion -0.28 0.07 0.001 -0.0005 0").size(), " distortion 0.02 -0.01 0.003 -0.0004");
+    SceneGraph fishBack;
+    std::string fishError;
+    const bool fishRead = fishBack.load(fishText, fishError) && fishBack.sensors.back().lens.fisheye &&
+                          fishBack.save().find(" distortion 0.02 -0.01 0.003 -0.0004 rectify") != std::string::npos;
+    LensDistortion eye;
+    eye.fisheye = true, eye.D = {0.02_r, -0.01_r, 0.003_r, -0.0004_r, 0, 0, 0, 0};
+    Real fx, fy, bx, by;
+    eye.distort(0.9_r, -0.7_r, fx, fy);
+    eye.undistort(fx, fy, bx, by);
+    const Real side = eye.fisheyeAngle(ke::degToRad(80));
+    const std::array<Real, 3> sideways = eye.ray(side, 0);
+    const Real f160 = eye.focalFor(640, 160);
+    CHECK(fishRead && std::fabs(double(bx - 0.9_r)) < 1e-5 && std::fabs(double(by + 0.7_r)) < 1e-5 && std::fabs(double(sideways[2]) - std::cos(double(ke::degToRad(80)))) < 1e-4 &&
+              std::fabs(double(f160 * eye.fisheyeAngle(ke::degToRad(80))) - 320) < 1e-2,
+          "a fisheye lens: 4 numbers read back as one (%s), its mapping inverts (%.6f, %.6f), a ray 80 degrees off the axis (z %.4f), "
+          "f = %.1f px puts 160 degrees on 640 px", fishError.c_str(), double(bx), double(by), double(sideways[2]), double(f160));
+    // The card's focal field: a calibration's fx back to the field of view - fovFor undoes focalFor, for a pinhole and a fisheye.
+    LensDistortion pin;
+    pin.D = {-0.28_r, 0.07_r, 0, 0, 0, 0, 0, 0};
+    const Real pinBack = pin.fovFor(640, pin.focalFor(640, 70)), fishBack160 = eye.fovFor(640, f160);
+    CHECK(std::fabs(double(pinBack) - 70) < 1e-3 && std::fabs(double(fishBack160) - 160) < 1e-3,
+          "fovFor does not undo focalFor: a pinhole's 70 degrees back as %f, a fisheye's 160 as %f", double(pinBack), double(fishBack160));
+    // scene_set on the lens: new numbers take the key's whole run - D of 3 over a fisheye's 4 is refused, not the old fourth kept;
+    // 5 make a pinhole's; a field of view out of range says its range.
+    SceneGraph lensed = fishBack;
+    const uint32_t lensId = lensed.sensors.back().id;
+    std::string short3, tooWide;
+    const bool refused3 = !setField(lensed, lensId, "camera", "distortion", {"-0.3", "0.1", "0.3"}, short3);
+    std::string five;
+    const bool took5 = setField(lensed, lensId, "camera", "distortion", {"-0.3", "0.1", "0", "0", "0.02"}, five) && !lensed.sensors.back().lens.fisheye &&
+                       std::fabs(double(lensed.sensors.back().lens.D[4]) - 0.02) < 1e-6;
+    const bool refusedWide = !setField(lensed, lensId, "camera", "fov", {"200"}, tooWide) && tooWide.find("below 170") != std::string::npos;
+    CHECK(refused3 && short3.find("got 3") != std::string::npos && took5 && refusedWide,
+          "scene_set on a lens: D of 3 refused (%s), D of 5 a pinhole's (%s), fov 200 refused with its range (%s)", short3.c_str(), five.c_str(), tooWide.c_str());
     SceneGraph foreign;
     std::string foreignError;
     CHECK(!foreign.load("world gravity 0 -9.81 0\nphysics engine no_such_engine\n", foreignError) && foreignError.find("box3d") != std::string::npos,
@@ -546,6 +642,13 @@ void testSceneApiHyperOperations() {
         const Value crane = call(car, "assembly_check");
         for (const Value& p : crane["problems"].items()) column = column || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == post);
         CHECK(!column, "a boom hinged across a cylinder column is no wheel_axis: %s", toJson(crane).c_str());
+        // a rod hinged at its end - a dog's shin under its knee - is no wheel: its joint stands half its length off its middle
+        const std::string shin = std::to_string(call(car, "scene_add", R"({"shape": "cylinder", "position": [-1, 0.2, 0], "size": [0.03, 0.2, 0.03], "role": "rigid"})")["id"].integer());
+        call(car, "assembly_joint", ("{\"a\": " + shin + ", \"b\": " + body + ", \"type\": \"hinge\", \"anchor\": [-1, 0.3, 0], \"axis\": [0, 0, 1]}").c_str());
+        bool calf = false;
+        const Value dog = call(car, "assembly_check");
+        for (const Value& p : dog["problems"].items()) calf = calf || (p["kind"].text("") == "wheel_axis" && std::to_string(p["with"].integer()) == shin);
+        CHECK(!calf, "a shin hinged at its end is no wheel_axis: %s", toJson(dog).c_str());
     }
     // A wheel's velocity motor on a light hub that a slider holds without turning: the hub turns with what holds it, so
     // the motor gives its torque - a 64 g hub taken alone kept a tester's Husky motors at 1.25 N·m of their 10.
@@ -684,4 +787,233 @@ void testSceneApiCFacade() {
     ke_free(none);
     ke_close(c);
     CHECK(ke_open("/no/such/folder") == nullptr && *ke_error(nullptr) != 0, "a missing folder: null and «%s»", ke_error(nullptr));
+}
+
+// A car of joints driven by its controller's `throttle` and `steer` in the core alone (sim/RobotCar.cpp) - no plugin, no
+// window: it goes ahead, turns to the side the stick says, stops when let go; without its IMU it does not go - the turn
+// is held by what its gyroscope reads, never by the truth.
+void testSceneApiCarDrive() {
+    const auto drive = [](bool withImu, double& ahead, double& side, double& turned, double& stopped) {
+        Scene scene(KE_DATA);
+        const Value car = call(scene, "assembly_add", R"({"name": "Спорткар"})");
+        const std::string chassis = std::to_string(car["ids"]["3"].integer()), pult = std::to_string(car["ids"]["34"].integer());
+        if (!withImu) call(scene, "scene_delete", ("{\"ids\": [" + std::to_string(car["ids"]["4"].integer()) + "]}").c_str());
+        const auto at = [&](const char* channel) {
+            const Value m = call(scene, "sim_measure", ("{\"objects\": [" + chassis + "]}").c_str());
+            for (const Value& c : m["channels"].items())
+                if (c["id"].text() == chassis + "/" + channel) return c["value"].number();
+            return 0.0;
+        };
+        const auto input = [&](const char* values) { call(scene, "controller_input", ("{\"id\": " + pult + ", \"values\": " + values + "}").c_str()); };
+        call(scene, "sim_step", R"({"frames": 90})"); // the IMU's still start
+        input(R"({"throttle": 1})");
+        call(scene, "sim_step", R"({"frames": 180})");
+        ahead = at("centre x"), side = at("centre z");
+        input(R"({"throttle": 1, "steer": -1})");
+        call(scene, "sim_step", R"({"frames": 180})");
+        turned = at("centre z") - side;
+        input(R"({"throttle": 0, "steer": 0})");
+        call(scene, "sim_step", R"({"frames": 120})");
+        stopped = at("speed");
+    };
+    double ahead = 0, side = 0, turned = 0, stopped = 1;
+    drive(true, ahead, side, turned, stopped);
+    CHECK(ahead > 3 && std::fabs(side) < 0.3 && turned < -1.5 && stopped < 0.2,
+          "the sport car on its throttle: %.2f m ahead in 3 s, %.2f m aside; the stick to the left: %.2f m to the left (-z); let go: %.2f m/s",
+          ahead, side, turned, stopped);
+    drive(false, ahead, side, turned, stopped);
+    CHECK(std::fabs(ahead) < 0.2, "without its IMU the car does not go (%.2f m): the turn is held by its gyroscope, not the truth", ahead);
+}
+
+void testSceneApiDroneFly() {
+    // The X500 on its sticks: up, forward, let go - it brakes and stays; without its GNSS it does not take off.
+    const auto fly = [](bool withGnss, double& high, double& ahead, double& stopped, double& drift) {
+        Scene scene(KE_DATA);
+        call(scene, "scene_open", (std::string("{\"file\": \"") + KE_EXAMPLES + "/scenes/X500 — полёт с пульта.kscene\"}").c_str());
+        if (!withGnss) call(scene, "scene_delete", R"({"ids": [32]})");
+        const auto at = [&](const char* channel) {
+            const Value m = call(scene, "sim_measure", R"({"objects": [3]})");
+            for (const Value& c : m["channels"].items())
+                if (c["id"].text() == std::string("3/") + channel) return c["value"].number();
+            return 0.0;
+        };
+        const auto input = [&](const char* values) { call(scene, "controller_input", (std::string("{\"id\": 40, \"values\": ") + values + "}").c_str()); };
+        call(scene, "sim_step", R"({"frames": 150, "state": false})"); // the IMU's still start, the first fix
+        input(R"({"throttle": 1})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        input(R"({"throttle": 0})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        high = at("centre y");
+        input(R"({"pitch": 1})");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        input(R"({"pitch": 0})");
+        call(scene, "sim_step", R"({"frames": 180, "state": false})");
+        ahead = at("centre x"), stopped = at("speed");
+        const double z = at("centre z"), y = at("centre y");
+        call(scene, "sim_step", R"({"frames": 120, "state": false})");
+        drift = std::sqrt(std::pow(at("centre x") - ahead, 2) + std::pow(at("centre z") - z, 2) + std::pow(at("centre y") - y, 2));
+    };
+    double high = 0, ahead = 0, stopped = 1, drift = 1;
+    fly(true, high, ahead, stopped, drift);
+    CHECK(high > 2.5 && high < 3.5 && ahead > 5 && stopped < 0.5 && drift < 0.3,
+          "the X500 on its sticks: %.2f m up after 2 s of climb, %.2f m ahead after 2 s forward and 3 s let go, then %.2f m/s; "
+          "it held its place 2 s more within %.2f m", high, ahead, stopped, drift);
+    fly(false, high, ahead, stopped, drift);
+    CHECK(high < 0.3, "without its GNSS the drone does not take off (%.2f m): it flies by its sensors, never the truth", high);
+
+    // Its navigation is a Kalman filter of IMU, GNSS and barometer: with a plain receiver (1.5 m, fixes that wander) it still
+    // holds still - it does not jump to each fix - and its height by the barometer. Taking each fix as the place, as before
+    // the filter, it moved 0.84 m/s and its height wandered 0.86 m.
+    Scene scene(KE_DATA);
+    call(scene, "scene_open", (std::string("{\"file\": \"") + KE_EXAMPLES + "/scenes/X500 — полёт с пульта.kscene\"}").c_str());
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "h_acc_m", "values": [1.5]})");
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "v_acc_m", "values": [3.0]})");
+    call(scene, "scene_set", R"({"id": 32, "line": "spec", "key": "vel_acc_m_s", "values": [0.1]})");
+    call(scene, "sim_step", R"({"frames": 150, "state": false})");
+    call(scene, "controller_input", R"({"id": 40, "values": {"throttle": 1}})");
+    call(scene, "sim_step", R"({"frames": 120, "state": false})");
+    call(scene, "controller_input", R"({"id": 40, "values": {"throttle": 0}})");
+    call(scene, "sim_step", R"({"frames": 240, "state": false})");
+    double square = 0, heights[100];
+    for (double& h : heights) {
+        call(scene, "sim_step", R"({"frames": 6, "state": false})");
+        const Value m = call(scene, "sim_measure", R"({"objects": [3]})"); // kept: the loop reads into it
+        for (const Value& c : m["channels"].items()) {
+            if (c["id"].text() == "3/speed") square += c["value"].number() * c["value"].number();
+            if (c["id"].text() == "3/centre y") h = c["value"].number();
+        }
+    }
+    double mean = 0, spread = 0;
+    for (double h : heights) mean += h / 100;
+    for (double h : heights) spread += (h - mean) * (h - mean) / 100;
+    const double still = std::sqrt(square / 100), level = std::sqrt(spread);
+    CHECK(still < 0.4 && level < 0.15, "with a plain GNSS (1.5 m) the X500 holds still by its Kalman filter: %.2f m/s RMS over 10 s (each fix as "
+          "the place: 0.84), its height within %.2f m RMS by its barometer (0.86)", still, level);
+}
+
+
+// A model file gone from the disk (a cache cleaned, a folder moved) once made the entity's mesh empty - bounds of
+// infinities, a centre of NaN - and the window framed its camera to NaN and drew nothing. Now a box of the entity's
+// size stands in for it: the scene opens, its bounds are numbers, the world steps, and assembly_check names the file.
+void testSceneApiMeshMissing() {
+    namespace fs = std::filesystem;
+    const fs::path file = fs::temp_directory_path() / "ke-mesh-missing.kscene";
+    std::ofstream(file) << "world gravity 0 -9.81 0 size 4 3 4\n"
+                           "entity \"Призрак\"\n"
+                           "  object id 1 visible 1 locked 0\n"
+                           "  shape mesh file \"ke-no-such-dir/gone.obj\" size 0.4 0.4 0.4 position 0 0.5 0 rotation 0 0 0 color 0.5 0.5 0.5\n"
+                           "  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0\n"
+                           "  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0\n"
+                           "end\n";
+    Scene s(KE_DATA);
+    const Value opened = call(s, "scene_open", ("{\"file\": " + toJson(Value(file.generic_u8string())) + "}").c_str());
+    fs::remove(file);
+    CHECK(opened["ok"].truth() && s.graph().entities.size() == 1, "a scene whose model is gone still opens: %s", toJson(opened).c_str());
+    if (s.graph().entities.size() != 1) return;
+    const AABB b = entityLocalMesh(s.graph().entities[0], s.graph().baseDirectory).bounds();
+    CHECK(b.valid() && isFinite(b.lo) && isFinite(b.hi) && std::fabs(b.extent().x - 0.4_r) < 1e-4_r,
+          "a box of its size stands in: bounds %g..%g", double(b.lo.x), double(b.hi.x));
+    const Value told = call(s, "assembly_check");
+    bool said = false;
+    for (const Value& p : told["problems"].items()) said = said || (p["kind"].text("") == "mesh_missing" && p["id"].integer() == 1);
+    CHECK(said, "assembly_check names the missing model: %s", toJson(told).c_str());
+    call(s, "sim_step", R"({"frames": 30})");
+    const Value m = call(s, "sim_measure", R"({"objects": [1]})");
+    double y = NAN;
+    for (const Value& c : m["channels"].items())
+        if (c["id"].text("") == "1/centre y") y = c["value"].number();
+    CHECK(std::isfinite(y) && y > 0.15 && y < 0.5, "the stand-in falls and lands on the floor as a body: height %g m", y);
+}
+
+
+// A wheel's radius out of 0.002..5 m once aborted the whole core in Box3D (1e-30 m: a hull of no size; 1e5 m: an inertia
+// past float) - tools/op_algebra.py --poison huge found it. Now it is refused in words; at both ends of the range the wheel
+// is made and the world steps.
+void testSceneApiWheelRadiusBounds() {
+    for (const double radius : {1e-30, 0.001, 5.01, 1e5}) {
+        Scene s(KE_DATA);
+        const std::string body = std::to_string(call(s, "scene_add", R"({"shape": "box", "position": [0, 0.5, 0], "size": [0.6, 0.2, 0.4], "role": "rigid"})")["id"].integer());
+        const Value a = call(s, "assembly_wheel", ("{\"target\": " + body + ", \"side\": \"front_left\", \"radius\": " + format("%g", radius) + "}").c_str());
+        CHECK(!a["ok"].truth() && a["error"].text("").find("0.002 to 5 m") != std::string::npos, "a wheel of %g m is refused in words: %s", radius, toJson(a).c_str());
+    }
+    for (const double radius : {0.002, 5.0}) {
+        Scene s(KE_DATA);
+        const std::string body = std::to_string(call(s, "scene_add", R"({"shape": "box", "position": [0, 6, 0], "size": [12, 1, 8], "role": "rigid"})")["id"].integer());
+        const Value a = call(s, "assembly_wheel", ("{\"target\": " + body + ", \"side\": \"front_left\", \"radius\": " + format("%g", radius) + "}").c_str());
+        const Value stepped = call(s, "sim_step", R"({"frames": 30})");
+        CHECK(a["ok"].truth() && a["wheel"].integer() > 0 && stepped["ok"].truth(), "a wheel of %g m is made and the world steps: %s", radius, toJson(a).c_str());
+    }
+}
+
+// Numbers the core holds but no world means - a body 3e38 m away, a shape of 1e9 m, a drive of stiffness 3e38, a gravity
+// of 1e20 - once aborted the core inside Box3D's step (tools/op_algebra.py --poison huge). The world keeps WorldLimits:
+// what is beyond is left out with a note, the rest plays.
+void testSceneApiWorldLimits() {
+    Scene s(KE_DATA);
+    const auto add = [&](const char* json) { return call(s, "scene_add", json)["id"].integer(); };
+    add(R"({"shape": "box", "position": [3e38, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    add(R"({"shape": "box", "position": [0, 1, 2], "size": [1e9, 0.2, 0.2], "role": "rigid"})");
+    const int64_t arm = add(R"({"shape": "box", "position": [1, 0.5, 0], "size": [0.4, 0.06, 0.06], "role": "rigid"})");
+    const int64_t joint = call(s, "assembly_joint", ("{\"a\": " + std::to_string(arm) + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [0.8, 0.5, 0], \"axis\": [0, 0, 1]}").c_str())["id"].integer();
+    call(s, "assembly_drive", ("{\"joint\": " + std::to_string(joint) + ", \"stiffness\": 3e38, \"target\": 0.5}").c_str());
+    const int64_t box = add(R"({"shape": "box", "position": [-1, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    const Value stepped = call(s, "sim_step", R"({"frames": 60})");
+    const Value state = call(s, "sim_state");
+    std::string notes;
+    for (const Value& n : state["notes"].items()) notes += n.text("") + "\n";
+    const auto said = [&](const char* words) { return notes.find(words) != std::string::npos; };
+    double y = NAN;
+    for (const Value& b : state["shapes"].items())
+        if (b["id"].integer() == box) y = b["position"].items()[1].number();
+    CHECK(stepped["ok"].truth() && said("место или скорость вне мира") && said("форма больше мира") && said("привод вне мира"),
+          "a body far away, a shape too big and a drive too stiff are left out with notes, the world steps:\n%s", notes.c_str());
+    CHECK(std::isfinite(y) && y < 0.2, "the rest plays: the plain box fell to the floor (%g m)", y);
+    Scene heavy(KE_DATA);
+    call(heavy, "scene_add", R"({"shape": "box", "position": [0, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    call(heavy, "world_set", R"({"line": "world", "key": "gravity", "values": [0, -1e20, 0]})");
+    const Value fell = call(heavy, "sim_step", R"({"frames": 60})");
+    std::string why;
+    for (const Value& n : fell["notes"].items()) why += n.text("");
+    CHECK(fell["ok"].truth() && why.find("гравитация 1e+20 м/с²") != std::string::npos, "a gravity of 1e20 m/s² is left out with a note: %s", why.c_str());
+}
+
+// scene_pack: a model named by a path outside the scene's folder (an importer's cache, a scratch folder) lives only as long
+// as that place - a cleaned cache once took a robot's meshes. Packed, it is copied with its materials into models/ beside
+// the scene and named from there, one undo step (undone, the path is back; the copies stay); the outside folder gone, the
+// scene saved and opened again is whole. A scene of no folder is refused in words.
+void testSceneApiScenePack() {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "ke-pack", away = root / "cache", home = root / "project";
+    fs::remove_all(root);
+    fs::create_directories(away), fs::create_directories(home);
+    std::ofstream(away / "part.mtl") << "newmtl c0\nKd 0.2 0.4 0.6\n";
+    std::ofstream(away / "part.obj") << "mtllib part.mtl\nusemtl c0\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n";
+    const fs::path source = home / "robot.kscene";
+    std::ofstream(source) << "world gravity 0 -9.81 0 size 4 3 4\nentity \"Деталь\"\n  object id 1 visible 1 locked 0\n"
+                             "  shape mesh file \"" + (away / "part.obj").generic_u8string() + "\" size 0.3 0.3 0.3 position 0 0.5 0 rotation 0 0 0 color 0.5 0.5 0.5\nend\n";
+    Scene fresh(KE_DATA);
+    const Value none = call(fresh, "scene_pack");
+    CHECK(!none["ok"].truth() && none["error"].text("").find("save it first") != std::string::npos, "a scene of no folder is refused: %s", toJson(none).c_str());
+    Scene s(KE_DATA);
+    call(s, "scene_open", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    const std::string before = s.graph().save();
+    const Value packed = call(s, "scene_pack");
+    const std::string after = s.graph().save();
+    CHECK(packed["ok"].truth() && packed["copied"].items().size() == 1 && after.find("file \"models/part.obj\"") != std::string::npos &&
+              fs::is_regular_file(home / "models" / "part.obj") && fs::is_regular_file(home / "models" / "part.mtl"),
+          "the model and its materials are copied into models/ and named from there: %s", toJson(packed).c_str());
+    const Value again = call(s, "scene_pack");
+    CHECK(again["ok"].truth() && again["copied"].items().empty() && !fs::exists(home / "models" / "part-2.obj"), "packed again: nothing to copy, no copy twice");
+    call(s, "edit_undo");
+    CHECK(s.graph().save() == before, "undone, the scene names the outside file again");
+    call(s, "edit_redo");
+    call(s, "scene_save", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    fs::remove_all(away); // the cache cleaned
+    Scene back(KE_DATA);
+    call(back, "scene_open", ("{\"file\": " + toJson(Value(source.generic_u8string())) + "}").c_str());
+    bool missing = false;
+    for (const Value& p : call(back, "assembly_check")["problems"].items()) missing = missing || p["kind"].text("") == "mesh_missing";
+    const AABB b = back.graph().entities.empty() ? AABB() : entityLocalMesh(back.graph().entities[0], back.graph().baseDirectory).bounds();
+    CHECK(!missing && b.valid() && std::fabs(b.extent().x - 0.3_r) < 1e-4_r, "its cache gone, the packed scene opens whole: %g m", double(b.extent().x));
+    fs::remove_all(root);
 }

@@ -1,14 +1,31 @@
 #pragma once
-// Bodies for a test's scene, shared by the files of the running world's tests (SimTests.cpp, ForceTests.cpp,
-// ColliderTests.cpp).
+// Bodies for a test's scene, shared by the files of the running world's tests (SimTests.cpp, SensorSimTests.cpp,
+// ForceTests.cpp, ColliderTests.cpp), and the scene operations' answer as a test asks for it (AssemblyTests.cpp too).
 #include "TestRunner.h"
 #include "scene/SceneGraph.h"
+#include "scene/SceneOps.h"
+#include "sim/Simulation.h"
 
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <string>
 
 namespace ke {
+
+// The answer of the scene operation `op` on g; empty when it refuses (the reason in error).
+inline Value opAnswer(SceneGraph& g, const char* op, const Value& a, std::string& error) {
+    Value r = Value::map();
+    if (!findSceneOp(op)->edit(g, a, r, error)) r = Value::map();
+    return r;
+}
+
+// [x, y, z] as an operation's argument.
+inline Value vec3(Real x, Real y, Real z) {
+    Value v = Value::list();
+    v.push(x), v.push(y), v.push(z);
+    return v;
+}
 
 // A box of `size` at `at`: a rigid body with its collider, fixed or moving.
 inline Entity solid(uint32_t id, const char* name, const Vector3& size, const Vector3& at, bool fixed) {
@@ -17,6 +34,13 @@ inline Entity solid(uint32_t id, const char* name, const Vector3& size, const Ve
     e.rigid.enabled = e.collider.enabled = true;
     e.rigid.fixed = fixed;
     return e;
+}
+
+// The arm of armOnPost (body of entity 2): its turn about z from the world's x [rad].
+inline Real armAngle(const Simulation& s) {
+    const BodyState a = s.physics()->state(s.robot()->bodyOf(2));
+    const Vector3 along = a.rotation.rotate(Vector3(1, 0, 0));
+    return std::atan2(along.y, along.x);
 }
 
 // A fixed post and a horizontal arm 0.4 m long on a hinge about z at the post's top, the arm's centre

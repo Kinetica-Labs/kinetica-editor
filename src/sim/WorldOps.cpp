@@ -112,8 +112,8 @@ Value jointState(const Simulation& s, const JointObject& j) {
     if (!d.enabled) return r;
     const double effort = double(robot.jointEffort(*s.physics(), j.id));
     r.set("effort", effort);
-    if (d.constant > 0) { // a DC motor's torque is K I
-        const double current = effort / double(d.constant);
+    if (d.constant > 0) { // a DC motor's torque is K N I (N: its gearbox)
+        const double current = effort / double(d.jointConstant());
         Value motor = Value::map(), motors = Value::list();
         motor.set("dof", main), motor.set("current", current), motor.set("power", double(d.voltage) * current);
         motors.push(motor);
@@ -141,6 +141,7 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         if (!truth) r.set("points", double(v.count)), r.set("count", double(v.count)); // points: the first name, kept
         break;
     case SensorKind::Effort: r.set("effort", double(v.value)); break;
+    case SensorKind::Current: r.set("current", double(v.value)); break;
     case SensorKind::Encoder:
         if (!truth) r.set("count", double(v.count)), r.set("relative", double(v.value));
         r.set("reading", referenced ? Value(double(v.value)) : Value());
@@ -169,7 +170,8 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
             for (const char* key : {"position", "velocity", "lat", "lon", "alt"}) r.set(key, Value());
         }
         break;
-    case SensorKind::Stereo: break;
+    case SensorKind::Stereo:
+    case SensorKind::Camera: break;
     }
     return r;
 }
@@ -268,7 +270,7 @@ bool sensorRead(Simulation* world, uint32_t, const Value& a, Value& answer, std:
 
 bool robotCommand(Simulation* world, uint32_t, const Value& a, Value& answer, std::string& error) {
     if (!world) return fail(error, "the scene is not running: ▶ or sim_step first - commands drive a running world");
-    if (qtKeys(a["commands"]).empty()) return fail(error, "commands: {id: {target | velocity | duty | strength: number}}");
+    if (qtKeys(a["commands"]).empty()) return fail(error, "commands: {id: {target | velocity | stiffness | damping | effort | duty | strength: number}}");
     std::string note;
     error = applyCommands(*world, a["commands"], &note);
     if (!note.empty()) answer.set("note", note);
@@ -349,7 +351,8 @@ std::vector<WorldOp> makeOps() {
          "{ids?: [int]}", "query", sensorRead},
         {"robot_command",
          "Commands to the running world, not edits of the scene: a joint's target (its servo, rad or m) or velocity (its "
-         "velocity motor), a driver's duty (-1..1), a force's strength (a thruster's throttle), held until commanded again; a body's force and torque ([x, y, z] N, "
+         "velocity motor); a servo's stiffness, damping and effort (N m or N added to its pull) - with them MIT's motor command "
+         "(q, q', Kp, Kd, tau_ff): stiffness 0 and damping 0 leave the effort alone, a torque; a driver's duty (-1..1), a force's strength (a thruster's throttle), held until commanded again; a body's force and torque ([x, y, z] N, "
          "N m, world, at its centre of mass) over the next frame. Stop forgets them (the scene as authored is untouched, "
          "no undo step, no journal line). E.g. {commands: {\"7\": {\"target\": 0.8}, \"23\": {\"force\": [0, 2, 0]}}}",
          "{commands: {}}", "window", robotCommand},
@@ -545,6 +548,25 @@ Value stepAnswer(const Simulation& s, int requested, int completed, bool state) 
     return out;
 }
 
+std::string untilError(const Value& until) {
+    if (until.isNull()) return "";
+    if (until.type() != Value::Type::Map) return "until is {body: int, point: [x,y,z], radius?: m}";
+    if (!until.contains("body") || qtInt(until["body"], 0) <= 0) return "until.body: the id of a body";
+    if (qtItems(until["point"]).size() != 3) return "until.point: [x, y, z], m";
+    if (until.contains("radius") && !(until["radius"].number(-1) > 0)) return "until.radius: a distance above nought, m";
+    return "";
+}
+
+bool untilMet(const Simulation& s, const Value& until) {
+    const RobotWorld* robot = s.robot();
+    const PhysicsWorld* physics = s.physics();
+    if (until.isNull() || !robot || !physics) return false;
+    const int b = robot->bodyOf(uint32_t(qtInt(until["body"], 0)));
+    if (b < 0 || !physics->alive(b)) return false;
+    const Vector3 at = physics->state(b).position, to = vector3Of(until["point"]);
+    return length(at - to) < Real(until["radius"].number(0.3));
+}
+
 std::string applyCommands(Simulation& s, const Value& commands, std::string* note) {
     if (!s.robot() || !s.physics()) return "the scene is not built";
     std::string wrong;
@@ -552,7 +574,7 @@ std::string applyCommands(Simulation& s, const Value& commands, std::string* not
     for (const std::string& key : qtKeys(commands)) {
         const Value& what = commands[key];
         const std::vector<std::string> words = qtKeys(what);
-        if (words.empty()) say(key + ": {target | velocity | duty | strength: number} or {force, torque: [x, y, z]}");
+        if (words.empty()) say(key + ": {target | velocity | stiffness | damping | effort | duty | strength: number} or {force, torque: [x, y, z]}");
         if (what.contains("force") || what.contains("torque")) { // a body pushed over the next frame (a physics plugin's)
             std::string why;
             if (!s.robot()->push(*s.physics(), qtKeyId(key), vector3Of(what["force"]), vector3Of(what["torque"]), why)) say(why);

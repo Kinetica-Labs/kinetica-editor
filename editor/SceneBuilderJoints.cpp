@@ -17,6 +17,8 @@
 #include <QLabel>
 #include <QTreeWidget>
 
+#include <set>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -83,6 +85,26 @@ void SceneBuilder::addJointRows(std::map<uint32_t, QTreeWidgetItem*>& rows, std:
     }
     for (const SensorObject& s : graph_.sensors)
         if (findJoint(graph_, s.parent)) under[s.id] = s.parent;
+}
+
+// «Связи»: each joint under the body it stands on (b; the world's: at the top), the body it moves (a) under it - the
+// chain of a robot as URDF writes it. A body two joints move (a closed loop) hangs under the first; a joint that would
+// hang under its own child keeps its place.
+void SceneBuilder::linkRows(const std::map<uint32_t, QTreeWidgetItem*>& rows, std::map<uint32_t, uint32_t>& under) {
+    std::set<uint32_t> moved;
+    const auto below = [&under](uint32_t id, uint32_t ancestor) {
+        std::set<uint32_t> seen;
+        for (uint32_t up = under[id]; up && seen.insert(up).second; up = under[up])
+            if (up == ancestor) return true;
+        return false;
+    };
+    for (const JointObject& j : graph_.joints) {
+        if (!rows.count(j.a) || moved.count(j.a)) continue;
+        const uint32_t on = rows.count(j.b) ? j.b : 0;
+        if (on && (on == j.a || below(on, j.a))) continue; // the body it moves above its own base: a loop, left as it is
+        under[j.id] = on, under[j.a] = j.id;
+        moved.insert(j.a);
+    }
 }
 
 void SceneBuilder::buildJointCard(QVBoxLayout* body) {

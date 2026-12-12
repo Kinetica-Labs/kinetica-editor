@@ -75,6 +75,13 @@ class Names(unittest.TestCase):
         missing = sorted(set(self.ops) - {n for n, t in self.registry.items() if "reserved" not in t})
         self.assertEqual(missing, [], f"operations not in {DOC} section 7: add each under «### testing»")
 
+    def test_every_operation_a_help_names_is_there(self):
+        # What a help names is what the editor has: assembly_sensor's once sent the agent to sensor_capture, never made.
+        known = set(self.ops) | set(self.registry)
+        named = re.compile(r"\b((?:%s)_[a-z][a-z0-9_]*[a-z0-9])\b" % "|".join(sorted(self.areas)))
+        stray = sorted({(name, word) for name, o in self.ops.items() for word in named.findall(o.get("help", "")) if word not in known})
+        self.assertEqual(stray, [], "a help names an operation the editor has not got: name the one it has")
+
     def test_no_registered_operation_is_gone(self):
         gone = sorted(n for n, t in self.registry.items() if "reserved" not in t and n not in self.ops)
         self.assertEqual(gone, [], "registered operations the editor no longer has: a name is never removed or renamed - "

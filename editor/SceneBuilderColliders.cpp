@@ -52,7 +52,8 @@ void SceneBuilder::refreshColliderGuides() {
     std::vector<float> lines;
     if (!editing()) return; // play mode: the next snapshot brings them (playColliderGuides)
     for (const Entity& w : worldEntities(graph_)) { // world poses: groups composed, instances resolved, array copies
-        if (!w.visible || w.locked || !w.collider.enabled || (!showAllColliders_ && !drawnSelected(w.id))) continue;
+        // «Коллайдеры всех тел» means all: the locked too (a wall, a container - what a robot hits), but a floor's plane
+        if (!w.visible || !w.collider.enabled || w.shape == ShapeKind::Plane || (w.locked && !showAllColliders_) || (!showAllColliders_ && !drawnSelected(w.id))) continue;
         std::string key;
         const std::vector<ShapeDesc>& shapes = colliderOf(w, &key);
         const bool moves = w.rigid.enabled && !w.rigid.fixed;
@@ -83,7 +84,7 @@ void SceneBuilder::playColliderGuides(const Frame& s) {
         const auto w = drawn.find(body.object);
         if (body.body < 0 || w == drawn.end() || (!showAllColliders_ && !drawnSelected(body.object))) continue;
         const Entity& e = *w->second;
-        if (!e.collider.enabled || e.locked) continue;
+        if (!e.collider.enabled || e.shape == ShapeKind::Plane || (e.locked && !showAllColliders_)) continue;
         const ColliderGuides::State state = !body.movable ? ColliderGuides::Static
                                             : body.sleeping ? ColliderGuides::Sleeping
                                                             : ColliderGuides::Dynamic;

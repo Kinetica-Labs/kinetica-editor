@@ -14,6 +14,7 @@ int main() {
     run("math: a model's own texture coordinates come with its faces", testMeshUv);
     run("math: a model's materials - its library's colours and pictures, a material a face", testMeshMaterials);
     run("math: BVH queries against brute force", testBVH);
+    run("math: toEuler undoes fromEuler - yaw, pitch, roll; straight up the roll 0", testEulerBack);
     run("json: numbers - the shortest text, the borders where the text turns to an exponent, locale-proof", testJsonNumbers);
     run("json: text - escapes, UTF-8 repair as QString::fromUtf8 does it, surrogate pairs", testJsonText);
     run("json: the writer - keys in byte order, whole numbers, null for what is not a number", testJsonWriter);
@@ -41,6 +42,12 @@ int main() {
     run("scene api: the words of this host's refusals", testSceneApiRefusals);
     run("scene api: files - a save, an open in another host, the errors in words", testSceneApiFiles);
     run("scene api: sim_preview - Play's first second on a copy, the scene untouched", testSceneApiPreview);
+    run("scene api: a car of joints drives on its throttle and steer in the core alone, by its own IMU", testSceneApiCarDrive);
+    run("scene api: a drone flies on its four sticks in the core alone and holds its place let go, by its IMU and GNSS", testSceneApiDroneFly);
+    run("scene api: a model file gone from the disk - a box of its size stands in, bounds are numbers, assembly_check names the file", testSceneApiMeshMissing);
+    run("scene api: a wheel's radius out of 0.002..5 m is refused in words (Box3D aborted on it); at both ends the wheel is made and the world steps", testSceneApiWheelRadiusBounds);
+    run("scene api: the world keeps what an engine holds - a body too far, a shape too big, a drive too stiff, a gravity of 1e20 are left out with a note, the rest plays", testSceneApiWorldLimits);
+    run("scene api: scene_pack copies a model from outside the scene's folder with its materials into models/ beside it, one undo step; its cache gone, the scene opens whole", testSceneApiScenePack);
     run("scene api: the same script on two fresh scenes says the same", testSceneApiTwoScenesAgree);
     run("wire: the raw lines of the recording, answered as the window answered them", testWireTranscript);
     run("wire: order, blank lines, a flush per answer, a line of a megabyte", testWireFraming);
@@ -136,11 +143,16 @@ int main() {
     run("sim: a rope holds its weight at most its length, a spring sags m g / k and bobs at 2 pi sqrt(m / k)", testSimRopeAndSpring);
     run("world: bodies alone are one step of the engine a frame, a servo's world a step a substep", testSimBodiesAloneAreOneEngineStep);
     run("world: a servo reaches its target and droops by m g d / k under gravity", testSimServoHoldsAndDroops);
+    run("sim: MIT's motor command - an effort of gravity's torque takes the droop away, twice the stiffness halves it, k = c = 0 is a pure torque", testSimServoEffortAndGains);
+    run("sim: a current sensor reads the winding's current that made the DC motor's torque (K I), within one ADC count; on a servo it says there is no winding", testSimCurrentSensor);
     run("sim: a kinematic body goes as its velocity says and pushes what it meets", testSimKinematicBodyLeads);
     run("sim: a body's given mass, centre of mass and inertia reach the engine", testSimGivenMass);
     run("sim: a body's own share of gravity and its own damping", testSimBodyOwnGravityAndDamping);
     run("sim: who touches whom by tags, and a trigger that names what is inside it", testSimIgnoresAndTriggers);
     run("world: a DC motor spins up to U / K with the time constant I R / K^2", testSimDcMotorSpinsUp);
+    run("world: a DC motor through a gearbox N is one of constant K N - it settles at U / (K N); its file keeps ratio", testSimDcMotorGearbox);
+    run("world: a servo of parts - DC motor, encoder and the driver board's PID - holds its target by the encoder's counts, within two", testSimServoOfParts);
+    run("world: a servo of parts' dither between two encoder counts - a one-count deadband and a filtered derivative calm its duty five times", testSimServoDither);
     run("world: a battery drives a motor through its driver - charge d J w / K, speed d E / K, a spent pack opens", testSimBatteryDrivesMotor);
     run("world: assembly_actuator joins two drawn shapes with a tuned servo - holds level within a degree, turns to its target", testSimActuatorHolds);
     run("world: the channels - energy, height, speed, contacts, a joint's coordinate, target and effort", testSimChannels);
@@ -158,6 +170,7 @@ int main() {
     run("world: a mesh collider keeps its hollows - a ball rests in a channel standing or moving (convex parts), on the top of its hull", testSimMeshCollider);
     run("physics: a solid mesh cut into convex parts - an L's hulls hold its volume, its inner corner free; a box is one part", testConvexParts);
     run("sim: the active sequence - a kinematic pusher on its track pushes a box ahead of it", testSimSequence);
+    run("sim: a turned body's plots - yaw, pitch, roll give its pose back; ω by axes", testSimTurnChannels);
     run("sim: a sequence's speed - at 2 its keys come twice as soon; into the file and back, 1 not written", testSimSequenceSpeed);
     run("sim: a take - a run recorded, thinned to keys within 0.5 mm, replayed as the active sequence", testSimRecording);
     run("sim: a take records a robot's link its joint moves, and replays it kinematic", testSimRecordingArm);
@@ -167,6 +180,7 @@ int main() {
     run("scene format: the sample of every line and key still loads, nothing lost", testSceneFormatOnlyGrows);
     run("scene format: a shape's opacity is kept when it is see-through", testSceneOpacity);
     run("scene format: a stereo camera's depth output is on unless the file turns it off", testStereoDepthOutput);
+    run("scene format: a lidar's dots and rays are drawn unless the file turns them off", testLidarDrawings);
     run("scene graph: the physics line - left out at the defaults, kept when set, refused out of range", testScenePhysicsLine);
     run("ablation: a role of other physics is refused with its line and word", testSceneRefusesOtherPhysics);
     run("scene graph: the file does not depend on the locale (decimal comma)", testSceneGraphLocale);
@@ -176,7 +190,7 @@ int main() {
     run("array: line, grid and circle copies where the pattern puts them, seeded jitter", testExpandArrayPatterns);
     run("actions: a group keeps its members' world poses, ungroup gives them back", testActionsGroupKeepsPoses);
     run("actions: an object hung under another keeps its world pose; no cycles, a sensor onto a body or a joint", testActionsSetParentKeepsPoses);
-    run("actions: a model whose file is missing has no bounds; grouped, nothing turns NaN", testActionsMissingModelHasNoBounds);
+    run("actions: a model whose file is missing has a box of its size; grouped, nothing turns NaN", testActionsMissingModelStandsIn);
     run("actions: instruments are not geometry - a sensor or a force leaves a joint where it was; no joint of a shape with itself; a bare collider call keeps fitting", testActionsInstrumentsAreNotGeometry);
     run("actions: the joints hold - a body moved, turned or grown carries its links, the joint stays on its face; a link moved alone takes its joint", testActionsJointsHold);
     run("actions: delete takes the subtree, its joints and sensors; a copy carries its sensors", testActionsDeleteAndDuplicate);

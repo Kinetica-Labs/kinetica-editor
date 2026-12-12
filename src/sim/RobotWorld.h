@@ -10,6 +10,7 @@
 // what the engine made of it (a body, a joint). The graph as authored stays as it was; `live()` is the
 // same graph with every body's pose now - what the joints' and sensors' glyphs are drawn from.
 #include "electro/Battery.h"
+#include "math/KalmanAxis.h"
 #include "physics/PhysicsWorld.h"
 #include "scene/SceneGraph.h"
 #include "sim/Frame.h"
@@ -105,6 +106,7 @@ public:
     // What the drive of its main freedom put out at the last substep: a servo's or a DC motor's force
     // (N m or N, our code), a velocity motor's (the engine's). 0: no drive.
     Real jointEffort(const PhysicsWorld& physics, uint32_t joint) const;
+    bool motorCurrent(uint32_t joint, Real& amps) const; // its DC motor's winding current now (false: no DC motor on its main freedom)
     // How fast its main freedom moves now - a hinge's turn (rad/s), a slider's travel (m/s), a against b: the engine's truth, for
     // plots and checks (a robot reads it through an encoder). 0: none.
     Real jointSpeed(const PhysicsWorld& physics, uint32_t joint) const;
@@ -132,6 +134,7 @@ public:
     void setForces(const std::vector<Force>& forces);
     // The entities' colours edited while the world runs (LiveEdit::colours): the next frame draws them.
     void setColours(const std::vector<Entity>& entities);
+    void setCameraSensors(const std::vector<SensorObject>& sensors); // the cameras' and stereo cameras' poses on their parents, live
     // An impulse force now, between steps, as the button does; its timed firing is then cancelled. False and why: no
     // such force, or it is constant (it acts on its own).
     bool fireForce(PhysicsWorld& physics, uint32_t id, std::string& error);
@@ -178,7 +181,7 @@ public:
     // would hardly feel it). The target moves with setGrabTarget. A poke of the privileged loop, not a robot's
     // actuator.
     void grab(PhysicsWorld& physics, int body, const Vector3& point);
-    void setGrabTarget(const Vector3& target) { grabTarget_ = target; }
+    void setGrabTarget(const Vector3& target) { if (isFinite(target)) grabTarget_ = target; } // a NaN target is not followed
     void releaseGrab(PhysicsWorld& physics);
     int grabbed() const { return grabBody_; }
     const std::vector<std::string>& notes() const { return notes_; }
@@ -210,6 +213,7 @@ private:
         int dof = -1;                   // its main freedom
         bool ownDrive = false;          // a servo or a DC motor: our code drives it
         mutable Real effort = 0;        // what our drive put out at the last substep
+        mutable Real current = 0;       // a DC motor's winding current that made it, A (its torque / (K N)): what a current sensor reads
         mutable Real setpoint = std::numeric_limits<Real>::quiet_NaN(); // a servo's, on its way to the target (kServoSettle)
         int driver = -1;                // drivers_: the H-bridge its DC motor runs through (-1: its own line's voltage)
     };
@@ -230,12 +234,19 @@ private:
         size_t spec = 0, joint = 0; // graph_.drivers, joints_
         int pack = -1;              // packs_ (-1: an ideal bus)
         Real voltage = 0, current = 0;
+        Real emf = 0;              // K^2 / R [N m s/rad]: how much of `current` is the back EMF's -K w / R - while the winding's
+                                   // current follows its speed (driven or braked, not at its limit; 0 open): drive() takes it implicitly
         double heat = 0, work = 0; // [J] since the start: I^2 R and K I w (PowerReading)
+        double integral = 0, lastError = 0; // its loop's (DriverObject::loopSensor): the error's sum, unit s; the last error
+        double derivative = 0;     // its loop's filtered derivative of the error
+        int64_t nextLoopNs = 0;    // when its loop runs next
+        bool looped = false;       // its loop has run once: the derivative has a last error to go from
     };
     std::vector<LivePack> packs_;
     std::vector<LiveDriver> drivers_;
     void buildPower();
     void power(const PhysicsWorld& physics, Real h);
+    void regulate(); // the drivers' loops: each a PID from its sensor's reading to its duty, at its rate
     void setDrive(PhysicsWorld& physics, LiveJoint& live, const JointObject& j);
     struct ControlLive {
         uint32_t controller = 0;
@@ -253,6 +264,27 @@ private:
     void drove(uint32_t joint, Master who);
     std::unordered_map<int, std::pair<Vector3, Vector3>> pushes_; // body -> force, torque over the next frame (push)
     void driveControllers(PhysicsWorld& physics, Real dt);
+    // The cars the controllers drive by their `throttle` and `steer` values (RobotCar.cpp): a speed and a turn rate held
+    // by each car's own IMU; its gyroscope loop's integral by chassis.
+    void driveCars(PhysicsWorld& physics, Real dt);
+    void driveCar(PhysicsWorld& physics, uint32_t chassis, Real speed, Real turn, Real dt);
+    std::map<uint32_t, Real> carIntegral_;
+    // The drones the controllers fly by their `throttle`, `yaw`, `pitch` and `roll` values (RobotDrone.cpp): a velocity
+    // and a turn rate, the place held when the sticks are let go - by each drone's own IMU and GNSS.
+    void driveDrones(PhysicsWorld& physics, Real dt);
+    void driveDrone(PhysicsWorld& physics, uint32_t frame, Real climb, Real turn, Real forward, Real right, Real dt);
+    struct DroneState {
+        bool levelled = false, flying = false, settledLevel = false, settledHeight = false;
+        Quaternion world, attitude;    // the IMU's level frame in the world (its still start, as made); its axes now
+        Vector3 place{0.0_r}, velocity{0.0_r}, hold{0.0_r}, integral{0.0_r}, accel{0.0_r}; // accel: the last asked
+        Real heading = 0;
+        int64_t fixNs = -1, baroNs = -1;
+        KalmanAxis nav[3];             // x, y, z: its place, velocity and accelerometer offset by IMU and GNSS
+    };
+    std::map<uint32_t, DroneState> drones_;
+    // A joint's drive set by the robot's own controller (a car's knuckle, a wheel, a blade): its target, or with
+    // `velocity` its speed.
+    void holdJoint(PhysicsWorld& physics, uint32_t joint, bool velocity, Real value);
     void moveGoal(PhysicsWorld& physics, const ControllerAction& a, const Vector3& v, Real dt);
     void driveGrip(PhysicsWorld& physics, const ControllerAction& a, Real part);
     void jogJoint(PhysicsWorld& physics, const ControllerAction& a, Real v, Real dt);

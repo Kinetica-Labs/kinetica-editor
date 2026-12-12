@@ -74,11 +74,22 @@ QString EditorOps::restore(const QString& session, int line, const QString& jour
     const std::vector<QJsonObject> lines = sessionLines(session, journal);
     if (lines.empty()) return "no session '" + session + "' in the journal (journal_sessions lists them)";
     int cut = line < 0 || line >= int(lines.size()) ? int(lines.size()) - 1 : line;
-    if (cut + 1 < int(lines.size()) && lines[size_t(cut) + 1].value("op").toString() == "journal_snapshot") ++cut; // the change and its snapshot
+    const auto isSnapshot = [&](int k) { const QString op = lines[size_t(k)].value("op").toString(); return op == "journal_snapshot" || op == "journal_same"; };
+    if (cut + 1 < int(lines.size()) && isSnapshot(cut + 1)) ++cut; // the change and its snapshot
     int from = cut;
-    while (from >= 0 && lines[size_t(from)].value("op").toString() != "journal_snapshot") --from;
+    while (from >= 0 && !isSnapshot(from)) --from;
     if (from < 0) return "the session has no snapshot up to line " + QString::number(cut);
-    const QJsonObject snap = lines[size_t(from)].value("args").toObject();
+    QJsonObject snap = lines[size_t(from)].value("args").toObject();
+    if (lines[size_t(from)].value("op").toString() == "journal_same") { // the scene of the whole snapshot it names, its print checked
+        const QString sha = snap.value("sha").toString();
+        int whole = from - 1;
+        while (whole >= 0 && !(lines[size_t(whole)].value("op").toString() == "journal_snapshot" && lines[size_t(whole)].value("args").toObject().value("sha").toString() == sha)) --whole;
+        if (whole < 0) return "line " + QString::number(from) + " names a snapshot " + sha.left(12) + " the session does not have";
+        const double next = snap.value("next_id").toDouble();
+        snap = lines[size_t(whole)].value("args").toObject();
+        snap.insert("next_id", next); // the ids as they were at this line, not at the whole snapshot's
+        if (snapshotSha(snap) != sha) return "the snapshot " + sha.left(12) + " at line " + QString::number(whole) + " is not the scene its print says: refused";
+    }
     QString why;
     if (!builder_->restoreSnapshot(snap.value("scene").toString(), snap.value("base").toString(), uint32_t(snap.value("next_id").toDouble()), why))
         return why;

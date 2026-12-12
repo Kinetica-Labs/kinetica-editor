@@ -1,0 +1,8 @@
+<!-- The core from C# (Kinetica.cs over kinetica.h); no packages. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Kinetica</RootNamespace>
+  </PropertyGroup>
+</Project>

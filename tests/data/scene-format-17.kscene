@@ -1,0 +1,7 @@
+# Kinetica scene
+world gravity 0 -9.81 0 size 4 3 4
+sensor "Лидар"
+  object id 2 visible 1 locked 0
+  pose position 0 1 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 0 hits 0 rays 0
+end

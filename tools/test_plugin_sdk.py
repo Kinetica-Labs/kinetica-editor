@@ -145,6 +145,49 @@ class PluginSdk(unittest.TestCase):
         plugin._start("again")
         self.assertEqual(ran, ["the scene"])
 
+    def test_every_plugin_has_a_passport(self):
+        # docs/contracts/editor-plugin.md, «Паспорт»: the editor's and the examples' plugins each say what they are
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        found = 0
+        for folder in ("plugins", os.path.join("examples", "plugins")):
+            for name in sorted(os.listdir(os.path.join(root, folder))):
+                d = os.path.join(root, folder, name)
+                if not (os.path.isfile(os.path.join(d, "plugin.py")) or os.path.isfile(os.path.join(d, "Cargo.toml"))):
+                    continue
+                found += 1
+                with self.subTest(plugin=name), open(os.path.join(d, "README.md"), encoding="utf-8") as f:
+                    first = f.readline()
+                    self.assertTrue(first.startswith("# ") and f"`{name}`" in first, first)
+                if folder != "plugins":  # an example's words are a person's: English beside them (its catalog)
+                    with self.subTest(plugin=name, catalog=True), open(os.path.join(d, "i18n", "en.json"), encoding="utf-8") as f:
+                        self.assertIsInstance(json.load(f), dict)
+        self.assertGreaterEqual(found, 7)
+
+    def test_nothing_but_titles_over_the_scene(self):
+        # docs/constitution.md, article 15: the scene is for the world - a net, a chart, a brain's state go to a panel
+        # (ui.panel, ui.svg) or «Графики»; a drawing in the frame (space "screen") is only a film's title or a replay's
+        root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        titles = {"narration/plugin.py", "formula/plugin.py", "arena/show.py"}  # a film's card, a formula's, a replay's
+        # the editor's own folders always; kinetica-plugins when it is checked out beside (on a developer's machine, not in CI)
+        folders = [os.path.join(root, "plugins"), os.path.join(root, "examples", "plugins"), os.path.join(root, "..", "kinetica-plugins")]
+        seen = 0
+        for top in folders:
+            for base, dirs, files in os.walk(top):
+                dirs[:] = [d for d in dirs if d not in ("agents", "journal", "__pycache__", ".git")]
+                for name in files:
+                    if not name.endswith(".py") or name.startswith("test_"):
+                        continue
+                    path = os.path.join(base, name)
+                    rel = os.path.relpath(path, top).replace(os.sep, "/")
+                    seen += top != folders[2]
+                    with open(path, encoding="utf-8") as f:
+                        text = f.read()
+                    if rel not in titles:
+                        with self.subTest(file=rel):
+                            self.assertNotRegex(text, r"""space\s*[=:]\s*["']screen["']""",
+                                                f"{rel} draws over the scene: a panel is the place (constitution, article 15)")
+        self.assertGreater(seen, 10)
+
     def test_command_registered(self):
         self.assertIn("row", plugin._commands)
         self.assertEqual(plugin._commands["row"]["label"], "Ряд")

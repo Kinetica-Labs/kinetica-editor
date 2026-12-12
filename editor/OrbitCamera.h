@@ -29,6 +29,9 @@ public:
 
     float yaw() const { return yaw_; }
     float pitch() const { return pitch_; }
+    bool finite() const { // no NaN in the pose: what a box of infinities once framed it to
+        return std::isfinite(target_.x() + target_.y() + target_.z()) && std::isfinite(distance_) && std::isfinite(yaw_) && std::isfinite(pitch_);
+    }
     QVector3D target() const { return target_; }
 
     void rotate(float dxPixels, float dyPixels);
@@ -51,6 +54,8 @@ public:
     // `distance()` ahead, so orbiting, panning and flying go on from there.
     void setEyeFrame(const QVector3D& eye, const QVector3D& forward, const QVector3D& up);
     void setLens(float fovDeg, float nearClip, float farClip);
+    float nearClip() const { return near_; }
+    float farClip() const { return far_; }
     // The eye at `eye`, orbiting `target` (no roll): what the API's view_look sets.
     void lookAt(const QVector3D& eye, const QVector3D& target);
     // The orbit itself - its target, distance, yaw and pitch (degrees), no roll: a glide sets it step by step.

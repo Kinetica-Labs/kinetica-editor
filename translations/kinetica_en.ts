@@ -3,6 +3,187 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message>
+        <location filename="../editor/SettingsDialog.cpp" line="1"/>
+        <source>Перезапустить сейчас</source>
+        <translation>Restart now</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>РЕДАКТОР</source>
+        <translation>EDITOR</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Интерфейс</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Вид</source>
+        <translation>View</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Рендер</source>
+        <translation>Render</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Сборка игр</source>
+        <translation>Game builds</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Рисовать без видеокарты (программный OpenGL)</source>
+        <translation>Draw without the graphics card (software OpenGL)</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка кадров анимации</source>
+        <translation>Animation frames folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Ширина снимка «точно», пикселей</source>
+        <translation>Traced picture width, pixels</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Лучей на пиксель</source>
+        <translation>Rays per pixel</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Программа для кода</source>
+        <translation>Code program</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Qt 6</source>
+        <translation>Qt 6</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Android SDK (с NDK)</source>
+        <translation>Android SDK (with NDK)</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>JDK 17</source>
+        <translation>JDK 17</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Флаги CMake</source>
+        <translation>CMake flags</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Русский или English; окно откроется заново на нём</source>
+        <translation>Русский or English; the window opens again in it</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Оранжевая плашка над видом, пока редактором управляет агент или скрипт через API</source>
+        <translation>An orange plate over the view while an agent or a script drives the editor through the API</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Когда драйвер видеокарты не работает: медленнее, но окно открывается всегда</source>
+        <translation>When the graphics driver fails: slower, but the window always opens</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Куда «Рендер ▾ → Анимация» пишет кадры</source>
+        <translation>Where «Render ▾ → Animation» writes its frames</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Снимок лучами: «Рендер ▾ → Снимок «точно»»</source>
+        <translation>A picture by rays: «Render ▾ → Traced picture»</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Больше - чище, но дольше</source>
+        <translation>More is cleaner, but slower</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Имя или путь программы, в которой открываются скрипты и плагины; пусто - VS Code</source>
+        <translation>The name or path of the program scripts and plugins open in; empty - VS Code</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Куда game_build кладёт готовые игры</source>
+        <translation>Where game_build puts the games it builds</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка версии Qt: внутри gcc_64 (Linux) и android_arm64_v8a (Android)</source>
+        <translation>The Qt version's folder: gcc_64 (Linux) and android_arm64_v8a (Android) inside</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Для игр под Android</source>
+        <translation>For Android games</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Для игр под Android; пусто - первая ~/jdk-17*</source>
+        <translation>For Android games; empty - the first ~/jdk-17*</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Добавляются к сборке игры: например -DKE_DOUBLE=ON</source>
+        <translation>Added to a game's build: for example -DKE_DOUBLE=ON</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Изменения сохраняются сразу. Пути сборки получают «Терминал» и сборка игр.</source>
+        <translation>Changes are kept at once. The build paths go to the «Terminal» and to game builds.</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка найдена</source>
+        <translation>Folder found</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Такой папки нет</source>
+        <translation>No such folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Переменная среды: %1</source>
+        <translation>Environment variable: %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Действует со следующего запуска</source>
+        <translation>Applies from the next start</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Настройки…</source>
+        <translation>Settings…</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Настройки редактора: язык, вид, рендер, редактор кода, пути сборки игр (Ctrl+,)</source>
+        <translation>Editor settings: language, view, render, code editor, game build paths (Ctrl+,)</translation>
+    </message>
+    <message><source>Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»</source><translation>Build a game from this scene: a program that plays it full screen. The build's progress is in the «Terminal» tab</translation></message>
+    <message><source>Папка собранных игр…</source><translation>Built games folder…</translation></message>
+    <message><source>Папка собранных игр</source><translation>Built games folder</translation></message>
+    <message><source>Собранные игры кладутся в %1</source><translation>Built games go to %1</translation></message>
+    <message><source>Windows - папка с программой .exe и её архив (программа - из CI)</source><translation>Windows - a folder with the .exe and its archive (the program comes from CI)</translation></message>
+    <message><source>Уставки</source><translation>Setpoints</translation></message>
+    <message><source>Куда регулятор ведёт робота: у дрона — шар, где он будет держаться (отпущены стики — там и встанет), и линия к нему.</source><translation>Where a controller leads its robot: for a drone, a ball where it will hold (let the sticks go and it stops there) and a line to it.</translation></message>
+    <message><source>Вид: снаружи или через камеру (C)</source><translation>View: from outside or through a camera (C)</translation></message>
+    <message><source>Собрать ▾</source><translation>Build ▾</translation></message>
+    <message><source>Linux - папка с программой и её архив</source><translation>Linux - a folder with the program and its archive</translation></message>
+    <message><source>Android - APK; телефон на USB - ставится и запускается</source><translation>Android - an APK; a phone on USB gets it installed and started</translation></message>
     <message><source>Коллайдер у %1 из %2</source><translation>Collider on %1 of %2</translation></message>
     <message><source>Твёрдое тело у %1 из %2</source><translation>Rigid body on %1 of %2</translation></message>
     <message><source> · разные формы</source><translation> · mixed shapes</translation></message>
@@ -93,11 +274,6 @@
         <location filename="../editor/ApiConsole.cpp" line="287"/>
         <source>&lt;span style=&apos;color:#ff7b72&apos;&gt;✗ Python 3 не запустился: поставьте его (python.org, «Add to PATH»); строка — один вызов, как ed.scene_list()&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#ff7b72&apos;&gt;✗ Could not start Python 3. Install it from python.org and add it to PATH. Enter one operation per line, for example ed.scene_list().&lt;/span&gt;</translation>
-    </message>
-    <message>
-        <location filename="../editor/CameraPicker.cpp" line="24"/>
-        <source>Смотрю через:</source>
-        <translation>View Through:</translation>
     </message>
     <message>
         <location filename="../editor/CameraPicker.cpp" line="28"/>
@@ -1278,8 +1454,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="671"/>
-        <source>Датчик на выбранное</source>
-        <translation>Sensor on Selection</translation>
+        <source>Приём</source>
+        <translation>Sense</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="672"/>
@@ -2075,8 +2251,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowPlots.cpp" line="175"/>
-        <source>: угол и цель сервы</source>
-        <translation>: angle and purpose of the serva</translation>
+        <source>: угол</source>
+        <translation>: angle</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowPlots.cpp" line="181"/>
@@ -2365,8 +2541,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="225"/>
-        <source>Дальше: «Добавить датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
-        <translation>Choose Add sensor ▾ to add vision or force sensing, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
+        <source>Дальше: «Приём ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
+        <translation>Choose Sense ▾ to add vision or force sensing, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="62"/>
@@ -2466,13 +2642,188 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="276"/>
-        <source>Добавить датчик ▾</source>
-        <translation>Add sensor ▾</translation>
+        <source>Приём ▾</source>
+        <translation>Sense ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Серво: мотор + энкодер + PID</source>
+        <translation>Servo: motor + encoder + PID</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>На сочленение выбранного тела: мотор 12 В с редуктором 30 : 1, драйвер с батареей, энкодер на 500 линий и PID на плате драйвера - держит угол по счёту энкодера, как настоящее серво; цель - командой драйверу (target), числа PID - в строке loop драйвера</source>
+        <translation>On the selected body's joint: a 12 V motor with a 30 : 1 gearbox, a driver with a battery, an encoder of 500 lines and the PID on the driver's board - it holds the angle by the encoder's count, as a real servo; the target is a command to the driver (target), the PID's numbers its loop line</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Серво вращения - на шарнир: у этого сочленения нет поворота</source>
+        <translation>A rotary servo goes on a hinge: this joint does not turn</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp"/>
+        <source>: скважность</source>
+        <translation>: duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Датчик тока</source>
+        <translation>Current sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Измерить ток мотора</source>
+        <translation>Measure the motor's current</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Датчик тока на мотор сочленения, как ACS712 или INA219: ток обмотки с шумом по паспорту; момент — K·N·I по паспорту мотора</source>
+        <translation>A current sensor on the joint's motor, as an ACS712 or an INA219: the winding's current with its datasheet's noise; the torque is K·N·I by the motor's datasheet</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Диапазон тока, ±</source>
+        <translation>Current range, ±</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Шум (3σ)</source>
+        <translation>Noise (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Смещение (3σ)</source>
+        <translation>Offset (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Шаг АЦП</source>
+        <translation>ADC step</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Ток мотора</source>
+        <translation>Motor current</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция</source>
+        <translation>Composition</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Действие ▾</source>
+        <translation>Act ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела</source>
+        <translation>Act - actuators: they take a command and act on the world (article 18). On the selected body's joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите сочленение или тело, которое на нём висит</source>
+        <translation>Select a joint or the body hanging on it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Это сочленение не вращается: мотору вращения нужен шарнир</source>
+        <translation>This joint does not turn: a rotary motor needs a hinge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Это сочленение не ходит: линейному мотору нужен ползун</source>
+        <translation>This joint does not slide: a linear motor needs a slider</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Мотор вращения — на шарнир</source>
+        <translation>Rotary motor - on a hinge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Мотор постоянного тока 12 В с редуктором 30 : 1 (упор 3 Н·м) на сочленение; команда — скважность его драйвера</source>
+        <translation>A 12 V DC motor with a 30 : 1 gearbox (3 N m stall) on the joint; its command is its driver's duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Линейный мотор — на ползун</source>
+        <translation>Linear motor - on a slider</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Линейный мотор постоянного тока 12 В (упор 25 Н) на ползун; команда — скважность его драйвера</source>
+        <translation>A 12 V linear DC motor (25 N stall) on the slider; its command is its driver's duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Питание</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Драйвер с батареей</source>
+        <translation>Driver with a battery</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>H-мост от батареи сцены (нет батареи — появится 3S) к мотору сочленения: скважность, ток, заряд</source>
+        <translation>An H-bridge from the scene's battery (none: a 3S pack appears) to the joint's motor: duty, current, charge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Сначала мотор постоянного тока на это сочленение</source>
+        <translation>First a DC motor on this joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>У этого мотора уже есть драйвер</source>
+        <translation>This motor already has a driver</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция ▾</source>
+        <translation>Composition ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция — части со связями и кодом одним шагом отмены (статья 19); в дереве сцены видны её части</source>
+        <translation>Composition - parts with their links and code in one undo step (article 19); the scene's tree shows its parts</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите тело: композиция встанет на него</source>
+        <translation>Select a body: the composition goes on it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Сустав с идеальным серво</source>
+        <translation>Joint with an ideal servo</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по истине физики, без энкодера - для проверки; как настоящее - «Серво: мотор + энкодер + PID»</source>
+        <translation>A hinge and a servo tuned to its load; to the world or to the second selected body. The servo is ideal: it holds the angle by the physics' truth, with no encoder - for checking; as a real one - «Servo: motor + encoder + PID»</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Колесо с амортизатором, мотором, энкодером, драйвером и батареей на бок тела, ближний к виду</source>
+        <translation>A wheel with its shock, motor, encoder, driver and battery on the body's side nearest the view</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Стереокамера в корпусе</source>
+        <translation>Stereo camera in its housing</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Корпус, крепление и стереопара на грань тела, обращённую к виду</source>
+        <translation>A housing, its mount and the stereo pair on the body's face toward the view</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="280"/>
-        <source>Датчик на выбранное тело или на его сочленение: без своей формы, накидывается как свойство</source>
-        <translation>Attach a sensor to the selected body or its joint. Sensors are components without their own geometry.</translation>
+        <source>Приём — датчики: читают мир и отдают показания (статья 17). На выбранное тело или на его сочленение, без своей формы</source>
+        <translation>Sense - sensors: they read the world and give readings (article 17). On the selected body or its joint, no shape of their own</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="288"/>
@@ -2695,8 +3046,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/PlotPanel.cpp" line="49"/>
-        <source>Энергия сцены — движения, высоты, полная (Дж)</source>
-        <translation>Scene Energy — Kinetic, Potential, Total (J)</translation>
+        <source>Энергия сцены, Дж</source>
+        <translation>Scene energy, J</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderPanels.cpp" line="449"/>
@@ -3054,6 +3405,7 @@ orientation: the still start, %1 s</translation>
     <message><source>СОЕДИНИТЬ</source><translation>CONNECT</translation></message>
     <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
+    <message><source>ИСТОРИЯ</source><translation>HISTORY</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
     <message><source>Сделать родителем остальных</source><translation>Make Parent of the Others</translation></message>
     <message><source>Отвязать от родителя</source><translation>Clear Parent</translation></message>
@@ -5214,11 +5566,6 @@ or create one from the toolbar.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv</source>
-        <translation>A flow camera on the body's bottom face, as on a drone: how fast the floor runs under it; the model from data/sensors/optical_flow.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
         <source>Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS</source>
         <translation>A flow camera on the bottom face, as on a drone: how fast the floor runs under it - with the height it gives the speed without GPS</translation>
     </message>
@@ -5274,18 +5621,18 @@ or create one from the toolbar.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Сила нажатия</source>
-        <translation>Pressing force</translation>
+        <source>Почувствовать нажатие</source>
+        <translation>Feel a press</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Сила и момент в суставе</source>
-        <translation>Force and torque in a joint</translation>
+        <source>Измерить силу и момент в суставе</source>
+        <translation>Measure force and torque in a joint</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Усилие мотора</source>
-        <translation>Motor effort</translation>
+        <source>Истинное усилие, без шума</source>
+        <translation>True effort, no noise</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
@@ -5371,6 +5718,11 @@ Ground truth: F </translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="79"/>
         <source>усилие </source>
         <translation>effort </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="133"/>
+        <source>ток </source>
+        <translation>current </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="81"/>
@@ -5480,39 +5832,9 @@ Sample </translation>
         <translation>” has no joint for this sensor to measure</translation>
     </message>
     <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="185"/>
-        <source>Квадратурный энкодер на сочленение тела: фронты A/B/Z и счёт</source>
-        <translation>Quadrature encoder on the body&apos;s joint. Reports A/B/Z edges and count.</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="185"/>
-        <source>Акселерометр и гироскоп на верх тела: модель из таблицы data/sensors/imu.csv</source>
-        <translation>Accelerometer and gyroscope to the top of the body: model from the table data/sensors/imu.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="186"/>
-        <source>Ультразвуковой дальномер из грани, обращённой к виду: модель из таблицы data/sensors/sonar.csv</source>
-        <translation>Ultrasonic rangefinder from the face facing the view: model from the table data/sensors/sonar.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="186"/>
-        <source>Подушка касания на грани, обращённой к виду: сила контактов через неё</source>
-        <translation>Touch cushion on the face facing the view: the strength of contacts through it</translation>
-    </message>
-    <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="187"/>
         <source>Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота</source>
         <translation>Six-axis force and moment sensor on the joint of the body, as in the wrist of a robot</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="188"/>
-        <source>Сила или момент мотора сочленения тела, как датчик тока сервы</source>
-        <translation>The force or moment of the motor jointing of the body, as a servo current sensor</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="189"/>
-        <source>Лидар из грани, обращённой к виду: луч, круг, сфера или фонарик — сколько лучей и в каком поле; модель из таблицы data/sensors/lidar.csv</source>
-        <translation>A lidar out of the face turned to the view: a beam, a ring, a sphere or a flashlight - how many rays over what field; a model from data/sensors/lidar.csv</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="200"/>
@@ -5571,8 +5893,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="225"/>
-        <source>Сила или момент мотора сочленения, как датчик тока сервы: чем тело давит, сколько держит</source>
-        <translation>The force or moment of the joint motor, as a servo current sensor: how much the body presses, how much it holds</translation>
+        <source>Усилие привода по истине физики, без шума: для проверки - у настоящего робота так мерит только «Измерить ток мотора»</source>
+        <translation>The drive's effort as the physics has it, no noise: for checking - on a real robot only «Measure the motor's current» measures it</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="226"/>
@@ -6462,6 +6784,476 @@ Sample </translation>
         <translation>The plugins' panels: pick a plugin on the left</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>В этой сцене</source>
+        <translation>In this scene</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>Объект сцены несёт компонент этого плагина: он работает, пока компонент на месте</source>
+        <translation>An object of the scene carries this plugin's component: it runs while the component stays</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>Нет добавленных папок плагинов</source>
+        <translation>No plugin folders added</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source> доступны: включите нужные сцене в «Плагины → В этой сцене»; папка запомнена</source>
+        <translation> are available: turn on those the scene needs in «Plugins → In this scene»; the folder is remembered</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>», а эта сцена его не включила: world_set {line: &quot;plugins&quot;, values: [..., &quot;</source>
+        <translation>», and this scene has not turned it on: world_set {line: &quot;plugins&quot;, values: [..., &quot;</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlugins.cpp" line="276"/>
+        <source>&quot;]} или «Плагины → В этой сцене»</source>
+        <translation>&quot;]} or «Plugins → In this scene»</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> пикс</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>глубина с </source>
+        <translation>depth from </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>до </source>
+        <translation>to </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>: 1 пикс = 5 %</source>
+        <translation>: 1 px = 5 %</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> см</source>
+        <translation> cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>: 1 пикс = 1 см</source>
+        <translation>: 1 px = 1 cm</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source> мм/пикс</source>
+        <translation> mm/px</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>Картинка</source>
+        <translation>Picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="90"/>
+        <source>Камера смотрит из грани к виду: угол и разрешение — в карточке, кадр — sensor_frame</source>
+        <translation>The camera looks out of the face toward the view: angle and resolution in its card, its frame by sensor_frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="339"/>
+        <source>Камера робота из грани, обращённой к виду: одна линза, кадр без глубины — линия на полу, метки, нейросеть по картинке</source>
+        <translation>A robot's camera out of the face toward the view: one lens, a picture without depth — a line on the floor, markers, a network on the picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="160"/>
+        <source>дисторсия на краю </source>
+        <translation>distortion at the edge </translation>
+    </message>
+    <message>
+        <location filename="../editor/SensorGlyphs.cpp" line="170"/>
+        <source>модель линзы не держит край кадра</source>
+        <translation>the lens model does not hold the frame's edge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="374"/>
+        <source>Вид станет глазом этой камеры (у стерео — левым): её угол, её поза; движение вида двигает камеру. Esc — назад</source>
+        <translation>The view becomes this camera's eye (a stereo camera's left one): its angle, its pose; moving the view moves the camera. Esc - back</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderLights.cpp" line="385"/>
+        <source>Это глаз робота: в игре его несёт робот, вид за ним следует. Двигать камеру — в «Правке»</source>
+        <translation>This is the robot's eye: in play the robot carries it and the view follows. Move the camera in Edit</translation>
+    </message>
+    <message>
+        <location filename="../editor/CameraPicker.cpp" line="35"/>
+        <source>Сетка линзы</source>
+        <translation>Lens grid</translation>
+    </message>
+    <message>
+        <location filename="../editor/CameraPicker.cpp" line="37"/>
+        <source>Поверх вида — сетка кадра, как её изогнёт линза этой камеры: прямая — идеальная, изогнутая — настоящая</source>
+        <translation>Over the view - the frame's grid as this camera's lens bends it: straight - ideal, bent - real</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowControls.cpp" line="265"/>
+        <source>, дисторсия на краю </source>
+        <translation>, distortion at the edge </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Угол обзора</source>
+        <translation>Field of view</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Угол по горизонтали; по вертикали он следует из разрешения: пиксели квадратные</source>
+        <translation>Horizontal angle; the vertical one follows from the resolution: the pixels are square</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Ширина кадра</source>
+        <translation>Picture width</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Высота кадра</source>
+        <translation>Picture height</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>База</source>
+        <translation>Baseline</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Расстояние между глазами</source>
+        <translation>Distance between the eyes</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Главная точка x</source>
+        <translation>Principal point x</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Главная точка y</source>
+        <translation>Principal point y</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Куда смотрит ось линзы, от центра левого пикселя; меньше 0 — середина кадра</source>
+        <translation>Where the lens's axis looks, from the left pixel's centre; below 0 - the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>От центра верхнего пикселя; меньше 0 — середина кадра</source>
+        <translation>From the top pixel's centre; below 0 - the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Линза </source>
+        <translation>Lens </translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная дисторсия при r²: меньше 0 — бочка, больше — подушка</source>
+        <translation>Radial distortion at r²: below 0 - barrel, above - pincushion</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная при r⁴</source>
+        <translation>Radial at r⁴</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Тангенциальная: линза наклонена к матрице</source>
+        <translation>Tangential: the lens tilted to the sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Радиальная при r⁶</source>
+        <translation>Radial at r⁶</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r²: из заводской калибровки</source>
+        <translation>Rational model, denominator at r²: from a factory calibration</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r⁴</source>
+        <translation>Rational model, denominator at r⁴</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Рациональная модель, знаменатель при r⁶</source>
+        <translation>Rational model, denominator at r⁶</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>Камера снимает кадр, когда его просят: «Смотреть через камеру», sensor_frame, мост ROS</source>
+        <translation>A camera takes its picture when asked: «View through camera», sensor_frame, the ROS bridge</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="450"/>
+        <source>В работающем мире этого датчика нет</source>
+        <translation>This sensor is not in the running world</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="620"/>
+        <source>Углы мира через каждые 10° поверх вида глазом камеры-датчика, изогнутые её линзой — где в её кадре лежит «30° вправо». Открыта, пока смотрите через камеру</source>
+        <translation>The world's angles every 10° over the view through a camera sensor's eye, bent by its lens - where «30° right» lies in its picture. Open while you look through a camera</translation>
+    </message>
+    <message>
+        <location filename="../editor/Viewport.cpp" line="1010"/>
+        <source>кадр камеры</source>
+        <translation>camera's frame</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Выпрямлять кадр</source>
+        <translation>Make the picture straight</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Кадр выпрямляется обратно через модель линзы, как cv2.undistort и image_rect в ROS: прямые линии снова прямые</source>
+        <translation>The picture is made straight again through the lens model, as cv2.undistort and ROS' image_rect: straight lines are straight again</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>Обрезка</source>
+        <translation>Crop</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="460"/>
+        <source>0 — кадр обрезан до годных пикселей: угол меньше, чёрных краёв нет; 1 — сохранены все пиксели, по краям чёрные поля</source>
+        <translation>0 - cropped to valid pixels: a smaller angle, no black edges; 1 - every pixel kept, black margins at the edges</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Рыбий глаз</source>
+        <translation>Fisheye</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Линза рыбий глаз (cv::fisheye, Kannala–Brandt; в ROS equidistant): угол луча, а не тангенс - видит шире 110°, до 170°</source>
+        <translation>A fisheye lens (cv::fisheye, Kannala-Brandt; ROS' equidistant): the ray's angle, not its tangent - sees wider than 110°, up to 170°</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Рыбий глаз k</source>
+        <translation>Fisheye k</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>Угол в кадре θd = θ(1 + k1θ² + k2θ⁴ + k3θ⁶ + k4θ⁸); все 0 - равноугольная линза</source>
+        <translation>The angle in the picture θd = θ(1 + k1θ² + k2θ⁴ + k3θ⁶ + k4θ⁸); all 0 - an equidistant lens</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="440"/>
+        <source>, рыбий глаз</source>
+        <translation>, fisheye</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="617"/>
+        <source>Прибор вида: углы мира через каждые 10° поверх того, через что вы смотрите. У вида редактора и камеры сцены линии прямые, у камеры-датчика изогнуты её линзой — где в её кадре лежит «30° вправо»</source>
+        <translation>A view instrument: the world's angles every 10° over whatever you look through. Straight for the editor's view and a scene camera, bent by a camera sensor's lens - where «30° right» lies in its picture</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlay.cpp" line="1"/>
+        <source>Робот ждёт ваших клавиш</source>
+        <translation>The robot waits for your keys</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowPlay.cpp" line="1"/>
+        <source>Нажмите любую — карточка уйдёт. T — клавиши окну.</source>
+        <translation>Press any - the card goes. T - keys to the window.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilder.cpp" line="351"/>
+        <source>Правки в игре живут до ■ Стоп.</source>
+        <translation>Edits in play last until ■ Stop.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SequencerTimeline.cpp" line="303"/>
+        <source>Пусто: выделите объект и нажмите «◆ Ключ» (I) — или «● Запись» сверху.</source>
+        <translation>Empty: select an object and press ◆ Key (I) - or ● Record above.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="436"/>
+        <source>Физику тел меняют в правке: остановите ■ Стоп</source>
+        <translation>Body physics is changed in edit: press ■ Stop</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>С чего начать?</source>
+        <translation>Where to start?</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Рука UR5e</source>
+        <translation>UR5e arm</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Машинка Husky</source>
+        <translation>Husky rover</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Дрон X500</source>
+        <translation>X500 drone</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Все примеры…</source>
+        <translation>All examples…</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>или своё: «Фигура ▾» сверху</source>
+        <translation>or your own: «Shape ▾» above</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="560"/>
+        <source>Что видно поверх вида: карточки, формулы и надписи, метки редактора, сигналы датчиков</source>
+        <translation>What shows over the view: cards, formulas and labels, the editor&apos;s marks, what sensors sense</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowStart.cpp" line="1"/>
+        <source>Пуск — оживить сцену</source>
+        <translation>Play - bring the scene to life</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Курс, вокруг y мира</source>
+        <translation>Yaw, about the world's y</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Тангаж, вокруг своей z</source>
+        <translation>Pitch, about its own z</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Крен, вокруг своей x</source>
+        <translation>Roll, about its own x</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, x</source>
+        <translation>Angular velocity, x</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, y</source>
+        <translation>Angular velocity, y</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="210"/>
+        <source>Угловая скорость, z</source>
+        <translation>Angular velocity, z</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Датчик </source>
+        <translation>Sensor </translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>, истина</source>
+        <translation>, truth</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Ускорение</source>
+        <translation>Acceleration</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Гироскоп</source>
+        <translation>Gyroscope</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Ближайшее эхо (-1: нет)</source>
+        <translation>Nearest echo (-1: none)</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Лучей с эхом</source>
+        <translation>Rays with an echo</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Расстояние (-1: нет эха)</source>
+        <translation>Distance (-1: no echo)</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Сила касания</source>
+        <translation>Touch force</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Усилие сустава</source>
+        <translation>Joint effort</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Давление</source>
+        <translation>Pressure</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Счёт энкодера</source>
+        <translation>Encoder count</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Координата по счёту</source>
+        <translation>Coordinate by the count</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>Па</source>
+        <translation>Pa</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="220"/>
+        <source>истина</source>
+        <translation>truth</translation>
+    </message>
+    <message>
+        <location filename="../src/sim/Channels.cpp" line="300"/>
+        <source>: ход</source>
+        <translation>: travel</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="433"/>
+        <source>середина кадра</source>
+        <translation>the picture's middle</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="424"/>
+        <source>Фокус fx = fy</source>
+        <translation>Focal fx = fy</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="424"/>
+        <source>fx из калибровки (матрица K); пиксели квадратные - fy тот же. Меняет угол обзора: это одно и то же число</source>
+        <translation>fx from a calibration (the K matrix); the pixels are square - fy is the same. It changes the field of view: they are one number</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="295"/>
+        <source>Связи</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp" line="295"/>
+        <source>Дерево как цепь робота: тело, под ним его сустав, под суставом тело, которое он двигает (как link и joint в URDF)</source>
+        <translation>The tree as a robot's chain: a body, under it its joint, under the joint the body it moves (as link and joint in URDF)</translation>
+    </message>
+    <message>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>
@@ -6953,11 +7745,6 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv</source>
-        <translation>A barometer on top of the body: the air pressure at its height, standard atmosphere; model from data/sensors/barometer.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
         <source>Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр</source>
         <translation>A barometer on top of the body: the air pressure at its height - a drone's or a rocket's height without GPS, about −12 Pa per metre</translation>
     </message>
@@ -6997,11 +7784,6 @@ Sample </translation>
 ошибка %5 м от истины</source>
         <translation>fix %1° N, %2° E, %3 m · speed %4 m/s
 error %5 m from the truth</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv</source>
-        <translation>A GNSS receiver on top of the body: latitude, longitude, height and speed with its own error; the first fix takes time; model from data/sensors/gnss.csv</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
@@ -8433,6 +9215,56 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
         <location filename="../editor/MainWindow.cpp" line="1"/>
         <source>Оранжевая плашка над видом, консоль и «[АГЕНТ]» в заголовке, пока редактором управляет агент или скрипт через API. Выключите, если пишете экран: плашки в кадре не будет, но и предупреждения тоже</source>
         <translation>The orange plate over the view, the console and «[AGENT]» in the title while an agent or a script drives the editor through the API. Turn it off to record the screen: the plate will not be in the frame, and neither will the warning</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Луч и эхо</source>
+        <translation>Beam and echo</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Сила нажатия</source>
+        <translation>Pressing force</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Конус луча до эха; эха нет — бледный до предела дальности, как Range в RViz. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>The beam's cone to the echo; no echo - faint to its range, as RViz&apos;s Range. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Стрелка силы, что жмёт на площадку, 1 см на ньютон. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>An arrow of the force pressing the pad, 1 cm a newton. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Сигналы датчиков</source>
+        <translation>Sensor signals</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindow.cpp" line="1"/>
+        <source>Что датчики чувствуют в мире: лучи и точки лидаров, луч сонара, сила касания. Выключено — не рисует ни один датчик; включено — рисуют те, у кого это включено в карточке. От меток не зависит</source>
+        <translation>What sensors sense in the world: lidars&apos; rays and dots, a sonar&apos;s beam, a touch&apos;s force. Off - no sensor draws it; on - each that has it on in its card. Apart from the marks</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Точки попаданий</source>
+        <translation>Hit points</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Лучи</source>
+        <translation>Rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Точка там, где луч встретил поверхность: так видно, что видит лидар. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>A dot where a ray met a surface: what the lidar sees. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Лучи от лидара до того, что они встретили, полупрозрачным веером. Рисуются и с выключенными метками; на показания не влияют</source>
+        <translation>The rays from the lidar to what they met, a translucent fan. Drawn with the marks off too; the readings do not change</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>

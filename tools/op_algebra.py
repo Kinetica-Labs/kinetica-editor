@@ -16,6 +16,8 @@ ids an entity); RECIPES gives the few a schema cannot (which line of the scene f
     python3 tools/op_algebra.py --walk 3 --json walk.json   # the automaton: 3 covers of walks, about a minute
     python3 tools/op_algebra.py --reach    # every scene of the repository built again by operations alone, 2 s
     python3 tools/op_algebra.py --axes     # every product of each edit's properties; every pair of variants: couplings
+    python3 tools/op_algebra.py --poison   # every number field of every operation given infinity and NaN: refused in words
+    python3 tools/op_algebra.py --poison huge   # numbers held but no world means (1e20 m, 1e-30 m): left out or refused, never a crash
 
 The automaton: a scene's state is infinite, its class finite (the world's mode, the kinds of object held); walks are a
 sequence covering array - every ordered triple of the 53 actions in that order in one of them - and each is undone
@@ -27,6 +29,7 @@ import json
 import os
 import random
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -155,10 +158,19 @@ class Bench:
         self.scene = ke.Scene()
         self.ed = self.scene.ed
         self.extra = fixture(self.ed)
+        # a folder of its own, as a scene opened from a file has: scene_pack copies the models from outside it into it
+        self.folder = tempfile.mkdtemp(prefix="ke-bench-")
+        self.ed.scene_save(file=os.path.join(self.folder, "bench.kscene"))
+        self.ed.scene_open(file=os.path.join(self.folder, "bench.kscene"))
         self.pools = pools(self.ed, self.extra)
         self.pools["words"] = {"preset": [x["word"] for x in self.ed.assembly_presets()["presets"]]}
         self.base, self.depth = self.text(), self.steps()
         self.ops = [o for o in self.ed.ops_list()["ops"] if o.get("kind") == "edit" and o["name"] not in LEFT_OUT]
+
+    def close(self):
+        """The core stopped and its folder taken away: a night of runs once left 84 folders, 4 GB, in /tmp."""
+        self.scene.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
 
     def text(self):
         return self.ed.scene_get()["text"]
@@ -205,8 +217,7 @@ def run(sample=None, seed=1):
     def law(kind, what, detail):
         laws.append({"law": kind, "ops": what, "detail": detail[:300]})
 
-    # ---- singles: words, inverse, iso
-    folder = tempfile.mkdtemp(prefix="ke-algebra-")
+    # ---- singles: words, inverse, iso (saved in the scene's own folder: a path relative to it stays the same words)
     for op in ops:
         args = args_for(op, p)
         ok, err = bench.call(op["name"], args)
@@ -214,11 +225,12 @@ def run(sample=None, seed=1):
         if INTERNAL.search(err) or err.startswith("TRANSPORT"):
             law("words", [op["name"]], err)
         if ok:
-            text, file = bench.text(), os.path.join(folder, op["name"] + ".kscene")
+            text, file = bench.text(), os.path.join(bench.folder, op["name"] + ".kscene")
             if bench.call("scene_save", {"file": file})[0] and bench.call("scene_open", {"file": file})[0] and bench.text() != text:
                 law("iso", [op["name"]], "the scene saved and opened differs")
         if not bench.back():
             law("inverse", [op["name"]], "undo did not give the scene back")
+            bench.close()
             bench = Bench()
             p = bench.pools
     usable = [o for o in ops if singles[o["name"]]["ok"]]
@@ -242,12 +254,77 @@ def run(sample=None, seed=1):
             seen.append(bench.text())
             if not bench.back():
                 law("inverse", [first["name"], second["name"]], "undo of the pair did not give the scene back")
+                bench.close()
                 bench = Bench()
                 p = bench.pools
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
         commute[a["name"] + " " + b["name"]] = canonical(seen[0], made) == canonical(seen[1], made)
-    bench.scene.close()
+    bench.close()
     return {"ops": [o["name"] for o in ops], "singles": singles, "pairs": len(commute), "commute": commute, "laws": laws}
+
+
+# ---- poison: the border of every operation holds a number that is no number -----------------------------------------
+# A NaN once crossed four borders unasked - an empty mesh's centre, the view's camera, a click's ray, Box3D's body - and
+# Box3D aborted the whole window. Each number field of each operation (and each first coordinate of a number list) is
+# given 1e39 and -1e39 - the core's float makes them infinities - and NaN (JSON's NaN token). The laws: the core lives
+# (the wire stays), the answer is a success or a refusal in words, no nan or inf is written into the scene, and the world
+# then steps five frames alive.
+POISON = (1e39, -1e39, float("nan"))
+# Numbers the core holds but no world means - a size of 1e20 m, a stiffness at float's edge, a wheel of 1e-30 m - once
+# aborted Box3D inside its step: the world keeps WorldLimits (scene/PhysicsSettings.h), what is beyond is left out with a
+# note or refused in words. The same laws (--poison huge); what is accepted here is a number, held.
+HUGE = (3e38, 1e20, 1e9, 1e5, 1e-30)
+NOT_POISONED = LEFT_OUT | {"scene_save", "scene_open", "scene_new", "script_run"}
+NON_FINITE = re.compile(r"(?<![\w.])-?(nan|inf)(?![\w])", re.I)
+
+
+def numeric(v):
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)) or (
+        isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v))
+
+
+def poisoned(op, p, values=POISON):
+    """(field, bad value, arguments) for each number field of the operation: its own arguments with that one field bad."""
+    base = args_for(op, p)
+    props = op["schema"].get("properties", {})
+    fields = {k for k, v in base.items() if numeric(v)} | {
+        k for k, sc in props.items() if sc.get("type") in ("number", "integer") or sc.get("minItems") == 3
+        or (sc.get("type") == "array" and sc.get("items", {}).get("type") in ("number", "integer"))}
+    for k in sorted(fields):
+        v = base.get(k, value(k, props.get(k, {}), p))
+        for bad in values:
+            yield k, bad, dict(base, **{k: [bad] + list(v[1:]) if isinstance(v, list) and v else bad})
+
+
+def poison(values=POISON):
+    bench = Bench()
+    ops = [o for o in bench.ed.ops_list()["ops"] if o["name"] not in NOT_POISONED]
+    laws, calls, accepted = [], 0, 0
+
+    def law(kind, op, field, bad, detail):
+        laws.append({"law": kind, "ops": [op], "field": field, "value": repr(bad), "detail": detail[:300]})
+
+    for op in ops:
+        for field, bad, args in poisoned(op, bench.pools, values):
+            calls += 1
+            ok, err = bench.call(op["name"], args)
+            accepted += ok
+            died = err.startswith("TRANSPORT")
+            if died or INTERNAL.search(err):
+                law("alive" if died else "words", op["name"], field, bad, err)
+            if not died:
+                m = NON_FINITE.search(bench.text())
+                if m:
+                    law("finite", op["name"], field, bad, "the scene holds «" + bench.text()[max(0, m.start() - 80):m.end() + 20] + "»")
+                stepped, why = bench.call("sim_step", {"frames": 5})
+                if why.startswith("TRANSPORT"):
+                    died = True
+                    law("alive", op["name"], field, bad, "the world died stepping after it: " + why)
+            if died or not bench.back():
+                bench.close()
+                bench = Bench()
+    bench.close()
+    return {"ops": len(ops), "calls": calls, "accepted": accepted, "laws": laws}
 
 
 # ---- the automaton: states as classes, walks as a sequence covering array ---------------------------------------------
@@ -313,7 +390,6 @@ def walk(rounds=1, limit=None):
     names = sorted(ops) + sorted(ACTIONS)
     walks = [perm for seed in range(1, rounds + 1) for perm in sequence_cover(len(names), seed)][:limit]  # each round a cover
     laws, states, transitions, curve, skipped, below = [], set(), set(), [], 0, 0
-    folder = tempfile.mkdtemp(prefix="ke-walk-")
     for w, perm in enumerate(walks):
         now, deepest = state(bench.ed), bench.depth
         states.add(now)
@@ -334,17 +410,18 @@ def walk(rounds=1, limit=None):
             states.add(after)
             now = after
             curve.append([len(curve) + 1, len(states), len(transitions)])
-        text, file = bench.text(), os.path.join(folder, f"walk-{w}.kscene")
+        text, file = bench.text(), os.path.join(bench.folder, f"walk-{w}.kscene")  # its own folder: relative paths stay the same words
         if bench.call("scene_save", {"file": file})[0] and bench.call("scene_open", {"file": file})[0] and bench.text() != text:
             laws.append({"law": "iso", "ops": [f"walk {w}"], "detail": "the scene at the walk's end saved and opened differs"})
         if deepest < bench.depth:  # it undid steps of the fixture's own: what an edit after them dropped no undo gives back
             below += 1
-            bench.scene.close()
+            bench.close()
             bench = Bench()
         elif not bench.back():
             laws.append({"law": "inverse", "ops": [f"walk {w}"], "detail": "the whole walk undone did not give the fixture back"})
+            bench.close()
             bench = Bench()
-    bench.scene.close()
+    bench.close()
     return {"actions": names, "rounds": rounds, "walks": len(walks), "steps": len(curve), "skipped": skipped, "below": below, "states": sorted(states),
             "transitions": len({t[:3] for t in transitions}), "edges": sorted(transitions), "curve": curve, "laws": laws,
             "basis": basis(sorted(transitions))}
@@ -358,7 +435,15 @@ def walk(rounds=1, limit=None):
 SCENES = ["examples/scenes/*.kscene", "data/assemblies/*.kscene", "tests/data/scene-format-*.kscene"]
 MAKING = ["entity", "light", "camera", "force", "sequence", "group", "array", "joint", "wheel", "sensor", "driver",
           "battery", "controller"]  # each after what it hangs on
-SENSORS = ("encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar")
+_SENSORS = []
+
+
+def sensor_kinds(ed):
+    """The sensor kinds the core makes, read from assembly_sensor's schema (a hand list fell behind: gnss), and encoder."""
+    if not _SENSORS:
+        args = next(o["args"] for o in ed.ops_list(families=["assembly"])["ops"] if o["name"] == "assembly_sensor")
+        _SENSORS.extend(["encoder"] + re.findall(r"'([a-z_]+)'", " ".join(re.findall(r"kind: ([^,]*)", args))))
+    return _SENSORS
 UNPOSED = ("joint", "battery", "driver", "controller")  # hung by what they link, not by a parent
 
 
@@ -448,10 +533,10 @@ def create(ed, b, given, folder, scene):
         ed.scene_delete(ids=[r["encoder"], r["driver"]])  # their own in the scene, made by their own creators
         return r
     if k == "sensor":
-        kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in SENSORS)
+        kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in sensor_kinds(ed))
         if kind == "encoder":
             return ed.assembly_encoder(joint=par)
-        if kind in ("wrench", "effort"):
+        if kind in ("wrench", "effort", "current"):
             return ed.assembly_sensor(joint=par, kind=kind)
         body = par or ed.scene_add(shape="box")["id"]  # one standing on its own: made on a stand, hung at the root, the stand gone
         r = ed.assembly_sensor(target=body, kind=kind, **({} if kind == "imu" else {"face": "+y"}))
@@ -667,10 +752,11 @@ def _pairs_worker(chunk):
                     words = err[:200]
             seen.append(bench.text())
             if not bench.back():
+                bench.close()
                 words, bench = words or "undo of the pair did not give the scene back", Bench()
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
         out.append((unordered(seen[0], made) == unordered(seen[1], made), words, canonical(seen[0], made) == canonical(seen[1], made)))
-    bench.scene.close()
+    bench.close()
     return out
 
 
@@ -713,7 +799,7 @@ def axes_once(workers=10):
                 if not bench.back():
                     laws.append({"law": "inverse", "ops": [op["name"]], "args": a, "detail": "undo did not give the scene back"})
                     bench = Bench()
-    bench.scene.close()
+    bench.close()
     two = [s for s in singles if s["two"] and s["ok"] and s["footprint"]]
     jobs = [((x["op"], x["args"]), (y["op"], y["args"])) for i, x in enumerate(two) for y in two[i + 1:]]
     chunks = [jobs[k::workers * 4] for k in range(workers * 4)]
@@ -742,6 +828,8 @@ def main(argv=None):
                    help="the automaton instead: ROUNDS covers of walks, each covering every ordered triple of actions")
     a.add_argument("--reach", action="store_true", help="every scene of the repository built again by operations alone")
     a.add_argument("--axes", action="store_true", help="every product of each edit's properties, every pair of variants: hidden couplings")
+    a.add_argument("--poison", nargs="?", const="law", choices=("law", "huge"),
+                   help="every number field of every operation given infinity and NaN (huge: numbers held but no world means)")
     a.add_argument("scenes", nargs="*", help="scene paths or glob patterns for --reach (default: repository examples and fixtures)")
     args = a.parse_args(argv)
     if args.scenes and not args.reach:
@@ -763,6 +851,16 @@ def main(argv=None):
             with open(args.json, "w", encoding="utf-8") as f:
                 json.dump(r, f, ensure_ascii=False, indent=1)
         return int(bool(r["holes"] or r["blocks"] != r["same"]))
+    if args.poison:
+        r = poison(POISON if args.poison == "law" else HUGE)
+        print(f"Операций: {r['ops']}; вызовов с ядом: {r['calls']}, приняли яд как число: {r['accepted']}; {time.monotonic() - began:.0f} с")
+        print(f"Законы нарушены: {len(r['laws'])}")
+        for l in r["laws"][:60]:
+            print(f"  {l['law']}: {l['ops'][0]}.{l['field']} = {l['value']} — {l['detail']}")
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
+        return len(r["laws"])
     if args.axes:
         r = axes()
         coupled = [x for x in r["pairs"] if not x["meet"] and not x["commute"] and not x["click"]]

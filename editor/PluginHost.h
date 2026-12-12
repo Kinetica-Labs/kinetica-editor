@@ -42,6 +42,7 @@ public:
     // Every plugin of the folders started: the added ones and the user's - or, given (a test), only KE_PLUGINS.
     void start(bool onlyGiven);
     QStringList lookedThrough() const;        // the folders that start looks through, in its order
+    static QString examplesFolder();          // examples/plugins: its plugins start when an opened scene names one
     QStringList folders() const;              // the plugins' folders added (a repository's checkout)
     void addFolder(const QString& folder);    // kept for the next starts, its plugins started now
     QString userFolder() const;                         // where «Новый плагин…» makes one
@@ -55,6 +56,10 @@ public:
     // on_tick: sensors in, commands out), "world" (an extension of the physics: bodies in, forces out).
     QString create(const QString& name, QString& error, const QString& kind = "command", const QString& language = "python");
     QStringList names() const;
+    // The plugins of the added folders, by name, running or not: each starts only while the scene wants it - named by its
+    // line 'plugins' (world_set) or carried as a component by one of its objects (docs/contracts/editor-plugin.md).
+    QStringList library() const;
+    bool wanted(const QString& name) const;
     bool ticking(bool world = false) const; // a plugin ticks (world: one that extends the physics, it gets the bodies)
     void runStarted();                      // ▶: a hook's error is said again, once a run
     // A plugin's tool (@command(tool=True)) used in the view: its command with the click's point, normal and object, and
@@ -107,7 +112,8 @@ private:
         QByteArray componentsSeen;          // its components as it was last told of them
     };
     void addOps();
-    void scan(const QString& folder, bool scene = false);
+    void scan(const QString& folder, bool scene = false, bool library = false);
+    void sync(); // the added folders' plugins the scene wants started, the others stopped
     void launch(Plugin& p);
     void stop(Plugin& p);
     void forget(const QString& file); // its file gone: the plugin out of the editor
@@ -143,4 +149,5 @@ private:
     int nextCall_ = 0;
     bool onlyGiven_ = true; // the last start's: plugin_scan looks through the same folders
     QString sceneScripts_;  // the open scene's scripts' folder
+    std::map<QString, QString> library_; // the added folders' plugins: name -> its file (plugin.py, Cargo.toml)
 };

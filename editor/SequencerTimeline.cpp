@@ -299,9 +299,9 @@ void SequencerTimeline::paintEvent(QPaintEvent*) {
     p.setClipping(false);
     if (!q || q->tracks.empty()) {
         p.setPen(pal.color(QPalette::PlaceholderText));
-        p.drawText(QRectF(kNames + kPad, kRuler + 4, width() - kNames - 2 * kPad, height() - kRuler - 8), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                   uiText("Kinetica", "Выделите объект и нажмите «◆ Ключ» (I): секвенция запомнит, где он стоит в момент бегунка. Передвиньте бегунок, "
-                   "переставьте объект, ещё ключ — между ключами он поедет сам. Или «● Запись» сверху: физика станет секвенцией."));
+        // One line in the middle, not a paragraph over the lanes: the buttons' own tooltips tell the rest
+        p.drawText(QRectF(kNames + kPad, kRuler + 4, width() - kNames - 2 * kPad, height() - kRuler - 8), Qt::AlignCenter | Qt::TextWordWrap,
+                   uiText("Kinetica", "Пусто: выделите объект и нажмите «◆ Ключ» (I) — или «● Запись» сверху."));
     }
     const bool unfold = !filter_.isEmpty();
     const uint32_t selected = panel_->builder()->selectedId();

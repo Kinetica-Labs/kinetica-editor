@@ -121,7 +121,7 @@ void OrbitCamera::zoom(float steps) {
 }
 
 void OrbitCamera::frame(const ke::AABB& box, float yawDeg, float pitchDeg) {
-    if (!box.valid()) return;
+    if (!box.valid() || !ke::isFinite(box.lo) || !ke::isFinite(box.hi)) return; // NaN bounds leave the view as it is
     ke::Vector3 c = box.center();
     target_ = QVector3D(c.x, c.y, c.z);
     float radius = 0.5f * ke::length(box.extent());

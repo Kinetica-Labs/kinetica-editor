@@ -1,20 +1,22 @@
 // The 3D view (see Viewport.h): OpenGL set-up (shaders, the line buffer), the bodies' meshes on the
 // GPU and their surface textures, picking the frame's bodies by their meshes, and the drawing of one
 // frame - background, floor, bodies, see-through marks, joint and sensor glyphs, the probe's drawing,
-// outlines, the ghosts of the magnet and of a shape being drawn, the gizmo and the 2D overlay. Input
+// outlines, the ghosts of the magnet and of a shape being drawn, the gizmo and the 2D overlay; view_draw's pictures are in
+// ViewportFills.cpp, the lens's graticule in ViewportLens.cpp. Input
 // is in ViewportInput.cpp and ViewportTools.cpp, lights and cameras in ViewportLights.cpp, shadows in
 // ViewportShadows.cpp, the play frame, the orbit pivot and following a body in ViewportPlay.cpp.
 #include "Viewport.h"
+#include "GlDesktopNames.h"
 #include "UiLanguage.h"
 
 #include <QLocale>
 #include <QRegularExpression>
 #include <QOpenGLFramebufferObject>
-#include <QOpenGLTimeMonitor>
 
 #include "JointGlyphs.h"
 #include "MeshNormals.h"
 #include "SensorGlyphs.h"
+#include "devices/Lens.h"
 #include "Shaders.h"
 #include "core/Probe.h"
 
@@ -98,8 +100,13 @@ Viewport::~Viewport() {
     releaseImageTextures();
     releaseShadowMaps();
     post_.release();
+    if (lens_.tex) glDeleteTextures(1, &lens_.tex);
+    if (lens_.depth) glDeleteRenderbuffers(1, &lens_.depth);
+    if (lens_.fbo) glDeleteFramebuffers(1, &lens_.fbo);
+    if (lens_.vao) glDeleteVertexArrays(1, &lens_.vao);
+    lens_.program.reset();
     meshCache_.clear(); // GL objects must die while the context is current
-    for (QOpenGLTimeMonitor*& m : gpuClock_) delete m, m = nullptr; // its queries too: a child QObject would outlive the context
+    releaseGpuClock();
     doneCurrent();
 }
 
@@ -129,6 +136,7 @@ void Viewport::buildMeshShader(const QString& slotKinds) {
     meshProg_.removeAllShaders();
     buildProgram(meshProg_, glslHeader_ + shaderSource("mesh.vert"), glslHeader_ + defines + shaderSource("mesh.frag"), "mesh",
                  {"aPos", "aNormal", "aColor", "aUV", "aGloss"});
+    if (meshProg_.bind()) meshProg_.setUniformValue("uAlpha", 1.0f), meshProg_.release(); // opaque until a glass says
 }
 
 void Viewport::buildShaders() {
@@ -151,9 +159,12 @@ void Viewport::initializeGL() {
         QTimer::singleShot(0, this, [this] { emit openGLUnsupported(renderer_); });
         return;
     }
-    // Qt gives a 3.3 core context on normal drivers; old drivers and Qt's llvmpipe give 3.0.
+    // Qt gives a 3.3 core context on normal drivers; old drivers and Qt's llvmpipe give 3.0; a phone OpenGL ES 3, whose
+    // shaders say their precision (none by default for a fragment's floats and any shadow sampler).
     const bool core = version >= 33 && f.profile() == QSurfaceFormat::CoreProfile;
-    glslHeader_ = core ? "#version 330 core\n" : "#version 130\n";
+    glslHeader_ = f.renderableType() == QSurfaceFormat::OpenGLES
+                      ? "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\nprecision highp sampler2DArray;\nprecision highp sampler3D;\n"
+                  : core ? "#version 330 core\n" : "#version 130\n";
     buildShaders();
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_MULTISAMPLE);
@@ -255,7 +266,7 @@ void Viewport::drawHighlight(const QMatrix4x4& vp) {
         drawLines(maskTriangles_[c], GL_TRIANGLES, vp, QVector4D(1, 1, 1, 1));
     }
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
     glViewport(0, 0, w, h);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -300,7 +311,7 @@ void Viewport::drawGlow(const QMatrix4x4& vp) {
         glClear(GL_COLOR_BUFFER_BIT);
         drawLines(triangles, GL_TRIANGLES, vp, QVector4D(1, 1, 1, 1));
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+        glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
         glEnable(GL_BLEND);
         outlineProg_.bind();
         glActiveTexture(GL_TEXTURE0);
@@ -333,7 +344,7 @@ bool Viewport::ensureMaskTarget(int w, int h) {
     glBindFramebuffer(GL_FRAMEBUFFER, maskFbo_);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, maskTex_, 0);
     const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
+    glBindFramebuffer(GL_FRAMEBUFFER, frameTarget());
     maskW_ = w;
     maskH_ = h;
     return ok;
@@ -413,7 +424,7 @@ void Viewport::drawEditLabel(QPainter& p) {
     if (box.right() > this->width() - 4) box.moveRight(at.x() - 18); // by the right edge: on the cursor's left, whole
     if (box.left() < 4) box.moveLeft(4);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(20, 22, 27, 215));
+    p.setBrush(QColor(20, 22, 27, kPlateAlpha));
     p.drawRoundedRect(box, 5, 5);
     double y = box.top() + 4;
     const QFont plain = p.font();
@@ -466,17 +477,98 @@ void Viewport::drawJoints(const QMatrix4x4& vp) {
 // The sensors: an encoder's ring orange, a chip and transducers light grey, an IMU's axes x red, y
 // green, z blue, a sonar's beam green to its echo (faint grey to its range when nothing answers).
 void Viewport::drawSensors(const QMatrix4x4& vp) {
+    sensorWords_.clear();
     if (snap_->sensors.empty()) return;
-    SensorGlyphLines lines;
-    for (const auto& s : snap_->sensors) appendSensorGlyph(lines, s);
-    const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, 1}, {0.4f, 0.95f, 0.4f, 1}, {0.35f, 0.6f, 1.0f, 1}};
+    SensorGlyphLines lines[2]; // the others, the selected one (drawn last, full; the others dimmer while one is selected - as COLMAP)
+    bool any = false;
+    for (const auto& s : snap_->sensors)
+        if (!lookThrough_ || s.id != throughSensor_) { // the eye looked through: not drawn
+            const bool picked = s.id == selectedSensor_;
+            any = any || picked;
+            SensorGlyphLines own; // its housing and schema: the marks'; what it senses goes to drawSensorSignals
+            appendSensorGlyph(own, s, picked);
+            if (s.kind == int(ke::SensorKind::Sonar)) own.beam.clear(), own.faint.clear();
+            if (s.kind == int(ke::SensorKind::Touch)) own.beam.clear();
+            own.ray.clear(), own.hits.clear();
+            SensorGlyphLines& into = lines[picked];
+            for (auto [from, to] : {std::pair{&own.encoder, &into.encoder}, {&own.chip, &into.chip}, {&own.axis[0], &into.axis[0]}, {&own.axis[1], &into.axis[1]},
+                                    {&own.axis[2], &into.axis[2]}, {&own.beam, &into.beam}, {&own.faint, &into.faint}})
+                to->insert(to->end(), from->begin(), from->end());
+            into.words.insert(into.words.end(), own.words.begin(), own.words.end());
+        }
+    sensorWords_ = std::move(lines[1].words); // numbers of the selected one only: the others' piled up over the model
     glDisable(GL_DEPTH_TEST);
-    drawLines(lines.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, 1));
-    drawLines(lines.chip, GL_LINES, vp, QVector4D(0.85f, 0.87f, 0.9f, 1));
-    for (int k = 0; k < 3; ++k) drawLines(lines.axis[k], GL_LINES, vp, axes[k]);
-    drawLines(lines.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 1));
-    drawLines(lines.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f));
+    glEnable(GL_BLEND); // the alphas below mean something only so: the overlays come after the blend was left off
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (int picked = 0; picked < 2; ++picked) {
+        const float a = picked ? 1.0f : any ? 0.45f : 0.7f; // the selected full; the rest quiet, quieter beside a selected one
+        const QVector4D axes[3] = {{1.0f, 0.35f, 0.3f, a}, {0.4f, 0.95f, 0.4f, a}, {0.35f, 0.6f, 1.0f, a}};
+        const SensorGlyphLines& l = lines[picked];
+        drawLines(l.encoder, GL_LINES, vp, QVector4D(1.0f, 0.62f, 0.22f, a));
+        drawLines(l.chip, GL_LINES, vp, QVector4D(0.85f, 0.87f, 0.9f, a));
+        for (int k = 0; k < 3; ++k) drawLines(l.axis[k], GL_LINES, vp, axes[k]);
+        drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
+        drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
+    } // what the sensors sense - a lidar's rays and echoes, a sonar's beam, a pad's force: drawSensorSignals, marks or not
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
+}
+
+// What the sensors sense, each as its scene says, the marks on or off - it is the robot's, not the editor's: a lidar's rays,
+// thin and translucent (the scene shows through the fan), and its echoes, a dot 3 px wide on the surface each ray met
+// (SensorObject::hits, rays; Isaac Sim's drawPoints, drawLines); a sonar's beam to its echo, faint to its range when nothing
+// answers (beam; RViz's Range); the force pressing a touch pad (force). The gate over them all: signalsShown_ (the shelf's
+// eye). Behind a body they are hidden, as RViz draws a scan; a dot is lifted toward the eye by its width and 2 cm, so the
+// surface it lies on does not cut it.
+void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
+    signalRays_ = signalHits_ = signalBeams_ = 0;
+    if (!signalsShown_) return;
+    std::vector<float> rays, dots, beams, faint;
+    const GizmoView view = gizmoView();
+    const Vector3 eye = view.eye();
+    Vector3 right, up;
+    view.screenAxes(right, up);
+    for (const auto& s : snap_->sensors) {
+        if (lookThrough_ && s.id == throughSensor_) continue;
+        const auto at = sensorSignals_.find(s.id);
+        const SensorSignal shown = at == sensorSignals_.end() ? SensorSignal{} : at->second;
+        const bool sonar = s.kind == int(ke::SensorKind::Sonar), touch = s.kind == int(ke::SensorKind::Touch);
+        if ((sonar && shown.beam) || (touch && shown.force)) {
+            SensorGlyphLines l;
+            appendSensorGlyph(l, s, false);
+            beams.insert(beams.end(), l.beam.begin(), l.beam.end());
+            if (sonar) faint.insert(faint.end(), l.faint.begin(), l.faint.end());
+            signalBeams_ += (l.beam.size() + (sonar ? l.faint.size() : 0)) / 8;
+            continue;
+        }
+        const bool hits = shown.hits, ray = shown.rays;
+        if (s.kind != int(ke::SensorKind::Lidar) || (!hits && !ray)) continue;
+        SensorGlyphLines l;
+        appendSensorGlyph(l, s, false);
+        if (ray) rays.insert(rays.end(), l.ray.begin(), l.ray.end()), signalRays_ += l.ray.size() / 8;
+        if (!hits) continue;
+        for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
+            Vector3 at(l.hits[i], l.hits[i + 1], l.hits[i + 2]);
+            const float w = 3.0f * view.worldPerPixel(at);
+            if (ke::length(eye - at) > 1e-6f) at = at + ke::normalize(eye - at) * (w + 0.02f);
+            const Vector3 to = at + up * w;
+            dots.insert(dots.end(), {at.x, at.y, at.z, 0.0f, to.x, to.y, to.z, 0.0f});
+        }
+        signalHits_ += l.hits.size() / 4;
+    }
+    if (rays.empty() && dots.empty() && beams.empty() && faint.empty()) return;
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    drawLines(rays, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.16f));
+    drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f), 3.0f);
+    drawLines(beams, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.8f));
+    drawLines(faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.35f));
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
 }
 
 // A magnet's picture, its layers in order (setMagnetLayers); the shape being drawn (white), or the cross where it
@@ -708,7 +800,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         glDrawArrays(GL_TRIANGLES, first, count);
     };
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1 || (b.marker && !marksVisible_)) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
+        if (!b.mesh || b.opacity < 1 || (b.marker && !b.goal && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
@@ -731,7 +823,7 @@ void Viewport::drawWire(const QMatrix4x4& vp) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || (b.marker && !marksVisible_)) continue;
+        if (!b.mesh || (b.marker && !b.goal && !marksDrawn())) continue;
         auto& [held, edges] = wireCache_[b.mesh.get()];
         if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
         const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
@@ -746,7 +838,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
     if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
-        if (b.opacity < 1 && b.mesh && (marksVisible_ || !b.marker)) seeThrough_.push_back(&b);
+        if (b.opacity > 0 && b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker || b.goal)) seeThrough_.push_back(&b); // 0: not drawn - glass's rim would outline it
     if (seeThrough_.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -758,6 +850,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);
     for (const ke::Frame::Body* b : seeThrough_) {
+        setSurfaceTexture(b->texture); // glass with a picture too: a goal cube with a logo on its faces
         meshProg_.setUniformValue("uModel", modelMatrix(*b));
         meshProg_.setUniformValue("uColor", qv(b->color));
         meshProg_.setUniformValue("uAlpha", float(b->opacity));
@@ -767,6 +860,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
         g.vao->release();
     }
     meshProg_.setUniformValue("uAlpha", 1.0f);
+    setSurfaceTexture({});
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
@@ -790,7 +884,9 @@ void Viewport::paintGL() {
     if (snap_) prepareScene(), stepLivePair(); // the live stereo panel's pair rides on this frame: drawn with its shadow maps, or collected
     const int pixelsWide = int(width() * devicePixelRatioF()), pixelsHigh = int(height() * devicePixelRatioF());
     // The beautiful frame draws the scene into the chain's own target and lets the chain write the window's framebuffer; the quick one draws straight into it.
+    const bool bent = snap_ && lookThrough_ && lens_.on && lensBegin(pixelsWide, pixelsHigh); // a bending lens looked through: drawn wider, bent after
     const bool beautiful = snap_ && quality_ == RenderQuality::Beautiful && post_.init(glslHeader_) && post_.begin(pixelsWide, pixelsHigh);
+    if (bent && !beautiful) glBindFramebuffer(GL_FRAMEBUFFER, lens_.fbo);
     beginFrame();
     if (!snap_) return;
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
@@ -799,21 +895,24 @@ void Viewport::paintGL() {
     drawBodies(view, proj);
     drawSeeThrough(view, proj);
     if (beautiful) {
-        post_.finish(proj, defaultFramebufferObject());
+        post_.finish(proj, frameTarget());
         setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
     }
-    if (marksVisible_) drawOverlays3D(vp);
+    drawSensorSignals(vp); // a lidar's rays and echoes: the robot's sight, drawn with the marks off too
+    if (marksDrawn()) drawOverlays3D(vp);
     else {
+        if (marksVisible_) drawColliderGuides(vp); // through a camera too: «Коллайдеры всех тел» is asked for by name
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
         if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
     }
     drawGlow(vp);              // and so are their glows
+    if (bent) lensFinish(pixelsWide, pixelsHigh); // the window's pixels through the camera's lens: the marks bend with the scene
     glBindVertexArray(0);
     glUseProgram(0);
     if (overlayVisible_) drawOverlay();
     else { // the view's own words are off: a plugin's or an agent's pictures are the scene's and stay
         QPainter p(this);
-        if (marksVisible_) drawJointTies(p);
+        if (marksDrawn()) drawJointTies(p);
         drawOverlayFills(p);
         drawOverlayMarks(p);
     }
@@ -846,8 +945,19 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
     view.lookAt(QVector3D(eye.x, eye.y, eye.z), QVector3D(eye.x + forward.x, eye.y + forward.y, eye.z + forward.z), QVector3D(up.x, up.y, up.z));
     const QMatrix4x4& proj = lens;
     applySceneLights(view);
+    meshProg_.bind(); // the projector of the camera being drawn (dots_), in this eye's frame: midway between the eyes, as a D435's
+    meshProg_.setUniformValue("uDots", dots_ ? 1 : 0);
+    if (dots_) {
+        const ke::Matrix3x3 R = dots_->rotation.toMatrix3x3();
+        const QVector3D axes[3] = {view.mapVector(qv(R * ke::Vector3(1, 0, 0))), view.mapVector(qv(R * ke::Vector3(0, 1, 0))), view.mapVector(qv(R * ke::Vector3(0, 0, 1)))};
+        const float rows[9] = {axes[0].x(), axes[1].x(), axes[2].x(), axes[0].y(), axes[1].y(), axes[2].y(), axes[0].z(), axes[1].z(), axes[2].z()}; // its columns: x ahead, y left, z up
+        meshProg_.setUniformValue("uDotsOrigin", view.map(qv(dots_->position)));
+        meshProg_.setUniformValue("uDotsFrame", QMatrix3x3(rows));
+        meshProg_.setUniformValue("uDotsTan", float(1.2 * std::tan(double(dots_->fovDeg) * M_PI / 360.0))); // a little wider than the lenses, as a projector's field is
+    }
     drawBodies(view, proj); // the editor's floor grid is a mark of the editor, not of the world: a camera does not film it
     drawSeeThrough(view, proj);
+    if (dots_) meshProg_.bind(), meshProg_.setUniformValue("uDots", 0); // the window's own frames: no dots
     glBindVertexArray(0);
     glUseProgram(0);
 }
@@ -855,7 +965,7 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
 QImage Viewport::drawEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, const QMatrix4x4& lens, int w, int h, std::vector<float>* depth) {
     paintEye(eye, forward, up, lens, w, h);
     QImage picture(w, h, QImage::Format_RGB888); // the pixels straight into the picture: no detour through the FBO's own image and its conversion
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4); // a QImage's rows start on 4 bytes: GL pads its rows the same (a width not a multiple of 4 skewed them)
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, picture.bits());
     picture = picture.mirrored(false, true); // GL's rows start at the bottom
     if (depth) {
@@ -876,18 +986,6 @@ void Viewport::depthMetres(const float* raw, int w, int h, std::vector<float>& o
             if (d >= 1.0f) continue; // nothing was drawn there but the background
             out[size_t(y) * size_t(w) + size_t(x)] = 2.0f * kNear * kFar / (kFar + kNear - (2.0f * d - 1.0f) * (kFar - kNear)); // along the axis, m
         }
-}
-
-QImage Viewport::renderEye(const ke::Vector3& eye, const ke::Vector3& forward, const ke::Vector3& up, float verticalFovDeg, int w, int h, std::vector<float>* depth) {
-    if (!glOk_ || !snap_ || w <= 0 || h <= 0) return QImage();
-    makeCurrent();
-    prepareScene(); // its shadow passes bind the widget's own framebuffer back: the target comes after
-    QMatrix4x4 lens;
-    lens.perspective(verticalFovDeg, float(w) / float(h), kEyeNear, kEyeFar);
-    const QImage picture = drawEye(eye, forward, up, lens, w, h, depth);
-    glBindFramebuffer(GL_FRAMEBUFFER, defaultFramebufferObject());
-    doneCurrent();
-    return picture;
 }
 
 // QPainter (the 2D overlay) may have changed the GL state during the previous frame: set it again.
@@ -983,16 +1081,45 @@ void Viewport::drawOverlay() {
     f.setPointSizeF(10.5);
     f.setBold(true);
     p.setFont(f);
-    if (marksVisible_) drawJointTies(p);
+    if (marksDrawn()) drawJointTies(p);
     drawOverlayFills(p); // under the view's own words
+    if (marksDrawn() && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
+        const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
+        QFont small = p.font();
+        small.setPointSizeF(8.5);
+        p.setFont(small);
+        for (const SensorWord& w : sensorWords_) {
+            const QVector3D eye = view.map(QVector3D(w.at.x, w.at.y, w.at.z));
+            if (eye.z() > -1e-3f) continue; // behind the eye
+            const QVector3D n = projection.map(eye);
+            const QPointF at((n.x() + 1) * 0.5 * width() + 6, (1 - n.y()) * 0.5 * height() - 4);
+            p.setPen(QColor(0, 0, 0, 190));
+            p.drawText(at + QPointF(1, 1), w.text);
+            p.setPen(QColor(205, 232, 210));
+            p.drawText(at, w.text);
+        }
+    }
     p.setPen(QColor(235, 238, 245));
-    p.drawText(14, 24, QString::fromStdString(snap_->sceneName));
+    const QString title = QString::fromStdString(snap_->sceneName);
+    p.drawText(14, 24, title);
+    if (const int end = 14 + p.fontMetrics().horizontalAdvance(title); end != titleEnd_) emit titleEnds(titleEnd_ = end);
     f.setBold(false);
     f.setPointSizeF(9);
     p.setFont(f);
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
     if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(QLocale().toString(double(time), 'f', 2))); // the window's separator, as its fields
+    if (lookThrough_ && throughSensor_ && !throughNumbers_.isEmpty()) p.drawText(14, editMode_ ? 42 : 60, throughNumbers_); // the eye looked through, in numbers
+    if (lookThrough_ && throughSensor_ && lens_.frameX > 0) { // the camera's own picture, outlined: beyond it the camera sees nothing
+        const float f = 0.5f * float(height()) / std::tan(camera_.fovDeg() * 3.14159265f / 360.0f);
+        const QRectF frame(0.5 * width() - f * lens_.frameX, 0.5 * height() - f * lens_.frameY, 2 * f * lens_.frameX, 2 * f * lens_.frameY);
+        p.setPen(QPen(QColor(255, 255, 255, 110), 1.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(frame);
+        p.setPen(QColor(255, 255, 255, 150));
+        p.drawText(frame.bottomLeft() + QPointF(4, -6), uiText("Kinetica", "кадр камеры"));
+    }
+    if (throughGrid_) drawGraticule(p); // an instrument of the view, whatever it looks through: straight for a pinhole (the editor's, a scene camera's), bent by a sensor's lens
     if (!snap_->grips.empty()) { // the gripper as it reports itself, playing or paused (an edited scene's frame has none)
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();
@@ -1151,314 +1278,6 @@ void Viewport::drawGoalDrops(const QMatrix4x4& vp) {
 }
 
 // The goals' paths in cyan, over everything: the hidden stretches faint, as the collider guides.
-// The pictures of view_draw: lines in the scene's depth (behind a body faint, as the paths), points and words over it.
-void Viewport::setDrawing(const QString& key, Drawing d) {
-    drawings_[key] = std::move(d);
-    update();
-}
-
-void Viewport::clearPlayDrawings() {
-    for (auto it = drawings_.begin(); it != drawings_.end();) it = it->second.play ? drawings_.erase(it) : std::next(it);
-    update();
-}
-
-int Viewport::clearDrawings(const QString& prefix) {
-    int gone = 0;
-    for (auto it = drawings_.begin(); it != drawings_.end();)
-        it = it->first.startsWith(prefix) ? (++gone, drawings_.erase(it)) : std::next(it);
-    if (gone) update();
-    return gone;
-}
-
-void Viewport::drawOverlayLines(const QMatrix4x4& vp) {
-    if (drawings_.empty()) return;
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    for (const auto& [key, d] : drawings_) {
-        if (!shown(key)) continue;
-        const QVector4D seen(d.colour.redF(), d.colour.greenF(), d.colour.blueF(), 1.0f), hidden(seen.x(), seen.y(), seen.z(), 0.35f);
-        glDepthFunc(GL_GREATER);
-        drawLines(d.strip, GL_LINE_STRIP, vp, hidden), drawLines(d.segments, GL_LINES, vp, hidden);
-        glDepthFunc(GL_LEQUAL);
-        drawLines(d.strip, GL_LINE_STRIP, vp, seen), drawLines(d.segments, GL_LINES, vp, seen);
-    }
-    glDepthFunc(GL_LESS);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-}
-
-void Viewport::drawOverlayMarks(QPainter& p) {
-    if (drawings_.empty()) return;
-    const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
-    const auto screen = [&](const Vector3& w, QPointF& out) {
-        const QVector3D eye = view.map(QVector3D(w.x, w.y, w.z));
-        if (eye.z() > -1e-3f) return false; // behind the eye
-        const QVector3D n = projection.map(eye);
-        out = QPointF((n.x() + 1) * 0.5 * width(), (1 - n.y()) * 0.5 * height());
-        return true;
-    };
-    p.save();
-    p.setRenderHint(QPainter::Antialiasing);
-    QPointF at;
-    const QFont plain = p.font();
-    for (const auto& [key, d] : drawings_) {
-        if (!shown(key)) continue;
-        p.setPen(Qt::NoPen);
-        p.setBrush(d.colour);
-        for (const Vector3& w : d.points)
-            if (screen(w, at)) p.drawEllipse(at, d.size * 0.5, d.size * 0.5);
-        if (d.text.isEmpty()) continue;
-        if (d.space == Drawing::Space::Screen) { // in the frame: `place`, fractions of the view from its left top
-            at = QPointF(d.place.x() * width(), d.place.y() * height());
-        } else {
-            Vector3 where = d.at; // an object's words hang from where it is now, along the world's axes (or on it, in the world)
-            if (d.object) {
-                Vector3 position;
-                ke::Quaternion rotation;
-                if (!objectPose(d.object, position, rotation)) continue;
-                where = position + (d.space == Drawing::Space::World ? rotation.rotate(d.at) : d.at);
-            }
-            if (!screen(where, at)) continue;
-        }
-        QFont letters = plain; // size: a point's width - and a label's letters, when they are to be larger than plain ones
-        letters.setPointSizeF(std::max(plain.pointSizeF(), qreal(d.size)));
-        p.setFont(letters);
-        p.setOpacity(d.opacity * (d.leader ? d.leaderWords : 1.0f));
-        const QStringList lines = d.text.split('\n'); // lines up from the point: the last one where a single line stands
-        const QFontMetricsF metrics(letters);
-        const qreal step = metrics.lineSpacing();
-        QRectF box;
-        for (int k = 0; k < lines.size(); ++k) {
-            const QPointF line = at + QPointF(6, -6 - step * (lines.size() - 1 - k));
-            box = box.united(QRectF(line.x(), line.y() - metrics.ascent(), metrics.horizontalAdvance(lines[k]), metrics.ascent() + metrics.descent()));
-        }
-        QFont heading = letters; // the title: small capitals a little apart, bold - a lower third's label over its line
-        heading.setBold(true), heading.setCapitalization(QFont::AllUppercase), heading.setLetterSpacing(QFont::PercentageSpacing, 108);
-        heading.setPointSizeF(letters.pointSizeF() * 0.68);
-        const QFontMetricsF headingMetrics(heading);
-        const QPointF titleAt = QPointF(box.left(), box.top() - 7 - headingMetrics.descent());
-        if (!d.title.isEmpty())
-            box = box.united(QRectF(titleAt.x(), titleAt.y() - headingMetrics.ascent(), headingMetrics.horizontalAdvance(d.title.toUpper()) * 1.08,
-                                    headingMetrics.ascent() + headingMetrics.descent()));
-        const auto placed = calloutAt_.find(key);
-        const QPointF shift = placed != calloutAt_.end() ? placed->second.topLeft() - box.topLeft() : QPointF();
-        box.translate(shift);
-        if (d.background.isValid()) { // the plate: as WebVTT's cue box, a little wider than the words
-            const QRectF plate = box.adjusted(-12, -9, 14, 9);
-            p.setPen(d.stroke.isValid() ? QPen(QColor(d.stroke.red(), d.stroke.green(), d.stroke.blue(), 90), 1) : QPen(Qt::NoPen)); // a glass card's edge
-            p.setBrush(d.background);
-            p.drawRoundedRect(plate, 9, 9);
-            if (d.stroke.isValid()) { // the accent bar down its left side
-                p.setPen(Qt::NoPen), p.setBrush(d.stroke);
-                p.drawRoundedRect(QRectF(plate.left() + 4, plate.top() + 8, 3, plate.height() - 16), 1.5, 1.5);
-            }
-        }
-        if (!d.title.isEmpty()) {
-            p.setFont(heading);
-            p.setPen(d.stroke.isValid() ? d.stroke : d.colour);
-            p.drawText(titleAt + shift, d.title);
-            p.setFont(letters);
-        }
-        for (int k = 0; k < lines.size(); ++k) {
-            const QPointF line = at + shift + QPointF(6, -6 - step * (lines.size() - 1 - k));
-            if (d.glow > 0) {
-                QPainterPath letters;
-                letters.addText(line, p.font(), lines[k]);
-                paintGlow(p, letters, d.colour, d.glow);
-            }
-            p.setPen(QColor(0, 0, 0, 200));
-            p.drawText(line + QPointF(1, 1), lines[k]);
-            p.setPen(d.colour);
-            p.drawText(line, lines[k]);
-        }
-        if (d.leader) paintLeader(p, d, box);
-        p.setOpacity(1);
-    }
-    p.restore();
-}
-
-bool Viewport::leaderAnchor(const Drawing& d, QPointF& out) const {
-    Vector3 anchor = d.leaderPoint; // on the part, turning with it
-    if (d.object) {
-        Vector3 position;
-        ke::Quaternion rotation;
-        if (!objectPose(d.object, position, rotation)) return false;
-        anchor = position + rotation.rotate(d.leaderPoint);
-    }
-    const QMatrix4x4 vp = camera_.projection(float(width()) / std::max(1, height())) * camera_.view();
-    const QVector4D clip = vp * QVector4D(anchor.x, anchor.y, anchor.z, 1);
-    if (clip.w() < 1e-3f) return false; // behind the eye
-    out = QPointF(double(clip.x() / clip.w() + 1) * 0.5 * width(), double(1 - clip.y() / clip.w()) * 0.5 * height());
-    return true;
-}
-
-void Viewport::arrangeCallouts(QPainter& p) {
-    calloutAt_.clear();
-    struct Note { QString key; QPointF point; QSizeF size; bool picture; };
-    std::vector<Note> notes;
-    const QFont plain = p.font();
-    for (const auto& [key, d] : drawings_) {
-        QPointF point;
-        if (!d.leader || !d.aside || !shown(key) || !leaderAnchor(d, point)) continue;
-        QSizeF size;
-        if (d.fill && !d.fill->parts.empty()) {
-            const double unit = double(d.scale) * height() / 1000.0; // ViewportFills.cpp: kUnits
-            size = d.fill->box.size() * unit;
-        } else if (!d.text.isEmpty()) {
-            QFont letters = plain;
-            letters.setPointSizeF(std::max(plain.pointSizeF(), qreal(d.size)));
-            const QFontMetricsF m(letters);
-            const QStringList lines = d.text.split('\n');
-            qreal wide = 0;
-            for (const QString& line : lines) wide = std::max(wide, m.horizontalAdvance(line));
-            size = QSizeF(wide, m.lineSpacing() * lines.size());
-        }
-        if (!size.isEmpty()) notes.push_back({key, point, size, bool(d.fill)});
-    }
-    if (notes.empty()) return;
-    double middle = 0, leftmost = width(), rightmost = 0;
-    for (const Note& n : notes) middle += n.point.x() / notes.size(), leftmost = std::min(leftmost, n.point.x()), rightmost = std::max(rightmost, n.point.x());
-    // The columns stand clear of the parts themselves, not only of their points: the silhouette of every body a callout
-    // labels, its mesh's box turned and projected.
-    std::set<uint32_t> labelled;
-    for (const auto& [key, d] : drawings_)
-        if (d.leader && d.aside && d.object && shown(key)) labelled.insert(d.object);
-    const QMatrix4x4 vp = camera_.projection(float(width()) / std::max(1, height())) * camera_.view();
-    for (const ke::Frame::Body& b : snap_ ? snap_->bodies : std::vector<ke::Frame::Body>()) {
-        if (!b.mesh || !labelled.count(b.object)) continue;
-        const ke::AABB box = b.mesh->bounds();
-        for (int corner = 0; corner < 8; ++corner) {
-            const Vector3 local(corner & 1 ? box.hi.x : box.lo.x, corner & 2 ? box.hi.y : box.lo.y, corner & 4 ? box.hi.z : box.lo.z);
-            const Vector3 w = b.pos + b.rot.rotate(local);
-            const QVector4D clip = vp * QVector4D(w.x, w.y, w.z, 1);
-            if (clip.w() < 1e-3f) continue;
-            const double x = double(clip.x() / clip.w() + 1) * 0.5 * width();
-            leftmost = std::min(leftmost, x), rightmost = std::max(rightmost, x);
-        }
-    }
-    constexpr double aside = 36, gap = 16, edge = 8; // px: from the parts' silhouette, between notes, from the view's edge
-    // A callout keeps its side until its point is well past the middle, and its place in its column until its point is
-    // well past its neighbour's: no jumping across, no shuffling, as a turning car's points cross each other.
-    constexpr double stay = 30, keep = 20; // px
-    std::map<QString, bool> side;
-    for (const Note& n : notes) {
-        const auto was = calloutLeft_.find(n.key);
-        side[n.key] = was == calloutLeft_.end() ? n.point.x() < middle : was->second ? n.point.x() < middle + stay : n.point.x() < middle - stay;
-    }
-    calloutLeft_ = side;
-    for (Note& n : notes) { // a picture wider than its column's room shrinks to it (to half at most): a long formula stays in the frame
-        const double room = side[n.key] ? leftmost - aside - edge : width() - edge - rightmost - aside;
-        if (n.picture && n.size.width() > room) n.size *= std::max(0.5, room / n.size.width());
-    }
-    const double dt = calloutClock_.isValid() ? std::min(0.1, calloutClock_.restart() / 1000.0) : (calloutClock_.start(), 0.0);
-    const double follow = dt > 0 ? 1 - std::exp(-dt / 0.08) : 1; // each glides to its new place, eased, about a tenth of a second
-    std::map<QString, QPointF> shown;
-    bool moving = false;
-    for (const bool left : {true, false}) {
-        std::vector<Note> column;
-        for (const Note& n : notes)
-            if (side[n.key] == left) column.push_back(n);
-        std::vector<QString>& order = calloutOrder_[left ? 0 : 1];
-        const auto rank = [&](const Note& n) { const auto at = std::find(order.begin(), order.end(), n.key); return at == order.end() ? 1e9 + n.point.y() : double(at - order.begin()); };
-        std::sort(column.begin(), column.end(), [&](const Note& a, const Note& b) { return rank(a) < rank(b); });
-        for (bool swapped = true; swapped;) { // the kept order, but a point clearly above the one before it goes first
-            swapped = false;
-            for (size_t i = 1; i < column.size(); ++i)
-                if (column[i].point.y() + keep < column[i - 1].point.y()) std::swap(column[i], column[i - 1]), swapped = true;
-        }
-        order.clear();
-        for (const Note& n : column) order.push_back(n.key);
-        std::vector<double> top(column.size());
-        for (size_t i = 0; i < column.size(); ++i) { // each where its point is, its shelf at the point's height - pushed down past the one above
-            top[i] = column[i].point.y() - column[i].size.height() - 6;
-            if (i) top[i] = std::max(top[i], top[i - 1] + column[i - 1].size.height() + gap);
-            top[i] = std::max(top[i], edge);
-        }
-        for (size_t i = column.size(); i-- > 0;) { // and back up when the last ones ran past the view's bottom
-            const double limit = i + 1 < column.size() ? top[i + 1] - gap : height() - edge;
-            top[i] = std::min(top[i], limit - column[i].size.height());
-        }
-        double below = -1e9; // what is seen keeps apart too, while the notes glide
-        for (size_t i = 0; i < column.size(); ++i) {
-            const double x = left ? std::max(edge, leftmost - aside - column[i].size.width()) : std::min(width() - edge - column[i].size.width(), rightmost + aside);
-            const QPointF to(x, top[i]);
-            const auto was = calloutShown_.find(column[i].key);
-            QPointF at = was == calloutShown_.end() ? to : was->second + (to - was->second) * follow;
-            at.setY(std::max(at.y(), below));
-            below = at.y() + column[i].size.height() + gap;
-            moving = moving || std::hypot(to.x() - at.x(), to.y() - at.y()) > 0.5;
-            calloutAt_[column[i].key] = QRectF(at, column[i].size), shown[column[i].key] = at;
-        }
-    }
-    calloutShown_ = std::move(shown);
-    if (moving) update(); // the next frame carries them on
-}
-
-void Viewport::paintLeader(QPainter& p, const Drawing& d, const QRectF& label) const {
-    QPointF tip;
-    if (label.isEmpty() || !leaderAnchor(d, tip)) return;
-    const qreal y = label.bottom() + 4, left = label.left() - 3, right = label.right() + 3;
-    const bool nearLeft = tip.x() < label.center().x();
-    const QPointF from(nearLeft ? left : right, y); // the reference line's end nearer the part
-    const QColor dark(0, 0, 0, 170);
-    p.save();
-    p.setOpacity(d.opacity);
-    if (d.leaderPulse >= 0) { // a ring at the point, as wide as its phase and as faint
-        QColor ring = d.colour;
-        ring.setAlphaF(0.9f * (1 - d.leaderPulse));
-        p.setPen(QPen(ring, 2.0)), p.setBrush(Qt::NoBrush);
-        p.drawEllipse(tip, 4 + 16 * d.leaderPulse, 4 + 16 * d.leaderPulse);
-    }
-    // grow: from the part, the line (its first 3/4) and then the reference line, sliding out from where the line arrived.
-    const double drawn = std::clamp(d.leaderGrow / 0.75, 0.0, 1.0), shelf = std::clamp((d.leaderGrow - 0.75) / 0.25, 0.0, 1.0);
-    const QPointF reached = tip + (from - tip) * drawn;
-    const qreal far = nearLeft ? right : left, shelfEnd = from.x() + (far - from.x()) * shelf;
-    const auto stroke = [&](const QColor& colour, qreal width) {
-        p.setPen(QPen(colour, width, Qt::SolidLine, Qt::RoundCap));
-        if (shelf > 0) p.drawLine(from, QPointF(shelfEnd, y));
-        p.drawLine(tip, reached);
-    };
-    if (d.glow > 0) {
-        QPainterPath path(tip);
-        path.lineTo(reached);
-        if (shelf > 0) path.moveTo(from), path.lineTo(shelfEnd, y);
-        paintGlow(p, path, d.colour, d.glow);
-    }
-    stroke(dark, 3.4), stroke(d.colour, 1.6); // a dark edge under it: it reads on any background
-    const QLineF line(from, tip);
-    if (drawn < 1) return p.restore(); // the end's mark comes with the whole line
-    if (d.leaderEnd == Drawing::End::Dot) {
-        p.setPen(QPen(dark, 1.4)), p.setBrush(d.colour);
-        p.drawEllipse(tip, 3.6, 3.6);
-    } else if (d.leaderEnd == Drawing::End::Arrow && line.length() > 1) {
-        const QPointF along = (tip - from) / line.length(), across(-along.y(), along.x());
-        const QPolygonF head{tip, tip - along * 11 + across * 4, tip - along * 11 - across * 4};
-        p.setPen(QPen(dark, 1.2)), p.setBrush(d.colour);
-        p.drawPolygon(head);
-    }
-    p.restore();
-}
-
-bool Viewport::shown(const QString& key) const {
-    if (key.startsWith("editor/") || key.startsWith("sequencer/")) return true;
-    const auto it = drawings_.find(key);
-    const bool card = it != drawings_.end() && (it->second.space == Drawing::Space::Screen || it->second.objectOnly());
-    return card ? cardsShown_ : labelsShown_;
-}
-
-void Viewport::paintGlow(QPainter& p, const QPainterPath& path, const QColor& colour, float glow) {
-    p.save();
-    p.setBrush(Qt::NoBrush);
-    QColor halo = colour;
-    halo.setAlphaF(0.11f * glow); // layered: near the line they add up, outwards only the widest is left
-    for (const qreal wide : {18.0, 12.0, 7.0, 3.5}) {
-        p.setPen(QPen(halo, wide, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPath(path);
-    }
-    p.restore();
-}
-
 void Viewport::drawPaths(const QMatrix4x4& vp) {
     if (pathLines_.empty()) return;
     const QVector4D colour(0.35f, 0.85f, 1.0f, 0.95f), faint(0.35f, 0.85f, 1.0f, 0.35f);
