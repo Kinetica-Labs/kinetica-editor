@@ -785,7 +785,7 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
     seeThrough_.clear();
     if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
-        if (b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker)) seeThrough_.push_back(&b);
+        if (b.opacity > 0 && b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker)) seeThrough_.push_back(&b); // 0: not drawn - glass's rim would outline it
     if (seeThrough_.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
