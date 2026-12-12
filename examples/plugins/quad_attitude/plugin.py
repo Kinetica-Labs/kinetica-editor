@@ -437,6 +437,8 @@ class Guidance:
         self.gnss = int(values.get("gnss") or 0)
         self.lidar = int(values.get("lidar") or 0)
         self.navigator = None  # voxel_map.Navigator when a lidar is given (start() reads its spec)
+        self.trail = []        # where the frame flew by its own estimate, drawn orange as the car's odometry
+        self.path = None       # the cube's path through its waypoints (start() reads them), drawn once green
         self.start_heading = None  # the frame's heading as it was placed: the IMU's yaw starts from it
         self.fix_ns = -1
         self.lever = (0., 0., 0.)  # the antenna from the centre of mass, in the frame's axes (PX4's EKF2_GPS_POS_*)
@@ -623,6 +625,7 @@ def start(scene):
                         pass  # a spec without them: the RTK receiver's numbers stay
                     if stand.guidance.lidar:
                         stand.guidance.navigator = navigator_for(scene, owner, stand.guidance.lidar)
+                    stand.guidance.path = goal_path(scene, stand.guidance.goal)
                 else:
                     print(f"«Полёт к точке» на {owner}: нет GNSS - координатам неоткуда взяться: корпус держит только ориентацию, и его сносит")
             else:
@@ -632,6 +635,17 @@ def start(scene):
         if any(stand.goal or stand.guidance for stand in active):
             mark_front(scene)
         show(**active[0].readings())
+
+
+def goal_path(scene, goal):
+    """The cube's path as its waypoints draw it (closed when it loops); None when it has none."""
+    try:
+        lines = scene.ed.scene_get(id=goal)["lines"]
+    except OperationError:
+        return None
+    points = [tuple(float(v) for v in line[1:4]) for line in lines if line[0] == "waypoint"]
+    loops = any(line[0] == "path" and "loop" in line and line[line.index("loop") + 1] in (1, "1") for line in lines)
+    return points + points[:1] if len(points) > 1 and loops else points if len(points) > 1 else None
 
 
 def navigator_for(scene, owner, lidar):
@@ -683,6 +697,14 @@ def control(scene, dt, sensors):
                     # a quiet number at each thrust's tip, not a card: the drone is the picture, its forces its footnotes
                     draw.label(f"quad/thrust/{force}", (0, height + 0.004, 0), f"{number} · {newtons:.2f} Н",
                                object=force, space="world", size=8, colour="#d6cdf7", opacity=0.75)
+            g = stand.guidance
+            if g and g.position is not None and stand.calibrated_s >= CALIBRATION_S:
+                if g.path:  # drawn once a run: a drawing's key holds it till Stop
+                    draw.line(f"quad/path/{stand.owner}", g.path, colour="#7fe3a0")
+                    g.path = []
+                if not g.trail or math.dist(g.trail[-1], g.position) > 0.02:
+                    g.trail.append(tuple(g.position))
+                    draw.line(f"quad/trail/{stand.owner}", g.trail[-2000:], colour="#ffac49")
             nav = stand.guidance.navigator if stand.guidance else None
             if nav:
                 if nav.path and nav.carrot is not None:
