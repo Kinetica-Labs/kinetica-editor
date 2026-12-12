@@ -273,37 +273,12 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addTool(joint_->action()); // the bond: a joint, a force
     addForceButton(tb);
-    auto* spring = new QWidget; // a gap that takes the room left: the behaviour and the run stand together at the right
+    auto* spring = new QWidget; // a gap that takes the room left: the run and the behaviour stand together at the right
     spring->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tb->addWidget(spring);
     tb->addSeparator();
-    addSensorButton(tb); // the behaviour by the robot's roles: what it senses, what acts, what is made of parts, its code
-    addActionButton(tb);
-    addCompositionButton(tb);
-    { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
-        auto* script = new QToolButton;
-        script->setObjectName("scriptButton");
-        script->setText(QString(uiText("Kinetica", "Скрипт")) + " ▾");
-        script->setIcon(svgIcon("tools/script", 48));
-        script->setIconSize(tb->iconSize());
-        script->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте, на выбранном языке: он сразу на объекте и открыт в редакторе кода"));
-        auto* languages = new QMenu(script);
-        for (const auto& [word, label] : {std::pair{"python", "Python"}, std::pair{"rust", "Rust"}}) {
-            QAction* a = languages->addAction(svgIcon(QString("languages/") + word, 32), label); // the language known before its word is read
-            a->setObjectName(QString("script_") + word);
-            connect(a, &QAction::triggered, this, [this, language = QString(word)] {
-                if (!builder_->selectedId() || !ke::findEntity(builder_->graph(), builder_->selectedId()))
-                    return statusBar()->showMessage(uiText("Kinetica", "Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»"), 8000);
-                emit builder_->newScriptRequested(builder_->selectedId(), language);
-            });
-        }
-        script->setMenu(languages);
-        script->setPopupMode(QToolButton::InstantPopup);
-        tb->addWidget(script);
-        createButtons_.push_back(script);
-    }
-    tb->addSeparator();
+    // The run first, the behaviour after it: ▶ is pressed many times a session and the behaviour set seldom - the frequent
+    // one nearer the view (Fitts: about 460 px from the view's centre instead of 760 on a 1850 px window; Space plays too).
     const auto addRun = [this, tb](QAction* a) { // a step: «.», Симуляция
         tb->addAction(a);
         runButtons_.push_back(qobject_cast<QToolButton*>(tb->widgetForAction(a)));
@@ -341,6 +316,33 @@ void MainWindow::buildMainToolbar() {
         tb->addWidget(build);
     }
     tb->addSeparator();
+    addSensorButton(tb); // the behaviour by the robot's roles: what it senses, what acts, what is made of parts, its code
+    addActionButton(tb);
+    addCompositionButton(tb);
+    { // Code on the selected object, last of its parts: it reads the sensors and drives the rest.
+        auto* script = new QToolButton;
+        script->setObjectName("scriptButton");
+        script->setText(QString(uiText("Kinetica", "Скрипт")) + " ▾");
+        script->setIcon(svgIcon("tools/script", 48));
+        script->setIconSize(tb->iconSize());
+        script->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        script->setToolTip(uiText("Kinetica", "Свой код на выделенном объекте, на выбранном языке: он сразу на объекте и открыт в редакторе кода"));
+        auto* languages = new QMenu(script);
+        for (const auto& [word, label] : {std::pair{"python", "Python"}, std::pair{"rust", "Rust"}}) {
+            QAction* a = languages->addAction(svgIcon(QString("languages/") + word, 32), label); // the language known before its word is read
+            a->setObjectName(QString("script_") + word);
+            connect(a, &QAction::triggered, this, [this, language = QString(word)] {
+                if (!builder_->selectedId() || !ke::findEntity(builder_->graph(), builder_->selectedId()))
+                    return statusBar()->showMessage(uiText("Kinetica", "Скрипт: сначала выделите объект — щелчком в виде или в дереве «Сцена»"), 8000);
+                emit builder_->newScriptRequested(builder_->selectedId(), language);
+            });
+        }
+        script->setMenu(languages);
+        script->setPopupMode(QToolButton::InstantPopup);
+        tb->addWidget(script);
+        createButtons_.push_back(script);
+    }
+    tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
@@ -350,8 +352,8 @@ void MainWindow::buildMainToolbar() {
                          {uiText("Kinetica", "РАЗМЕСТИТЬ"), "surfaceMagnet", "mirrorButton"},
                          {uiText("Kinetica", "ФИЗИКА"), "toolCollider", "toolRigidBody"},
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
-                         {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
                          {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
+                         {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
                          {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
 }
 
