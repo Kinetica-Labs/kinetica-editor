@@ -202,6 +202,28 @@ void Viewport::drawOverlayLines(const QMatrix4x4& vp) {
         drawLines(d.strip, GL_LINE_STRIP, vp, hidden), drawLines(d.segments, GL_LINES, vp, hidden);
         glDepthFunc(GL_LEQUAL);
         drawLines(d.strip, GL_LINE_STRIP, vp, seen), drawLines(d.segments, GL_LINES, vp, seen);
+        // Points - a lidar's echoes, a map's cells - are the scene's surface: what stands in front of one hides it, as
+        // RViz draws a cloud. A disc of `size` pixels facing the eye, drawn 8 cm and a disc's width nearer to it than its
+        // point: an echo lies on the surface it hit and a 10 cm map cell's centre up to 7 cm inside what it marks, so its
+        // own surface does not hide it; a robot a metre in front does. Painted over the frame, they showed through it.
+        if (d.points.empty()) continue;
+        const GizmoView view = gizmoView();
+        const Vector3 eye = view.eye();
+        Vector3 right, up;
+        view.screenAxes(right, up);
+        std::vector<float> discs;
+        discs.reserve(d.points.size() * 8 * 12);
+        for (const Vector3& w : d.points) {
+            const float r = 0.5f * d.size * view.worldPerPixel(w);
+            const Vector3 toward = ke::length(eye - w) > 1e-6f ? ke::normalize(eye - w) : Vector3(0.0f);
+            const Vector3 c = w + toward * (2 * r + 0.08f);
+            for (int k = 0; k < 8; ++k) {
+                const float a0 = float(k) * 0.785398f, a1 = float(k + 1) * 0.785398f;
+                const Vector3 p0 = c + (right * std::cos(a0) + up * std::sin(a0)) * r, p1 = c + (right * std::cos(a1) + up * std::sin(a1)) * r;
+                discs.insert(discs.end(), {c.x, c.y, c.z, 0, p0.x, p0.y, p0.z, 0, p1.x, p1.y, p1.z, 0});
+            }
+        }
+        drawLines(discs, GL_TRIANGLES, vp, seen);
     }
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
@@ -226,11 +248,7 @@ void Viewport::drawOverlayMarks(QPainter& p) {
     std::vector<QRectF> taken; // the plates already drawn: a point's words never lie over another's
     for (const auto& [key, d] : drawings_) {
         if (!shown(key)) continue;
-        p.setPen(Qt::NoPen);
-        p.setBrush(d.colour);
-        for (const Vector3& w : d.points)
-            if (screen(w, at)) p.drawEllipse(at, d.size * 0.5, d.size * 0.5);
-        if (d.text.isEmpty()) continue;
+        if (d.text.isEmpty()) continue; // its points went with the lines, into the depth (drawOverlayLines)
         if (d.space == Drawing::Space::Screen) { // in the frame: `place`, fractions of the view from its left top
             at = QPointF(d.place.x() * width(), d.place.y() * height());
         } else {

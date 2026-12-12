@@ -130,6 +130,7 @@ class Car:
             row = next(r for r in ring if r[0] == "spec")
             spec = dict(zip(row[1::2], row[2::2]))
             car.navigator = Navigator(lidar, (at[0], -at[2]), math.radians(min(float(spec["fov_h_deg"]), 360.0)))
+            car.scan_height = start[1] + at[1]  # the map is drawn where the ring cut the walls, not on the floor under them
         return car
 
     def command(self, forward, turn):
@@ -222,9 +223,9 @@ def navigate(scene, car, dt):
     return car.navigator.carrot_for(car, car.goal_place, dt)
 
 
-def draw_plan(car, height):
+def draw_plan(car, height, scan_height):
     nav = car.navigator
-    walls = [(i * 0.1, height, k * 0.1) for i, k in nav.costmap.obstacles()]
+    walls = [(i * 0.1, scan_height, k * 0.1) for i, k in nav.costmap.obstacles()]
     if walls:
         draw.points(f"car/map/{car.owner}", walls, colour="#ff5d5d", size=5)
     if nav.path and len(nav.path) > 1:
@@ -260,7 +261,7 @@ def track(scene, dt, sensors):
                     draw.line(f"car/odometry/{car.owner}", list(car.trail), colour="#ffac49")
                 draw.circle(f"car/target/{car.owner}", (gx, gy + .28, gz), .31, colour="#64ff9b")
             if car.navigator:
-                draw_plan(car, .05)
+                draw_plan(car, .05, car.scan_height)
                 car.phase = car.navigator.state if car.phase == "Следование по пути" else car.phase
             show(phase=car.phase, distance=round(car.distance, 3), x=round(car.x, 3),
                  z=round(car.z, 3), yaw=round(math.degrees(car.yaw), 1))
