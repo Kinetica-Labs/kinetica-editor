@@ -901,6 +901,7 @@ void Viewport::paintGL() {
     drawSensorSignals(vp); // a lidar's rays and echoes: the robot's sight, drawn with the marks off too
     if (marksDrawn()) drawOverlays3D(vp);
     else {
+        if (marksVisible_) drawColliderGuides(vp); // through a camera too: «Коллайдеры всех тел» is asked for by name
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
         if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
     }
