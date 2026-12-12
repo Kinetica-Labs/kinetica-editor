@@ -245,10 +245,10 @@ def draw_plan(car, height, scan_height):
         if len(ahead) > 1:
             pieces = [ahead[k:k + 5] for k in range(0, max(1, len(ahead) - 1), 4)]
             draw.fill(f"car/plan/{car.owner}", [ribbon(p) for p in pieces if len(p) > 1], at=(0, 0.025, 0), turn=(-90, 0, 0),
-                      colour="#5ec8ff", opacity=0.5)
+                      colour="#5ec8ff", opacity=0.3)
             marks = chevrons(ahead, car.flow / 5)
             if marks:
-                draw.fill(f"car/arrows/{car.owner}", marks, at=(0, 0.03, 0), turn=(-90, 0, 0), colour="#5ec8ff", opacity=0.95, glow=0.6)
+                draw.fill(f"car/arrows/{car.owner}", marks, at=(0, 0.03, 0), turn=(-90, 0, 0), colour="#5ec8ff", opacity=0.6, glow=0.3)
 
 
 def smooth(path, reach=4, rounds=2):
@@ -258,7 +258,7 @@ def smooth(path, reach=4, rounds=2):
     return path
 
 
-def ribbon(path, width=0.14):
+def ribbon(path, width=0.08):
     """A path [(x, z)] on the floor as one filled outline `width` metres wide - x the world's x, y its -z (draw.fill turned
     -90° about x)."""
     left, right = [], []
@@ -280,8 +280,8 @@ def chevrons(path, phase, step=0.6, ahead=4.8):
             f = (marks[k] - s) / max(length, 1e-9)
             px, pz, dx, dz = ax + f * (bx - ax), az + f * (bz - az), (bx - ax) / length, (bz - az) / length
             nx, nz = -dz, dx
-            tip, left, right = (px + 0.13 * dx, pz + 0.13 * dz), (px - 0.08 * dx + 0.19 * nx, pz - 0.08 * dz + 0.19 * nz), (px - 0.08 * dx - 0.19 * nx, pz - 0.08 * dz - 0.19 * nz)
-            back = lambda p: (p[0] - 0.1 * dx, p[1] - 0.1 * dz)
+            tip, left, right = (px + 0.09 * dx, pz + 0.09 * dz), (px - 0.05 * dx + 0.13 * nx, pz - 0.05 * dz + 0.13 * nz), (px - 0.05 * dx - 0.13 * nx, pz - 0.05 * dz - 0.13 * nz)
+            back = lambda p: (p[0] - 0.06 * dx, p[1] - 0.06 * dz)
             out.append("M " + " L ".join(f"{x:.3f} {-z:.3f}" for x, z in (tip, left, back(left), back(tip), back(right), right)) + " Z")
             k += 1
         s += length
