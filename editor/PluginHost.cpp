@@ -10,6 +10,7 @@
 #include "RunHooks.h"
 
 #include "PluginPanel.h"
+#include "ProcessGroup.h"
 #include "Resources.h"
 #include "PythonRuntime.h"
 #include "SceneBuilder.h"
@@ -179,11 +180,11 @@ PluginHost::~PluginHost() {
     // Each plugin is asked to end first - its @on_quit stops what must not be left behind (a device's stream, its port) -
     // and killed only if it has not, 0.7 s after for them all together.
     for (auto& p : plugins_)
-        if (p->process) p->process->disconnect(this), p->process->terminate();
+        if (p->process) p->process->disconnect(this), processgroup::end(*p->process, false); // and what it started: its group
     QElapsedTimer waited;
     waited.start();
     for (auto& p : plugins_)
-        if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) p->process->kill(), p->process->waitForFinished(500);
+        if (p->process && !p->process->waitForFinished(int(std::max<qint64>(1, 700 - waited.elapsed())))) processgroup::end(*p->process, true), p->process->waitForFinished(500);
 }
 
 QString PluginHost::userFolder() const {
@@ -390,6 +391,7 @@ void PluginHost::launch(Plugin& p) {
     if (QFileInfo::exists(catalogOf(p.file))) env.insert("KE_PLUGIN_WORDS", catalogOf(p.file)); // tr() in it: the words it makes up
     hooks_->expect(p.name, p.token);
     p.process->setProcessEnvironment(env);
+    processgroup::lead(*p.process); // what it starts ends with it: a Nav2 outlived its window by two days
     p.process->setWorkingDirectory(QFileInfo(p.file).absolutePath());
     p.process->setProcessChannelMode(QProcess::MergedChannels); // its prints and its traceback, one tail
     const QString name = p.name;
@@ -464,8 +466,8 @@ void PluginHost::forget(const QString& file) {
 
 void PluginHost::stop(Plugin& p) {
     if (!p.process) return;
-    p.process->terminate();
-    if (!p.process->waitForFinished(700)) p.process->kill();
+    processgroup::end(*p.process, false);
+    if (!p.process->waitForFinished(700)) processgroup::end(*p.process, true);
 }
 
 // The process ended: its commands go, its calls fail; restarted when its file was saved, said on a banner when it fell.

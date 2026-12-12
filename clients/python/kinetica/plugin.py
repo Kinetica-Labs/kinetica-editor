@@ -456,9 +456,20 @@ def on_quit(fn):
 
 
 def _ending(scene):
-    """The editor ends a plugin with SIGTERM (PluginHost::stop, its close; killed 0.7 s later): @on_quit first."""
+    """The editor ends a plugin with SIGTERM (PluginHost::stop, its close; killed 0.7 s later): @on_quit first, then what the
+    plugin started: it heads a process group of its own (editor/ProcessGroup.h), the signal goes to the whole group - its
+    children end with it even when the editor is gone and only this process heard (a Nav2 outlived its window so)."""
     if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, lambda *_: (_quit(scene), os._exit(0)))
+        signal.signal(signal.SIGTERM, lambda *_: (_quit(scene), _end_group(), os._exit(0)))
+
+
+def _end_group():
+    if hasattr(os, "killpg") and os.getpgrp() == os.getpid():
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # the group's signal is not this one's again
+        try:
+            os.killpg(os.getpid(), signal.SIGTERM)
+        except OSError:
+            pass
 
 
 def _quit(scene):

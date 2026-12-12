@@ -366,6 +366,11 @@ int main(int argc, char** argv) {
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     const bool nobodyWatches = unattendedArgs(argc, argv);
     setSurfaceFormat(software, !nobodyWatches);
+    // A run nobody watches is a ROS 2 network of its own (1..100 by its process id): its plugins' topics - a walker's /goal_pose -
+    // never reach a window a person works in; an agent's hidden window moved a person's goal cube so (2026-12-12). A
+    // ROS_DOMAIN_ID set outside wins.
+    if (nobodyWatches && qEnvironmentVariableIsEmpty("ROS_DOMAIN_ID"))
+        qputenv("ROS_DOMAIN_ID", QByteArray::number(1 + QCoreApplication::applicationPid() % 100));
 
     std::vector<char*> args = withoutDesktopGrab(argc, argv, nobodyWatches);
     int count = int(args.size()) - 1; // QApplication keeps both: they live as long as main

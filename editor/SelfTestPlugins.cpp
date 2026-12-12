@@ -1018,6 +1018,56 @@ def redraw(scene):
     waitUntil([&] { return b.componentType("signs.sign").isEmpty(); }, 5000);
 }
 
+// A plugin's process isolation (ProcessGroup.h): what a plugin starts ends with it - a child beating a file every 0.1 s stops
+// beating once its plugin is restarted, as a Nav2 must once its window goes; and a run nobody watches is a ROS 2 network of
+// its own (main.cpp: ROS_DOMAIN_ID), so its plugins' topics never reach a window a person works in.
+void testProcessIsolation(Checker& c, EditorOps* ops, const QString& folder) {
+    QDir().mkpath(folder + "/spawner");
+    write(folder + "/spawner/plugin.py", R"py(import os, subprocess, sys
+from kinetica.plugin import command
+
+here = os.path.dirname(os.path.abspath(__file__))
+beat = "import os, sys, time\nwhile True:\n    open(sys.argv[1], 'w').write(str(time.time()))\n    time.sleep(0.1)\n"
+child = subprocess.Popen([sys.executable, "-c", beat, os.path.join(here, f"beat-{os.getpid()}.txt")])
+
+
+@command(label="Где я")
+def where(scene):
+    return {"domain": os.environ.get("ROS_DOMAIN_ID", ""), "beat": os.path.join(here, f"beat-{os.getpid()}.txt")}
+)py");
+    ops->runNow("plugin_scan", {});
+    const auto ask = [ops] { // a plugin's command answers later: through run()
+        auto got = std::make_shared<QJsonObject>();
+        ops->run("spawner_where", {}, [got](const QJsonObject& r) { *got = r; }, "ui");
+        waitUntil([got] { return !got->isEmpty(); }, 5000);
+        return *got;
+    };
+    QJsonObject first;
+    waitUntil([&] { first = ask(); return first.value("ok").toBool(); }, 15000);
+    const QString beat = first.value("beat").toString(), domain = first.value("domain").toString();
+    const auto stamp = [](const QString& f) { return QFileInfo(f).lastModified(); };
+    const bool beating = waitUntil([&] { return QFileInfo::exists(beat); }, 5000) && [&] { const QDateTime a = stamp(beat); pump(400); return stamp(beat) > a; }();
+    const auto running = [&] {
+        for (const QJsonValue& v : ops->runNow("plugin_list", {}).value("plugins").toArray())
+            if (v.toObject().value("name").toString() == "spawner") return v.toObject().value("state").toString() == "работает";
+        return false;
+    };
+    ops->runNow("plugin_reload", {{"name", "spawner"}});
+    pump(300);
+    waitUntil(running, 10000); // up again: no call is sent to the one ending
+    pump(1200);
+    const QDateTime after = stamp(beat);
+    pump(800);
+    const bool stopped = stamp(beat) == after; // the old child: no beat since its plugin was restarted
+    const bool separate = !domain.isEmpty() && domain != "0";
+    std::printf("  a plugin's child: beating %s, after the plugin's restart still %s; this run's ROS domain: %s%s\n", beating ? "yes" : "no",
+                stopped ? "no" : "yes", domain.isEmpty() ? "(none)" : qPrintable(domain),
+                first.value("ok").toBool() ? "" : qPrintable(" - its command: " + first.value("error").toString()));
+    c.check(beating && stopped, "what a plugin starts ends with it: its child is gone once the plugin restarts");
+    c.check(separate, "a run nobody watches is a ROS 2 network of its own: its plugins see a ROS_DOMAIN_ID other than 0");
+    QDir(folder + "/spawner").removeRecursively();
+}
+
 void testScan(Checker& c, QMainWindow& w, EditorOps* ops, PluginHost* host, const QString& folder) {
     const char* hello = "from kinetica.plugin import command\n\n\n@command(label=\"Привет\")\ndef hello(scene):\n    return {\"said\": True}\n";
     QDir().mkpath(folder + "/late");
@@ -1367,6 +1417,7 @@ int runPluginTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString&)
     testGizmos(c, w, b, v, ops, host, dir.path());
     testFillAndChange(c, w, b, v, ops, host, dir.path());
     testScan(c, w, ops, host, dir.path());
+    testProcessIsolation(c, ops, dir.path());
     testAssistants(c, w, ops, dir.path());
     testObservability(c, b, ops, host);
     { // A script being built says so in its card's place, not «не запущен»; the words go when it is up
