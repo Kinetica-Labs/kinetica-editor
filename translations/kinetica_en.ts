@@ -2507,11 +2507,6 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp"/>
-        <source>Датчик тока на мотор постоянного тока сочленения: ток обмотки с шумом и шагом АЦП по паспорту; модель из таблицы data/sensors/current.csv</source>
-        <translation>A current sensor on the joint's DC motor: the winding's current with its datasheet's noise and ADC step; its model a row of data/sensors/current.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp"/>
         <source>Датчик тока на мотор сочленения, как ACS712 или INA219: ток обмотки с шумом по паспорту; момент — K·N·I по паспорту мотора</source>
         <translation>A current sensor on the joint's motor, as an ACS712 or an INA219: the winding's current with its datasheet's noise; the torque is K·N·I by the motor's datasheet</translation>
     </message>
@@ -5401,11 +5396,6 @@ or create one from the toolbar.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv</source>
-        <translation>A flow camera on the body's bottom face, as on a drone: how fast the floor runs under it; the model from data/sensors/optical_flow.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
         <source>Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS</source>
         <translation>A flow camera on the bottom face, as on a drone: how fast the floor runs under it - with the height it gives the speed without GPS</translation>
     </message>
@@ -5667,39 +5657,9 @@ Sample </translation>
         <translation>” has no joint for this sensor to measure</translation>
     </message>
     <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="185"/>
-        <source>Квадратурный энкодер на сочленение тела: фронты A/B/Z и счёт</source>
-        <translation>Quadrature encoder on the body&apos;s joint. Reports A/B/Z edges and count.</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="185"/>
-        <source>Акселерометр и гироскоп на верх тела: модель из таблицы data/sensors/imu.csv</source>
-        <translation>Accelerometer and gyroscope to the top of the body: model from the table data/sensors/imu.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="186"/>
-        <source>Ультразвуковой дальномер из грани, обращённой к виду: модель из таблицы data/sensors/sonar.csv</source>
-        <translation>Ultrasonic rangefinder from the face facing the view: model from the table data/sensors/sonar.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="186"/>
-        <source>Подушка касания на грани, обращённой к виду: сила контактов через неё</source>
-        <translation>Touch cushion on the face facing the view: the strength of contacts through it</translation>
-    </message>
-    <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="187"/>
         <source>Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота</source>
         <translation>Six-axis force and moment sensor on the joint of the body, as in the wrist of a robot</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="188"/>
-        <source>Усилие привода сочленения по истине физики, без шума и задержки: для проверки, у настоящего робота такого прибора нет - честно мерит «Измерить ток мотора»</source>
-        <translation>The joint's drive effort as the physics has it, no noise or delay: for checking - a real robot has no such device; «Measure the motor's current» measures it honestly</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="189"/>
-        <source>Лидар из грани, обращённой к виду: луч, круг, сфера или фонарик — сколько лучей и в каком поле; модель из таблицы data/sensors/lidar.csv</source>
-        <translation>A lidar out of the face turned to the view: a beam, a ring, a sphere or a flashlight - how many rays over what field; a model from data/sensors/lidar.csv</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="200"/>
@@ -6724,11 +6684,6 @@ Sample </translation>
         <translation>The camera looks out of the face toward the view: angle and resolution in its card, its frame by sensor_frame</translation>
     </message>
     <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="292"/>
-        <source>Камера робота из грани, обращённой к виду: одна линза, кадр без глубины; угол и разрешение — числами её строки</source>
-        <translation>A robot's camera out of the face toward the view: one lens, a picture without depth; angle and resolution by the numbers of its line</translation>
-    </message>
-    <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="339"/>
         <source>Камера робота из грани, обращённой к виду: одна линза, кадр без глубины — линия на полу, метки, нейросеть по картинке</source>
         <translation>A robot's camera out of the face toward the view: one lens, a picture without depth — a line on the floor, markers, a network on the picture</translation>
@@ -7595,11 +7550,6 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv</source>
-        <translation>A barometer on top of the body: the air pressure at its height, standard atmosphere; model from data/sensors/barometer.csv</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
         <source>Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр</source>
         <translation>A barometer on top of the body: the air pressure at its height - a drone's or a rocket's height without GPS, about −12 Pa per metre</translation>
     </message>
@@ -7639,11 +7589,6 @@ Sample </translation>
 ошибка %5 м от истины</source>
         <translation>fix %1° N, %2° E, %3 m · speed %4 m/s
 error %5 m from the truth</translation>
-    </message>
-    <message>
-        <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv</source>
-        <translation>A GNSS receiver on top of the body: latitude, longitude, height and speed with its own error; the first fix takes time; model from data/sensors/gnss.csv</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>

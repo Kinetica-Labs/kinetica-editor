@@ -125,6 +125,7 @@ private:
     void addSensorButton(class QToolBar* tb); // «Приём ▾»: the sensors on the selected shape or its joint (constitution, article 17)
     void addActionButton(class QToolBar* tb); // «Действие ▾»: a DC motor and its driver on the selected joint (article 18)
     void addCompositionButton(class QToolBar* tb); // «Композиция ▾»: a few parts in one step (article 19)
+    void runRoleOp(const QString& op, const QJsonObject& args); // a role list's item: one operation, its error in the status bar
     void addForceButton(class QToolBar* tb);  // "Сила ▾": Толчок, Взрыв, Тяга, Притяжение
     void addMirrorButton(class QToolBar* tb); // "Отразить ▾": the selection's mirror images with their joints
     void addWorldPhysicsAction();

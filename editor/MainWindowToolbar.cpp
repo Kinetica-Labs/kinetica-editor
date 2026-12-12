@@ -785,17 +785,23 @@ static void refreshRoleItems(const std::vector<RoleItem>& items, QAction* why) {
 }
 
 // One item of a role list: an action named for the self-test, its tip kept in its data, its run refused with its reason.
-static void addRoleItem(QMenu* menu, std::vector<RoleItem>& items, QObject* owner, const char* name, const QIcon& icon, const QString& text, const QString& tip,
-                        std::function<QString()> misfit, std::function<void()> run, std::function<void(const QString&)> say) {
+static void addRoleItem(QMenu* menu, std::vector<RoleItem>& items, QStatusBar* bar, const char* name, const QIcon& icon, const QString& text, const QString& tip,
+                        std::function<QString()> misfit, std::function<void()> run) {
     QAction* a = menu->addAction(icon, text);
     a->setObjectName(name);
     a->setData(tip);
     a->setToolTip(tip);
-    QObject::connect(a, &QAction::triggered, owner, [misfit, run, say] {
-        if (const QString why = misfit(); !why.isEmpty()) return say(why);
+    QObject::connect(a, &QAction::triggered, bar, [misfit, run, bar] {
+        if (const QString why = misfit(); !why.isEmpty()) return bar->showMessage(why, 6000);
         run();
     });
     items.push_back({a, std::move(misfit)});
+}
+
+// A role list's item ran: its one operation, and why it did not go in the status bar.
+void MainWindow::runRoleOp(const QString& op, const QJsonObject& args) {
+    const QJsonObject r = ops_->runNow(op, args);
+    if (!r.value("ok").toBool(true) || r.contains("error")) statusBar()->showMessage(r.value("error").toString(), 6000);
 }
 
 // «Действие ▾» (constitution, article 18): what takes a command and acts on the world - a DC motor on the selected body's
@@ -806,11 +812,7 @@ void MainWindow::addActionButton(QToolBar* tb) {
     const auto [menu, why] = roleList(tb, button, "actionsButton", uiText("Kinetica", "Действие ▾"), svgIcon("joints/rotary-motor", 48),
                                       uiText("Kinetica", "Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела"));
     auto items = std::make_shared<std::vector<RoleItem>>();
-    const auto say = [this](const QString& s) { statusBar()->showMessage(s, 6000); };
-    const auto run = [this, say](const QString& op, const QJsonObject& args) {
-        const QJsonObject r = ops_->runNow(op, args);
-        if (!r.value("ok").toBool(true) || r.contains("error")) say(r.value("error").toString());
-    };
+    const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };
     const QString noJoint = uiText("Kinetica", "Выберите сочленение или тело, которое на нём висит");
     const auto motorOn = [this, noJoint](bool turn) {
         return [this, noJoint, turn]() -> QString {
@@ -824,19 +826,19 @@ void MainWindow::addActionButton(QToolBar* tb) {
     };
     // A small 12 V gear motor (stall K N U / R = 3 N m, 20 rad/s with no load) and a linear one (25 N, 2.4 m/s): the
     // numbers stand in the joint's card, its gearbox too.
-    addRoleItem(menu, *items, this, "addMotorTurn", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Мотор вращения — на шарнир"),
+    addRoleItem(menu, *items, statusBar(), "addMotorTurn", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Мотор вращения — на шарнир"),
                 uiText("Kinetica", "Мотор постоянного тока 12 В с редуктором 30 : 1 (упор 3 Н·м) на сочленение; команда — скважность его драйвера"),
                 motorOn(true), [this, run] {
                     run("assembly_drive", {{"joint", int(jointOfSelection(*builder_)->id)}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4},
                                            {"constant", 0.02}, {"ratio", 30}});
-                }, say);
-    addRoleItem(menu, *items, this, "addMotorLinear", svgIcon("joints/linear-actuator", 48), uiText("Kinetica", "Линейный мотор — на ползун"),
+                });
+    addRoleItem(menu, *items, statusBar(), "addMotorLinear", svgIcon("joints/linear-actuator", 48), uiText("Kinetica", "Линейный мотор — на ползун"),
                 uiText("Kinetica", "Линейный мотор постоянного тока 12 В (упор 25 Н) на ползун; команда — скважность его драйвера"),
                 motorOn(false), [this, run] {
                     run("assembly_drive", {{"joint", int(jointOfSelection(*builder_)->id)}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4}, {"constant", 5}});
-                }, say);
+                });
     menu->addSection(uiText("Kinetica", "Питание"));
-    addRoleItem(menu, *items, this, "addDriver", deviceIcon(DeviceIcon::Driver, 48), uiText("Kinetica", "Драйвер с батареей"),
+    addRoleItem(menu, *items, statusBar(), "addDriver", deviceIcon(DeviceIcon::Driver, 48), uiText("Kinetica", "Драйвер с батареей"),
                 uiText("Kinetica", "H-мост от батареи сцены (нет батареи — появится 3S) к мотору сочленения: скважность, ток, заряд"),
                 [this, noJoint]() -> QString {
                     const ke::JointObject* j = jointOfSelection(*builder_);
@@ -847,7 +849,7 @@ void MainWindow::addActionButton(QToolBar* tb) {
                         if (d.joint == j->id) return uiText("Kinetica", "У этого мотора уже есть драйвер");
                     return QString();
                 },
-                [this, run] { run("assembly_power", {{"joint", int(jointOfSelection(*builder_)->id)}}); }, say);
+                [this, run] { run("assembly_power", {{"joint", int(jointOfSelection(*builder_)->id)}}); });
     connect(menu, &QMenu::aboutToShow, this, [items, why = why] { refreshRoleItems(*items, why); });
     createButtons_.push_back(button);
 }
@@ -860,11 +862,7 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
     const auto [menu, why] = roleList(tb, button, "compositionButton", uiText("Kinetica", "Композиция ▾"), deviceIcon(DeviceIcon::Joint, 48),
                                       uiText("Kinetica", "Композиция — части со связями и кодом одним шагом отмены (статья 19); в дереве сцены видны её части"));
     auto items = std::make_shared<std::vector<RoleItem>>();
-    const auto say = [this](const QString& s) { statusBar()->showMessage(s, 6000); };
-    const auto run = [this, say](const QString& op, const QJsonObject& args) {
-        const QJsonObject r = ops_->runNow(op, args);
-        if (!r.value("ok").toBool(true) || r.contains("error")) say(r.value("error").toString());
-    };
+    const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };
     const auto oneBody = [this]() -> QString {
         const ke::Entity* e = selectedBody(*builder_);
         return e && builder_->selection().size() <= 2 ? QString() : uiText("Kinetica", "Выберите тело: композиция встанет на него");
@@ -872,7 +870,7 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
     const auto array = [](const ke::Vector3& v) { return QJsonArray{v.x, v.y, v.z}; };
     // The servo of parts on the selected joint: a geared DC motor, its driver with a battery, an encoder of 500 lines and
     // the driver board's PID from the encoder's counts to the duty, holding the joint where it stands - one scene_batch.
-    addRoleItem(menu, *items, this, "addServoOfParts", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Серво: мотор + энкодер + PID"),
+    addRoleItem(menu, *items, statusBar(), "addServoOfParts", svgIcon("joints/rotary-motor", 48), uiText("Kinetica", "Серво: мотор + энкодер + PID"),
                 uiText("Kinetica", "На сочленение выбранного тела: мотор 12 В с редуктором 30 : 1, драйвер с батареей, энкодер на 500 линий и PID на плате драйвера - "
                                    "держит угол по счёту энкодера, как настоящее серво; цель - командой драйверу (target), числа PID - в строке loop драйвера"),
                 [this]() -> QString {
@@ -893,16 +891,16 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
                         QJsonObject{{"as", "encoder"}, {"op", "assembly_encoder"}, {"args", QJsonObject{{"joint", joint}, {"lines", 500}}}},
                         loop("sensor", "$encoder"), loop("kp", 2), loop("kd", 0.05),
                         loop("deadband", 2 * 3.14159265358979 / 2000), loop("d_hz", 50)}}}); // one count still, the derivative calmed: no dither
-                }, say);
-    addRoleItem(menu, *items, this, "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с идеальным серво"),
+                });
+    addRoleItem(menu, *items, statusBar(), "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с идеальным серво"),
                 uiText("Kinetica", "Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по "
                                    "истине физики, без энкодера - для проверки; как настоящее - «Серво: мотор + энкодер + PID»"),
                 oneBody, [this, run] {
                     const std::vector<uint32_t>& s = builder_->selection();
                     const uint32_t a = selectedBody(*builder_)->id, b = s.size() == 2 ? (s[0] == a ? s[1] : s[0]) : 0;
                     run("assembly_actuator", {{"kind", "rotary"}, {"a", int(a)}, {"b", int(b)}});
-                }, say);
-    addRoleItem(menu, *items, this, "addMotorWheel", svgIcon("joints/cylinder", 48), uiText("Kinetica", "Мотор-колесо"),
+                });
+    addRoleItem(menu, *items, statusBar(), "addMotorWheel", svgIcon("joints/cylinder", 48), uiText("Kinetica", "Мотор-колесо"),
                 uiText("Kinetica", "Колесо с амортизатором, мотором, энкодером, драйвером и батареей на бок тела, ближний к виду"),
                 oneBody, [this, run] {
                     const ke::Entity* e = selectedBody(*builder_);
@@ -912,14 +910,14 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
                     ke::worldPose(builder_->graph(), *e, p, q);
                     const ke::Vector3 local = q.conjugate().rotate(look); // the body's own frame: left is its -z
                     run("assembly_wheel", {{"target", int(e->id)}, {"side", local.z < 0 ? "left" : "right"}, {"encoder", 500}, {"power", true}});
-                }, say);
-    addRoleItem(menu, *items, this, "addHousedCamera", deviceIcon(DeviceIcon::Stereo, 48), uiText("Kinetica", "Стереокамера в корпусе"),
+                });
+    addRoleItem(menu, *items, statusBar(), "addHousedCamera", deviceIcon(DeviceIcon::Stereo, 48), uiText("Kinetica", "Стереокамера в корпусе"),
                 uiText("Kinetica", "Корпус, крепление и стереопара на грань тела, обращённую к виду"),
                 oneBody, [this, run, array] {
                     ke::Vector3 at, look;
                     builder_->sensorPreview(ke::SensorKind::Stereo, at, look);
                     run("assembly_camera", {{"target", int(selectedBody(*builder_)->id)}, {"point", array(at)}, {"normal", array(look)}});
-                }, say);
+                });
     connect(menu, &QMenu::aboutToShow, this, [items, why = why] { refreshRoleItems(*items, why); });
     createButtons_.push_back(button);
 }
