@@ -1953,6 +1953,11 @@ orientation: the still start, %1 s</translation>
         <translation>Window layout: which panels are visible</translation>
     </message>
     <message>
+        <location filename="../editor/MainWindowLayout.cpp" line="129"/>
+        <source>Настройки редактора: язык, редактор кода, папка игр, плашка агента</source>
+        <translation>Editor settings: language, code editor, games folder, agent plate</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindowLayout.cpp" line="171"/>
         <source>Области</source>
         <translation>Panel Areas</translation>
