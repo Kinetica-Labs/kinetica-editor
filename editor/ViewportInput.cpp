@@ -65,14 +65,16 @@ void Viewport::viewAlong(int k) {
     updateHint();
 }
 
-// The point the camera turns around and zooms towards: what the cursor is on (an object, a body),
-// else the floor, else the depth of the current target.
+// The point the camera turns around and zooms towards: the surface the cursor is on (a shape's mesh, a body),
+// else the floor, else the depth of the current target. Only a surface: a force's arrow, a sensor's cone (a 160° camera's
+// reaches far ahead) or a light's glyph is taken by a click, but the wheel went to it and stopped half a metre short of
+// a 23 cm drone - as play does, where only the bodies are hit.
 QVector3D Viewport::pointUnderCursor(const QPointF& pos) const {
     const Ray ray = camera_.screenRay(pos, size());
     const auto q = [](const Vector3& p) { return QVector3D(p.x, p.y, p.z); };
     if (editMode_) {
-        const std::vector<PickHit> hits = pickAll(ray);
-        if (!hits.empty()) return q(hits.front().point);
+        for (const PickHit& h : pickAll(ray))
+            if (h.normal.x != 0 || h.normal.y != 0 || h.normal.z != 0) return q(h.point); // a mesh's polygon, not a glyph
     } else {
         int body;
         Vector3 hit;
