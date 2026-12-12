@@ -202,6 +202,7 @@ class Stand:
         self.goal_elapsed = 0.0
         self.goal_rate = (0., 0., 0.)  # the handle's angular velocity in the startup frame
         self.q = (1.0, 0.0, 0.0, 0.0)
+        self.world_acceleration = (0.0, 0.0, 0.0)
         self.bias_g = [0.0] * 3
         self.bias_a = [0.0] * 3
         self.calibrated_s = 0.0
@@ -338,6 +339,10 @@ class Stand:
             half_angle = 0.5 * speed * elapsed
             dq = (math.cos(half_angle), *(w * math.sin(half_angle) / speed for w in rate))
             self.q = unit(mul(self.q, dq))
+        # The specific force in the level frame (forward, left, up of the start, as the editor's x, -z, y), gravity
+        # taken out: the frame's acceleration in editor axes, for the guidance's place between fixes.
+        f = mul(mul(self.q, (0, *specific)), conjugate(self.q))[1:]
+        self.world_acceleration = (f[0], f[2] - GRAVITY, -f[1])
 
         error = mul(conjugate(self.q), self.target)
         tx, ty, tz = self.moment(error, omega, dt)
@@ -381,6 +386,41 @@ class Stand:
                     q=" ".join(f"{a:+.4f}" for a in self.q), error_deg=round(angle, 2))
 
 
+class AxisKalman:
+    """Where the frame is along one axis and how fast, from two imperfect witnesses - PX4's EKF2 in one dimension.
+    The accelerometer (every frame, smooth, its error growing as it is summed) carries the place on between fixes; each GNSS
+    fix (7 Hz, right on average, each one off by its noise) pulls the estimate towards itself by the share its noise earns
+    against the drift the accelerometer has gathered since. The shares are not tuned: they are the two datasheets' numbers.
+    State p, v; covariance P = [[pp, pv], [pv, vv]]."""
+
+    def __init__(self, p, v, sigma_p, sigma_v):
+        self.p, self.v = p, v
+        self.pp, self.pv, self.vv = sigma_p * sigma_p, 0.0, sigma_v * sigma_v
+
+    def predict(self, a, dt, sigma_a):
+        """p += v dt + a dt²/2, v += a dt; P = F P Fᵀ + Q, Q the white acceleration noise sigma_a over dt."""
+        self.p += self.v * dt + 0.5 * a * dt * dt
+        self.v += a * dt
+        q = sigma_a * sigma_a
+        pp = self.pp + 2 * dt * self.pv + dt * dt * self.vv + q * dt ** 4 / 4
+        pv = self.pv + dt * self.vv + q * dt ** 3 / 2
+        self.pp, self.pv, self.vv = pp, pv, self.vv + q * dt * dt
+
+    def correct(self, z, sigma, of_place):
+        """One measurement - the place (of_place) or the velocity - with its noise sigma: the gain is the estimate's
+        variance against the sum of it and the measurement's, so a noisier witness moves the estimate less."""
+        h_p, h_v = (1.0, 0.0) if of_place else (0.0, 1.0)
+        s = (self.pp if of_place else self.vv) + sigma * sigma
+        k_p, k_v = (self.pp / s, self.pv / s) if of_place else (self.pv / s, self.vv / s)
+        r = z - (self.p if of_place else self.v)
+        self.p += k_p * r
+        self.v += k_v * r
+        hp_p, hp_v = (self.pp, self.pv) if of_place else (self.pv, self.vv)  # H P: the row the measurement reads
+        self.pp -= k_p * hp_p
+        self.pv -= k_p * hp_v
+        self.vv -= k_v * hp_v
+
+
 class Guidance:
     """Position and velocity feedback in editor axes (Y up) with independent heading control."""
 
@@ -395,6 +435,12 @@ class Guidance:
         self.lever = (0., 0., 0.)  # the antenna from the centre of mass, in the frame's axes (PX4's EKF2_GPS_POS_*)
         self.next_read = 0.
         self.position = self.velocity = None
+        self.filters = None  # an AxisKalman an axis, made at the first fix
+        self.fix_velocity = None
+        # The witnesses' noise, from the datasheets (start() reads the frame's own GNSS spec): the place 1.1 cm (RTK), the
+        # velocity's 0.05 m/s median as a sigma (/0.6745), the accelerometer 400 ug/sqrt(Hz) over 260 Hz with half a degree
+        # of attitude error tilting gravity into it - 0.1 m/s².
+        self.sigma_place, self.sigma_height, self.sigma_velocity, self.sigma_accel = .011, .011, .05 / .6745, .1
         self.acceleration = (0., 0., 0.)
         self.specific_direction = (0., 0., 1.)
         self.integral = [0., 0., 0.]
@@ -403,28 +449,39 @@ class Guidance:
         # trails a moving cube by Kv v*/Kp (13 cm at 0.18 m/s) and swings wide of every turn.
         self.previous_target, self.reference_velocity, self.reference_acceleration = None, (0., 0., 0.), (0., 0., 0.)
 
-    def receive(self, fix, dt):
-        """The GNSS reading of this frame: a new fix is observed; between fixes (7 Hz) the place is carried on by
-        the last velocity - the controller never sees where the frame truly is."""
+    def receive(self, fix, dt, acceleration=(0., 0., 0.)):
+        """The GNSS reading of this frame and the accelerometer's world acceleration (editor axes, gravity taken out):
+        every frame the place is carried on by the acceleration, each new fix corrects it (AxisKalman) - the controller
+        never sees where the frame truly is, and a fix's centimetre of noise is no longer a step it chases 7 times a second."""
+        if self.filters is not None:
+            for f, a in zip(self.filters, acceleration):
+                f.predict(a, dt, self.sigma_accel)
         stamp = fix.get("sample_ns", -1)
-        if fix.get("position") is None or stamp <= 0:
-            return
-        if stamp != self.fix_ns:
+        if fix.get("position") is not None and stamp > 0 and stamp != self.fix_ns:
             elapsed = (stamp - self.fix_ns) / 1e9 if self.fix_ns > 0 else dt
             # The fix is the antenna's place; the centre of mass is the lever below it. The lever stands nearly upright and
             # the frame tilts at most tilt_limit, so it is taken unturned: 5° moves a 2 cm lever 2 mm.
             centre = tuple(a - l for a, l in zip(fix["position"], self.lever))
             self.fix_ns = stamp
-            self.observe(centre, fix["velocity"], elapsed)
-        elif self.position is not None:
-            self.position = tuple(p + v*dt for p, v in zip(self.position, self.velocity))
+            sigmas = (self.sigma_place, self.sigma_height, self.sigma_place)
+            if self.filters is None:
+                self.filters = [AxisKalman(p, v, sp, self.sigma_velocity) for p, v, sp in zip(centre, fix["velocity"], sigmas)]
+            else:
+                for f, p, v, sp in zip(self.filters, centre, fix["velocity"], sigmas):
+                    f.correct(p, sp, True)
+                    f.correct(v, self.sigma_velocity, False)
+            self.observe(fix["velocity"], elapsed)
+        if self.filters is not None:
+            self.position = tuple(f.p for f in self.filters)
+            self.velocity = tuple(f.v for f in self.filters)
 
-    def observe(self, position, velocity, dt):
-        if self.velocity is not None and dt > 0:
+    def observe(self, velocity, dt):
+        """The fixes' own velocity, differenced: the frame's acceleration the attitude filter takes gravity's way from."""
+        if self.fix_velocity is not None and dt > 0:
             blend = -math.expm1(-dt/.07)
             self.acceleration = tuple(a + blend*((v-old)/dt - a)
-                                      for a,v,old in zip(self.acceleration,velocity,self.velocity))
-        self.position, self.velocity = position, velocity
+                                      for a,v,old in zip(self.acceleration,velocity,self.fix_velocity))
+        self.fix_velocity = velocity
         x,y,z = self.acceleration
         proper = (x, -z, GRAVITY + y)  # editor X,Y,Z -> IMU forward,left,up
         if math.hypot(*proper) > .3*GRAVITY:
@@ -536,6 +593,12 @@ def start(scene):
                     antenna = scene.ed.scene_get(id=stand.guidance.gnss, line="pose", key="position", count=3)["values"]
                     centre = scene.ed.scene_get(id=owner, line="rigid", key="center_of_mass", count=3)["values"]
                     stand.guidance.lever = tuple(a - c for a, c in zip(antenna, centre))
+                    try:  # the filter's trust in the fixes: this receiver's own datasheet, not a number in the code
+                        spec = lambda key: scene.ed.scene_get(id=stand.guidance.gnss, line="spec", key=key, count=1)["values"][0]
+                        g = stand.guidance
+                        g.sigma_place, g.sigma_height, g.sigma_velocity = spec("h_acc_m"), spec("v_acc_m"), spec("vel_acc_m_s") / .6745
+                    except (OperationError, IndexError, KeyError, TypeError):
+                        pass  # a spec without them: the RTK receiver's numbers stay
                 else:
                     print(f"«Полёт к точке» на {owner}: нет GNSS - координатам неоткуда взяться: корпус держит только ориентацию, и его сносит")
             else:
@@ -561,7 +624,7 @@ def control(scene, dt, sensors):
     commands = {}
     for index, stand in enumerate(active):
         if stand.guidance:
-            stand.guidance.receive(sensors.get(stand.guidance.gnss, {}), dt)
+            stand.guidance.receive(sensors.get(stand.guidance.gnss, {}), dt, stand.world_acceleration)
             stand.guidance.update(scene, stand, dt)
         else:
             stand.update_goal(scene, dt)
