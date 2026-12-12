@@ -472,7 +472,9 @@ class Guidance:
                 for f, p, v, sp in zip(self.filters, centre, fix["velocity"], sigmas):
                     f.correct(p, sp, True)
                     f.correct(v, self.sigma_velocity, False)
-            self.observe(fix["velocity"], elapsed)
+            # The tilt reference from the filter's velocity, not the fix's: a fix's velocity is white noise (5 cm/s at
+            # 7 Hz), differenced it is 0.7 m/s² - a 4° false tilt the frame flew; held still, 8-10 cm of wander -> 3-4 cm.
+            self.observe(tuple(f.v for f in self.filters), elapsed)
         if self.filters is not None:
             self.position = tuple(f.p for f in self.filters)
             self.velocity = tuple(f.v for f in self.filters)
