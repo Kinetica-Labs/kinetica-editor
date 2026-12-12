@@ -2,6 +2,7 @@
 // engine, the drives the engine does not have stepped by our code, and the frame a viewer draws.
 #include "sim/RobotWorld.h"
 
+#include "core/Format.h"
 #include "core/Probe.h"
 #include "spatial/ConvexParts.h"
 #include "spatial/HullPoints.h"
@@ -160,7 +161,19 @@ static SceneGraph atSequenceStart(SceneGraph g) {
     return g;
 }
 
-RobotWorld::RobotWorld(SceneGraph graph) : graph_(atSequenceStart(std::move(graph))), live_(graph_) {}
+RobotWorld::RobotWorld(SceneGraph graph) : graph_(atSequenceStart(std::move(graph))), live_(graph_) {
+    // The world's own numbers within what an engine holds (WorldLimits): its gravity is read by the engine, the IMU and the
+    // mouse's hand alike, so it is kept here, once.
+    if (!within(graph_.world.gravity, WorldLimits::gravity)) {
+        const Vector3& g = graph_.world.gravity; // its largest part: the length of 1e20 would overflow to infinity
+        notes_.push_back("гравитация " + format("%g", double(std::max({std::fabs(g.x), std::fabs(g.y), std::fabs(g.z)}))) + " м/с² вне мира (до " + format("%g", double(WorldLimits::gravity)) + "): мир без неё");
+        graph_.world.gravity = live_.world.gravity = Vector3(0.0_r);
+    }
+    if (!within(graph_.world.size, WorldLimits::largest)) {
+        notes_.push_back("размер мира вне предела (до " + format("%g", double(WorldLimits::largest)) + " м): 12 × 3 × 10 м");
+        graph_.world.size = live_.world.size = Vector3(12, 3, 10);
+    }
+}
 
 std::shared_ptr<const TriMesh> RobotWorld::meshOf(const Entity& e) const {
     const std::string key = entityGeometryKey(e, graph_.baseDirectory);
@@ -229,10 +242,15 @@ void RobotWorld::build(PhysicsWorld& physics) {
         d.gravityScale = e.rigid.gravityScale;
         if (const auto g = groups.find(e.id); g != groups.end()) d.group = g->second;
         const std::shared_ptr<const TriMesh> mesh = meshOf(e);
-        const bool placed = isFinite(d.position) && isFinite(d.velocity) && isFinite(d.angularVelocity) &&
-                            std::isfinite(d.rotation.x + d.rotation.y + d.rotation.z + d.rotation.w);
-        if (!placed) error = "its pose or velocity is not a number"; // the engine would abort on it
-        const int b = placed ? physics.addBody(d, colliderShapes(e, *mesh), error) : -1;
+        const std::vector<ShapeDesc> shapes = colliderShapes(e, *mesh);
+        const bool placed = within(d.position, WorldLimits::reach) && within(d.velocity, WorldLimits::speed) &&
+                            within(d.angularVelocity, WorldLimits::speed) && std::isfinite(d.rotation.x + d.rotation.y + d.rotation.z + d.rotation.w);
+        const bool sized = std::all_of(shapes.begin(), shapes.end(), [](const ShapeDesc& s) {
+            return within(2 * shapeHalfSize(s), WorldLimits::largest) && within(s.position, WorldLimits::reach);
+        });
+        if (!placed) error = "место или скорость вне мира (до " + format("%g", double(WorldLimits::reach)) + " м от центра, " + format("%g", double(WorldLimits::speed)) + " м/с): тело не создано";
+        else if (!sized) error = "форма больше мира (до " + format("%g", double(WorldLimits::largest)) + " м): тело не создано";
+        const int b = placed && sized ? physics.addBody(d, shapes, error) : -1; // the engine would abort on it
         if (b < 0) {
             notes_.push_back("«" + e.name + "»: " + error);
             continue;
@@ -282,6 +300,24 @@ const LiveSensor* RobotWorld::sensor(uint32_t id) const {
 void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
     LiveJoint live;
     live.spec = j;
+    // A drive past what an engine holds (WorldLimits) spins the bodies to infinity inside the engine's step: it is left out.
+    const auto held = [](const JointDrive& v) {
+        return within(v.stiffness, WorldLimits::drive) && within(v.damping, WorldLimits::drive) && within(v.targetVelocity, WorldLimits::speed) &&
+               std::isfinite(v.target) && std::isfinite(v.constant + v.effort + v.voltage + v.resistance); // maxForce: infinity is «no limit»
+    };
+    for (JointDrive* v : {&live.spec.dof[0].drive, &live.spec.dof[1].drive, &live.spec.dof[2].drive, &live.spec.dof[3].drive,
+                          &live.spec.dof[4].drive, &live.spec.dof[5].drive, &live.spec.distance.drive})
+        if (v->enabled && !held(*v)) {
+            v->enabled = false;
+            notes_.push_back("«" + j.name + "»: привод вне мира (жёсткость и демпфирование до " + format("%g", double(WorldLimits::drive)) + ", скорость до " +
+                             format("%g", double(WorldLimits::speed)) + "): без привода");
+        }
+    if (!within(j.anchorA, WorldLimits::reach) || !within(j.anchorB, WorldLimits::reach)) {
+        notes_.push_back("«" + j.name + "»: точка крепления вне мира (до " + format("%g", double(WorldLimits::reach)) + " м): сустав не создан");
+        live.a = live.b = -1;
+        joints_.push_back(live);
+        return;
+    }
     live.a = bodyOf(j.a);
     live.b = j.b ? bodyOf(j.b) : -1;
     live.dof = mainFreedom(j);
@@ -300,9 +336,9 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
         if (d.type == JointType::Generic && j.dof[k].motion != JointMotion::Locked) d.free |= uint8_t(1 << k);
     if (d.type == JointType::Distance) { // the engine holds a rope's length, our code pulls a spring
         d.limited = j.distance.motion == JointMotion::Limited, d.lower = 0, d.upper = j.distance.upper;
-        live.ownDrive = j.distance.drive.enabled;
+        live.ownDrive = live.spec.distance.drive.enabled;
     } else if (live.dof >= 0) {
-        const JointFreedom& f = j.dof[live.dof];
+        const JointFreedom& f = live.spec.dof[live.dof];
         d.limited = f.motion == JointMotion::Limited;
         d.lower = f.lower, d.upper = f.upper;
         const JointDrive& v = f.drive;

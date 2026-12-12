@@ -390,6 +390,8 @@ bool actuatorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     } else {
         anchor = boxA.valid() ? boxA.center() : link->position;
     }
+    if (!within(anchor, WorldLimits::reach)) // a lever of 1e20 m once tuned the servo's damping to infinity
+        return e = "anchor is out of the world (" + format("%g", double(WorldLimits::reach)) + " m from the origin at most)", false;
     const std::string note = bodiesForJoint(g, ea, eb);
     const bool rotary = kind == "rotary";
     const uint32_t id = addJoint(g, rotary ? JointType::Hinge : JointType::Slider, ea, eb, anchor, axis);

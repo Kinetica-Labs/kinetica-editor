@@ -87,6 +87,8 @@ class OpAlgebra(unittest.TestCase):
         self.assertGreater(r["calls"], 300)
         self.assertEqual(r["accepted"], 0)
         self.assertEqual(r["laws"], [])
+        # numbers held but no world means (1e20 m, a wheel of 1e-30 m): accepted or refused, never a crash, never inf
+        self.assertEqual(op_algebra.poison(op_algebra.HUGE)["laws"], [])
 
     def test_the_walks_cover_every_ordered_triple(self):
         walks = op_algebra.sequence_cover(9, seed=3)

@@ -933,3 +933,35 @@ void testSceneApiWheelRadiusBounds() {
         CHECK(a["ok"].truth() && a["wheel"].integer() > 0 && stepped["ok"].truth(), "a wheel of %g m is made and the world steps: %s", radius, toJson(a).c_str());
     }
 }
+
+// Numbers the core holds but no world means - a body 3e38 m away, a shape of 1e9 m, a drive of stiffness 3e38, a gravity
+// of 1e20 - once aborted the core inside Box3D's step (tools/op_algebra.py --poison huge). The world keeps WorldLimits:
+// what is beyond is left out with a note, the rest plays.
+void testSceneApiWorldLimits() {
+    Scene s(KE_DATA);
+    const auto add = [&](const char* json) { return call(s, "scene_add", json)["id"].integer(); };
+    add(R"({"shape": "box", "position": [3e38, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    add(R"({"shape": "box", "position": [0, 1, 2], "size": [1e9, 0.2, 0.2], "role": "rigid"})");
+    const int64_t arm = add(R"({"shape": "box", "position": [1, 0.5, 0], "size": [0.4, 0.06, 0.06], "role": "rigid"})");
+    const int64_t joint = call(s, "assembly_joint", ("{\"a\": " + std::to_string(arm) + ", \"b\": 0, \"type\": \"hinge\", \"anchor\": [0.8, 0.5, 0], \"axis\": [0, 0, 1]}").c_str())["id"].integer();
+    call(s, "assembly_drive", ("{\"joint\": " + std::to_string(joint) + ", \"stiffness\": 3e38, \"target\": 0.5}").c_str());
+    const int64_t box = add(R"({"shape": "box", "position": [-1, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    const Value stepped = call(s, "sim_step", R"({"frames": 60})");
+    const Value state = call(s, "sim_state");
+    std::string notes;
+    for (const Value& n : state["notes"].items()) notes += n.text("") + "\n";
+    const auto said = [&](const char* words) { return notes.find(words) != std::string::npos; };
+    double y = NAN;
+    for (const Value& b : state["shapes"].items())
+        if (b["id"].integer() == box) y = b["position"].items()[1].number();
+    CHECK(stepped["ok"].truth() && said("место или скорость вне мира") && said("форма больше мира") && said("привод вне мира"),
+          "a body far away, a shape too big and a drive too stiff are left out with notes, the world steps:\n%s", notes.c_str());
+    CHECK(std::isfinite(y) && y < 0.2, "the rest plays: the plain box fell to the floor (%g m)", y);
+    Scene heavy(KE_DATA);
+    call(heavy, "scene_add", R"({"shape": "box", "position": [0, 1, 0], "size": [0.2, 0.2, 0.2], "role": "rigid"})");
+    call(heavy, "world_set", R"({"line": "world", "key": "gravity", "values": [0, -1e20, 0]})");
+    const Value fell = call(heavy, "sim_step", R"({"frames": 60})");
+    std::string why;
+    for (const Value& n : fell["notes"].items()) why += n.text("");
+    CHECK(fell["ok"].truth() && why.find("гравитация 1e+20 м/с²") != std::string::npos, "a gravity of 1e20 m/s² is left out with a note: %s", why.c_str());
+}

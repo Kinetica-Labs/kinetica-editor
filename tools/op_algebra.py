@@ -17,7 +17,7 @@ ids an entity); RECIPES gives the few a schema cannot (which line of the scene f
     python3 tools/op_algebra.py --reach    # every scene of the repository built again by operations alone, 2 s
     python3 tools/op_algebra.py --axes     # every product of each edit's properties; every pair of variants: couplings
     python3 tools/op_algebra.py --poison   # every number field of every operation given infinity and NaN: refused in words
-    python3 tools/op_algebra.py --poison huge   # numbers held but overflowing (1e20, 3e38): a gap measured, not a law
+    python3 tools/op_algebra.py --poison huge   # numbers held but no world means (1e20 m, 1e-30 m): left out or refused, never a crash
 
 The automaton: a scene's state is infinite, its class finite (the world's mode, the kinds of object held); walks are a
 sequence covering array - every ordered triple of the 53 actions in that order in one of them - and each is undone
@@ -259,9 +259,10 @@ def run(sample=None, seed=1):
 # (the wire stays), the answer is a success or a refusal in words, no nan or inf is written into the scene, and the world
 # then steps five frames alive.
 POISON = (1e39, -1e39, float("nan"))
-# Numbers the core holds but no world means - a size of 1e20 m, a stiffness at float's edge - overflow while the world
-# counts: a gap measured (--poison huge), not yet a law; its fix needs bounds by quantity and a guard in the step.
-HUGE = (3e38, 1e20)
+# Numbers the core holds but no world means - a size of 1e20 m, a stiffness at float's edge, a wheel of 1e-30 m - once
+# aborted Box3D inside its step: the world keeps WorldLimits (scene/PhysicsSettings.h), what is beyond is left out with a
+# note or refused in words. The same laws (--poison huge); what is accepted here is a number, held.
+HUGE = (3e38, 1e20, 1e9, 1e5, 1e-30)
 NOT_POISONED = LEFT_OUT | {"scene_save", "scene_open", "scene_new", "script_run"}
 NON_FINITE = re.compile(r"(?<![\w.])-?(nan|inf)(?![\w])", re.I)
 
@@ -816,7 +817,7 @@ def main(argv=None):
     a.add_argument("--reach", action="store_true", help="every scene of the repository built again by operations alone")
     a.add_argument("--axes", action="store_true", help="every product of each edit's properties, every pair of variants: hidden couplings")
     a.add_argument("--poison", nargs="?", const="law", choices=("law", "huge"),
-                   help="every number field of every operation given infinity and NaN (huge: numbers held but overflowing - a gap)")
+                   help="every number field of every operation given infinity and NaN (huge: numbers held but no world means)")
     a.add_argument("scenes", nargs="*", help="scene paths or glob patterns for --reach (default: repository examples and fixtures)")
     args = a.parse_args(argv)
     if args.scenes and not args.reach:
