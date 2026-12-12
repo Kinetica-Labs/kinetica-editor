@@ -175,18 +175,23 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
     // The bar as the user placed it (2026-12-11, as Fusion's application bar): the history (Undo, Redo) at the left edge;
-    // Joint, Force; a gap; the behaviour (Sensor, Script) beside the run.
+    // Joint, Force; a gap; the behaviour by the robot's roles (Приём, Действие, Композиция - constitution, articles 17-19)
+    // and Script beside the run.
     const auto* undo = w.findChild<QAction*>("actionUndo");
+    const auto* acts = w.findChild<QToolButton*>("actionsButton");
+    const auto* composition = w.findChild<QToolButton*>("compositionButton");
     const auto* redo = w.findChild<QAction*>("actionRedo");
-    c.check(at >= 0 && at + 7 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+    c.check(at >= 0 && at + 9 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
             !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
             actions[0] == undo && actions[1] == redo && actions[2]->isSeparator() &&
+            at + 9 < actions.size() && acts && composition &&
             bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() && bar->widgetForAction(actions[at + 4]) == sensors &&
-            bar->widgetForAction(actions[at + 5]) == script && actions[at + 6]->isSeparator() &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7])) &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction() &&
-            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 7]))->defaultAction()->objectName() == "actionPlay",
-            "the history - Undo, Redo - at the left edge; the bond: Joint, Force; the behaviour - Sensor, Script - beside the run");
+            bar->widgetForAction(actions[at + 5]) == acts && bar->widgetForAction(actions[at + 6]) == composition &&
+            bar->widgetForAction(actions[at + 7]) == script && actions[at + 8]->isSeparator() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 9])) &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 9]))->defaultAction() &&
+            qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 9]))->defaultAction()->objectName() == "actionPlay",
+            "the history - Undo, Redo - at the left edge; the bond: Joint, Force; the behaviour - Приём, Действие, Композиция, Script - beside the run");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     // Nothing selected, every sensor that needs a body grey (a camera stands free): the menu says why at its top, no hover needed; a body selected, the line goes.
     const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
@@ -614,7 +619,7 @@ void testFirstMinute(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v, c
     pump(200);
     const QString fourth = mw->firstMinuteText();
     std::printf("  then: «%s…» / «%s…» / «%s…»\n", qPrintable(second.left(40)), qPrintable(third.left(40)), qPrintable(fourth.left(40)));
-    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Добавить датчик ▾") &&
+    c.check(second.contains("W S A D") && third.contains("бегунок") && fourth.contains("Приём ▾") &&
                 QSettings().value("hints/firstMinuteDone").toBool(),
             "the bubble leads: the arm's keys and ■, the playhead over the take, what is next");
     if (auto* close = w.findChild<FirstStartHint*>()) emit close->closeClicked();
@@ -1003,7 +1008,7 @@ void testPowerCards(Checker& c, QMainWindow& w, SceneBuilder& b) {
 
 } // namespace
 
-// «Добавить датчик → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
+// «Приём → Энкодер» with a joint selected puts it on that joint; with nothing it can go on, the item is off and says why - a tester's
 // press on a selected joint once answered nothing and made nothing.
 void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     b.newScene();
@@ -1025,6 +1030,48 @@ void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     const bool closed = encoder && !encoder->isEnabled() && encoder->toolTip().contains("Выберите"); // without its menu opened
     std::printf("  encoder on a selected joint: joint %u, on it %s; with nothing selected the item off: %s\n", joint, onIt ? "yes" : "no", closed ? "yes" : "no");
     c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
+}
+
+// The bar's role lists (constitution, articles 17-19) put what their names say: «Действие → Мотор вращения» a geared DC motor
+// on the hinge the selected arm hangs on, «Линейный мотор» nothing there (a hinge is no slider: the item says why),
+// «Драйвер с батареей» its driver and a pack; «Композиция → Сустав с серво» a joint and its servo on a second arm in one
+// undo step - one Ctrl+Z takes both away.
+void testRoleLists(Checker& c, QMainWindow& w, SceneBuilder& b) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "post"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.5, 0}}, {"size", QJsonArray{0.1, 1, 0.1}}, {"fixed", true}}}},
+        QJsonObject{{"as", "arm"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0.2, 1.05, 0}}, {"size", QJsonArray{0.4, 0.04, 0.04}}, {"role", "rigid"}}}},
+        QJsonObject{{"op", "assembly_joint"}, {"args", QJsonObject{{"a", "$arm"}, {"b", "$post"}, {"type", "hinge"}, {"anchor", QJsonArray{0, 1.05, 0}}, {"axis", QJsonArray{0, 0, 1}}}}},
+        QJsonObject{{"as", "free"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0.6}}, {"size", QJsonArray{0.2, 0.2, 0.2}}, {"role", "rigid"}}}}}}});
+    const QJsonArray r = made.value("results").toArray();
+    const uint32_t arm = uint32_t(r.at(1).toObject().value("id").toInt()), joint = uint32_t(r.at(2).toObject().value("id").toInt()),
+                   free = uint32_t(r.at(3).toObject().value("id").toInt());
+    const auto drive = [&] { return ke::findJoint(b.graph(), joint)->dof[ke::DofRx].drive; };
+    b.select(arm);
+    pump(30);
+    trigger(w, "addMotorLinear");
+    pump(30);
+    const bool refused = !(drive().constant > 0);
+    trigger(w, "addMotorTurn");
+    pump(30);
+    const bool motor = drive().constant > 0 && drive().ratio == 30;
+    trigger(w, "addDriver");
+    pump(30);
+    const bool fed = b.graph().drivers.size() == 1 && b.graph().drivers[0].joint == joint && b.graph().batteries.size() == 1;
+    const size_t joints = b.graph().joints.size();
+    b.select(free);
+    pump(30);
+    trigger(w, "addServoJoint");
+    pump(30);
+    const bool servo = b.graph().joints.size() == joints + 1 && b.graph().joints.back().a == free && b.graph().joints.back().dof[ke::DofRx].drive.stiffness > 0;
+    trigger(w, "actionUndo");
+    pump(30);
+    const bool oneStep = b.graph().joints.size() == joints;
+    std::printf("  role lists: linear on a hinge refused %s, geared motor %s, driver and pack %s, servo joint %s, one undo %s\n", refused ? "yes" : "no",
+                motor ? "yes" : "no", fed ? "yes" : "no", servo ? "yes" : "no", oneStep ? "yes" : "no");
+    c.check(refused && motor && fed && servo && oneStep, "«Действие» puts a geared motor and its driver on the selected joint, refuses a linear one on a hinge; "
+                                                          "«Композиция» a servo joint in one undo step");
 }
 
 // A DC motor at 0 V with no driver says in its joint's card that it stands still, with «Питание от батареи» there; the
@@ -1136,6 +1183,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testSceneFilter(c, w, b);
     testSceneLinks(c, w, b);
     testMotorPower(c, w, b);
+    testRoleLists(c, w, b);
     testMotionFields(c, w, b);
     if (!shotsDir.isEmpty()) cubeCapsuleShot(w, b, shotsDir);
     return c.failures;

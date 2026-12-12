@@ -1284,8 +1284,8 @@ The picture is being prepared…</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="671"/>
-        <source>Датчик на выбранное</source>
-        <translation>Sensor on Selection</translation>
+        <source>Приём</source>
+        <translation>Sense</translation>
     </message>
     <message>
         <location filename="../editor/MainWindow.cpp" line="672"/>
@@ -2371,8 +2371,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowStart.cpp" line="225"/>
-        <source>Дальше: «Добавить датчик ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
-        <translation>Choose Add sensor ▾ to add vision or force sensing, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
+        <source>Дальше: «Приём ▾» — глаза и чувство силы руке; «Файл → Примеры…» — другие сцены. Каждое действие — строкой Python: Вид → Консоль API</source>
+        <translation>Choose Sense ▾ to add vision or force sensing, or open another scene from File → Examples… View → API Console shows each action as a Python call.</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="62"/>
@@ -2472,13 +2472,128 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="276"/>
-        <source>Добавить датчик ▾</source>
-        <translation>Add sensor ▾</translation>
+        <source>Приём ▾</source>
+        <translation>Sense ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция</source>
+        <translation>Composition</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Действие ▾</source>
+        <translation>Act ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела</source>
+        <translation>Act - actuators: they take a command and act on the world (article 18). On the selected body's joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите сочленение или тело, которое на нём висит</source>
+        <translation>Select a joint or the body hanging on it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Это сочленение не вращается: мотору вращения нужен шарнир</source>
+        <translation>This joint does not turn: a rotary motor needs a hinge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Это сочленение не ходит: линейному мотору нужен ползун</source>
+        <translation>This joint does not slide: a linear motor needs a slider</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Мотор вращения — на шарнир</source>
+        <translation>Rotary motor - on a hinge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Мотор постоянного тока 12 В с редуктором 30 : 1 (упор 3 Н·м) на сочленение; команда — скважность его драйвера</source>
+        <translation>A 12 V DC motor with a 30 : 1 gearbox (3 N m stall) on the joint; its command is its driver's duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Линейный мотор — на ползун</source>
+        <translation>Linear motor - on a slider</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Линейный мотор постоянного тока 12 В (упор 25 Н) на ползун; команда — скважность его драйвера</source>
+        <translation>A 12 V linear DC motor (25 N stall) on the slider; its command is its driver's duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Питание</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Драйвер с батареей</source>
+        <translation>Driver with a battery</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>H-мост от батареи сцены (нет батареи — появится 3S) к мотору сочленения: скважность, ток, заряд</source>
+        <translation>An H-bridge from the scene's battery (none: a 3S pack appears) to the joint's motor: duty, current, charge</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Сначала мотор постоянного тока на это сочленение</source>
+        <translation>First a DC motor on this joint</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>У этого мотора уже есть драйвер</source>
+        <translation>This motor already has a driver</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция ▾</source>
+        <translation>Composition ▾</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Композиция — части со связями и кодом одним шагом отмены (статья 19); в дереве сцены видны её части</source>
+        <translation>Composition - parts with their links and code in one undo step (article 19); the scene's tree shows its parts</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите тело: композиция встанет на него</source>
+        <translation>Select a body: the composition goes on it</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Сустав с серво</source>
+        <translation>Joint with a servo</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво пока идеальное: держит угол по истине, без энкодера (статья 18, долг)</source>
+        <translation>A hinge and a servo tuned to its load; to the world or to the second selected body. The servo is still ideal: it holds the angle by the truth, with no encoder (article 18, a debt)</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Колесо с амортизатором, мотором, энкодером, драйвером и батареей на бок тела, ближний к виду</source>
+        <translation>A wheel with its shock, motor, encoder, driver and battery on the body's side nearest the view</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Стереокамера в корпусе</source>
+        <translation>Stereo camera in its housing</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Корпус, крепление и стереопара на грань тела, обращённую к виду</source>
+        <translation>A housing, its mount and the stereo pair on the body's face toward the view</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="280"/>
-        <source>Датчик на выбранное тело или на его сочленение: без своей формы, накидывается как свойство</source>
-        <translation>Attach a sensor to the selected body or its joint. Sensors are components without their own geometry.</translation>
+        <source>Приём — датчики: читают мир и отдают показания (статья 17). На выбранное тело или на его сочленение, без своей формы</source>
+        <translation>Sense - sensors: they read the world and give readings (article 17). On the selected body or its joint, no shape of their own</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp" line="288"/>
@@ -5281,18 +5396,18 @@ or create one from the toolbar.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Сила нажатия</source>
-        <translation>Pressing force</translation>
+        <source>Почувствовать нажатие</source>
+        <translation>Feel a press</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Сила и момент в суставе</source>
-        <translation>Force and torque in a joint</translation>
+        <source>Измерить силу и момент в суставе</source>
+        <translation>Measure force and torque in a joint</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Усилие мотора</source>
-        <translation>Motor effort</translation>
+        <source>Измерить, сколько тянет мотор</source>
+        <translation>Measure how hard the motor pulls</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>

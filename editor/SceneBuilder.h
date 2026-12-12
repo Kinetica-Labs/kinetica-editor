@@ -262,7 +262,7 @@ public:
     // Lights and cameras (SceneBuilderLights.cpp). A new light or camera is one undo step.
     const std::vector<QAction*>& lightActions() const { return lightActions_; } // Солнце, Лампа, Прожектор
     QAction* cameraAction() const { return cameraAct_; }
-    // «Добавить датчик ▾» of the top bar: the six kinds (ke::SensorKind order), each put on the selected shape or on the joint
+    // «Приём ▾» of the top bar: the six kinds (ke::SensorKind order), each put on the selected shape or on the joint
     // it hangs on; updateSensorActions greys out what does not fit and says why.
     const std::vector<QAction*>& sensorActions();
     void updateSensorActions();

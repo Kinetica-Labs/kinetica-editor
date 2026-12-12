@@ -486,7 +486,7 @@ def joint(s):
 
 @shot_of
 def sensors(s):
-    """«Добавить датчик»: its menu; an IMU and a sonar on a cart, the sonar's datasheet in the inspector."""
+    """«Приём»: its menu; an IMU and a sonar on a cart, the sonar's datasheet in the inspector."""
     s.new([-0.9, 1.1, 1.9], [0.5, 0.25, 0])
     cart = s.add("box", "cart", position=[0, 0.2, 0], size=[0.6, 0.2, 0.4], role="rigid")
     s.add("box", "wall", position=[1.5, 0.4, 0], size=[0.1, 0.8, 1.2], role="collider")

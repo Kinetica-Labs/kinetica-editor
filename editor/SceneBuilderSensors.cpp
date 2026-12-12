@@ -52,8 +52,8 @@ const char* kSensorNames[] = {QT_TRANSLATE_NOOP("Kinetica", "Энкодер"), "
                                QT_TRANSLATE_NOOP("Kinetica", "Оптический поток"), QT_TRANSLATE_NOOP("Kinetica", "Барометр"), "GNSS", QT_TRANSLATE_NOOP("Kinetica", "Камера")};
 // What each one answers, before its name, in the menus: a newcomer looks for what to measure, not for a part number.
 const char* kSensorQuestions[] = {QT_TRANSLATE_NOOP("Kinetica", "Угол сустава"), QT_TRANSLATE_NOOP("Kinetica", "Наклон и вращение"),
-                                  QT_TRANSLATE_NOOP("Kinetica", "Расстояние до препятствия"), QT_TRANSLATE_NOOP("Kinetica", "Сила нажатия"),
-                                  QT_TRANSLATE_NOOP("Kinetica", "Сила и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Усилие мотора"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Расстояние до препятствия"), QT_TRANSLATE_NOOP("Kinetica", "Почувствовать нажатие"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Измерить силу и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Измерить, сколько тянет мотор"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Картинка и глубина"), QT_TRANSLATE_NOOP("Kinetica", "Что вокруг"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Скорость над полом"), QT_TRANSLATE_NOOP("Kinetica", "Высота по давлению"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Где на Земле"), QT_TRANSLATE_NOOP("Kinetica", "Картинка")};

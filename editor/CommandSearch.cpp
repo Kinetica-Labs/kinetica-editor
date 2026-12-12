@@ -99,7 +99,7 @@ void CommandSearch::collect() {
         if (top->menu()) collectMenu(top->menu(), plain(top->text()));
     std::set<QAction*> seen;
     for (const Command& c : commands_) seen.insert(c.action);
-    // The bars' buttons, and the lists under their ▾ - «Сустав ▾», «Фигура ▾», «Добавить датчик ▾»: «сустав» typed once found
+    // The bars' buttons, and the lists under their ▾ - «Сустав ▾», «Фигура ▾», «Приём ▾»: «сустав» typed once found
     // nothing, the bar's lists were left out.
     const QString bar = uiText("Kinetica", "Панель");
     for (QToolBar* tb : window_->findChildren<QToolBar*>())

@@ -599,8 +599,8 @@ The card shows the angle, the target and the torque after <img src="images/ui/ic
 ### Sensors
 
 Select a body or a joint and press <img src="images/ui/icons/sensor.png" height="22" alt=""> Add sensor. An item starts with what the sensor
-measures: «Tilt and turn — IMU», «Distance to an obstacle — Sonar», «What is around — Lidar», «Pressing force — Touch»; on a
-joint «Joint angle — Encoder», «Force and torque in a joint», «Motor effort». While the cursor is on an item, the view shows where
+measures: «Tilt and turn — IMU», «Distance to an obstacle — Sonar», «What is around — Lidar», «Feel a press — Touch»; on a
+joint «Joint angle — Encoder», «Measure force and torque in a joint», «Measure how hard the motor pulls». While the cursor is on an item, the view shows where
 the sensor will sit (a dot) and which way it will look (a ray).
 
 ![The Add sensor menu](images/ui/en/sensor-menu.png)

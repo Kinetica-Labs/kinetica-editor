@@ -902,7 +902,8 @@ void MainWindow::buildSceneMenu() {
     file->insertSeparator(anchor);
     menu->addSection(uiText("Kinetica", "Добавить"));
     const std::pair<const char*, const char*> lists[] = {{"shapesButton", uiText("Kinetica", "Фигура")}, {"lightsButton", uiText("Kinetica", "Свет")},
-                                                         {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Датчик на выбранное")},
+                                                         {"camerasButton", uiText("Kinetica", "Камера")}, {"sensorsButton", uiText("Kinetica", "Приём")},
+                                                         {"actionsButton", uiText("Kinetica", "Действие")}, {"compositionButton", uiText("Kinetica", "Композиция")},
                                                          {"forcesButton", uiText("Kinetica", "Сила")}};
     const std::vector<QAction*> instant = shapeAddActions();
     for (const auto& [button, title] : lists)
