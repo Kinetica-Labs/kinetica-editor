@@ -254,6 +254,7 @@ if(Qt6_FOUND)
     editor/SceneBuilderSequence.cpp editor/EditorOpsRecord.cpp editor/ControllerKeys.h editor/ControllerKeys.cpp editor/Gamepad.h editor/GlDesktopNames.h editor/TouchSticks.h editor/TouchSticks.cpp
     editor/ScriptRunner.h editor/ScriptRunner.cpp
     editor/CodeEditor.h editor/CodeEditor.cpp
+    editor/Settings.h editor/Settings.cpp editor/SettingsDialog.h editor/SettingsDialog.cpp editor/EditorOpsSettings.cpp
     editor/PluginHost.h editor/PluginHost.cpp editor/RunHooks.h editor/RunHooks.cpp editor/PluginPanel.h editor/PluginPanel.cpp editor/MainWindowPlugins.cpp editor/PythonRuntime.h editor/Resources.h editor/SequencerPanel.h editor/SequencerPanel.cpp
     editor/SequencerViews.h editor/SequencerTimeline.cpp editor/SequencerCurves.cpp
     editor/SceneBuilderSelection.cpp editor/SceneBuilderApi.cpp editor/SceneBuilderCode.cpp

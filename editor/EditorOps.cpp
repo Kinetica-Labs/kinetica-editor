@@ -37,6 +37,7 @@ EditorOps::EditorOps(SceneBuilder* builder, Viewport* view, SimController* ctrl,
     addJournalOps();
     addStateOps();
     addAssistantOps();
+    addSettingsOps();
     addHostSync("ops_list", [this](const QJsonObject& a) {
         return ok({{"ops", list(coreValue(a.value("families")))}, {"protocol_version", ke::kProtocolVersion}});
     });

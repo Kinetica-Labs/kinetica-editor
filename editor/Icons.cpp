@@ -929,6 +929,48 @@ void drawCompositionIcon(QPainter& p) {
     brick(1, 1.4, 0, 2, 1.4, 2, QColor(240, 150, 60));
 }
 
+// The editor's settings: a steel gear seen face on, as macOS's and Fusion 360's settings draw it - eight broad rounded teeth
+// filling the icon, a bevel lit from the upper left round its edge, a groove ring, and one deep bore with its inner wall in
+// shadow. Big shapes: it reads at 48 px.
+void drawGearIcon(QPainter& p) {
+    shadow(p, 50, 93, 38);
+    const QColor steel(150, 162, 180);
+    const qreal c = 49, outer = 45, root = 35, bore = 12;
+    const auto at = [&](qreal deg, qreal r) { const qreal t = qDegreesToRadians(deg - 90); return QPointF(c + r * std::cos(t), c + r * std::sin(t)); };
+    QPainterPath teeth;
+    for (int k = 0; k < 8; ++k) { // a tooth: its flanks from the root circle, a rounded tip
+        const qreal a = k * 45.0;
+        if (k == 0) teeth.moveTo(at(a - 22.5, root));
+        teeth.lineTo(at(a - 13, root));
+        teeth.lineTo(at(a - 9, outer - 3));
+        teeth.quadTo(at(a, outer + 1.5), at(a + 9, outer - 3));
+        teeth.lineTo(at(a + 13, root));
+        teeth.lineTo(at(a + 22.5, root));
+    }
+    teeth.closeSubpath();
+    QPainterPath body = teeth.united([&] { QPainterPath r; r.addEllipse(QPointF(c, c), root + 0.5, root + 0.5); return r; }());
+    QLinearGradient metal(QPointF(16, 10), QPointF(84, 90)); // the bevel: light upper left, dark lower right
+    metal.setColorAt(0, shade(steel, 175)), metal.setColorAt(0.5, steel), metal.setColorAt(1, shade(steel, 55));
+    p.setPen(QPen(shade(steel, 40), 1.6));
+    p.setBrush(metal);
+    p.drawPath(body);
+    QRadialGradient face(QPointF(c - 8, c - 10), root); // the face inside the bevel, a softer light
+    face.setColorAt(0, shade(steel, 150)), face.setColorAt(1, shade(steel, 88));
+    p.setPen(Qt::NoPen);
+    p.setBrush(face);
+    p.drawEllipse(QPointF(c, c), root - 5, root - 5);
+    p.setBrush(Qt::NoBrush); // the groove ring: a dark line and its lit lower edge
+    p.setPen(QPen(shade(steel, 55), 2.4));
+    p.drawEllipse(QPointF(c, c), bore + 9, bore + 9);
+    p.setPen(QPen(shade(steel, 170), 1.2));
+    p.drawArc(QRectF(c - bore - 10.5, c - bore - 10.5, 2 * (bore + 10.5), 2 * (bore + 10.5)), 200 * 16, 140 * 16);
+    QRadialGradient deep(QPointF(c - 4, c - 4), bore * 1.4); // the bore: its wall dark at the top, the light falling in below
+    deep.setColorAt(0, QColor(18, 20, 26)), deep.setColorAt(0.75, QColor(32, 36, 44)), deep.setColorAt(1, QColor(70, 78, 92));
+    p.setPen(QPen(shade(steel, 45), 1.6));
+    p.setBrush(deep);
+    p.drawEllipse(QPointF(c, c), bore, bore);
+}
+
 // Add sensor: a board with a sensing window and a plus in its lower-right corner.
 void drawSensorIcon(QPainter& p) {
     shadow(p, 50, 91, 40);
@@ -1122,6 +1164,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Controller: drawControllerIcon(p); break;
     case DeviceIcon::Sensor: drawSensorIcon(p); break;
     case DeviceIcon::Composition: drawCompositionIcon(p); break;
+    case DeviceIcon::Gear: drawGearIcon(p); break;
     case DeviceIcon::Count: break;
     }
 }

@@ -41,7 +41,7 @@ case "$platform" in
 linux) # a build of its own, without the vision and inference plugins: a game carries none of OpenCV, TensorRT, OpenVINO
     out=build-game-linux
     cmake -S . -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt/gcc_64" -DKE_TESTS=OFF -DKE_OPENCV=OFF \
-        -DKE_TENSORRT=OFF -DKE_OPENVINO=OFF
+        -DKE_TENSORRT=OFF -DKE_OPENVINO=OFF ${KE_CMAKE_FLAGS:-}
     cmake --build "$out" -j --target kinetica kinetica-core
     GAME="$stage/game.kscene" NAME="$name" packaging/bundle-linux.sh "$out" "$qt/gcc_64/bin/qmake"
     made=("$out/$name-linux.tar.gz" "$out/$name")
@@ -52,7 +52,7 @@ android)
     ndk=$(ls -d "$sdk"/ndk/* | sort -V | tail -1) tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1) out=build-android
     "$qt/android_arm64_v8a/bin/qt-cmake" -S . -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$qt/gcc_64" \
         -DANDROID_SDK_ROOT="$sdk" -DANDROID_NDK_ROOT="$ndk" -DQT_ANDROID_ABIS=arm64-v8a -DKE_TESTS=OFF -DKE_OPENCV=OFF \
-        -DKE_TENSORRT=OFF -DKE_OPENVINO=OFF -DKE_GAME="$PWD/$stage/game.kscene"
+        -DKE_TENSORRT=OFF -DKE_OPENVINO=OFF -DKE_GAME="$PWD/$stage/game.kscene" ${KE_CMAKE_FLAGS:-}
     cmake --build "$out" -j
     rm -f "$out/android-build/kinetica.apk" && cmake --build "$out" --target apk # apart: a parallel build packs a half-copied library
     key=$HOME/.android/debug.keystore

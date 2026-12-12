@@ -12,6 +12,7 @@
 #include "SequencerPanel.h"
 
 #include "Icons.h"
+#include "SettingsDialog.h"
 
 #include <QAction>
 #include <QDockWidget>
@@ -121,15 +122,12 @@ void MainWindow::addLayoutButtons() {
         b->setDefaultAction(a);
         button(b);
     }
-    // The editor's settings behind the gear everyone looks for (VS Code, Blender, a browser): the same «Настройки» menu as
-    // the menu bar's - one door, not a copy - shown under the button.
+    // The editor's settings behind the gear everyone looks for (VS Code, Blender, a browser): the settings window.
     auto* gear = new QToolButton;
     gear->setObjectName("settingsButton");
     gear->setIcon(svgIcon("panels/settings", 16));
-    gear->setToolTip(uiText("Kinetica", "Настройки редактора: язык, редактор кода, папка игр, плашка агента"));
-    connect(gear, &QToolButton::clicked, this, [this, gear] {
-        if (QMenu* m = menuBar()->findChild<QMenu*>("settingsMenu")) m->popup(gear->mapToGlobal(QPoint(0, gear->height())));
-    });
+    gear->setToolTip(uiText("Kinetica", "Настройки редактора: язык, вид, рендер, редактор кода, пути сборки игр (Ctrl+,)"));
+    connect(gear, &QToolButton::clicked, this, [this] { SettingsDialog::open(*ops_, this); });
     button(gear);
     menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
     for (QDockWidget* d : findChildren<QDockWidget*>()) {

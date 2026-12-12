@@ -3,6 +3,176 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message>
+        <location filename="../editor/SettingsDialog.cpp" line="1"/>
+        <source>Перезапустить сейчас</source>
+        <translation>Restart now</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp" line="1"/>
+        <source>РЕДАКТОР</source>
+        <translation>EDITOR</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Интерфейс</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Вид</source>
+        <translation>View</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Рендер</source>
+        <translation>Render</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Сборка игр</source>
+        <translation>Game builds</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Рисовать без видеокарты (программный OpenGL)</source>
+        <translation>Draw without the graphics card (software OpenGL)</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка кадров анимации</source>
+        <translation>Animation frames folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Ширина снимка «точно», пикселей</source>
+        <translation>Traced picture width, pixels</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Лучей на пиксель</source>
+        <translation>Rays per pixel</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Программа для кода</source>
+        <translation>Code program</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Qt 6</source>
+        <translation>Qt 6</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Android SDK (с NDK)</source>
+        <translation>Android SDK (with NDK)</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>JDK 17</source>
+        <translation>JDK 17</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Флаги CMake</source>
+        <translation>CMake flags</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Русский или English; окно откроется заново на нём</source>
+        <translation>Русский or English; the window opens again in it</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Оранжевая плашка над видом, пока редактором управляет агент или скрипт через API</source>
+        <translation>An orange plate over the view while an agent or a script drives the editor through the API</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Когда драйвер видеокарты не работает: медленнее, но окно открывается всегда</source>
+        <translation>When the graphics driver fails: slower, but the window always opens</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Куда «Рендер ▾ → Анимация» пишет кадры</source>
+        <translation>Where «Render ▾ → Animation» writes its frames</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Снимок лучами: «Рендер ▾ → Снимок «точно»»</source>
+        <translation>A picture by rays: «Render ▾ → Traced picture»</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Больше - чище, но дольше</source>
+        <translation>More is cleaner, but slower</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Имя или путь программы, в которой открываются скрипты и плагины; пусто - VS Code</source>
+        <translation>The name or path of the program scripts and plugins open in; empty - VS Code</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Куда game_build кладёт готовые игры</source>
+        <translation>Where game_build puts the games it builds</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка версии Qt: внутри gcc_64 (Linux) и android_arm64_v8a (Android)</source>
+        <translation>The Qt version's folder: gcc_64 (Linux) and android_arm64_v8a (Android) inside</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Для игр под Android</source>
+        <translation>For Android games</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Для игр под Android; пусто - первая ~/jdk-17*</source>
+        <translation>For Android games; empty - the first ~/jdk-17*</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Добавляются к сборке игры: например -DKE_DOUBLE=ON</source>
+        <translation>Added to a game's build: for example -DKE_DOUBLE=ON</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Изменения сохраняются сразу. Пути сборки получают «Терминал» и сборка игр.</source>
+        <translation>Changes are kept at once. The build paths go to the «Terminal» and to game builds.</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Папка найдена</source>
+        <translation>Folder found</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Такой папки нет</source>
+        <translation>No such folder</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Переменная среды: %1</source>
+        <translation>Environment variable: %1</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Действует со следующего запуска</source>
+        <translation>Applies from the next start</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Настройки…</source>
+        <translation>Settings…</translation>
+    </message>
+    <message>
+        <location filename="../editor/Settings.cpp" line="1"/>
+        <source>Настройки редактора: язык, вид, рендер, редактор кода, пути сборки игр (Ctrl+,)</source>
+        <translation>Editor settings: language, view, render, code editor, game build paths (Ctrl+,)</translation>
+    </message>
     <message><source>Собрать игру из этой сцены: программа, которая её играет на весь экран. Ход сборки - во вкладке «Терминал»</source><translation>Build a game from this scene: a program that plays it full screen. The build's progress is in the «Terminal» tab</translation></message>
     <message><source>Папка собранных игр…</source><translation>Built games folder…</translation></message>
     <message><source>Папка собранных игр</source><translation>Built games folder</translation></message>
@@ -1951,11 +2121,6 @@ orientation: the still start, %1 s</translation>
         <location filename="../editor/MainWindowLayout.cpp" line="112"/>
         <source>Раскладка окна: какие панели видны</source>
         <translation>Window layout: which panels are visible</translation>
-    </message>
-    <message>
-        <location filename="../editor/MainWindowLayout.cpp" line="129"/>
-        <source>Настройки редактора: язык, редактор кода, папка игр, плашка агента</source>
-        <translation>Editor settings: language, code editor, games folder, agent plate</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowLayout.cpp" line="171"/>

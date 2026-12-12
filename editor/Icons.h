@@ -40,7 +40,7 @@ QIcon sceneIcon(SceneIcon kind, int size = 28);
 
 // The devices of mechatronics: the sensors (in the order of ke::SensorKind), the electrics, and Sensor - any sensor, the
 // toolbar's button that opens their list.
-enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Camera, Current, Battery, Driver, Joint, Controller, Sensor, Composition, Count }; // ke::SensorKind first
+enum class DeviceIcon { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Camera, Current, Battery, Driver, Joint, Controller, Sensor, Composition, Gear, Count }; // ke::SensorKind first
 QIcon deviceIcon(DeviceIcon kind, int size = 28);
 
 // The render button shows the active viewport quality with a flat or studio-lit cube. A clapper marks output actions.

@@ -98,6 +98,7 @@
 | `selection` | выделение | stable |
 | `sensor` | датчики: паспорт, показания | stable |
 | `sequence` | секвенции и их ключи | stable |
+| `settings` | настройки самого редактора на этом компьютере (не сцены): язык, вид, пути сборки игр | testing |
 | `sim` | мир в работе: пуск, шаг, замеры | stable |
 | `ui` | окно как его видит человек: кнопки, мышь, клавиши | stable |
 | `view` | 3D-вид: камера вида, рисунки, снимки | stable |
@@ -317,6 +318,7 @@
 | `turns`                | `[[]]`   | повороты углами Эйлера `[[x, y, z], ...]`, градусы                                                                              | stable   |            |
 | `type`                 | `str`    | тип компонента `плагин.компонент`; у сустава - его вид                                                                          | stable   |            |
 | `until`                | `{}`     | sim_step: ждать, пока тело `body` не встанет ближе `radius` (0,3 м) к точке `point`; `frames` - самое долгое ожидание | testing  |            |
+| `value`                | `any`    | значение одной настройки редактора - по её виду: да/нет, целое, строка (`settings_set`)                                         | testing  |            |
 | `values`               | `[]`     | значения ключа строки сцены                                                                                                     | stable   |            |
 | `values`               | `{}`     | значения по именам                                                                                                              | stable   |            |
 | `velocity`             | `number` | скорость привода, рад/с или м/с                                                                                                 | stable   |            |
@@ -339,7 +341,7 @@
 
 ### testing
 
-`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `game_build` `plots_watch` `scene_import` `scene_mirror` `scene_pack` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `game_build` `plots_watch` `scene_import` `scene_mirror` `scene_pack` `scene_set_parent` `settings_get` `settings_set` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `view_set_quality`
 
 ### obsolete
 

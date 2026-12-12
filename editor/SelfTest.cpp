@@ -17,6 +17,7 @@
 
 #include "Gizmo.h"
 #include "MainWindow.h"
+#include "Settings.h"
 #include "PlotChannels.h"
 #include "SceneBuilder.h"
 #include "UiLanguage.h"
@@ -32,7 +33,9 @@
 #include <QMenu>
 #include <QDockWidget>
 #include <QPlainTextEdit>
+#include <QDialog>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMouseEvent>
 #include <QThread>
 #include <QToolButton>
@@ -217,6 +220,31 @@ void testKeyboardTransform(Checker& c) {
 // ---------------------------------------------------------------------------
 // The builder in the window
 // ---------------------------------------------------------------------------
+// The settings window: «Файл → Настройки…» opens it, its sections are the table's, a field typed by hand is settings_set (the
+// operation reads it back), a value out of its kind is refused in words, and the build paths reach the terminal's environment.
+void testSettingsWindow(Checker& c, QMainWindow& w) {
+    EditorOps& ops = *dynamic_cast<MainWindow&>(w).operators();
+    w.findChild<QAction*>("actionSettings")->trigger();
+    pump(200);
+    auto* dialog = w.findChild<QDialog*>("settingsDialog");
+    auto* sections = dialog ? dialog->findChild<QListWidget*>("settingsSections") : nullptr;
+    c.check(dialog && dialog->isVisible() && sections && sections->count() == 5, "«Файл → Настройки…» opens the settings window with its five sections");
+    if (!dialog) return;
+    auto* flags = dialog->findChild<QLineEdit*>("setting_build_cmakeFlags");
+    if (flags) flags->setText("-DKE_DOUBLE=ON"), emit flags->editingFinished();
+    pump(100);
+    const QJsonObject read = ops.runNow("settings_get", {{"key", "build/cmakeFlags"}});
+    c.check(flags && read.value("value").toString() == "-DKE_DOUBLE=ON" && settingsEnvironment().contains("KE_CMAKE_FLAGS=-DKE_DOUBLE=ON"),
+            "a field typed by hand is settings_set: the operation reads it, the terminal and the game build get it as KE_CMAKE_FLAGS");
+    const QJsonObject wide = ops.runNow("settings_set", {{"key", "traced/width"}, {"value", 10}}), plate = ops.runNow("settings_set", {{"key", "ui/agentPlate"}, {"value", "yes"}}),
+                      none = ops.runNow("settings_set", {{"key", "no/such"}, {"value", 1}});
+    c.check(!wide.value("ok").toBool() && !plate.value("ok").toBool() && !none.value("ok").toBool() && wide.value("error").toString().contains("64"),
+            ("a value out of its kind or range, and a setting that is not, are refused in words: " + wide.value("error").toString().toStdString()).c_str());
+    ops.runNow("settings_set", {{"key", "build/cmakeFlags"}, {"value", ""}});
+    dialog->close();
+    pump(50);
+}
+
 void testEditPlayStop(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
     b.newScene();
     pump(100);
@@ -924,6 +952,7 @@ int runBuilderSelfTest(QMainWindow& w, const QString& shotsDir) {
     });
     run("gizmo", [&] { testEuler(c), testArrowDrag(c), testRingTurn(c), testScaleDrag(c), testKeyboardTransform(c); });
     run("play", [&] { testEditPlayStop(c, w, *b, v), testUndoRedo(c, w, *b); });
+    run("settings", [&] { testSettingsWindow(c, w); });
     run("mouse", [&] { testMouseDrag(c, w, *b, v), testCyclePicking(c, w, *b, v), testRuler(c, w, *b, v); });
     run("menu", [&] { testContextMenu(c, w, *b, v); });
     run("console", [&] { testApiConsole(c), testWindowAsCode(c, w, *b), testPythonConsole(c, w, *b); });

@@ -137,6 +137,7 @@ private:
     void addSceneOps();     // EditorOps.cpp: the list, a block, a new scene, undo and redo
     void addSimOps();       // EditorOpsSim.cpp: play, pause, stop, step, the live state, the world's operations
     void addRuntimeOps();   // EditorOpsRuntime.cpp: the lease, its limits, stop, quit
+    void addSettingsOps();  // EditorOpsSettings.cpp: the editor's own settings (Settings.h)
     void addStepOp();
     void addRecordOp();                      // EditorOpsRecord.cpp: sim_record, the Sequencer's take
     void finishTake(const Reply& reply);     // the take into the scene as a new sequence (reply may be empty)

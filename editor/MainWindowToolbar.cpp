@@ -11,6 +11,7 @@
 // then the icons get smaller. fitMainToolbar() picks the first step at which everything fits, on
 // every resize of the window.
 #include "MainWindow.h"
+#include "SettingsDialog.h"
 #include "MagnetController.h"
 #include "UiLanguage.h"
 #include "JointTool.h"
@@ -345,6 +346,18 @@ void MainWindow::buildMainToolbar() {
     tb->addSeparator();
     addRenderButton(tb); // what the run shows: the view's look, a picture, a film
     addWorldPhysicsAction();
+    // The editor itself, last: its settings window (SettingsDialog.h), as the gear in the menu bar's corner. No separator: its
+    // plate and title part it from «Рендер», and at 1280 px the bar has no room for one more.
+    auto* settings = new QToolButton;
+    settings->setObjectName("toolbarSettingsButton");
+    settings->setText(uiText("Kinetica", "Настройки"));
+    settings->setIcon(deviceIcon(DeviceIcon::Gear, 48));
+    settings->setIconSize(tb->iconSize());
+    settings->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    settings->setToolTip(uiText("Kinetica", "Настройки редактора: язык, вид, рендер, редактор кода, пути сборки игр (Ctrl+,)"));
+    connect(settings, &QToolButton::clicked, this, [this] { SettingsDialog::open(*ops_, this); });
+    tb->addWidget(settings);
+    createButtons_.push_back(settings); // its caption goes with the others' only when the window is narrow
     // Each group on its plate under its title: the bar tells the steps of the work before a button is read.
     tb->setContentsMargins(0, QFontMetrics(tb->font()).height(), 10, 2); // room for the last title at the window's edge
     new GroupPlates(tb, {{uiText("Kinetica", "ИСТОРИЯ"), "actionUndo", "actionRedo"},
@@ -354,7 +367,8 @@ void MainWindow::buildMainToolbar() {
                          {uiText("Kinetica", "СОЕДИНИТЬ"), "jointTool", "forcesButton"},
                          {uiText("Kinetica", "ЗАПУСК"), "playPauseButton", "gameBuildButton"},
                          {uiText("Kinetica", "ПОВЕДЕНИЕ"), "sensorsButton", "scriptButton"},
-                         {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"}});
+                         {uiText("Kinetica", "КАДР"), "renderButton", "renderButton"},
+                         {uiText("Kinetica", "РЕДАКТОР"), "toolbarSettingsButton", "toolbarSettingsButton"}});
 }
 
 // The button highlight previews the next shape. The menus also edit the selected shapes.

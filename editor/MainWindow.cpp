@@ -5,6 +5,8 @@
 // (keys, mouse schemes, many objects), MainWindowToolbar.cpp (the top bar) and MainWindowPlay.cpp
 // (the simulation status row, K, Ctrl+K, the white-window check).
 #include "MainWindow.h"
+#include "Settings.h"
+#include "SettingsDialog.h"
 #include "KeySheet.h"
 #include "CodeEditor.h"
 #include <utility>
@@ -225,6 +227,9 @@ void MainWindow::buildMenus() {
     assistants->setObjectName("fileAssistants");
     assistants->setToolTip(uiText("Kinetica", "Claude, ChatGPT и Codex на этом компьютере: Kinetica — их инструмент, вы просите в чате ассистента"));
     file->addSeparator();
+    auto* settingsAct = file->addAction(uiText("Kinetica", "Настройки…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] { SettingsDialog::open(*ops_, this); });
+    settingsAct->setObjectName("actionSettings");
+    file->addSeparator();
     file->addAction(uiText("Kinetica", "Выход"), QKeySequence::Quit, this, &QWidget::close);
 
     auto* sim = menuBar()->addMenu(uiText("Kinetica", "&Симуляция"));
@@ -241,6 +246,8 @@ void MainWindow::buildMenus() {
 
     auto* settings = menuBar()->addMenu(uiText("Kinetica", "Настройки"));
     settings->setObjectName("settingsMenu");
+    settings->addAction(settingsAct); // the window of them all, first
+    settings->addSeparator();
     auto* language = settings->addMenu(uiText("Kinetica", "Язык"));
     language->setObjectName("languageMenu");
     auto* languages = new QActionGroup(language);
@@ -265,7 +272,7 @@ void MainWindow::buildMenus() {
     auto* games = settings->addAction(uiText("Kinetica", "Папка собранных игр…"));
     games->setObjectName("gamesFolder");
     connect(games, &QAction::triggered, this, [this] { // game_build copies each game there (QSettings games/folder)
-        const QString now = QSettings().value("games/folder", QDir::homePath() + "/Kinetica/games/builds").toString();
+        const QString now = settingValue(*settingSpec("games/folder")).toString();
         const QString chosen = QFileDialog::getExistingDirectory(this, uiText("Kinetica", "Папка собранных игр"), now);
         if (chosen.isEmpty()) return;
         QSettings().setValue("games/folder", chosen);

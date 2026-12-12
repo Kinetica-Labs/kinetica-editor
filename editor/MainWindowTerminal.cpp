@@ -5,6 +5,7 @@
 // from, as an IDE's terminal opens in its project; started from a menu (its folder the root) - in the open scene's folder,
 // else at home.
 #include "MainWindow.h"
+#include "Settings.h"
 
 #include "EditorOps.h"
 #include "Icons.h"
@@ -26,7 +27,8 @@ QString MainWindow::terminalFolder() const {
 
 QStringList MainWindow::terminalEnvironment() {
     const QString python = resourceDir("clients/python"), before = qEnvironmentVariable("PYTHONPATH");
-    return {"KE_EDITOR_PORT=" + QString::number(apiPort()), "PYTHONPATH=" + python + (before.isEmpty() ? "" : QDir::listSeparator() + before)};
+    return QStringList{"KE_EDITOR_PORT=" + QString::number(apiPort()), "PYTHONPATH=" + python + (before.isEmpty() ? "" : QDir::listSeparator() + before)} +
+           settingsEnvironment(); // QT_DIR, ANDROID_SDK_ROOT, JAVA_HOME, KE_CMAKE_FLAGS of the settings: build-game.sh reads them
 }
 
 void MainWindow::buildTerminalDock() {

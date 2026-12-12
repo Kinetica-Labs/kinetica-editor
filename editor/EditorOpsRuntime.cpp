@@ -3,6 +3,7 @@
 // pauses the scene on the simulation's thread and keeps its state; nothing here moves the robot.
 #include "EditorOps.h"
 #include "EditorRuntime.h"
+#include "Settings.h"
 #include "SceneBuilder.h"
 #include "Resources.h"
 #include "SimController.h"
@@ -68,7 +69,7 @@ void EditorOps::addRuntimeOps() {
     // the sources, its models' paths rebased there - and packaging/build-game.sh run on it in the «Терминал»: the build's
     // lines are there, the answer comes at once. A program without its sources cannot build.
     // Where built games go: the settings' «Папка собранных игр», else ~/Kinetica/games/builds.
-    const auto gamesFolder = [] { return QSettings().value("games/folder", QDir::homePath() + "/Kinetica/games/builds").toString(); };
+    const auto gamesFolder = [] { return settingValue(*settingSpec("games/folder")).toString(); }; // the settings table's
     addSync("game_build", "The open scene, as it is now, built into a game a person installs: linux - a folder with its launcher and "
             "its .tar.gz, android - a signed .apk, installed and started on a phone on adb, windows - a folder with <name>.exe (the program CI built for Windows, the scene beside it) and its .zip; then copied into folder (default: the "
             "«Папка собранных игр» of the settings, ~/Kinetica/games/builds). Runs packaging/build-game.sh in the «Терминал», where its "

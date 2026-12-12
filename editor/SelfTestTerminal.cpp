@@ -6,6 +6,7 @@
 #include "MainWindow.h"
 #include "TerminalView.h"
 
+#include <algorithm>
 #include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
@@ -67,7 +68,10 @@ int runTerminalTests(QMainWindow& w) {
     c.check(shell.text().contains("\n42\n") && shell.exitCode() == 0, "keys typed reach the shell: «echo $((6*7))» answers 42, «exit» ends it with 0");
 
     const QStringList env = mw ? mw->terminalEnvironment() : QStringList();
-    c.check(env.size() == 2 && env[0].startsWith("KE_EDITOR_PORT=") && env[0].section('=', 1).toInt() > 0 && env[1].contains("clients/python"),
+    const bool builds = std::all_of(env.begin() + std::min<qsizetype>(2, env.size()), env.end(), [](const QString& e) { // then the build paths of the settings
+        return e.startsWith("QT_DIR=") || e.startsWith("ANDROID_SDK_ROOT=") || e.startsWith("JAVA_HOME=") || e.startsWith("KE_CMAKE_FLAGS=");
+    });
+    c.check(env.size() >= 2 && env[0].startsWith("KE_EDITOR_PORT=") && env[0].section('=', 1).toInt() > 0 && env[1].contains("clients/python") && builds,
             ("the terminal's shell knows its window: " + env.join(", ")).toStdString().c_str());
     const QString folder = mw ? mw->terminalFolder() : QString();
     c.check(folder == QDir::currentPath() || QDir::currentPath() == "/", ("the terminal opens where the editor was started from: " + folder).toStdString().c_str());
