@@ -160,6 +160,7 @@ void addSensor(std::vector<Measurement>& out, const LiveSensor& x) {
     case SensorKind::Touch: add("force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила касания"), double(r.value), double(t.value)); break;
     case SensorKind::Effort: add("effort", turn ? KE_UI_LABEL("Kinetica", "Н·м") : KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Усилие сустава"), double(r.value), double(t.value)); break;
     case SensorKind::Barometer: add("pressure", KE_UI_LABEL("Kinetica", "Па"), KE_UI_LABEL("Kinetica", "Давление"), double(r.value), double(t.value)); break;
+    case SensorKind::Current: add("current", KE_UI_LABEL("Kinetica", "А"), KE_UI_LABEL("Kinetica", "Ток мотора"), double(r.value), double(t.value)); break;
     case SensorKind::Encoder:
         out.push_back(measured(label + "/count", KE_UI_LABEL("Kinetica", "шт"), KE_UI_LABEL("Kinetica", "Счёт энкодера"), ChannelGroup::Object, double(r.count)));
         add("coordinate", turn ? KE_UI_LABEL("Kinetica", "рад") : KE_UI_LABEL("Kinetica", "м"), KE_UI_LABEL("Kinetica", "Координата по счёту"), double(r.value), double(t.value));
@@ -227,6 +228,7 @@ std::vector<Measurement> measureScene(const Simulation& sim) {
     for (const DriverObject& d : sim.robot()->graph().drivers) { // each motor's books: I^2 R and K I w (RobotPower.cpp)
         RobotWorld::PowerReading r;
         if (!sim.robot()->powerReading(d.id, r)) continue;
+        out.push_back(measured("power/" + d.name + " duty", "%", d.name + KE_UI_LABEL("Kinetica", ": скважность"), ChannelGroup::Scene, 100 * double(d.duty))); // its command, -100..100
         out.push_back(measured("power/" + d.name + " current", KE_UI_LABEL("Kinetica", "А"), d.name + KE_UI_LABEL("Kinetica", ": ток мотора"), ChannelGroup::Scene, double(r.current)));
         out.push_back(measured("power/" + d.name + " heat", KE_UI_LABEL("Kinetica", "Дж"), d.name + KE_UI_LABEL("Kinetica", ": тепло обмотки и ключей"), ChannelGroup::Scene, r.heat));
         out.push_back(measured("power/" + d.name + " work", KE_UI_LABEL("Kinetica", "Дж"), d.name + KE_UI_LABEL("Kinetica", ": работа на валу"), ChannelGroup::Scene, r.work));

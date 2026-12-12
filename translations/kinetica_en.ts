@@ -2476,6 +2476,56 @@ orientation: the still start, %1 s</translation>
         <translation>Sense ▾</translation>
     </message>
     <message>
+        <location filename="../src/sim/Channels.cpp"/>
+        <source>: скважность</source>
+        <translation>: duty</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Датчик тока</source>
+        <translation>Current sensor</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Измерить ток мотора</source>
+        <translation>Measure the motor's current</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Датчик тока на мотор постоянного тока сочленения: ток обмотки с шумом и шагом АЦП по паспорту; модель из таблицы data/sensors/current.csv</source>
+        <translation>A current sensor on the joint's DC motor: the winding's current with its datasheet's noise and ADC step; its model a row of data/sensors/current.csv</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Датчик тока на мотор сочленения, как ACS712 или INA219: ток обмотки с шумом по паспорту; момент — K·N·I по паспорту мотора</source>
+        <translation>A current sensor on the joint's motor, as an ACS712 or an INA219: the winding's current with its datasheet's noise; the torque is K·N·I by the motor's datasheet</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Диапазон тока, ±</source>
+        <translation>Current range, ±</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Шум (3σ)</source>
+        <translation>Noise (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Смещение (3σ)</source>
+        <translation>Offset (3σ)</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Шаг АЦП</source>
+        <translation>ADC step</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp"/>
+        <source>Ток мотора</source>
+        <translation>Motor current</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
         <source>Композиция</source>
         <translation>Composition</translation>
@@ -5406,8 +5456,8 @@ or create one from the toolbar.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
-        <source>Измерить, сколько тянет мотор</source>
-        <translation>Measure how hard the motor pulls</translation>
+        <source>Истинное усилие, без шума</source>
+        <translation>True effort, no noise</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="50"/>
@@ -5628,8 +5678,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="188"/>
-        <source>Сила или момент мотора сочленения тела, как датчик тока сервы</source>
-        <translation>The force or moment of the motor jointing of the body, as a servo current sensor</translation>
+        <source>Усилие привода сочленения по истине физики, без шума и задержки: для проверки, у настоящего робота такого прибора нет - честно мерит «Измерить ток мотора»</source>
+        <translation>The joint's drive effort as the physics has it, no noise or delay: for checking - a real robot has no such device; «Measure the motor's current» measures it honestly</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="189"/>
@@ -5693,8 +5743,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="225"/>
-        <source>Сила или момент мотора сочленения, как датчик тока сервы: чем тело давит, сколько держит</source>
-        <translation>The force or moment of the joint motor, as a servo current sensor: how much the body presses, how much it holds</translation>
+        <source>Усилие привода по истине физики, без шума: для проверки - у настоящего робота так мерит только «Измерить ток мотора»</source>
+        <translation>The drive's effort as the physics has it, no noise: for checking - on a real robot only «Measure the motor's current» measures it</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="226"/>

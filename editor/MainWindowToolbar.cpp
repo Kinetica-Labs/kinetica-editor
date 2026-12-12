@@ -723,7 +723,7 @@ void MainWindow::addSensorButton(QToolBar* tb) {
     for (int k : {1, 10, 9, 8, 2, 7, 11, 6, 3}) // IMU, GNSS, barometer, optical flow, sonar, lidar, camera, stereo, touch (SceneBuilder::sensorActions: the kinds in their order)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     menu->addSection(uiText("Kinetica", "На сочленение тела"));
-    for (int k : {0, 4, 5}) // encoder, wrench, effort
+    for (int k : {0, 4, 12, 5}) // encoder, wrench, current, effort (the true one last: for checking)
         if (size_t(k) < kinds.size()) menu->addAction(kinds[size_t(k)]);
     connect(menu, &QMenu::aboutToShow, builder_, &SceneBuilder::updateSensorActions);
     connect(menu, &QMenu::aboutToShow, this, [this, why] { // after the items are set: the first one's reason, when none that needs a body is on

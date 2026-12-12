@@ -123,6 +123,7 @@ int main() {
     run("world: bodies alone are one step of the engine a frame, a servo's world a step a substep", testSimBodiesAloneAreOneEngineStep);
     run("world: a servo reaches its target and droops by m g d / k under gravity", testSimServoHoldsAndDroops);
     run("sim: MIT's motor command - an effort of gravity's torque takes the droop away, twice the stiffness halves it, k = c = 0 is a pure torque", testSimServoEffortAndGains);
+    run("sim: a current sensor reads the winding's current that made the DC motor's torque (K I), within one ADC count; on a servo it says there is no winding", testSimCurrentSensor);
     run("sim: a kinematic body goes as its velocity says and pushes what it meets", testSimKinematicBodyLeads);
     run("sim: a body's given mass, centre of mass and inertia reach the engine", testSimGivenMass);
     run("sim: a body's own share of gravity and its own damping", testSimBodyOwnGravityAndDamping);

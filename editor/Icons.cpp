@@ -973,6 +973,28 @@ void drawOpticalFlowIcon(QPainter& p) {
 }
 
 // A barometer: its chip, and on it a dial whose needle stands for the air's pressure - with height it falls, the arrow up.
+// A current sensor: a board, the motor's wire through it, and «A» on its chip (an ACS712's Hall chip on its breakout).
+void drawCurrentIcon(QPainter& p) {
+    const QColor board(38, 128, 96), chip(46, 52, 64), copper(232, 150, 70);
+    QLinearGradient g(QPointF(16, 30), QPointF(84, 80));
+    g.setColorAt(0, shade(board, 135));
+    g.setColorAt(1, shade(board, 76));
+    p.setPen(outline(board));
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(18, 30, 64, 46), 6, 6);
+    p.setPen(QPen(copper, 7, Qt::SolidLine, Qt::RoundCap)); // the motor's wire, through the sensor
+    p.drawLine(QPointF(6, 53), QPointF(94, 53));
+    p.setPen(outline(chip));
+    p.setBrush(chip);
+    p.drawRoundedRect(QRectF(34, 38, 32, 30), 3, 3);
+    QFont f = p.font();
+    f.setBold(true);
+    f.setPixelSize(24);
+    p.setFont(f);
+    p.setPen(QColor(236, 240, 246));
+    p.drawText(QRectF(34, 38, 32, 30), Qt::AlignCenter, "A");
+}
+
 void drawBarometerIcon(QPainter& p) {
     const QColor board(38, 128, 96), face(236, 240, 246), needle(255, 120, 60), sky(90, 175, 255);
     QLinearGradient g(QPointF(16, 54), QPointF(84, 92));
@@ -1063,6 +1085,7 @@ void drawDeviceIcon(QPainter& p, DeviceIcon kind) {
     case DeviceIcon::Barometer: drawBarometerIcon(p); break;
     case DeviceIcon::Gnss: drawGnssIcon(p); break;
     case DeviceIcon::Camera: drawCameraSensorIcon(p); break;
+    case DeviceIcon::Current: drawCurrentIcon(p); break;
     case DeviceIcon::Battery: drawBatteryIcon(p); break;
     case DeviceIcon::Driver: drawDriverIcon(p); break;
     case DeviceIcon::Joint: drawJointIcon(p); break;

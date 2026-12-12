@@ -643,6 +643,7 @@ by Kinetica X, newer than this program (Y)…».
 | `effect` | часть | действие силы: форма поля, режим, сила | stable |  |
 | `effector` | goal | id эффектора, чья это цель | stable |  |
 | `effort` | датчик | датчик усилия в суставе | stable |  |
+| `current` | датчик | датчик тока на мотор постоянного тока сустава: ток обмотки по паспорту - `rate_hz`, `range_a`, `noise_a` и `offset_a` (3σ), `step_a`; таблица `data/sensors/current.csv` | testing |  |
 | `encoder` | датчик | энкодер | stable |  |
 | `end` | строка | конец блока | stable |  |
 | `engine` | physics | физический движок сцены, одно из engines; нет слова - первый, Box3D | testing |  |
@@ -892,6 +893,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Editor.select` | выделить объекты - `selection_set` | stable |
 | `Editor.selection` | выделенные объекты, активный последним | stable |
 | `Effort` | датчик усилия | stable |
+| `Current` | датчик тока мотора: `current`, А | testing |
 | `Encoder` | энкодер | stable |
 | `field` | аргумент команды или поле компонента: значение по умолчанию, единица, предел | stable |
 | `field.schema` | схема поля | stable |
@@ -906,6 +908,7 @@ by Kinetica X, newer than this program (Y)…».
 | `Imu` | IMU | stable |
 | `Joint` | сустав | stable |
 | `Joint.add_effort` | датчик усилия - `assembly_sensor` | stable |
+| `Joint.add_current` | датчик тока на мотор сустава - `assembly_sensor {kind: current}` | testing |
 | `Joint.add_encoder` | энкодер - `assembly_encoder` | stable |
 | `Joint.add_wrench` | датчик силы и момента - `assembly_sensor` | stable |
 | `Joint.coordinates` | координаты сустава сейчас, м и рад | stable |

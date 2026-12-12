@@ -612,7 +612,7 @@ Attached attachToFace(SceneGraph& g, uint32_t target, BoxFace face, const Entity
 // "Сонар 2": the kind's word and one more than the sensors of that kind there are.
 static std::string sensorName(const SceneGraph& g, SensorKind kind) {
     static const char* const words[] = {"Энкодер", "IMU", "Сонар", "Касание", "Сила-момент", "Усилие", "Стереокамера", "Лидар", "Оптический поток",
-                                        "Барометр", "GNSS", "Камера"}; // in the order of SensorKind
+                                        "Барометр", "GNSS", "Камера", "Датчик тока"}; // in the order of SensorKind
     static_assert(sizeof(words) / sizeof(words[0]) == size_t(kLastSensorKind) + 1, "a name for every SensorKind");
     const char* word = words[int(kind)];
     int n = 1;
@@ -651,7 +651,7 @@ uint32_t attachSensor(SceneGraph& g, uint32_t target, const FaceSnap& at, Sensor
 
 uint32_t attachJointSensor(SceneGraph& g, uint32_t joint, SensorKind kind, int dof) {
     const JointObject* j = findJoint(g, joint);
-    if (!j || (kind != SensorKind::Wrench && kind != SensorKind::Effort)) return 0;
+    if (!j || (kind != SensorKind::Wrench && kind != SensorKind::Effort && kind != SensorKind::Current)) return 0;
     SensorObject s;
     s.id = nextId(g);
     s.name = sensorName(g, kind);

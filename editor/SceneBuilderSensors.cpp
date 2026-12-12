@@ -49,20 +49,20 @@ namespace {
 
 // SensorKind; a stereo camera of a scene file keeps its name, but none is offered: vision is a later stage.
 const char* kSensorNames[] = {QT_TRANSLATE_NOOP("Kinetica", "Энкодер"), "IMU", QT_TRANSLATE_NOOP("Kinetica", "Сонар"), QT_TRANSLATE_NOOP("Kinetica", "Касание"), QT_TRANSLATE_NOOP("Kinetica", "Сила-момент"), QT_TRANSLATE_NOOP("Kinetica", "Усилие привода"), QT_TRANSLATE_NOOP("Kinetica", "Стереокамера"), QT_TRANSLATE_NOOP("Kinetica", "Лидар"),
-                               QT_TRANSLATE_NOOP("Kinetica", "Оптический поток"), QT_TRANSLATE_NOOP("Kinetica", "Барометр"), "GNSS", QT_TRANSLATE_NOOP("Kinetica", "Камера")};
+                               QT_TRANSLATE_NOOP("Kinetica", "Оптический поток"), QT_TRANSLATE_NOOP("Kinetica", "Барометр"), "GNSS", QT_TRANSLATE_NOOP("Kinetica", "Камера"), QT_TRANSLATE_NOOP("Kinetica", "Датчик тока")};
 // What each one answers, before its name, in the menus: a newcomer looks for what to measure, not for a part number.
 const char* kSensorQuestions[] = {QT_TRANSLATE_NOOP("Kinetica", "Угол сустава"), QT_TRANSLATE_NOOP("Kinetica", "Наклон и вращение"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Расстояние до препятствия"), QT_TRANSLATE_NOOP("Kinetica", "Почувствовать нажатие"),
-                                  QT_TRANSLATE_NOOP("Kinetica", "Измерить силу и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Измерить, сколько тянет мотор"),
+                                  QT_TRANSLATE_NOOP("Kinetica", "Измерить силу и момент в суставе"), QT_TRANSLATE_NOOP("Kinetica", "Истинное усилие, без шума"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Картинка и глубина"), QT_TRANSLATE_NOOP("Kinetica", "Что вокруг"),
                                   QT_TRANSLATE_NOOP("Kinetica", "Скорость над полом"), QT_TRANSLATE_NOOP("Kinetica", "Высота по давлению"),
-                                  QT_TRANSLATE_NOOP("Kinetica", "Где на Земле"), QT_TRANSLATE_NOOP("Kinetica", "Картинка")};
+                                  QT_TRANSLATE_NOOP("Kinetica", "Где на Земле"), QT_TRANSLATE_NOOP("Kinetica", "Картинка"), QT_TRANSLATE_NOOP("Kinetica", "Измерить ток мотора")};
 static_assert(std::size(kSensorNames) == size_t(kLastSensorKind) + 1 && std::size(kSensorQuestions) == size_t(kLastSensorKind) + 1,
               "a name and a question for every SensorKind");
 static_assert(int(DeviceIcon::Battery) == int(kLastSensorKind) + 1, "the device icons begin with one per SensorKind, in its order");
 QString sensorMenuText(int k) { return QString(uiText("Kinetica", kSensorQuestions[k])) + " — " + uiText("Kinetica", kSensorNames[k]); }
-const SensorKind kOffered[] = {SensorKind::Encoder, SensorKind::Imu, SensorKind::Sonar, SensorKind::Touch, SensorKind::Wrench, SensorKind::Effort, SensorKind::Stereo, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer, SensorKind::Gnss, SensorKind::Camera}; // what a person can put
-bool onJointKind(SensorKind k) { return k == SensorKind::Encoder || k == SensorKind::Wrench || k == SensorKind::Effort; }
+const SensorKind kOffered[] = {SensorKind::Encoder, SensorKind::Imu, SensorKind::Sonar, SensorKind::Touch, SensorKind::Wrench, SensorKind::Effort, SensorKind::Stereo, SensorKind::Lidar, SensorKind::OpticalFlow, SensorKind::Barometer, SensorKind::Gnss, SensorKind::Camera, SensorKind::Current}; // what a person can put
+bool onJointKind(SensorKind k) { return k == SensorKind::Encoder || k == SensorKind::Wrench || k == SensorKind::Effort || k == SensorKind::Current; }
 const char* kDofWords[] = {QT_TRANSLATE_NOOP("Kinetica", "ход по x"), QT_TRANSLATE_NOOP("Kinetica", "ход по y"), QT_TRANSLATE_NOOP("Kinetica", "ход по z"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг x"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг y"), QT_TRANSLATE_NOOP("Kinetica", "поворот вокруг z")};
 
 // The face of the target whose world normal is nearest to `toward`.
@@ -210,7 +210,7 @@ bool SceneBuilder::sensorPreview(SensorKind kind, Vector3& at, Vector3& look) {
 void SceneBuilder::addSensor(SensorKind kind) {
     // A joint's sensor goes on the selected joint itself; nothing to put it on is said, never dropped (a tester's
     // «Энкодер» on a selected joint answered nothing and made nothing).
-    const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    const bool onJoint = onJointKind(kind);
     const uint32_t chosenJoint = onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_) ? selectedId_ : 0;
     const Entity* e = selectedEntity();
     if (!e && !chosenJoint && (kind == SensorKind::Stereo || kind == SensorKind::Camera) && selection_.empty()) return addCameraHere(kind); // a camera of its own
@@ -281,7 +281,7 @@ QString SceneBuilder::sensorMisfit(SensorKind kind) const {
     const Entity* e = nullptr;
     for (const Entity& x : graph_.entities)
         if (x.id == selectedId_) e = &x;
-    const bool onJoint = kind == SensorKind::Encoder || kind == SensorKind::Wrench || kind == SensorKind::Effort;
+    const bool onJoint = onJointKind(kind);
     if (onJoint && selection_.size() == 1 && findJoint(graph_, selectedId_)) return QString(); // the selected joint itself
     if ((kind == SensorKind::Stereo || kind == SensorKind::Camera) && selection_.empty()) return QString(); // nothing selected: it stands free in the world
     if (!e || selection_.size() != 1) return uiText("Kinetica", "Выберите одно тело: датчик встанет на него или на его сочленение");
@@ -306,12 +306,13 @@ void SceneBuilder::updateSensorActions() {
     const char* tips[] = {uiText("Kinetica", "Квадратурный энкодер на сочленение тела: фронты A/B/Z и счёт"), uiText("Kinetica", "Акселерометр и гироскоп на верх тела: модель из таблицы data/sensors/imu.csv"),
                           uiText("Kinetica", "Ультразвуковой дальномер из грани, обращённой к виду: модель из таблицы data/sensors/sonar.csv"), uiText("Kinetica", "Подушка касания на грани, обращённой к виду: сила контактов через неё"),
                           uiText("Kinetica", "Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота"),
-                          uiText("Kinetica", "Сила или момент мотора сочленения тела, как датчик тока сервы"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
+                          uiText("Kinetica", "Усилие привода сочленения по истине физики, без шума и задержки: для проверки, у настоящего робота такого прибора нет - честно мерит «Измерить ток мотора»"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
                           uiText("Kinetica", "Лидар из грани, обращённой к виду: луч, круг, сфера или фонарик — сколько лучей и в каком поле; модель из таблицы data/sensors/lidar.csv"),
                           uiText("Kinetica", "Камера потока на нижнюю грань тела, как у дрона: как быстро под ней бежит пол; модель из таблицы data/sensors/optical_flow.csv"),
                           uiText("Kinetica", "Барометр на верх тела: давление воздуха его высоты, стандартная атмосфера; модель из таблицы data/sensors/barometer.csv"),
                           uiText("Kinetica", "Приёмник GNSS на верх тела: широта, долгота, высота и скорость со своей ошибкой; первый фикс не сразу; модель из таблицы data/sensors/gnss.csv"),
-                          uiText("Kinetica", "Камера робота из грани, обращённой к виду: одна линза, кадр без глубины; угол и разрешение — числами её строки")};
+                          uiText("Kinetica", "Камера робота из грани, обращённой к виду: одна линза, кадр без глубины; угол и разрешение — числами её строки"),
+                          uiText("Kinetica", "Датчик тока на мотор постоянного тока сочленения: ток обмотки с шумом и шагом АЦП по паспорту; модель из таблицы data/sensors/current.csv")};
     static_assert(std::size(tips) == size_t(kLastSensorKind) + 1, "a tip for every SensorKind");
     for (QAction* a : sensorActions()) {
         const int k = a->data().toInt();
@@ -348,12 +349,13 @@ void SceneBuilder::fillSensorMenu(const Entity& e, QMenu* menu) {
                           uiText("Kinetica", "Ультразвуковой дальномер из грани, обращённой к виду: луч, дальность и точность — из паспорта модели"),
                           uiText("Kinetica", "Подушка на грани, обращённой к виду: нормальная сила контактов через неё — палец захвата, бампер, весы под ногой"),
                           uiText("Kinetica", "Шестиосевой датчик силы и момента на сочленении тела, как в запястье робота: вес груза, удар, касание стола"),
-                          uiText("Kinetica", "Сила или момент мотора сочленения, как датчик тока сервы: чем тело давит, сколько держит"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
+                          uiText("Kinetica", "Усилие привода по истине физики, без шума: для проверки - у настоящего робота так мерит только «Измерить ток мотора»"), uiText("Kinetica", "Стереокамера с корпусом на грани, обращённой к виду: два глаза с базой и углом обзора; кадры и глубина по ним - во вкладке «Стерео»"),
                           uiText("Kinetica", "Лидар из грани, обращённой к виду: лучи по паспорту — луч, круг, сфера или фонарик; дальность каждого луча"),
                           uiText("Kinetica", "Камера потока на нижнюю грань, как у дрона: как быстро под ней бежит пол — с высотой даёт скорость без GPS"),
                           uiText("Kinetica", "Барометр на верх тела: давление воздуха его высоты — высота дрона или ракеты без GPS, около −12 Па на метр"),
                           uiText("Kinetica", "Приёмник GNSS на верх тела: где он на Земле и как быстро едет — ошибка в метрах блуждает медленно, первый фикс через полминуты"),
-                          uiText("Kinetica", "Камера робота из грани, обращённой к виду: одна линза, кадр без глубины — линия на полу, метки, нейросеть по картинке")};
+                          uiText("Kinetica", "Камера робота из грани, обращённой к виду: одна линза, кадр без глубины — линия на полу, метки, нейросеть по картинке"),
+                          uiText("Kinetica", "Датчик тока на мотор сочленения, как ACS712 или INA219: ток обмотки с шумом по паспорту; момент — K·N·I по паспорту мотора")};
     static_assert(std::size(tips) == size_t(kLastSensorKind) + 1, "a tip for every SensorKind");
     for (const SensorKind kind : kOffered) { // an encoder, a wrench and an effort need the joint the body hangs on
         const int k = int(kind);

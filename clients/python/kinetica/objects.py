@@ -450,8 +450,14 @@ class Joint(SceneObject):
         return self._add_joint_sensor("wrench", f"{self.ref}.add_wrench()")
 
     def add_effort(self, dof=None):
-        """The drive's force or torque along a freedom (None: the main one) - a servo's current sense."""
+        """The drive's force or torque along a freedom (None: the main one), as the physics has it - the truth, for checking:
+        no device on a real robot reads it so (a current sensor does, add_current)."""
         return self._add_joint_sensor("effort", f"{self.ref}.add_effort({_q(dof) if dof else ''})", **({"dof": dof} if dof else {}))
+
+    def add_current(self, dof=None):
+        """A current sensor on the DC motor of a freedom (None: the main one): its winding's current, A, through the
+        datasheet of data/sensors/current.csv - the motor's torque is its K N times that."""
+        return self._add_joint_sensor("current", f"{self.ref}.add_current({_q(dof) if dof else ''})", **({"dof": dof} if dof else {}))
 
     def _add_joint_sensor(self, kind, py, **extra):
         answer = self.scene._call("assembly_sensor", py, joint=self.id, kind=kind, **extra)
@@ -572,6 +578,10 @@ class Wrench(Sensor):
 
 class Effort(Sensor):
     effort = property(lambda self: self._reading("effort"), doc="The drive's force (N) or torque (N m) along its freedom")
+
+
+class Current(Sensor):
+    current = property(lambda self: self._reading("current"), doc="Its DC motor's winding current, A, as its datasheet reads it")
 
 
 class Battery(SceneObject):

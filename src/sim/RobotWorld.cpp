@@ -411,6 +411,12 @@ bool RobotWorld::jointCoordinates(const PhysicsWorld& physics, uint32_t joint, R
     return false;
 }
 
+bool RobotWorld::motorCurrent(uint32_t joint, Real& amps) const {
+    for (const LiveJoint& j : joints_)
+        if (j.spec.id == joint && j.dof >= 0 && j.spec.dof[j.dof].drive.enabled && j.spec.dof[j.dof].drive.constant > 0) return amps = j.current, true;
+    return false;
+}
+
 Real RobotWorld::jointEffort(const PhysicsWorld& physics, uint32_t joint) const {
     for (const LiveJoint& j : joints_) {
         if (j.spec.id == joint && jointKind(j.spec) == JointType::Distance) { // a spring's pull, else what holds the rope taut
@@ -529,6 +535,7 @@ void RobotWorld::drive(PhysicsWorld& physics, const LiveJoint& j, Real h) const 
             const Real r = std::max(d.resistance, Real(1e-6));
             pull = implicitly(kn * (d.voltage - kn * v) / r, kn * kn / r);
         }
+        if (d.constant > 0) j.current = pull / kn; // the winding's current that made this torque: what its current sensor reads
         else {
             Real& at = j.setpoint;
             if (!std::isfinite(at)) at = c[k];

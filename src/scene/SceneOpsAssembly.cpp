@@ -521,19 +521,19 @@ static bool sensorOp(SceneGraph& g, const Value& a, Value& r, std::string& e) {
 
 static bool placeSensor(SceneGraph& g, const Value& a, Value& r, std::string& e) {
     const std::string kind = a["kind"].text("");
-    if (kind == "wrench" || kind == "effort") {
+    if (kind == "wrench" || kind == "effort" || kind == "current") {
         const char* names[] = {"tx", "ty", "tz", "rx", "ry", "rz"}; // JointDof
         int dof = -1;
         const std::string name = a["dof"].text("");
         for (int k = 0; k < 6; ++k)
             if (name == names[k]) dof = k;
         if (!name.empty() && dof < 0) return e = "dof is one of tx, ty, tz, rx, ry, rz", false;
-        const uint32_t id = attachJointSensor(g, uint32_t(a["joint"].integer()), kind == "wrench" ? SensorKind::Wrench : SensorKind::Effort, dof);
+        const uint32_t id = attachJointSensor(g, uint32_t(a["joint"].integer()), kind == "wrench" ? SensorKind::Wrench : kind == "current" ? SensorKind::Current : SensorKind::Effort, dof);
         return r.set("id", id), id != 0 || (e = "no joint " + std::to_string(a["joint"].integer()), false);
     }
     const Entity* t = entityOf(g, a);
     if (!t || (kind != "imu" && kind != "sonar" && kind != "touch" && kind != "stereo" && kind != "camera" && kind != "lidar" && kind != "optical_flow" && kind != "barometer" && kind != "gnss"))
-        return e = "needs a shape's id and kind imu, sonar, touch, stereo, camera, lidar, optical_flow, barometer or gnss - or a joint's id and kind wrench or effort", false;
+        return e = "needs a shape's id and kind imu, sonar, touch, stereo, camera, lidar, optical_flow, barometer or gnss - or a joint's id and kind wrench, effort or current", false;
     const SensorKind k = kind == "imu" ? SensorKind::Imu : kind == "sonar" ? SensorKind::Sonar : kind == "touch" ? SensorKind::Touch : kind == "lidar" ? SensorKind::Lidar
                        : kind == "optical_flow" ? SensorKind::OpticalFlow : kind == "barometer" ? SensorKind::Barometer : kind == "gnss" ? SensorKind::Gnss
                        : kind == "camera" ? SensorKind::Camera : SensorKind::Stereo;
@@ -904,13 +904,15 @@ std::vector<SceneOp> assemblySceneOps() {
                                       "fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by "
                                       "(on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its "
                                       "height, a gnss its fix - position, velocity, lat, lon, alt (both with no face: on top); on a joint "
-                                      "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom",
+                                      "a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom (the truth: no device "
+                                      "measures it so), a current its DC motor's winding current through a current sensor's datasheet (A; the torque is the motor's "
+                                      "K N times it)",
                    "{target: int, kind: 'imu'|'sonar'|'touch'|'stereo'|'camera'|'lidar'|'optical_flow'|'barometer'|'gnss', face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z]} | "
-                   "{joint: int, kind: 'wrench'|'effort', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow, a barometer or a gnss model?: str (a row of "
+                   "{joint: int, kind: 'wrench'|'effort'|'current', dof?: 'tx'..'rz'}, and for an imu, a sonar, a wrench, a lidar, an optical_flow, a barometer, a gnss or a current model?: str (a row of "
                    "its table, sensor_models; none: the table's first), spec?: {key: number} over it", {}, sensorOp});
     ops.push_back({"sensor_models", "The tables of sensor models (data/sensors/<kind>.csv, a row per model as its datasheet states it) "
                                     "and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one",
-                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'|'gnss'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
+                   "{kind?: 'imu'|'sonar'|'wrench'|'lidar'|'optical_flow'|'barometer'|'gnss'|'current'}", [](const SceneGraph&, const Value& a, Value& r, std::string& e) {
         Value kinds = Value::list();
         for (SensorKind k : kTableKinds) {
             if (a.has("kind") && a["kind"].text("") != sensorKindKey(k)) continue;

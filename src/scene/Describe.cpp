@@ -143,11 +143,11 @@ std::string sensors(const SceneGraph& g) {
             out += "энкодер " + std::to_string(s.lines) + " линий " + (j ? "на сочленении " + quoted(j->name) : on ? "на " + quoted(on->name) : "на теле") + "\n";
             continue;
         }
-        if (s.kind == SensorKind::Wrench || s.kind == SensorKind::Effort) {
+        if (s.kind == SensorKind::Wrench || s.kind == SensorKind::Effort || s.kind == SensorKind::Current) {
             const JointObject* j = findJoint(g, s.parent);
             const std::string where = j ? " на сочленении " + quoted(j->name) : " без сочленения";
             const char* names[] = {"tx", "ty", "tz", "rx", "ry", "rz"}; // JointDof
-            out += (s.kind == SensorKind::Wrench ? "сила и момент" : std::string("усилие привода по ") + names[std::clamp(s.dof, 0, 5)]) + where + "\n";
+            out += (s.kind == SensorKind::Wrench ? "сила и момент" : std::string(s.kind == SensorKind::Current ? "ток мотора по " : "усилие привода по ") + names[std::clamp(s.dof, 0, 5)]) + where + "\n";
             continue;
         }
         if (s.kind == SensorKind::Stereo) {

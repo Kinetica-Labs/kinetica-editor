@@ -397,8 +397,10 @@ struct ControllerObject {
 // A lidar is a pattern of rays sent out of its x at once - a beam, a ring, a sphere, a narrow grid as a flashlight's
 // - by how many rays and how wide a field across each axis (devices/Lidar.h); each reads the distance to the first
 // surface at any angle, a scan `rate_hz` times a second.
-enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Camera };
-inline constexpr SensorKind kLastSensorKind = SensorKind::Camera;
+// A current sensor reads a joint's DC motor's winding current through its datasheet (devices/CurrentSensor.h): the one
+// honest way a robot learns what its motor pulls (K N I) - an effort sensor reads the drive's own torque, the truth.
+enum class SensorKind { Encoder, Imu, Sonar, Touch, Wrench, Effort, Stereo, Lidar, OpticalFlow, Barometer, Gnss, Camera, Current };
+inline constexpr SensorKind kLastSensorKind = SensorKind::Current;
 struct SensorObject : SceneObject {
     SensorKind kind = SensorKind::Encoder;
     std::string model;                  // the catalog's model the datasheet was copied from ("": its own numbers)

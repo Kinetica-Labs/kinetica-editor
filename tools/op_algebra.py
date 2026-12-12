@@ -459,7 +459,7 @@ def create(ed, b, given, folder, scene):
         kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in sensor_kinds(ed))
         if kind == "encoder":
             return ed.assembly_encoder(joint=par)
-        if kind in ("wrench", "effort"):
+        if kind in ("wrench", "effort", "current"):
             return ed.assembly_sensor(joint=par, kind=kind)
         body = par or ed.scene_add(shape="box")["id"]  # one standing on its own: made on a stand, hung at the root, the stand gone
         r = ed.assembly_sensor(target=body, kind=kind, **({} if kind == "imu" else {"face": "+y"}))

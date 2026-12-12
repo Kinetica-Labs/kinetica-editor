@@ -118,6 +118,7 @@ void testSimRopeAndSpring();
 void testSimBodiesAloneAreOneEngineStep();
 void testSimServoHoldsAndDroops();
 void testSimServoEffortAndGains();
+void testSimCurrentSensor();
 void testSimKinematicBodyLeads();
 void testSimGivenMass();
 void testSimBodyOwnGravityAndDamping();

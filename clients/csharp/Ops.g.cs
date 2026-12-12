@@ -528,10 +528,10 @@ public static class Ops
         }
     }
 
-    /// <summary><c>assembly_sensor</c>: A sensor put on a thing, no shape of its own: on a face of a shape a sonar looks out of it (x along the normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo camera looks out of it (its two lenses across the face; sensor_frame takes its pair), a camera too with one lens (a picture, no depth), a lidar sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by (on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its height, a gnss its fix - position, velocity, lat, lon, alt (both with no face: on top); on a joint a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom</summary>
+    /// <summary><c>assembly_sensor</c>: A sensor put on a thing, no shape of its own: on a face of a shape a sonar looks out of it (x along the normal), an IMU lies flat on it (z out; no face: on top), a touch pad reads the contacts' normal force through it, a stereo camera looks out of it (its two lenses across the face; sensor_frame takes its pair), a camera too with one lens (a picture, no depth), a lidar sends its pattern of rays out of it - a beam, a ring, a sphere, a narrow grid, by its spec's rays_h, fov_h_deg, rays_v, fov_v_deg (its ring level on a side face), an optical_flow looks out of it at the surface sliding by (on the bottom: how fast the floor goes past, rad/s - times the height, the speed), a barometer reads the air's pressure of its height, a gnss its fix - position, velocity, lat, lon, alt (both with no face: on top); on a joint a wrench reads the force and torque it passes to its link, an effort its drive's force along a freedom (the truth: no device measures it so), a current its DC motor's winding current through a current sensor's datasheet (A; the torque is the motor's K N times it)</summary>
     public sealed class AssemblySensor : Operation
     {
-        /// <summary>one of: imu, sonar, touch, stereo, camera, lidar, optical_flow, barometer, gnss, wrench, effort</summary>
+        /// <summary>one of: imu, sonar, touch, stereo, camera, lidar, optical_flow, barometer, gnss, wrench, effort, current</summary>
         public string Kind { get; set; }
         /// <summary>one of: tx, ty, tz, rx, ry, rz</summary>
         public string? Dof { get; set; }
@@ -1437,7 +1437,7 @@ public static class Ops
     /// <summary><c>sensor_models</c>: The tables of sensor models (data/sensors/&lt;kind&gt;.csv, a row per model as its datasheet states it) and the fields of each kind's datasheet: key, words, unit, range, the value of a sensor no model gave one</summary>
     public sealed class SensorModels : Operation
     {
-        /// <summary>one of: imu, sonar, wrench, lidar, optical_flow, barometer, gnss</summary>
+        /// <summary>one of: imu, sonar, wrench, lidar, optical_flow, barometer, gnss, current</summary>
         public string? Kind { get; set; }
         public SensorModels() { }
         public override string OpName => "sensor_models";

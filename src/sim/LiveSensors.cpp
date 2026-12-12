@@ -4,6 +4,7 @@
 
 #include "devices/Attitude.h"
 #include "devices/Barometer.h"
+#include "devices/CurrentSensor.h"
 #include "devices/Gnss.h"
 #include "devices/Encoder.h"
 #include "devices/ForceTorque.h"
@@ -227,11 +228,12 @@ private:
 // A joint's quantity: its coordinate along a freedom (unwrapped), the load it passes to its link, or what its drive put out.
 class JointProbe : public SensorProbe {
 public:
-    enum class What { Coordinate, Wrench, Effort };
+    enum class What { Coordinate, Wrench, Effort, Current };
     JointProbe(uint32_t joint, int dof, What what) : joint_(joint), dof_(dof), what_(what) {}
     bool sense(const PhysicsWorld& physics, const RobotWorld& robot, Real, int64_t, SensorValues& truth, std::string& problem) override {
         if (what_ == What::Wrench) return robot.jointWrench(physics, joint_, truth.a, truth.b) || (problem = "its joint is not built", false);
         if (what_ == What::Effort) return truth.value = robot.jointEffort(physics, joint_), true;
+        if (what_ == What::Current) return robot.motorCurrent(joint_, truth.value) || (problem = "its joint has no DC motor: no winding, no current", false);
         Real x[6];
         if (!robot.jointCoordinates(physics, joint_, x)) return problem = "its joint is not built", false;
         truth.value = unwrap_(x[dof_], dof_);
@@ -332,6 +334,18 @@ public:
 
 private:
     Barometer baro_;
+};
+
+class CurrentDevice : public SensorDevice {
+public:
+    CurrentDevice(const CurrentSpec& spec, uint32_t seed, bool noise) : sensor_(spec, seed, noise) {}
+    void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
+        sensor_.run(untilNs, double(truth.value));
+        out.value = Real(sensor_.current()), out.sampleNs = sensor_.sampleNs(), out.saturated = sensor_.saturated();
+    }
+
+private:
+    CurrentSensor sensor_;
 };
 
 // Before its time to first fix it reads nothing, and says so.
@@ -495,6 +509,11 @@ std::unique_ptr<LiveSensor> makeSensor(const SensorObject& s, const SceneGraph& 
         probe = std::make_unique<JointProbe>(s.parent, s.dof, s.kind == SensorKind::Wrench ? JointProbe::What::Wrench : JointProbe::What::Effort);
         if (s.kind == SensorKind::Wrench) device = std::make_unique<WrenchDevice>(wrenchSpec(s), seed, s.noise);
         else device = std::make_unique<IdealDevice>();
+        break;
+    case SensorKind::Current:
+        if (!onJoint) return why = "«" + s.name + "»: not on a joint", nullptr;
+        probe = std::make_unique<JointProbe>(s.parent, s.dof, JointProbe::What::Current);
+        device = std::make_unique<CurrentDevice>(currentSpec(s), seed, s.noise);
         break;
     case SensorKind::Encoder:
         if (onJoint) probe = std::make_unique<JointProbe>(s.parent, s.dof, JointProbe::What::Coordinate);

@@ -528,7 +528,7 @@ def motion(ed, ids, frames=240):
 class RoleInvariants(unittest.TestCase):
     def test_a_sensor_does_not_change_the_world(self):
         # Constitution, article 17: a sensor only reads. A DC motor spins the arm, a ball falls on it; every kind of sensor
-        # on the arm and on its joint, and the bodies move bit for bit as with none.
+        # on the arm and on its joint (a current sensor on its motor too), and the bodies move bit for bit as with none.
         def run(sensors):
             with ke.Scene() as scene:
                 ed = scene.ed
@@ -542,10 +542,10 @@ class RoleInvariants(unittest.TestCase):
                     faces = {"optical_flow": "-y", "imu": "+y", "barometer": "+y", "gnss": "+y"}
                     for kind in ("imu", "sonar", "touch", "lidar", "optical_flow", "barometer", "gnss", "camera", "stereo"):
                         ed.assembly_sensor(target=arm, kind=kind, face=faces.get(kind, "+x"))
-                    for kind in ("wrench", "effort"):
+                    for kind in ("wrench", "effort", "current"):
                         ed.assembly_sensor(joint=joint, kind=kind)
                     ed.assembly_encoder(joint=joint)
-                    self.assertEqual(len(ed.scene_list(kind="sensor")["objects"]), 12)
+                    self.assertEqual(len(ed.scene_list(kind="sensor")["objects"]), 13)
                 return motion(ed, [arm, ball])
         bare, sensed = run(False), run(True)
         self.assertGreater(len(bare), 10)

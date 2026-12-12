@@ -106,6 +106,7 @@ public:
     // What the drive of its main freedom put out at the last substep: a servo's or a DC motor's force
     // (N m or N, our code), a velocity motor's (the engine's). 0: no drive.
     Real jointEffort(const PhysicsWorld& physics, uint32_t joint) const;
+    bool motorCurrent(uint32_t joint, Real& amps) const; // its DC motor's winding current now (false: no DC motor on its main freedom)
     // How fast its main freedom moves now - a hinge's turn (rad/s), a slider's travel (m/s), a against b: the engine's truth, for
     // plots and checks (a robot reads it through an encoder). 0: none.
     Real jointSpeed(const PhysicsWorld& physics, uint32_t joint) const;
@@ -212,6 +213,7 @@ private:
         int dof = -1;                   // its main freedom
         bool ownDrive = false;          // a servo or a DC motor: our code drives it
         mutable Real effort = 0;        // what our drive put out at the last substep
+        mutable Real current = 0;       // a DC motor's winding current that made it, A (its torque / (K N)): what a current sensor reads
         mutable Real setpoint = std::numeric_limits<Real>::quiet_NaN(); // a servo's, on its way to the target (kServoSettle)
         int driver = -1;                // drivers_: the H-bridge its DC motor runs through (-1: its own line's voltage)
     };

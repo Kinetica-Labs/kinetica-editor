@@ -190,6 +190,42 @@ void testSimSensors() {
     CHECK(std::fabs(drive.value / (armWeight * 0.2_r * std::cos(x)) - 1) < 0.02_r, "the effort reads %f N m", double(drive.value));
 }
 
+// A current sensor (devices/CurrentSensor.h) reads the winding's current that made the DC motor's torque - not the joint's
+// torque: spun up from rest on its own 6 V, the current falls from U / R as the back EMF grows; with no noise the reading
+// is that current within one ADC count (0.026 A, ACS712 on a 10-bit ADC), and it is K I of the drive's torque. On a servo
+// there is no winding: it reads nothing and says why.
+void testSimCurrentSensor() {
+    JointDrive dc;
+    dc.enabled = true, dc.voltage = 6, dc.resistance = 2, dc.constant = 0.8_r;
+    SceneGraph g = armOnPost(dc);
+    g.world.gravity = Vector3(0.0_r);
+    g.entities[1].size = {0.4_r, 0.04_r, 0.4_r}; // a plate: its time constant I R / K^2 about 0.5 s (testSimDcMotorSpinsUp)
+    const uint32_t current = attachJointSensor(g, 3, SensorKind::Current);
+    g.sensors.back().noise = false;
+    Simulation s;
+    s.load(g);
+    for (int k = 0; k < 10; ++k) s.stepFrame(); // a sixth of a second: still spinning up, the current well above zero
+    const SensorReading read = s.robot()->sensor(current)->reading();
+    const SensorValues truth = s.robot()->sensor(current)->truth();
+    const Real effort = s.robot()->jointEffort(*s.physics(), 3), step = 0.026_r;
+    std::printf("  current sensor on a DC motor spinning up: reads %.4f A, the winding %.4f A (U / R = %.1f A at rest); K I %.4f N m = the drive's %.4f N m\n",
+                double(read.value), double(truth.value), double(dc.voltage / dc.resistance), double(dc.constant * truth.value), double(effort));
+    CHECK(truth.value > 0.05_r && truth.value < dc.voltage / dc.resistance, "the winding's current %f is not between 0 and U / R", double(truth.value));
+    CHECK(std::fabs(read.value - truth.value) <= step / 2 + 1e-4_r, "with no noise the reading %f is not the current %f within half a count", double(read.value), double(truth.value));
+    CHECK(std::fabs(dc.constant * truth.value - effort) < 1e-3_r, "K I %f is not the drive's torque %f", double(dc.constant * truth.value), double(effort));
+
+    JointDrive servo;
+    servo.enabled = true, servo.stiffness = 60, servo.damping = 4;
+    SceneGraph held = armOnPost(servo);
+    const uint32_t none = attachJointSensor(held, 3, SensorKind::Current);
+    Simulation h;
+    h.load(held);
+    for (int k = 0; k < 5; ++k) h.stepFrame();
+    const SensorReading nothing = h.robot()->sensor(none)->reading();
+    std::printf("  on a servo: «%s»\n", nothing.problem.c_str());
+    CHECK(nothing.problem.find("no DC motor") != std::string::npos, "a current sensor on a servo does not say it has no winding");
+}
+
 // A turned body's plots: its yaw, pitch and roll channels turn it back to the pose the engine holds (Quaternion::fromEuler),
 // and a spin about the world's y reads on «angular velocity y» alone.
 void testSimTurnChannels() {

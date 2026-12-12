@@ -141,6 +141,7 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
         if (!truth) r.set("points", double(v.count)), r.set("count", double(v.count)); // points: the first name, kept
         break;
     case SensorKind::Effort: r.set("effort", double(v.value)); break;
+    case SensorKind::Current: r.set("current", double(v.value)); break;
     case SensorKind::Encoder:
         if (!truth) r.set("count", double(v.count)), r.set("relative", double(v.value));
         r.set("reading", referenced ? Value(double(v.value)) : Value());

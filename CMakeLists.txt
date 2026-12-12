@@ -81,6 +81,7 @@ add_library(kecore STATIC
   src/devices/Sonar.h      src/devices/Sonar.cpp
   src/devices/OpticalFlow.h src/devices/OpticalFlow.cpp
   src/devices/Barometer.h src/devices/Barometer.cpp
+  src/devices/CurrentSensor.h src/devices/CurrentSensor.cpp
   src/devices/Gnss.h src/devices/Gnss.cpp
   src/devices/Lidar.h      src/devices/Lidar.cpp
   src/devices/Lens.h

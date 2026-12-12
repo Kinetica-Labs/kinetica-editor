@@ -47,6 +47,13 @@ const std::vector<Field> kSonar = {
     num("cycle_ms", "ms", 0.1, 1e4, 10, 1, 60, KE_UI_LABEL("Kinetica", "Цикл измерения")),
     num("timeout_ms", "ms", 0.1, 1e4, 1, 1, 38, KE_UI_LABEL("Kinetica", "Нет эха: спад ECHO через")),
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
+const std::vector<Field> kCurrent = {
+    num("rate_hz", "Hz", 0.1, 1e6, 100, 1, 1000, KE_UI_LABEL("Kinetica", "Частота")),
+    num("range_a", "A", 0.01, 1e4, 1, 2, 5, KE_UI_LABEL("Kinetica", "Диапазон тока, ±")),
+    num("noise_a", "A", 0, 1e3, 0.001, 4, 0.057, KE_UI_LABEL("Kinetica", "Шум (3σ)")),
+    num("offset_a", "A", 0, 1e3, 0.001, 4, 0.075, KE_UI_LABEL("Kinetica", "Смещение (3σ)")),
+    num("step_a", "A", 0, 1e3, 0.001, 4, 0.026, KE_UI_LABEL("Kinetica", "Шаг АЦП")),
+    num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kWrench = {
     num("rate_hz", "Hz", 0.1, 1e5, 100, 1, 500, KE_UI_LABEL("Kinetica", "Частота")),
     num("force_range_n", "N", 0.1, 1e6, 10, 1, 50, KE_UI_LABEL("Kinetica", "Диапазон силы, ±")),
@@ -94,7 +101,7 @@ const std::vector<Field> kGnss = {
     num("mass_kg", "kg", 0, 100, 0.001, 4, 0, KE_UI_LABEL("Kinetica", "Масса"))};
 const std::vector<Field> kNone;
 
-const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow", "barometer", "gnss", "camera"}; // SensorKind
+const char* kKindKeys[] = {"encoder", "imu", "sonar", "touch", "wrench", "effort", "stereo", "lidar", "optical_flow", "barometer", "gnss", "camera", "current"}; // SensorKind
 
 std::string trimmed(const std::string& s) {
     const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
@@ -125,7 +132,7 @@ const Field* fieldOf(SensorKind kind, const std::string& key) {
 } // namespace
 
 const std::vector<Field>& specFields(SensorKind kind) {
-    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kind == SensorKind::Barometer ? kBarometer : kind == SensorKind::Gnss ? kGnss : kNone;
+    return kind == SensorKind::Imu ? kImu : kind == SensorKind::Sonar ? kSonar : kind == SensorKind::Wrench ? kWrench : kind == SensorKind::Lidar ? kLidar : kind == SensorKind::OpticalFlow ? kOpticalFlow : kind == SensorKind::Barometer ? kBarometer : kind == SensorKind::Gnss ? kGnss : kind == SensorKind::Current ? kCurrent : kNone;
 }
 
 const char* sensorKindKey(SensorKind kind) { return kKindKeys[std::clamp(int(kind), 0, int(kLastSensorKind))]; }
@@ -167,6 +174,11 @@ GnssSpec gnssSpec(const SensorObject& s) {
 OpticalFlowSpec opticalFlowSpec(const SensorObject& s) {
     const auto v = [&s](const char* key) { return double(specValue(s, key)); };
     return {v("min_m"), v("max_m"), v("max_rad_s"), v("rate_hz"), v("noise_rad_s")};
+}
+
+CurrentSpec currentSpec(const SensorObject& s) {
+    const auto v = [&s](const char* key) { return double(specValue(s, key)); };
+    return {v("rate_hz"), v("range_a"), v("noise_a"), v("offset_a"), v("step_a")};
 }
 
 ForceTorqueSpec wrenchSpec(const SensorObject& s) {

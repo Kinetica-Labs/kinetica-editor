@@ -515,6 +515,12 @@ static void saveSensor(std::ostringstream& o, const SensorObject& s) {
         o << "  effort dof " << kDofNames[std::clamp(s.dof, 0, 5)] << "\nend\n";
         return;
     }
+    if (s.kind == SensorKind::Current) {
+        o << "  current dof " << kDofNames[std::clamp(s.dof, 0, 5)] << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed << "\n";
+        saveSpec(o, s);
+        o << "end\n";
+        return;
+    }
     if (s.kind == SensorKind::Camera) { // one lens of a stereo camera: its picture, no depth
         o << "  camera width " << s.width << " height " << s.height << " fov " << num(s.fovDeg) << " noise " << (s.noise ? 1 : 0) << " seed " << s.seed;
         if (s.cx >= 0) o << " cx " << num(s.cx);
@@ -947,6 +953,11 @@ static const Key<SensorObject> kCameraKeys[] = { // a stereo camera's, without w
 static const Key<SensorObject> kEffortKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
 };
+static const Key<SensorObject> kCurrentKeys[] = {
+    {"dof", "one of: tx ty tz rx ry rz - the freedom whose DC motor it is on", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
+    {"noise", "flag: its datasheet's noise and offsets", "", flag<SensorObject, &SensorObject::noise>},
+    {"seed", "whole number", "", whole<SensorObject, &SensorObject::seed>},
+};
 static const Key<SensorObject> kEncoderKeys[] = {
     {"dof", "one of: tx ty tz rx ry rz", "", [](LineReader& r, SensorObject& s, std::string&) { return readDof(r, s.dof); }},
     {"lines", "count from 1: per turn, or per metre of a travel", "", [](LineReader& r, SensorObject& s, std::string&) { return r.count(s.lines, 1, 1 << 30); }},
@@ -1181,6 +1192,7 @@ static const Part<SensorObject> kSensorParts[] = { // a sensor's kind is the fir
     {"optical_flow", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::OpticalFlow>(w, s, kNoisyKeys, bad); }},
     {"barometer", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Barometer>(w, s, kNoisyKeys, bad); }},
     {"gnss", "", [] { return described(kNoisyKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Gnss>(w, s, kNoisyKeys, bad); }},
+    {"current", "", [] { return described(kCurrentKeys); }, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) { return sensorLine<SensorKind::Current>(w, s, kCurrentKeys, bad); }},
     {"model", "text: a row of data/sensors/<kind>.csv", none, [](const std::vector<std::string>& w, SensorObject& s, std::string& bad) {
          return w.size() == 2 ? (s.model = w[1], true) : fail(bad, "model");
      }},
