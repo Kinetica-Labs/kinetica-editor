@@ -27,6 +27,7 @@ class AttitudeHold:
     moment_2 = field(ref="force", label="Момент 2 — винта спереди слева")
     moment_3 = field(ref="force", label="Момент 3 — винта спереди справа")
     moment_4 = field(ref="force", label="Момент 4 — винта сзади справа")
+    thrust_labels = field(True, label="Подписи тяги", help="Тяга каждого винта числом у его конца. Выключите для показа: линии пути и карта остаются")
 
 
 @component(label="Полёт к точке", help="Стрелками перемещайте куб. Кольцом вокруг мировой оси Y задавайте курс. Наклоном и тягой управляет регулятор. Координаты и скорость даёт приёмник GNSS с RTK, ориентацию и курс — IMU от стартовой позы, как у PX4: регулятор не видит истину.")
@@ -219,6 +220,7 @@ class Stand:
         self.owner = 0
         self.lower_thrust, self.upper_thrust = 0., MAX_THRUST
         self.drag_ratio = MOMENT_PER_NEWTON
+        self.thrust_labels = values.get("thrust_labels", True) not in (False, 0, "0", "false", "False")
 
     def bind_rotors(self, rotors):
         if not any(force in rotors for force in self.thrusts):
@@ -687,7 +689,7 @@ def control(scene, dt, sensors):
         if stand.report_s >= 0.1:
             if index == 0:
                 show(**stand.readings())
-            if stand.rotors:
+            if stand.rotors and stand.thrust_labels:
                 for number, force in enumerate(stand.thrusts, 1):
                     if force not in applied:
                         continue

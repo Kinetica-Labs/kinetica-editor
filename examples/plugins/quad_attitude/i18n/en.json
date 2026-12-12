@@ -54,5 +54,7 @@
   "Без лидара": "No lidar",
   "Путь свободен": "Way clear",
   "Облёт по плану": "Flying round by the plan",
-  "Пути нет - держит место": "No way - holding"
+  "Пути нет - держит место": "No way - holding",
+  "Подписи тяги": "Thrust labels",
+  "Тяга каждого винта числом у его конца. Выключите для показа: линии пути и карта остаются": "Each rotor's thrust as a number at its tip. Turn off for a show: the path lines and the map stay"
 }
