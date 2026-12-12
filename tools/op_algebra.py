@@ -29,6 +29,7 @@ import json
 import os
 import random
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -166,6 +167,11 @@ class Bench:
         self.base, self.depth = self.text(), self.steps()
         self.ops = [o for o in self.ed.ops_list()["ops"] if o.get("kind") == "edit" and o["name"] not in LEFT_OUT]
 
+    def close(self):
+        """The core stopped and its folder taken away: a night of runs once left 84 folders, 4 GB, in /tmp."""
+        self.scene.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
     def text(self):
         return self.ed.scene_get()["text"]
 
@@ -224,6 +230,7 @@ def run(sample=None, seed=1):
                 law("iso", [op["name"]], "the scene saved and opened differs")
         if not bench.back():
             law("inverse", [op["name"]], "undo did not give the scene back")
+            bench.close()
             bench = Bench()
             p = bench.pools
     usable = [o for o in ops if singles[o["name"]]["ok"]]
@@ -247,11 +254,12 @@ def run(sample=None, seed=1):
             seen.append(bench.text())
             if not bench.back():
                 law("inverse", [first["name"], second["name"]], "undo of the pair did not give the scene back")
+                bench.close()
                 bench = Bench()
                 p = bench.pools
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
         commute[a["name"] + " " + b["name"]] = canonical(seen[0], made) == canonical(seen[1], made)
-    bench.scene.close()
+    bench.close()
     return {"ops": [o["name"] for o in ops], "singles": singles, "pairs": len(commute), "commute": commute, "laws": laws}
 
 
@@ -313,9 +321,9 @@ def poison(values=POISON):
                     died = True
                     law("alive", op["name"], field, bad, "the world died stepping after it: " + why)
             if died or not bench.back():
-                bench.scene.close()
+                bench.close()
                 bench = Bench()
-    bench.scene.close()
+    bench.close()
     return {"ops": len(ops), "calls": calls, "accepted": accepted, "laws": laws}
 
 
@@ -407,12 +415,13 @@ def walk(rounds=1, limit=None):
             laws.append({"law": "iso", "ops": [f"walk {w}"], "detail": "the scene at the walk's end saved and opened differs"})
         if deepest < bench.depth:  # it undid steps of the fixture's own: what an edit after them dropped no undo gives back
             below += 1
-            bench.scene.close()
+            bench.close()
             bench = Bench()
         elif not bench.back():
             laws.append({"law": "inverse", "ops": [f"walk {w}"], "detail": "the whole walk undone did not give the fixture back"})
+            bench.close()
             bench = Bench()
-    bench.scene.close()
+    bench.close()
     return {"actions": names, "rounds": rounds, "walks": len(walks), "steps": len(curve), "skipped": skipped, "below": below, "states": sorted(states),
             "transitions": len({t[:3] for t in transitions}), "edges": sorted(transitions), "curve": curve, "laws": laws,
             "basis": basis(sorted(transitions))}
@@ -743,10 +752,11 @@ def _pairs_worker(chunk):
                     words = err[:200]
             seen.append(bench.text())
             if not bench.back():
+                bench.close()
                 words, bench = words or "undo of the pair did not give the scene back", Bench()
         made = {int(i) for i in re.findall(r"object id (\d+)", seen[0] + seen[1])} - {int(i) for i in re.findall(r"object id (\d+)", bench.base)}
         out.append((unordered(seen[0], made) == unordered(seen[1], made), words, canonical(seen[0], made) == canonical(seen[1], made)))
-    bench.scene.close()
+    bench.close()
     return out
 
 
@@ -789,7 +799,7 @@ def axes_once(workers=10):
                 if not bench.back():
                     laws.append({"law": "inverse", "ops": [op["name"]], "args": a, "detail": "undo did not give the scene back"})
                     bench = Bench()
-    bench.scene.close()
+    bench.close()
     two = [s for s in singles if s["two"] and s["ok"] and s["footprint"]]
     jobs = [((x["op"], x["args"]), (y["op"], y["args"])) for i, x in enumerate(two) for y in two[i + 1:]]
     chunks = [jobs[k::workers * 4] for k in range(workers * 4)]
