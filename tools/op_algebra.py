@@ -16,6 +16,8 @@ ids an entity); RECIPES gives the few a schema cannot (which line of the scene f
     python3 tools/op_algebra.py --walk 3 --json walk.json   # the automaton: 3 covers of walks, about a minute
     python3 tools/op_algebra.py --reach    # every scene of the repository built again by operations alone, 2 s
     python3 tools/op_algebra.py --axes     # every product of each edit's properties; every pair of variants: couplings
+    python3 tools/op_algebra.py --poison   # every number field of every operation given infinity and NaN: refused in words
+    python3 tools/op_algebra.py --poison huge   # numbers held but overflowing (1e20, 3e38): a gap measured, not a law
 
 The automaton: a scene's state is infinite, its class finite (the world's mode, the kinds of object held); walks are a
 sequence covering array - every ordered triple of the 53 actions in that order in one of them - and each is undone
@@ -248,6 +250,69 @@ def run(sample=None, seed=1):
         commute[a["name"] + " " + b["name"]] = canonical(seen[0], made) == canonical(seen[1], made)
     bench.scene.close()
     return {"ops": [o["name"] for o in ops], "singles": singles, "pairs": len(commute), "commute": commute, "laws": laws}
+
+
+# ---- poison: the border of every operation holds a number that is no number -----------------------------------------
+# A NaN once crossed four borders unasked - an empty mesh's centre, the view's camera, a click's ray, Box3D's body - and
+# Box3D aborted the whole window. Each number field of each operation (and each first coordinate of a number list) is
+# given 1e39 and -1e39 - the core's float makes them infinities - and NaN (JSON's NaN token). The laws: the core lives
+# (the wire stays), the answer is a success or a refusal in words, no nan or inf is written into the scene, and the world
+# then steps five frames alive.
+POISON = (1e39, -1e39, float("nan"))
+# Numbers the core holds but no world means - a size of 1e20 m, a stiffness at float's edge - overflow while the world
+# counts: a gap measured (--poison huge), not yet a law; its fix needs bounds by quantity and a guard in the step.
+HUGE = (3e38, 1e20)
+NOT_POISONED = LEFT_OUT | {"scene_save", "scene_open", "scene_new", "script_run"}
+NON_FINITE = re.compile(r"(?<![\w.])-?(nan|inf)(?![\w])", re.I)
+
+
+def numeric(v):
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)) or (
+        isinstance(v, list) and bool(v) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v))
+
+
+def poisoned(op, p, values=POISON):
+    """(field, bad value, arguments) for each number field of the operation: its own arguments with that one field bad."""
+    base = args_for(op, p)
+    props = op["schema"].get("properties", {})
+    fields = {k for k, v in base.items() if numeric(v)} | {
+        k for k, sc in props.items() if sc.get("type") in ("number", "integer") or sc.get("minItems") == 3
+        or (sc.get("type") == "array" and sc.get("items", {}).get("type") in ("number", "integer"))}
+    for k in sorted(fields):
+        v = base.get(k, value(k, props.get(k, {}), p))
+        for bad in values:
+            yield k, bad, dict(base, **{k: [bad] + list(v[1:]) if isinstance(v, list) and v else bad})
+
+
+def poison(values=POISON):
+    bench = Bench()
+    ops = [o for o in bench.ed.ops_list()["ops"] if o["name"] not in NOT_POISONED]
+    laws, calls, accepted = [], 0, 0
+
+    def law(kind, op, field, bad, detail):
+        laws.append({"law": kind, "ops": [op], "field": field, "value": repr(bad), "detail": detail[:300]})
+
+    for op in ops:
+        for field, bad, args in poisoned(op, bench.pools, values):
+            calls += 1
+            ok, err = bench.call(op["name"], args)
+            accepted += ok
+            died = err.startswith("TRANSPORT")
+            if died or INTERNAL.search(err):
+                law("alive" if died else "words", op["name"], field, bad, err)
+            if not died:
+                m = NON_FINITE.search(bench.text())
+                if m:
+                    law("finite", op["name"], field, bad, "the scene holds «" + bench.text()[max(0, m.start() - 80):m.end() + 20] + "»")
+                stepped, why = bench.call("sim_step", {"frames": 5})
+                if why.startswith("TRANSPORT"):
+                    died = True
+                    law("alive", op["name"], field, bad, "the world died stepping after it: " + why)
+            if died or not bench.back():
+                bench.scene.close()
+                bench = Bench()
+    bench.scene.close()
+    return {"ops": len(ops), "calls": calls, "accepted": accepted, "laws": laws}
 
 
 # ---- the automaton: states as classes, walks as a sequence covering array ---------------------------------------------
@@ -750,6 +815,8 @@ def main(argv=None):
                    help="the automaton instead: ROUNDS covers of walks, each covering every ordered triple of actions")
     a.add_argument("--reach", action="store_true", help="every scene of the repository built again by operations alone")
     a.add_argument("--axes", action="store_true", help="every product of each edit's properties, every pair of variants: hidden couplings")
+    a.add_argument("--poison", nargs="?", const="law", choices=("law", "huge"),
+                   help="every number field of every operation given infinity and NaN (huge: numbers held but overflowing - a gap)")
     a.add_argument("scenes", nargs="*", help="scene paths or glob patterns for --reach (default: repository examples and fixtures)")
     args = a.parse_args(argv)
     if args.scenes and not args.reach:
@@ -771,6 +838,16 @@ def main(argv=None):
             with open(args.json, "w", encoding="utf-8") as f:
                 json.dump(r, f, ensure_ascii=False, indent=1)
         return int(bool(r["holes"] or r["blocks"] != r["same"]))
+    if args.poison:
+        r = poison(POISON if args.poison == "law" else HUGE)
+        print(f"Операций: {r['ops']}; вызовов с ядом: {r['calls']}, приняли яд как число: {r['accepted']}; {time.monotonic() - began:.0f} с")
+        print(f"Законы нарушены: {len(r['laws'])}")
+        for l in r["laws"][:60]:
+            print(f"  {l['law']}: {l['ops'][0]}.{l['field']} = {l['value']} — {l['detail']}")
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
+        return len(r["laws"])
     if args.axes:
         r = axes()
         coupled = [x for x in r["pairs"] if not x["meet"] and not x["commute"] and not x["click"]]

@@ -4,6 +4,7 @@
 #include "scene/ArgsSchema.h"
 
 #include "core/Format.h"
+#include "math/Real.h"
 
 #include <algorithm>
 #include <cmath>
@@ -519,9 +520,22 @@ std::string maybe(const std::string& word, const std::vector<std::string>& choic
     return near.empty() ? std::string() : " (может, «" + near + "»?)";
 }
 
+// A number the core cannot hold: not finite, or past its Real (a float: 1e39 becomes infinity) - anywhere in the value,
+// lists and fields within included. Such a number once crossed four borders to Box3D, which aborts the whole program on it.
+bool unholdable(const Value& v) {
+    if (v.type() == Value::Type::Number) return !std::isfinite(v.number()) || std::fabs(v.number()) > double(std::numeric_limits<Real>::max());
+    if (v.type() == Value::Type::List)
+        return std::any_of(v.items().begin(), v.items().end(), unholdable);
+    if (v.type() == Value::Type::Map)
+        for (const std::string& k : sortedKeys(v))
+            if (unholdable(v[k])) return true;
+    return false;
+}
+
 // What is wrong with one field's value against the schema (empty: nothing).
 std::string fieldProblem(const std::string& key, const Value& v, const Value& properties) {
     if (!key.empty() && key[0] == '_') return {};
+    if (unholdable(v)) return key + ": число не конечно или больше, чем держит ядро (" + numberG(double(std::numeric_limits<Real>::max())) + ")";
     if (!properties.contains(key)) {
         if (properties.size() == 0) return "аргументов нет, а дано «" + key + "»";
         std::string names;
