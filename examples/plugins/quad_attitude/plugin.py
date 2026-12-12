@@ -66,8 +66,8 @@ MIN_ROTOR_RATE, MAX_ROTOR_RATE = 126.0, 490.0
 CORNERS = ((-1, -1, 1), (1, -1, -1), (1, 1, 1), (-1, 1, -1))
 CALIBRATION_S = 1.25
 LQR_TILT = (18.0, 1.0)
-LQR_YAW = (14.0, 1.0)
-MAX_RATE = math.radians(165)
+LQR_YAW = (18.0, 1.0)
+MAX_RATE = math.radians(165)  # two thirds of a gyro of ±250 °/s, when the IMU's spec says none (Stand.max_rate reads it)
 
 
 def mul(p, q):
@@ -191,6 +191,7 @@ def lqr_moment(error, omega, dt, tilt, yaw, max_rate=MAX_RATE, reference_rate=(0
 class Stand:
     def __init__(self, values):
         self.imu = int(values["imu"])
+        self.max_rate = MAX_RATE  # the fastest turn asked: two thirds of the IMU's gyro range (start() reads its spec)
         self.thrusts = [int(values[f"thrust_{i}"]) for i in range(1, 5)]
         self.moments = [int(values[f"moment_{i}"]) for i in range(1, 5)]
         self.target = from_rpy(*(float(values[k]) for k in ("roll", "pitch", "yaw")))
@@ -279,7 +280,7 @@ class Stand:
         # Difference in a fixed frame so rotations about changing gizmo axes can be combined.
         increment = rotation_vector(mul(target, conjugate(self.target)))
         self.target = target
-        if elapsed <= 0 or math.hypot(*increment) > 1.5*MAX_RATE*elapsed:
+        if elapsed <= 0 or math.hypot(*increment) > 1.5*self.max_rate*elapsed:
             # A pasted pose or a discontinuous jump sets an angle with no requested spin.
             self.goal_rate = (0., 0., 0.)
             return
@@ -367,7 +368,7 @@ class Stand:
     def moment(self, error, omega, dt):
         if self.feedback == "LQR":
             rate_body = mul(mul(conjugate(self.q), (0, *self.goal_rate)), self.q)[1:]
-            return lqr_moment(error, omega, dt, LQR_TILT, LQR_YAW, reference_rate=rate_body)
+            return lqr_moment(error, omega, dt, LQR_TILT, LQR_YAW, max_rate=self.max_rate, reference_rate=rate_body)
         direction = 1 if error[0] >= 0 else -1
         return [inertia * (wn**2 * 2 * direction * e - 2 * 0.95 * wn * w)
                 for inertia, wn, e, w in zip((INERTIA_XY, INERTIA_XY, INERTIA_Z),
@@ -586,6 +587,10 @@ def start(scene):
             stand = Stand(values)
             stand.owner = owner
             stand.bind_rotors(rotors)
+            try:  # the turn's limit from this IMU's own datasheet: two thirds of its gyro's range, the rest a margin before it saturates
+                stand.max_rate = math.radians(scene.ed.scene_get(id=stand.imu, line="spec", key="gyro_range_dps", count=1)["values"][0]) * 2 / 3
+            except (OperationError, IndexError, KeyError, TypeError):
+                pass
             if owner in guidance and guidance[owner].get("goal"):
                 stand.guidance = Guidance(owner,guidance[owner])
                 stand.guidance.start_heading = heading(editor_turn(shape_field(scene, owner, "rotation")))
