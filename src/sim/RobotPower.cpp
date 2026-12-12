@@ -45,7 +45,8 @@ void RobotWorld::buildPower() {
 
 // A driver board's position loop: from its sensor's last reading - what the robot sees, its counts and its delay, never the
 // joint's truth - a PID to the duty, sample and hold at its rate. The integral is held where its own share would pass the
-// duty's +-1 (no wind-up); the derivative is of the error, the first run has none.
+// duty's +-1 (no wind-up); the derivative is of the error, the first run has none, low-passed at d_hz; an error within the
+// deadband counts as none (a board's way out of the dither between two encoder counts).
 void RobotWorld::regulate() {
     for (LiveDriver& d : drivers_) {
         const DriverObject& spec = graph_.drivers[d.spec];
@@ -53,8 +54,12 @@ void RobotWorld::regulate() {
         if (!s || clockNs_ < d.nextLoopNs || s->reading().sampleNs < 0 || !s->reading().problem.empty()) continue;
         const double rate = std::max(double(spec.loopRateHz), 1.0), dt = 1 / rate;
         d.nextLoopNs = clockNs_ + std::llround(1e9 / rate);
-        const double error = double(spec.loopTarget) - double(s->reading().value);
-        const double derivative = d.looped ? (error - d.lastError) / dt : 0.0;
+        double error = double(spec.loopTarget) - double(s->reading().value);
+        if (std::fabs(error) <= double(spec.deadband)) error = 0; // within the deadband: still, no dither between two counts
+        const double raw = d.looped ? (error - d.lastError) / dt : 0.0;
+        const double a = spec.derivativeHz > 0 ? dt / (dt + 1 / (2 * 3.14159265358979 * double(spec.derivativeHz))) : 1.0; // first-order low-pass
+        d.derivative += a * (raw - d.derivative);
+        const double derivative = d.derivative;
         d.lastError = error, d.looped = true;
         if (spec.ki != 0) d.integral = std::clamp(d.integral + error * dt, -1 / std::fabs(double(spec.ki)), 1 / std::fabs(double(spec.ki)));
         const Real duty = Real(std::clamp(double(spec.kp) * error + double(spec.ki) * d.integral + double(spec.kd) * derivative, -1.0, 1.0));

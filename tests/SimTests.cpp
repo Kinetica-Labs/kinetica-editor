@@ -546,6 +546,45 @@ void testSimServoOfParts() {
     CHECK(std::fabs(moved + 0.4_r) <= 2 * step, "the joint %f did not follow the commanded target", double(moved));
 }
 
+// The servo of parts' dither: holding still, a PID on an encoder jumps between two counts and its derivative of a count's
+// step kicks the duty to and fro (the plots showed a band). A board's way out - an error within one count is none
+// (deadband), the derivative low-passed (d_hz) - takes the duty's swing down more than five times, the joint still within
+// two counts of the target.
+void testSimServoDither() {
+    const auto hold = [](Real deadband, Real dHz, Real& swing, Real& off) {
+        JointDrive dc;
+        dc.enabled = true, dc.voltage = 12, dc.resistance = 2.4_r, dc.constant = 0.02_r, dc.ratio = 30;
+        SceneGraph g = armOnPost(dc);
+        g.world.gravity = Vector3(0.0_r);
+        g.entities[1].size = {0.4_r, 0.04_r, 0.12_r};
+        SensorObject enc;
+        enc.id = 10, enc.name = "Энкодер", enc.kind = SensorKind::Encoder, enc.parent = 3, enc.dof = DofRx, enc.lines = 500;
+        g.sensors.push_back(enc);
+        DriverObject d;
+        d.id = 11, d.name = "Драйвер", d.joint = 3, d.dof = DofRx;
+        d.loopSensor = 10, d.kp = 2, d.kd = 0.05_r, d.loopTarget = 0.8_r, d.deadband = deadband, d.derivativeHz = dHz;
+        g.drivers.push_back(d);
+        Simulation s;
+        s.load(g);
+        for (int k = 0; k < 120; ++k) s.stepFrame();
+        Real lo = 2, hi = -2;
+        for (int k = 0; k < 60; ++k) {
+            s.stepFrame();
+            const Real duty = s.robot()->live().drivers[0].duty;
+            lo = std::min(lo, duty), hi = std::max(hi, duty);
+        }
+        swing = hi - lo, off = std::fabs(s.robot()->sensor(10)->truth().value - 0.8_r);
+    };
+    const Real count = 2 * kPi / 2000;
+    Real bare, bareOff, calm, calmOff;
+    hold(0, 0, bare, bareOff);
+    hold(count, 50, calm, calmOff);
+    std::printf("  holding 0.8 rad, the duty's swing over a second: bare PID %.3f (off %.5f rad), with a one-count deadband and a 50 Hz "
+                "derivative filter %.3f (off %.5f rad); a count %.5f rad\n", double(bare), double(bareOff), double(calm), double(calmOff), double(count));
+    CHECK(calm * 5 < bare, "the deadband and the filter did not calm the dither: %f against %f", double(calm), double(bare));
+    CHECK(calmOff <= 2 * count, "calmed, the joint is %f rad off the target", double(calmOff));
+}
+
 // A DC motor through a driver from a battery (RobotPower.cpp). The bridge draws d I from the pack while the motor's
 // torque K I spins the arm, so the charge the pack gave is d times the motor's charge: Q = d J w / K exactly, J w the
 // arm's angular momentum - Coulomb counting against the engine. Spun up free, the current dies away and the arm runs

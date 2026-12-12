@@ -891,7 +891,8 @@ void MainWindow::addCompositionButton(QToolBar* tb) {
                                                                                      {"constant", 0.02}, {"ratio", 30}}}},
                         QJsonObject{{"as", "driver"}, {"op", "assembly_power"}, {"args", QJsonObject{{"joint", joint}}}},
                         QJsonObject{{"as", "encoder"}, {"op", "assembly_encoder"}, {"args", QJsonObject{{"joint", joint}, {"lines", 500}}}},
-                        loop("sensor", "$encoder"), loop("kp", 2), loop("kd", 0.05)}}});
+                        loop("sensor", "$encoder"), loop("kp", 2), loop("kd", 0.05),
+                        loop("deadband", 2 * 3.14159265358979 / 2000), loop("d_hz", 50)}}}); // one count still, the derivative calmed: no dither
                 }, say);
     addRoleItem(menu, *items, this, "addServoJoint", svgIcon("joints/hinge", 48), uiText("Kinetica", "Сустав с идеальным серво"),
                 uiText("Kinetica", "Шарнир и серво, настроенное под то, что он несёт; к миру или ко второму выбранному телу. Серво идеальное: держит угол по "

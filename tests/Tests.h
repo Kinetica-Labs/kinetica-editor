@@ -126,6 +126,7 @@ void testSimIgnoresAndTriggers();
 void testSimDcMotorSpinsUp();
 void testSimDcMotorGearbox();
 void testSimServoOfParts();
+void testSimServoDither();
 void testSimBatteryDrivesMotor();
 void testSimActuatorHolds();
 void testSimChannels();

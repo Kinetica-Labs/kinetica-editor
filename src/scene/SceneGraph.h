@@ -314,6 +314,8 @@ struct DriverObject {
     Real kp = 0, ki = 0, kd = 0;        // duty per unit of error (per rad or m), per unit s, per unit/s
     Real loopTarget = 0;                // in the sensor's unit
     Real loopRateHz = 1000;
+    Real deadband = 0;                  // an error within it is none: no dither between two counts (in the sensor's unit)
+    Real derivativeHz = 0;              // the derivative's low-pass cut-off - a count's step is no speed (0: none)
 };
 
 // A controller of the scene (src/sim): an operator's panel as an abstract thing - named actions, each with a value (a button, an axis, a 2-D vector)

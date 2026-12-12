@@ -466,7 +466,8 @@ static void saveDriver(std::ostringstream& o, const DriverObject& d) {
       << " switches " << num(d.switches) << " limit " << num(d.currentLimit) << " stop " << (d.brake ? "brake" : "coast") << "\n";
     if (d.loopSensor)
         o << "  loop sensor " << d.loopSensor << " kp " << num(d.kp) << " ki " << num(d.ki) << " kd " << num(d.kd) << " target " << num(d.loopTarget)
-          << " rate_hz " << num(d.loopRateHz) << "\n";
+          << " rate_hz " << num(d.loopRateHz) << (d.deadband != 0 ? " deadband " + num(d.deadband) : std::string())
+          << (d.derivativeHz != 0 ? " d_hz " + num(d.derivativeHz) : std::string()) << "\n";
     o << "end\n";
 }
 
@@ -1223,6 +1224,8 @@ static const Key<DriverObject> kLoopKeys[] = {
     {"kd", "number: duty per unit of error a second", "", number<DriverObject, &DriverObject::kd>},
     {"target", "number: in the sensor's unit", "", number<DriverObject, &DriverObject::loopTarget>},
     {"rate_hz", "number: how often the loop runs", "Hz", number<DriverObject, &DriverObject::loopRateHz>},
+    {"deadband", "number: an error within it is none, in the sensor's unit", "", number<DriverObject, &DriverObject::deadband>},
+    {"d_hz", "number: the derivative's low-pass cut-off, 0 none", "Hz", number<DriverObject, &DriverObject::derivativeHz>},
 };
 static const Part<DriverObject> kDriverParts[] = {
     {"object", "", [] { return described(kDriverObjectKeys); },
