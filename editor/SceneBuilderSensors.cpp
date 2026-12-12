@@ -459,6 +459,14 @@ void SceneBuilder::buildSensorCard(QVBoxLayout* col) {
     f.number(uiText("Kinetica", "Обрезка"), 0, 1, 0.05, 2, [&s] { return std::max(s.rectify, Real(0)); }, [&s](double v) { s.rectify = Real(v); })
         .name("sensorRectifyAlpha").shown([&s] { return s.kind == SensorKind::Camera && s.rectify >= 0; })
         .tip(uiText("Kinetica", "0 — кадр обрезан до годных пикселей: угол меньше, чёрных краёв нет; 1 — сохранены все пиксели, по краям чёрные поля"));
+    // A lidar's drawings in the view, as Isaac Sim's drawPoints and drawLines: the dots where its rays met surfaces, the rays
+    // themselves - with the marks off too; the robot reads its ranges either way.
+    f.toggle(uiText("Kinetica", "Точки попаданий"), [&s] { return s.hits; }, [&s](double on) { s.hits = on != 0; })
+        .name("sensorHits").shown(is({SensorKind::Lidar}))
+        .tip(uiText("Kinetica", "Точка там, где луч встретил поверхность: так видно, что видит лидар. Рисуется и с выключенными метками; на показания не влияет"));
+    f.toggle(uiText("Kinetica", "Лучи"), [&s] { return s.rays; }, [&s](double on) { s.rays = on != 0; })
+        .name("sensorRays").shown(is({SensorKind::Lidar}))
+        .tip(uiText("Kinetica", "Лучи от лидара до того, что они встретили, полупрозрачным веером. Рисуются и с выключенными метками; на показания не влияют"));
     // A stereo camera's output: one row of the «Стерео» panel, its pictures and the depth found from them.
     f.toggle(uiText("Kinetica", "Глубина в панели «Стерео»"), [&s] { return s.depth; }, [&s](double on) { s.depth = on != 0; })
         .name("sensorDepthOn").shown(is({SensorKind::Stereo}))

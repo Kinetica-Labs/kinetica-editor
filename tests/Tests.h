@@ -162,6 +162,7 @@ void testSceneGraphRoundTrip();
 void testSceneFormatOnlyGrows();
 void testSceneOpacity();
 void testStereoDepthOutput();
+void testLidarDrawings();
 void testScenePhysicsLine();
 void testSceneGraphLocale();
 void testSceneForceFile();

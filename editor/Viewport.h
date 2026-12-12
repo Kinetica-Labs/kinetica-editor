@@ -166,6 +166,10 @@ public:
     void setHighlightBodies(const std::vector<int>& bodies) { highlight_ = bodies; update(); }
     void setSelectedJoint(uint32_t id) { selectedJoint_ = id; update(); } // drawn with more: its axes, its turn now (0: none)
     void setSelectedSensor(uint32_t id) { selectedSensor_ = id; update(); } // drawn with its numbers (0: none)
+    // A lidar's drawings, by its id (the scene's SensorObject::hits, rays; none here: both on) - with the marks off too.
+    void setSensorSignals(SensorSignals shown) { sensorSignals_ = std::move(shown); update(); }
+    size_t signalRaysDrawn() const { return signalRays_; } // what the last frame drew of them: rays, echoes (a check reads them)
+    size_t signalHitsDrawn() const { return signalHits_; }
     // Looking through a camera sensor: its own glyph is not drawn (it would hang before the eye); its numbers are one line in the corner.
     void setThroughSensor(uint32_t id, const QString& numbers) { throughSensor_ = id, throughNumbers_ = numbers; update(); }
     void setThroughLensGrid(bool on) { throughGrid_ = on; update(); } // the looked-through camera's angle grid over its eye's view
@@ -540,6 +544,7 @@ private:
     void drawGizmo(const QMatrix4x4& vp);
     void drawJoints(const QMatrix4x4& vp);
     void drawSensors(const QMatrix4x4& vp);
+    void drawSensorSignals(const QMatrix4x4& vp);
     void drawGhosts(const QMatrix4x4& vp); // what a click would make: the magnet's link, the shape being drawn
     // ViewportLights.cpp: the wireframes of lights and cameras, the view through a camera, the lights.
     void drawSceneMarkers(const QMatrix4x4& vp);
@@ -664,6 +669,8 @@ private:
     ke::AABB focusBox_;            // what to frame when valid (the builder's objects)
     std::vector<int> highlight_;   // bodies outlined as selected
     uint32_t selectedJoint_ = 0;   // the joint selected: its glyph detailed
+    SensorSignals sensorSignals_;
+    size_t signalRays_ = 0, signalHits_ = 0;
     uint32_t selectedSensor_ = 0;  // the sensor selected (or the eyes of the housing selected): its glyph's numbers
     uint32_t throughSensor_ = 0;   // the camera sensor looked through: not drawn (its lens's grid alone when throughGrid_)
     bool throughGrid_ = false;

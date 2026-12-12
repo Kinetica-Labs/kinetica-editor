@@ -83,6 +83,7 @@
 | Скорость воспроизведения | `sequence_set` `speed` | ×¼ ×½ ×1 ×2 ×4 секвенсора — в просмотре и в Пуске | `sequencerSpeed` |
 | Стереокамера | `assembly_camera` | «＋ Камера» в панели; «Приём ▾» ▸ «Стереокамера» | `stereoAdd` `addSensor6` |
 | Глубина камеры - выход, один на камеру | `scene_set` (`depth`) | карточка камеры в инспекторе | `sensorDepthOn` `sensorDepth` |
+| Что лидар рисует в виде - точки попаданий и лучи, с метками и без (как drawPoints и drawLines в Isaac Sim) | `scene_set` (`lidar` `hits`, `rays`) | карточка лидара в инспекторе: «Точки попаданий», «Лучи» | `sensorHits` `sensorRays` |
 | Кадры камеры в файл | `sensor_frame` | панель «Стерео» ▸ «Сохранить кадр…» | `stereoSave` `actionStereo` |
 | Кто считает глубину, сеть, движок, шкала | - (выбор панели, `QSettings`) | панель «Стерео» | `stereoWho` `stereoModel` `stereoEngine` `stereoFit` |
 

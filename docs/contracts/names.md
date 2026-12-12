@@ -674,6 +674,7 @@ by Kinetica X, newer than this program (Y)…».
 | `group` | строка | группа объектов | stable |  |
 | `height` | stereo | высота кадра, пикселей | stable |  |
 | `height_file` | texture | файл карты высот | stable |  |
+| `hits` | lidar | вид рисует точки попаданий: где луч встретил поверхность (drawPoints Isaac Sim); пишется как `hits 0` у выключенных; на показания не влияет | testing |  |
 | `hull` | collider | выпуклая оболочка сетки | stable |  |
 | `hulls` | collider | выпуклых частей не больше у движущейся сетки | stable  |  |
 | `id` | object | id объекта | stable |  |
@@ -747,6 +748,7 @@ by Kinetica X, newer than this program (Y)…».
 | `radial` | effect | поле от центра или к центру | stable |  |
 | `radius` | pattern, effect, tyre | радиус, м | stable |  |
 | `range` | kind | дальность света, м | stable |  |
+| `rays` | lidar | вид рисует лучи от лидара до того, что они встретили (drawLines Isaac Sim); пишется как `rays 0` у выключенных; на показания не влияет | testing |  |
 | `ratio` | dcmotor | редуктор: оборотов мотора на оборот сустава; момент и ЭДС × ratio; нет слова - 1 | testing |  |
 | `loop` | driver | регулятор на плате драйвера (как у ODrive, VESC, Dynamixel): PID от показания датчика к скважности - `sensor`, `kp`, `ki`, `kd`, `target`, `rate_hz`, `deadband`, `d_hz`; нет строки - скважность командуется | testing |  |
 | `kp` | loop | скважность на единицу ошибки (на рад или м) | testing |  |

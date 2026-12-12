@@ -1033,6 +1033,43 @@ void testSensorOnJoint(Checker& c, QMainWindow& w, SceneBuilder& b) {
     c.check(joint && onIt && closed, "an encoder from the bar goes on the selected joint; with nothing selected the item is off and says why");
 }
 
+// A lidar's drawings (SensorObject::hits, rays; Isaac Sim's drawPoints, drawLines): a ring by a wall, the view's marks off -
+// its dots and rays are drawn all the same; «Лучи» unticked in its card leaves the dots, «Точки попаданий» unticked the
+// rest - while it plays, no restart; its line keeps the words of the drawings turned off only.
+void testLidarDrawings(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v) {
+    b.newScene();
+    EditorOps* ops = dynamic_cast<MainWindow&>(w).operators();
+    const QJsonObject made = ops->runNow("scene_batch", {{"ops", QJsonArray{
+        QJsonObject{{"as", "post"}, {"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{0, 0.3, 0}}, {"size", QJsonArray{0.2, 0.6, 0.2}}, {"fixed", true}}}},
+        QJsonObject{{"op", "scene_add"}, {"args", QJsonObject{{"shape", "box"}, {"position", QJsonArray{1.2, 0.5, 0}}, {"size", QJsonArray{0.2, 1, 3}}, {"fixed", true}}}},
+        QJsonObject{{"as", "ring"}, {"op", "assembly_sensor"}, {"args", QJsonObject{{"target", "$post"}, {"kind", "lidar"}, {"face", "+y"}, {"spec", QJsonObject{{"rays_h", 36}}}}}},
+        // laid flat, its z up (on the top face it stands as a fan into the floor, which the view does not draw)
+        QJsonObject{{"op", "scene_set"}, {"args", QJsonObject{{"id", "$ring"}, {"line", "pose"}, {"key", "rotation"}, {"values", QJsonArray{-90, 0, 0}}}}}}}});
+    const uint32_t ring = uint32_t(made.value("results").toArray().at(2).toObject().value("id").toInt());
+    QWidget* panel = b.inspectorPanel();
+    const auto tick = [&](const char* name, bool on) { if (auto* box = panel->findChild<QCheckBox*>(name)) box->setChecked(on); pump(30); };
+    const auto drawn = [v](bool rays, bool hits) { // a frame painted, what it drew of the lidar
+        return waitUntil([&] { v->grabFramebuffer(); return (v->signalRaysDrawn() > 0) == rays && (v->signalHitsDrawn() > 0) == hits; }, 3000);
+    };
+    v->setMarksVisible(false);
+    b.play();
+    const bool both = drawn(true, true); // the marks off: the robot's sight stays
+    b.select(ring);
+    pump(30);
+    const bool cards = panel->findChild<QCheckBox*>("sensorHits") && panel->findChild<QCheckBox*>("sensorRays");
+    tick("sensorRays", false);
+    const bool dots = drawn(false, true) && b.editing() == false;
+    tick("sensorHits", false);
+    const bool none = drawn(false, false);
+    const bool kept = b.graph().save().find("hits 0 rays 0") != std::string::npos; // before Stop: it takes the play's edits back
+    b.stop();
+    pump(60);
+    v->setMarksVisible(true);
+    std::printf("  a lidar's drawings: marks off - rays and dots %s; its card's switches %s; rays off - dots alone %s; dots off - nothing %s; "
+                "the scene's text has them off %s\n", both ? "yes" : "no", cards ? "yes" : "no", dots ? "yes" : "no", none ? "yes" : "no", kept ? "yes" : "no");
+    c.check(ring && both && cards && dots && none && kept, "a lidar's hit points and rays: drawn with the marks off, each turned off in its card while it plays, its line says so");
+}
+
 // The bar's role lists (constitution, articles 17-19) put what their names say: «Действие → Мотор вращения» a geared DC motor
 // on the hinge the selected arm hangs on, «Линейный мотор» nothing there (a hinge is no slider: the item says why),
 // «Драйвер с батареей» its driver and a pack; «Композиция → Сустав с серво» a joint and its servo on a second arm in one
@@ -1199,6 +1236,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testPowerCards(c, w, b);
     testJointTies(c, w, b, v); // a scene of its own: after the cards, which read the arm's
     testSensorOnJoint(c, w, b);  // a scene of its own too
+    testLidarDrawings(c, w, b, v); // and this
     testSceneFilter(c, w, b);
     testSceneLinks(c, w, b);
     testMotorPower(c, w, b);

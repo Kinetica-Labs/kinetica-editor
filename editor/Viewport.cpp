@@ -500,22 +500,51 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
         for (int k = 0; k < 3; ++k) drawLines(l.axis[k], GL_LINES, vp, axes[k]);
         drawLines(l.beam, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, a));
         drawLines(l.faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.45f * a));
-        drawLines(l.ray, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.12f * a)); // a lidar's fan: the scene shows through
-        if (!l.hits.empty()) { // its echoes: a dot 3 px wide on the surface each ray met (a band of no length is a square)
-            const GizmoView view = gizmoView();
-            Vector3 right, up;
-            view.screenAxes(right, up);
-            std::vector<float> dots;
-            dots.reserve(l.hits.size() * 2);
-            for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
-                const Vector3 at(l.hits[i], l.hits[i + 1], l.hits[i + 2]), to = at + up * (3.0f * view.worldPerPixel(at));
-                dots.insert(dots.end(), {at.x, at.y, at.z, 0.0f, to.x, to.y, to.z, 0.0f});
-            }
-            drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f * a), 3.0f);
-        }
-    }
+    } // a lidar's rays and echoes: drawSensorSignals, with the marks or without
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
+}
+
+// A lidar's signal: its rays, thin and translucent (the scene shows through the fan), and its echoes, a dot 3 px wide on
+// the surface each ray met - each as its scene says (SensorObject::hits, rays; Isaac Sim's drawLines, drawPoints), the
+// marks on or off: what it sees is the robot's, not the editor's. Behind a body they are hidden, as RViz draws a scan;
+// a dot is lifted toward the eye by its width and 2 cm, so the surface it lies on does not cut it.
+void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
+    signalRays_ = signalHits_ = 0;
+    std::vector<float> rays, dots;
+    const GizmoView view = gizmoView();
+    const Vector3 eye = view.eye();
+    Vector3 right, up;
+    view.screenAxes(right, up);
+    for (const auto& s : snap_->sensors) {
+        if (s.kind != int(ke::SensorKind::Lidar) || (lookThrough_ && s.id == throughSensor_)) continue;
+        const auto shown = sensorSignals_.find(s.id);
+        const bool hits = shown == sensorSignals_.end() || shown->second.first, ray = shown == sensorSignals_.end() || shown->second.second;
+        if (!hits && !ray) continue;
+        SensorGlyphLines l;
+        appendSensorGlyph(l, s, false);
+        if (ray) rays.insert(rays.end(), l.ray.begin(), l.ray.end()), signalRays_ += l.ray.size() / 8;
+        if (!hits) continue;
+        for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
+            Vector3 at(l.hits[i], l.hits[i + 1], l.hits[i + 2]);
+            const float w = 3.0f * view.worldPerPixel(at);
+            if (ke::length(eye - at) > 1e-6f) at = at + ke::normalize(eye - at) * (w + 0.02f);
+            const Vector3 to = at + up * w;
+            dots.insert(dots.end(), {at.x, at.y, at.z, 0.0f, to.x, to.y, to.z, 0.0f});
+        }
+        signalHits_ += l.hits.size() / 4;
+    }
+    if (rays.empty() && dots.empty()) return;
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    drawLines(rays, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.16f));
+    drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f), 3.0f);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
 }
 
 // A magnet's picture, its layers in order (setMagnetLayers); the shape being drawn (white), or the cross where it
@@ -845,6 +874,7 @@ void Viewport::paintGL() {
         post_.finish(proj, frameTarget());
         setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
     }
+    drawSensorSignals(vp); // a lidar's rays and echoes: the robot's sight, drawn with the marks off too
     if (marksDrawn()) drawOverlays3D(vp);
     else {
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's

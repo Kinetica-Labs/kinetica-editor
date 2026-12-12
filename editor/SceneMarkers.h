@@ -20,7 +20,12 @@
 #include "scene/SceneGraph.h"
 
 #include <cstdint>
+#include <map>
+#include <utility>
 #include <vector>
+
+// A lidar's drawings in the view by its id: its echoes drawn, its rays drawn (SensorObject::hits, rays; not here: both).
+using SensorSignals = std::map<uint32_t, std::pair<bool, bool>>;
 
 struct SceneMarker {
     enum Kind { Sun, Point, Spot, Camera, Push, Burst, Twist };

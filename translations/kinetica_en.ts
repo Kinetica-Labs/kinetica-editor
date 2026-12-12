@@ -9198,6 +9198,26 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Точки попаданий</source>
+        <translation>Hit points</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Лучи</source>
+        <translation>Rays</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Точка там, где луч встретил поверхность: так видно, что видит лидар. Рисуется и с выключенными метками; на показания не влияет</source>
+        <translation>A dot where a ray met a surface: what the lidar sees. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
+        <source>Лучи от лидара до того, что они встретили, полупрозрачным веером. Рисуются и с выключенными метками; на показания не влияют</source>
+        <translation>The rays from the lidar to what they met, a translucent fan. Drawn with the marks off too; the readings do not change</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderSensors.cpp" line="1"/>
         <source>Глубина в панели «Стерео»</source>
         <translation>Depth in the «Stereo» panel</translation>
     </message>

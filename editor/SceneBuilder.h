@@ -376,6 +376,7 @@ signals:
     void gizmoTarget(bool visible, ke::Vector3 position, ke::Quaternion rotation);
     void frameRequested(const ke::AABB& box);              // show these objects (after a load or an add)
     void selectionChanged(uint32_t id);                    // the "Объект" tab shows it (0: nothing selected)
+    void sensorSignals(SensorSignals shown);               // the lidars' drawings, at every edit
     void colliderGuides(std::vector<float> lines);         // green wireframes: pairs of points, x y z 0 each
     void shapeHandles(std::vector<ShapeHandle> handles);   // the collider mode's points (none: the mode is off)
     void keysMoved();                                      // a key's point or handle dragged in the view: the path is drawn again

@@ -865,6 +865,7 @@ void MainWindow::connectSceneBuilder() {
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);
+    connect(builder_, &SceneBuilder::sensorSignals, view_, &Viewport::setSensorSignals);
     connect(builder_, &SceneBuilder::shapeHandles, view_, &Viewport::setShapeHandles);
     connect(view_, &Viewport::shapeHandleDragged, builder_, &SceneBuilder::onShapeHandle);
     connect(builder_, &SceneBuilder::pathLines, view_, &Viewport::setPathLines);
