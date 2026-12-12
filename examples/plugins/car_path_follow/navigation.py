@@ -3,8 +3,11 @@ and a carrot that runs along the plan for the car's own follower (Car.step) to c
 frame (x forward at the start, z right, metres), so it needs no true pose: the map drifts with the odometry, as a
 robot's local costmap does.
 
-The lidar is a 2-D ring lying flat: turned -90° about its X on the chassis, its z up, its x forward, its y to the left
-(src/devices/Lidar.cpp; ray i at -fov/2 + i·fov/n, counter-clockwise from above, as LaserScan has it)."""
+The lidar lies flat: turned -90° about its X on the chassis, its z up, its x forward, its y to the left
+(src/devices/Lidar.cpp; ray i at -fov/2 + i·fov/n, counter-clockwise from above, as LaserScan has it). A 3-D lidar's
+rings (rows, from -fov_v/2 up) go into the same flat map as Nav2's obstacle layer takes a cloud: every echo between
+LOW and HIGH above the ground is an obstacle - a crate below a single ring's plane too. Its height above the ground the
+car measures itself, from the echoes of its lowest rings on the floor."""
 import heapq
 import math
 
@@ -15,6 +18,9 @@ CAUTION = 0.9       # m: closer than this to a wall a cell costs more, so the pl
 SPEED = 0.35        # m/s of the carrot along the plan
 LOOKAHEAD = 0.7     # m: the carrot is never further than this ahead of the car along the plan
 REPLAN_S = 1.0      # s between plans
+LOW, HIGH = 0.15, 1.2  # m above the ground: echoes lower are the floor (and what a Husky's 13 cm clearance rolls over), higher pass over the car (Nav2's min/max_obstacle_height)
+MARK_RANGE = 2.5      # m: a 3-D lidar's echoes further mark nothing (Nav2's obstacle_max_range): 1° of the chassis's pitch
+                      # on a hard start puts the floor 10 m off 17 cm high - an obstacle that is not there
 
 
 class Costmap:
@@ -29,14 +35,22 @@ class Costmap:
     def cell(x, z):
         return round(x / CELL), round(z / CELL)
 
-    def add_scan(self, ranges, fov, origin, heading, footprint):
-        """One ring from the lidar at `origin` (x, z) on a car heading `heading` (rad, x towards -z counter-clockwise)."""
-        n = len(ranges)
+    def add_scan(self, ranges, fov, origin, heading, footprint, rows=1, fov_v=0.0, height=None):
+        """One scan from the lidar at `origin` (x, z) on a car heading `heading` (rad, x towards -z counter-clockwise):
+        `rows` rings over `fov_v` (rad), the lidar `height` above the ground (rows > 1: echoes outside LOW..HIGH left out)."""
+        n = len(ranges) // rows
         step = fov / n if fov >= 2 * math.pi - 1e-9 else fov / max(n - 1, 1)
+        rise = fov_v / max(rows - 1, 1)
         fresh = set()
-        for i, d in enumerate(ranges):
+        for k, d in enumerate(ranges):
             if d < 0:
                 continue
+            j, i = divmod(k, n)
+            if rows > 1:
+                el = -fov_v / 2 + j * rise
+                if height is None or d > MARK_RANGE or not LOW < height + d * math.sin(el) < HIGH:
+                    continue
+                d *= math.cos(el)                      # along the floor
             a = heading - fov / 2 + i * step          # the ray in the odometry frame, counter-clockwise from x
             x, z = origin[0] + d * math.cos(a), origin[1] - d * math.sin(a)
             if footprint(x, z):
@@ -97,8 +111,10 @@ def plan(costmap, start, goal, limit=40000):
 class Navigator:
     """The costmap, the plan to the goal and the carrot on it, for one car."""
 
-    def __init__(self, lidar, mount, fov):
+    def __init__(self, lidar, mount, fov, rows=1, fov_v=0.0, body=(0.75, 0.45)):
         self.lidar, self.mount, self.fov = lidar, mount, fov   # mount: the lidar's (forward, left) on the chassis, m
+        self.body = body                                       # half its length and width: echoes inside are the car itself
+        self.rows, self.fov_v, self.height = rows, fov_v, None  # height: the lidar's above the ground, measured
         self.costmap = Costmap()
         self.path, self.carrot, self.goal = None, None, None
         self.replan_in, self.last_scan = 0.0, None
@@ -115,9 +131,22 @@ class Navigator:
 
         def footprint(x, z):
             dx, dz = x - car.x, z - car.z
-            return abs(dx * c - dz * s) < 0.75 and abs(-dx * s - dz * c) < 0.45
+            return abs(dx * c - dz * s) < self.body[0] and abs(-dx * s - dz * c) < self.body[1]
 
-        self.costmap.add_scan(ranges, self.fov, origin, car.yaw, footprint)
+        if self.rows > 1:
+            self.height = self.ground(ranges, self.height)
+        self.costmap.add_scan(ranges, self.fov, origin, car.yaw, footprint, self.rows, self.fov_v, self.height)
+
+    def ground(self, ranges, height):
+        """The lidar's height above the floor: the median depth below it of the echoes of the rings 6° and more down - on
+        flat ground most of them are the floor; smoothed over scans."""
+        n, rise = len(ranges) // self.rows, self.fov_v / max(self.rows - 1, 1)
+        below = sorted(-d * math.sin(-self.fov_v / 2 + j * rise) for j in range(self.rows) if -self.fov_v / 2 + j * rise < -0.1
+                       for d in ranges[j * n:(j + 1) * n] if d > 0)
+        if len(below) < 10:
+            return height
+        h = below[len(below) // 2]
+        return h if height is None else height + 0.2 * (h - height)
 
     def carrot_for(self, car, goal, dt):
         """The point the car should chase now, as path_setpoint gives one: {"position": (x, y, z)}."""

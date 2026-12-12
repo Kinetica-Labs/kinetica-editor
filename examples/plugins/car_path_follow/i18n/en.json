@@ -20,12 +20,15 @@
   "Ожидание куба": "Waiting for the cube",
   "Передний левый привод": "Front left driver",
   "Передний правый привод": "Front right driver",
-  "Плоский лидар на шасси, повёрнутый -90° по X (его z вверх). С ним куб без пути - цель: машинка строит карту препятствий по сканам и едет в обход, как Nav2.": "A planar lidar on the chassis, turned -90° about X (its z up). With it a cube without a path is the goal: the car maps the obstacles from its scans and drives around them, as Nav2 does.",
   "Пути нет - держит прежний": "No path - keeps the previous one",
   "Режим": "Mode",
   "Следование за кубом": "Following the cube",
   "Следование по пути": "Following the path",
   "У колеса нужны диаметр и разрешение энкодера": "A wheel needs its diameter and its encoder's resolution",
   "У цели": "At the target",
-  "Шасси": "Chassis"
+  "Шасси": "Chassis",
+  "Длина кузова для лидара": "Body length for the lidar",
+  "Ширина кузова для лидара": "Body width for the lidar",
+  "Эхо внутри кузова - сам робот, не препятствие (фильтр тела, как robot_body_filter в ROS).": "An echo inside the body is the robot itself, not an obstacle (a body filter, as ROS's robot_body_filter).",
+  "Лидар на шасси, повёрнутый -90° по X (его z вверх), плоский или 3D. С ним куб без пути - цель: машинка строит карту препятствий по сканам и едет в обход, как Nav2; у 3D-лидара в карту идёт всё от 15 см над полом до 1,2 м - и ящик ниже кольца плоского.": "A lidar on the chassis, turned -90° about X (its z up), flat or 3D. With it a cube with no path is a goal: the car maps obstacles from its scans and drives round them, as Nav2 does; a 3D lidar's every echo from 15 cm above the floor to 1.2 m goes into the map - a crate below a flat lidar's ring too."
 }

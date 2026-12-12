@@ -19,8 +19,12 @@ class PathFollower:
     wheel_scale = field(1.0, range=(.7, 1.2), label="Масштаб пути колеса",
                         help="Измеренное перемещение на прямой, делённое на путь по номинальному диаметру.")
     lidar = field(0, ref="lidar", label="Лидар для объезда",
-                  help="Плоский лидар на шасси, повёрнутый -90° по X (его z вверх). С ним куб без пути - цель: "
-                       "машинка строит карту препятствий по сканам и едет в обход, как Nav2.")
+                  help="Лидар на шасси, повёрнутый -90° по X (его z вверх), плоский или 3D. С ним куб без пути - цель: "
+                       "машинка строит карту препятствий по сканам и едет в обход, как Nav2; у 3D-лидара в карту идёт "
+                       "всё от 15 см над полом до 1,2 м - и ящик ниже кольца плоского.")
+    body_length = field(1.5, unit="м", range=(.3, 4.), label="Длина кузова для лидара",
+                        help="Эхо внутри кузова - сам робот, не препятствие (фильтр тела, как robot_body_filter в ROS).")
+    body_width = field(.9, unit="м", range=(.2, 3.), label="Ширина кузова для лидара")
 
 
 ui.panel("Движение по пути", ui.value("phase", "Режим"), ui.value("distance", "До куба по одометрии, м"),
@@ -129,7 +133,9 @@ class Car:
                 raise ValueError(f"Лидар повёрнут {turn[0]:g} {turn[1]:g} {turn[2]:g}, нужен -90 0 0 (его z вверх)")
             row = next(r for r in ring if r[0] == "spec")
             spec = dict(zip(row[1::2], row[2::2]))
-            car.navigator = Navigator(lidar, (at[0], -at[2]), math.radians(min(float(spec["fov_h_deg"]), 360.0)))
+            car.navigator = Navigator(lidar, (at[0], -at[2]), math.radians(min(float(spec["fov_h_deg"]), 360.0)),
+                                      int(float(spec.get("rays_v") or 1)), math.radians(float(spec.get("fov_v_deg") or 0)),
+                                      (float(fields.get("body_length") or 1.5) / 2, float(fields.get("body_width") or .9) / 2))
             car.scan_height = start[1] + at[1]  # the map is drawn where the ring cut the walls, not on the floor under them
         return car
 
