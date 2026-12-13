@@ -356,18 +356,16 @@ void SceneBuilder::refreshPaths() {
         std::vector<Vector3> points{at};
         points.insert(points.end(), e.path.begin(), e.path.end());
         if (e.pathLoop) points.push_back(at);
-        const float total = float(ke::pathLength(e));
-        const int samples = e.pathSmooth && e.path.size() >= 2 ? std::max(2, int(total / 0.01f)) : 0; // a flight: the spline itself
-        for (int i = 1; i <= samples; ++i) {
-            Vector3 a, b, axis;
-            Quaternion qa, qb;
-            ke::pathPose(e, total * float(i - 1) / float(samples) / e.pathSpeed, a, qa);
-            ke::pathPose(e, total * float(i) / float(samples) / e.pathSpeed, b, qb);
-            segment(a, b);
+        const int samples = e.pathSmooth && e.path.size() >= 2 ? int(std::clamp(float(ke::pathLength(e)) / .01f, 2.f, 16384.f)) : 0;
+        const auto curve = ke::sampleSpline(e, samples);
+        for (size_t i = 1; i < curve.size(); ++i) {
+            const auto& [b, qb] = curve[i];
+            segment(curve[i - 1].position, b);
+            Vector3 axis;
             for (int k = 0; detailed && i % 6 == 0 && k < 3; ++k) // a frame every 6 cm: how the goal is turned there, its y long
                 axis = Vector3(0.0f), axis[k] = k == 1 ? 0.03f : 0.01f, segment(b, b + qb.rotate(axis));
         }
-        for (size_t k = 1; samples == 0 && k < points.size(); ++k) segment(points[k - 1], points[k]);
+        for (size_t k = 1; curve.empty() && k < points.size(); ++k) segment(points[k - 1], points[k]);
         for (size_t k = 0; detailed && k < e.path.size(); ++k) { // a cross turned as the goal will be there, its y long: where the hand points
             SceneObject o;
             o.rotationDeg = k < e.pathTurns.size() ? e.pathTurns[k] : e.rotationDeg;

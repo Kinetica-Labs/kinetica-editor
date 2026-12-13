@@ -966,4 +966,13 @@ void testSequenceFieldKeys() {
     const bool gone = op("sequence_delete_key", "{\"id\": " + id + ", \"time\": 0, \"line\": \"shape\", \"key\": \"color\"}") &&
                       op("sequence_delete_key", "{\"id\": " + id + ", \"time\": 2, \"line\": \"shape\", \"key\": \"color\"}") && g.sequences[0].fields.empty();
     CHECK(gone, "the field's last key removed takes its track: %s", error.c_str());
+
+    const auto emitField = [&](const std::string& key, const std::string& values) {
+        return op("scene_set", R"({"id":)" + id + R"(,"line":"emission","key":")" + key + R"(","values":)" + values + "}");
+    };
+    CHECK(emitField("color", "[1,0.4,0]") && emitField("intensity", "[0]"), "add a surface and turn it off");
+    CHECK(back.load(g.save(), error) && back.save() == g.save() && back.entities.front().emission.enabled &&
+          back.entities.front().emission.intensity == 0 && back.entities.front().emission.color.x == 1, "off keeps the tint");
+    CHECK(!emitField("color", "[0,2,0]") && !emitField("intensity", "[-1]") && g.save() == back.save(), "invalid emission is atomic");
+    CHECK(emitField("enabled", "[0]") && g.save().find("  emission ") == std::string::npos, "remove the emission line");
 }

@@ -35,6 +35,7 @@
 #include <QVBoxLayout>
 #include <QClipboard>
 #include <QComboBox>
+#include <QColorDialog>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -75,6 +76,7 @@ QString rolesText(const Entity& e) {
     if (e.rigid.enabled && e.rigid.fixed) roles.replaceInStrings(uiText("Kinetica", "твёрдое"), uiText("Kinetica", "неподвижное"));
     else if (e.rigid.enabled && e.rigid.kinematic) roles.replaceInStrings(uiText("Kinetica", "твёрдое"), uiText("Kinetica", "кинематическое"));
     if (!e.rigid.enabled && e.collider.enabled) roles.replaceInStrings(uiText("Kinetica", "коллайдер"), uiText("Kinetica", "препятствие"));
+    if (e.emission.enabled) roles << QString(uiText("Kinetica", "Излучение")).toLower();
     const QString name = QString::fromStdString(e.name);
     return roles.isEmpty() ? name : name + " — " + roles.join(", ");
 }
@@ -465,6 +467,56 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     opacity_->setToolTip(uiText("Kinetica", "1 — сплошное; меньше — просвечивает: стекло, экран, ограждение. Только вид: физика этого не знает."));
     connect(opacity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &SceneBuilder::onDetailsEdited);
     f->addRow(uiText("Kinetica", "Непрозрачность"), opacity_);
+
+    // One independent surface property, shared by instances. Keep zero distinct from removing the row.
+    emissionRow_ = new QWidget;
+    auto* row = new QHBoxLayout(emissionRow_);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(new QLabel(uiText("Kinetica", "Излучение")));
+    emissionColor_ = new QPushButton;
+    emissionColor_->setObjectName("emissionColor");
+    emissionColor_->setFixedSize(32, 24);
+    emissionColor_->setToolTip(uiText("Kinetica", "Цвет излучения"));
+    row->addWidget(emissionColor_);
+    emissionIntensity_ = new NumberField;
+    emissionIntensity_->setObjectName("emissionIntensity");
+    emissionIntensity_->setRange(0, 100);
+    emissionIntensity_->setDecimals(3);
+    emissionIntensity_->setSingleStep(0.1);
+    emissionIntensity_->setKeyboardTracking(false);
+    emissionIntensity_->setToolTip(uiText("Kinetica", "Интенсивность. Ноль гасит поверхность, сохраняя цвет."));
+    row->addWidget(emissionIntensity_, 1);
+    auto* remove = new QPushButton("×");
+    remove->setObjectName("removeEmission");
+    remove->setFixedWidth(24);
+    remove->setToolTip(uiText("Kinetica", "Убрать излучение"));
+    row->addWidget(remove);
+    f->addRow(emissionRow_);
+    const auto editEmission = [this](auto change, bool click) {
+        if (filling_) return;
+        SceneGraph before, after;
+        std::set<uint32_t> seen;
+        for (uint32_t id : selection_) {
+            const Entity* e = masterById(id);
+            if (!e || !e->emission.enabled || !seen.insert(e->id).second) continue;
+            before.entities.push_back(*e);
+            after.entities.push_back(*e);
+            change(after.entities.back().emission);
+        }
+        commitInspectorFields(before, after, click);
+    };
+    connect(emissionIntensity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [editEmission](double value) {
+        if (value >= 0) editEmission([value](SurfaceEmission& e) { e.intensity = Real(value); }, false);
+    });
+    connect(emissionColor_, &QPushButton::clicked, this, [this, editEmission] {
+        const auto ids = selection_;
+        const QColor color = QColorDialog::getColor(emissionColor_->property("tint").value<QColor>(), emissionRow_, uiText("Kinetica", "Цвет излучения"));
+        if (color.isValid() && selection_ == ids)
+            editEmission([color](SurfaceEmission& e) { e.color = {color.redF(), color.greenF(), color.blueF()}; }, true);
+    });
+    connect(remove, &QPushButton::clicked, this, [editEmission] {
+        editEmission([](SurfaceEmission& e) { e = {}; }, true);
+    });
     goalButton_ = new QPushButton(uiText("Kinetica", "Цель IK — рука тянется сюда"));
     goalButton_->setObjectName("addGoal");
     connect(goalButton_, &QPushButton::clicked, this, [this] { addGoalToSelected(); });
@@ -736,6 +788,24 @@ void SceneBuilder::fillInspector() {
         texture_->setTexture(shown.texture, QString::fromStdString(graph_.baseDirectory), shown.size);
         size_->setValue(shown.size);
         opacity_->setValue(shown.opacity);
+        bool allEmit = !goal, mixedColor = false, mixedIntensity = false;
+        const auto& tint = shown.emission.color;
+        for (uint32_t id : selection_) {
+            const auto* part = masterById(id);
+            if (!part || !part->emission.enabled) { allEmit = false; break; }
+            const auto& c = part->emission.color;
+            mixedColor |= c.x != tint.x || c.y != tint.y || c.z != tint.z;
+            mixedIntensity |= part->emission.intensity != shown.emission.intensity;
+        }
+        emissionRow_->setVisible(allEmit);
+        if (allEmit) {
+            const QColor c = QColor::fromRgbF(tint.x, tint.y, tint.z);
+            emissionColor_->setProperty("tint", c);
+            emissionColor_->setText(mixedColor ? "—" : "");
+            emissionColor_->setStyleSheet(mixedColor ? QString() : "background-color: " + c.name());
+            emissionIntensity_->setValue(shown.emission.intensity);
+            if (mixedIntensity) showMixed(emissionIntensity_);
+        }
         fillDetails();
     }
     fillManyCards(*o);

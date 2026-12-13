@@ -83,6 +83,7 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
         b.pos = e.position;
         b.rot = entityRotation(e);
         b.color = displayColor(e);
+        b.emission = e.emission;
         b.mesh = s.mesh;
         b.texture = e.texture;
         for (std::string* file : {&b.texture.file, &b.texture.heightFile, &b.texture.normalFile}) // a relative picture: from the scene file's folder

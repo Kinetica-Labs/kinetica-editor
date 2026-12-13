@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -29,6 +30,32 @@ def said(name):
         raise AssertionError(f"{name} ended with {out.returncode}:\n{out.stderr}")
     lines = out.stdout.strip().splitlines()
     return lines, [[float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", line)] for line in lines]
+
+
+class SceneAssets(unittest.TestCase):
+    def test_scene_dependencies_ship_with_examples(self):
+        examples = (Path(ROOT) / "examples").resolve()
+
+        def asset(folder, name):
+            path = (folder / name).resolve()
+            self.assertFalse(Path(name).is_absolute(), name)
+            self.assertIn(examples, path.parents, path)
+            self.assertTrue(path.is_file(), path)
+            return path
+
+        for scene in (examples / "scenes").glob("*.kscene"):
+            with self.subTest(scene=scene.name):
+                text = scene.read_text(encoding="utf-8")
+                for plugin in set(re.findall(r"^\s*component (\w+)\.", text, re.M)):
+                    asset(examples / "plugins", plugin + "/plugin.py")
+                for name in set(re.findall(r'\bfile "([^"]+)"', text)):
+                    mesh = asset(scene.parent, name)
+                    if mesh.suffix.lower() != ".obj":
+                        continue
+                    for lib in re.findall(r"^mtllib (.+)$", mesh.read_text(encoding="utf-8"), re.M):
+                        material = asset(mesh.parent, lib.strip())
+                        for image in re.findall(r"^map_Kd (.+)$", material.read_text(encoding="utf-8"), re.M):
+                            asset(material.parent, image.strip())
 
 
 @unittest.skipUnless(built(), "build/kinetica-core is not built; run: cmake --build build --target kinetica-core")

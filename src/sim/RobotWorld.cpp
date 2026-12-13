@@ -845,7 +845,7 @@ void RobotWorld::setColours(const std::vector<Entity>& entities) {
     for (SceneGraph* g : {&graph_, &live_})
         for (const Entity& e : entities)
             for (Entity& own : g->entities)
-                if (own.id == e.id) own.color = e.color;
+                if (own.id == e.id) own.color = e.color, own.emission = e.emission;
     drawnKnown_ = false;
 }
 
@@ -955,7 +955,12 @@ SequenceObject RobotWorld::takeRecording(const std::string& name) {
 }
 
 void RobotWorld::readPoses(const PhysicsWorld& physics) {
-    if (SequenceObject* q = playingSequence(live_)) seekSequence(live_, *q, Real(double(clockNs_) * 1e-9) * q->speed); // lights, cameras, shapes it moves
+    if (SequenceObject* q = playingSequence(live_)) {
+        seekSequence(live_, *q, Real(double(clockNs_) * 1e-9) * q->speed);
+        // Surface fields are cached in drawn_, unlike poses. Refresh them for the next published frame.
+        for (const FieldTrack& t : q->fields)
+            if (t.line == "emission" || (t.line == "shape" && t.key == "color")) drawnKnown_ = false;
+    }
     for (Entity& e : live_.entities) {
         const int b = bodyOf(e.id);
         if (b < 0 || !physics.alive(b)) continue;
@@ -1057,11 +1062,25 @@ void RobotWorld::findDrawn() const {
         b.body = bodyOf(source.id);
         b.mesh = meshOf(source);
         b.color = source.color;
+        b.emission = source.emission;
         b.texture = source.texture;
         for (std::string* file : {&b.texture.file, &b.texture.heightFile, &b.texture.normalFile}) // a relative picture: from the scene file's folder
             if (!file->empty() && !std::filesystem::u8path(*file).is_absolute() && !graph_.baseDirectory.empty())
                 *file = (std::filesystem::u8path(graph_.baseDirectory) / std::filesystem::u8path(*file)).u8string();
         b.marker = isHandle(source);
+        if (b.body < 0 && !b.marker && entityIsGeometryOnly(source) && k < live_.entities.size()) {
+            // worldEntities has flattened the hierarchy. A shell can be nested under other visuals.
+            uint32_t parent = live_.entities[k].parent;
+            for (size_t left = live_.entities.size() + live_.groups.size(); parent && left; --left) {
+                const SceneObject* owner = findObject(live_, parent);
+                if (!owner || owner->locked) break;
+                if (bodyOf(parent) >= 0) {
+                    b.grabOwner = parent;
+                    break;
+                }
+                parent = owner->parent;
+            }
+        }
         b.goal = source.goalOf != 0;
         b.robot = robotOf_.count(source.id) > 0;
         // a goal: its own see-through when it has one (a park's goal cube, 0.35), else faint (an IK goal: the hand shows inside)

@@ -6,6 +6,14 @@
 #include <string>
 
 namespace ke {
+// A self-lit surface. Its sRGB tint and optional image are converted to linear light before scaling.
+// No falloff or illumination of neighbours: a scene light does that independently.
+struct SurfaceEmission {
+    bool enabled = false;
+    Vector3 color{1.0_r};
+    Real intensity = 1;
+};
+
 // Checker: two grey squares; Image: a picture's file; Speckle: cells of the body's colour times a random grey (a hash
 // of the cell, no period) - the texture a stereo camera can match anywhere, as the speckle painted on parts for stereo
 // and image correlation; Stone: the colour times a granite - value noise in four octaves, from a base cell down to an

@@ -127,6 +127,13 @@ void MainWindow::connectViewport() {
         QProcess::startDetached(QCoreApplication::applicationFilePath(), args);
         qApp->quit();
     });
+    connect(view_, &Viewport::impulseRequested, this, [this](uint32_t id, Vector3 point, Vector3 impulse) {
+        const auto vec = [](const Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
+        ops_->run("sim_impulse", {{"body", double(id)}, {"point", vec(point)}, {"impulse", vec(impulse)}},
+                  [this](const QJsonObject& r) {
+                      if (!r.value("ok").toBool()) statusBar()->showMessage(r.value("error").toString(), 4000);
+                  }, "ui");
+    });
     connect(view_, &Viewport::grabStarted, this, [this](int body, Vector3 p) {
         ctrl_->post([body, p](Simulation& s) {
             if (s.robot()) s.robot()->grab(*s.physics(), body, p);
@@ -746,6 +753,16 @@ void MainWindow::buildSceneBuilderDock() {
 // «Стерео»: what a stereo camera of the scene sees and the depth found from it (StereoPanel.h), a tab beside the inspector, closed until asked for.
 void MainWindow::buildStereoDock(QDockWidget* inspector) {
     stereo_ = new StereoPanel(view_, builder_, this);
+    connect(stereo_, &StereoPanel::depthRequested, this, [this](const QString& source, const QString& engine) {
+        const auto result = ops_->runNow("sensor_watch", {{"model", source}, {"engine", engine}});
+        if (!result.value("ok").toBool()) {
+            statusBar()->showMessage(result.value("error").toString(), 6000);
+            return;
+        }
+        QSettings settings;
+        settings.setValue("stereo/matcher", stereo_->matcherWord());
+        settings.setValue("stereo/model", stereo_->modelFile());
+    });
     connect(stereo_, &StereoPanel::saveRequested, this, &MainWindow::saveStereoFrame);
     auto* dock = new QDockWidget(uiText("Kinetica", "Стерео"), this);
     dock->setObjectName("stereoDock");

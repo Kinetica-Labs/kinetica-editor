@@ -17,6 +17,10 @@
 #include <QFileDialog>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardItemModel>
+#include <QAbstractItemView>
+#include <QSignalBlocker>
+#include <functional>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
@@ -45,6 +49,38 @@ ke::GrayImage gray(const QImage& image) {
 
 int disparitiesFor(double focal, double baseline) { // down to 0.3 m, in the matcher's steps of 16
     return std::clamp(int(std::ceil(focal * baseline / 0.3 / 16.0)) * 16, 64, 256);
+}
+
+// Re-read the directory only when the list opens. Never load a model just to list it.
+class DepthChoices final : public QComboBox {
+public:
+    explicit DepthChoices(QWidget* parent) : QComboBox(parent) {}
+    std::function<void()> refresh;
+    void showPopup() override {
+        refresh();
+        QComboBox::showPopup();
+    }
+};
+
+QString modelDirectory() { return QDir::home().filePath("DATA-MODELS_NN"); }
+
+QStringList enginesFor(const QString& path) {
+    const auto ext = ("." + QFileInfo(path).suffix().toLower()).toStdString();
+    QStringList result;
+    for (const auto& name : ke::inferenceEngines()) {
+        if (!ke::inferenceEngineListed(name)) continue;
+        const auto formats = ke::makeInferenceEngine(name)->extensions();
+        if (std::find(formats.begin(), formats.end(), ext) != formats.end()) result << QString::fromStdString(name);
+    }
+    return result;
+}
+
+bool stereoFile(const QFileInfo& file) {
+    if (!file.isFile() || !file.isReadable() || enginesFor(file.filePath()).isEmpty()) return false;
+    const auto path = ke::ModelRecipe::find(file.absoluteFilePath().toStdString(), resourceDir("data").toStdString() + "/models");
+    ke::ModelRecipe recipe;
+    std::string error;
+    return !path.empty() && ke::ModelRecipe::read(path, recipe, error) && recipe.task == "stereo";
 }
 
 } // namespace
@@ -309,18 +345,23 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     gl_->setObjectName("stereoGl");
     box->addWidget(gl_, 1);
     auto* who = new QHBoxLayout;
-    who_ = new QComboBox(this);
+    auto* choices = new DepthChoices(this);
+    who_ = choices;
+    choices->refresh = [this] { refreshSources(); };
     who_->setObjectName("stereoWho");
-    who_->setToolTip(uiText("Kinetica", "Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра"));
-    for (const std::string& word : ke::stereoMatchers()) who_->addItem(QString::fromStdString(ke::stereoMatcherTitle(word)), QString::fromStdString(word));
-    modelButton_ = new QPushButton(uiText("Kinetica", "Модель…"), this);
-    modelButton_->setObjectName("stereoModel");
-    modelButton_->setToolTip(uiText("Kinetica", "Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению"));
+    who_->setAccessibleName(uiText("Kinetica", "Глубина"));
+    who_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    who_->setMinimumContentsLength(15);
+    who_->setMaxVisibleItems(16);
+    auto* browse = new QPushButton(uiText("Kinetica", "Модель…"), this);
+    browse->setObjectName("stereoModel");
+    browse->setToolTip(uiText("Kinetica", "Открыть файл стереосети из другой папки"));
     auto* add = new QPushButton(uiText("Kinetica", "＋ Камера"), this);
     add->setObjectName("stereoAdd");
     add->setToolTip(uiText("Kinetica", "Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид"));
     connect(add, &QPushButton::clicked, this, [this] { builder_->addStereoCameraHere(), lastFrame_ = nullptr; }); // the next tick draws it
     who->addWidget(add);
+    who->addWidget(new QLabel(uiText("Kinetica", "Глубина"), this));
     who->addWidget(who_, 1);
     engine_ = new QComboBox(this);
     engine_->setObjectName("stereoEngine");
@@ -329,36 +370,31 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     for (const std::string& word : ke::inferenceEngines())
         if (ke::inferenceEngineListed(word)) engine_->addItem(QString::fromStdString(ke::inferenceEngineTitle(word)), QString::fromStdString(word));
     who->addWidget(engine_);
-    connect(engine_, &QComboBox::currentIndexChanged, this, [this] { matcher_.reset(), lastFrame_ = nullptr; });
-    who->addWidget(modelButton_);
+    who->addWidget(browse);
     box->addLayout(who);
-    model_ = QSettings().value("stereo/model").toString();
-    if (model_.isEmpty()) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
-    if (model_.isEmpty()) { // the folder people keep their depth networks in, when it is there
-        const QDir dir(QDir::home().filePath("DATA-MODELS_NN"));
-        for (const char* pattern : {"lightstereo_opt_256x512_fp16.engine", "lightstereo*256x512*.engine", "lightstereo*.engine"}) { // the fast one first (a pair in about 4 ms): in this order, not the folder's
-            const QStringList found = dir.entryList({pattern}, QDir::Files);
-            if (!found.isEmpty()) {
-                model_ = dir.filePath(found.first());
-                break;
-            }
-        }
-    }
-    const auto sync = [this] {
-        const bool network = ke::stereoMatcherNeedsModel(matcherWord().toStdString());
-        modelButton_->setVisible(network);
-        engine_->setVisible(network);
-        modelButton_->setText(model_.isEmpty() ? uiText("Kinetica", "Модель…") : QFileInfo(model_).fileName());
-    };
-    connect(who_, &QComboBox::currentIndexChanged, this, [this, sync] { matcher_.reset(), lastFrame_ = nullptr, sync(); });
-    // The method a person picked comes back at the next start (`activated` is a person's click, a test's setCurrentIndex does not send it).
-    connect(who_, qOverload<int>(&QComboBox::activated), this, [this] { QSettings().setValue("stereo/matcher", matcherWord()); });
-    if (const int saved = who_->findData(QSettings().value("stereo/matcher").toString()); saved >= 0) who_->setCurrentIndex(saved);
-    connect(modelButton_, &QPushButton::clicked, this, [this, sync] {
-        const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_, uiText("Kinetica", "Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)"));
-        if (!file.isEmpty()) chooseModel(file), QSettings().setValue("stereo/model", file), sync(); // a person's choice is remembered; a test's is not
+    const QSettings settings;
+    model_ = settings.value("stereo/model").toString();
+    if (!stereoFile(QFileInfo(model_))) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
+    if (!model_.isEmpty() && !stereoFile(QFileInfo(model_))) model_.clear();
+    if (!model_.isEmpty()) model_ = QFileInfo(model_).absoluteFilePath();
+    const auto& matchers = ke::stereoMatchers();
+    matcherKey_ = settings.value("stereo/matcher").toString();
+    if (std::find(matchers.begin(), matchers.end(), matcherKey_.toStdString()) == matchers.end() ||
+        (model_.isEmpty() && ke::stereoMatcherNeedsModel(matcherKey_.toStdString())))
+        matcherKey_ = QString::fromStdString(matchers.front());
+    if (model_.isEmpty() && ke::stereoMatcherNeedsModel(matcherKey_.toStdString()))
+        model_ = stereoFiles(modelDirectory()).value(0);
+    refreshSources();
+    connect(who_, &QComboBox::activated, this, [this](int index) {
+        emit depthRequested(who_->itemData(index).toString(), "auto");
+        who_->setCurrentIndex(who_->findData(depthSource()));
     });
-    sync();
+    connect(engine_, &QComboBox::activated, this, [this](int) { emit depthRequested(depthSource(), engineWord()); });
+    connect(browse, &QPushButton::clicked, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_.isEmpty() ? modelDirectory() : model_,
+            uiText("Kinetica", "Модели (*.engine *.plan *.trt *.onnx *.xml);;Все файлы (*)"));
+        if (!file.isEmpty()) emit depthRequested(file, "auto");
+    });
     auto* row = new QHBoxLayout;
     live_ = new QCheckBox(uiText("Kinetica", "Считать"), this);
     live_->setObjectName("stereoLive");
@@ -600,25 +636,108 @@ void StereoPanel::showTruth(bool on) { truth_->setChecked(on); }
 
 bool StereoPanel::truthShown() const { return truth_->isChecked(); }
 
+QStringList StereoPanel::stereoFiles(const QString& directory) {
+    QStringList paths;
+    for (const auto& file : QDir(directory).entryInfoList(QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase))
+        if (stereoFile(file)) paths << file.absoluteFilePath();
+    return paths;
+}
+
+QStringList StereoPanel::depthSources() const {
+    QStringList sources;
+    for (const auto& word : ke::stereoMatchers())
+        if (!ke::stereoMatcherNeedsModel(word)) sources << QString::fromStdString(word);
+    sources << stereoFiles(modelDirectory());
+    if (!model_.isEmpty() && !sources.contains(model_) && stereoFile(QFileInfo(model_))) sources << model_;
+    return sources;
+}
+
+QString StereoPanel::depthSource() const {
+    return ke::stereoMatcherNeedsModel(matcherKey_.toStdString()) ? model_ : matcherKey_;
+}
+
+QString StereoPanel::engineWord() const {
+    return engine_->currentIndex() > 0 ? engine_->currentData().toString() : QStringLiteral("auto");
+}
+
+void StereoPanel::refreshSources() {
+    const QSignalBlocker block(who_);
+    who_->clear();
+    for (const QString& source : depthSources()) {
+        const bool file = QDir::isAbsolutePath(source);
+        who_->addItem(file ? QFileInfo(source).fileName() : QString::fromStdString(ke::stereoMatcherTitle(source.toStdString())), source);
+        if (file) who_->setItemData(who_->count() - 1, source, Qt::ToolTipRole);
+    }
+    who_->setPlaceholderText(uiText("Kinetica", "Выберите модель…"));
+    who_->setCurrentIndex(who_->findData(depthSource()));
+    who_->setToolTip(depthSource() + "\n" + modelDirectory());
+    who_->view()->setMinimumWidth(who_->view()->sizeHintForColumn(0) + 40);
+    const bool network = ke::stereoMatcherNeedsModel(matcherKey_.toStdString());
+    engine_->setVisible(network);
+    const auto supported = enginesFor(model_);
+    auto* items = static_cast<QStandardItemModel*>(engine_->model());
+    for (int i = 1; i < engine_->count(); ++i)
+        items->item(i)->setEnabled(supported.contains(engine_->itemData(i).toString()));
+}
+
+void StereoPanel::resetMatcher() {
+    matcher_.reset();
+    lastFrame_ = nullptr;
+    within_ = -1;
+    fps_ = fpsPasses_ = 0;
+    fpsClock_.invalidate();
+    gpuWhyShown_ = false;
+    status_->setToolTip({});
+}
+
+bool StereoPanel::selectDepthSource(const QString& source, const QString& engine, QString& error) {
+    const bool file = QDir::isAbsolutePath(source);
+    const QString word = file ? QStringLiteral("neural-stereo") : source;
+    const auto& matchers = ke::stereoMatchers();
+    if (file && !stereoFile(QFileInfo(source))) {
+        error = uiText("Kinetica", "Проверьте файл модели, рецепт stereo и поддержку формата движком.");
+        return false;
+    }
+    if (!file && (std::find(matchers.begin(), matchers.end(), word.toStdString()) == matchers.end() ||
+                  ke::stereoMatcherNeedsModel(word.toStdString()))) {
+        error = "Choose a depth source from sensor_watch {models: true}";
+        return false;
+    }
+    if (engine != "auto" && (!file || !enginesFor(source).contains(engine))) {
+        error = "Incompatible inference engine: " + engine;
+        return false;
+    }
+    matcherKey_ = word;
+    if (file) model_ = source;
+    engine_->setCurrentIndex(engine == "auto" ? 0 : engine_->findData(engine));
+    resetMatcher();
+    refreshSources();
+    return true;
+}
+
 bool StereoPanel::chooseEngine(const QString& word) {
     const int i = engine_->findData(word);
     if (i < 0) return false;
     engine_->setCurrentIndex(i);
+    resetMatcher();
     return true;
 }
 
-QString StereoPanel::matcherWord() const { return who_->currentData().toString(); }
+QString StereoPanel::matcherWord() const { return matcherKey_; }
 
 bool StereoPanel::chooseMatcher(const QString& word) {
-    const int i = who_->findData(word);
-    if (i < 0) return false;
-    who_->setCurrentIndex(i);
+    const auto& matchers = ke::stereoMatchers();
+    if (std::find(matchers.begin(), matchers.end(), word.toStdString()) == matchers.end()) return false;
+    matcherKey_ = word;
+    resetMatcher();
+    refreshSources();
     return true;
 }
 
 void StereoPanel::chooseModel(const QString& file) {
     model_ = file;
-    matcher_.reset(), lastFrame_ = nullptr;
+    resetMatcher();
+    refreshSources();
 }
 
 std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
@@ -689,10 +808,12 @@ void StereoPanel::matchAsync(Job job) {
         }
         const QString name = QString::fromStdString(matcher->name());
         if (!self) return;
-        QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
+        QMetaObject::invokeMethod(self.data(), [self, matcher, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
             if (!self) return;
-            if (ok) self->shown(job, std::move(disparity), ms, name);
-            else self->failed(QString::fromStdString(error));
+            if (self->matcher_ == matcher) { // a late answer of the previous choice must not replace the new depth
+                if (ok) self->shown(job, std::move(disparity), ms, name);
+                else self->failed(QString::fromStdString(error));
+            }
             self->busy_ = false;
             if (self->next_) { // the pair drawn meanwhile goes straight on
                 Job waiting = std::move(*self->next_);

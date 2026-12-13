@@ -192,7 +192,7 @@ bool Viewport::pickAnyBody(const Ray& ray, int& body, Vector3& hit) const {
     for (int i = 0; i < int(snap_->bodies.size()); ++i) {
         const ke::Frame::Body& b = snap_->bodies[size_t(i)];
         float t;
-        if (!b.marker && !unpickable(i) && rayBody(b, ray, t) && t < best) best = t, body = i;
+        if (!b.marker && (editMode_ || b.opacity > 0) && !unpickable(i) && rayBody(b, ray, t) && t < best) best = t, body = i;
     }
     if (body >= 0) hit = ray.at(best);
     return body >= 0;
@@ -212,20 +212,30 @@ uint32_t Viewport::pickHandle(const Ray& ray, float& distance) const {
 // The nearest body hides those behind it: a static one in front leaves nothing to grab. Small or
 // distant bodies are only a few pixels wide, so when the ray misses every mesh the body whose centre
 // passes closest to it within ~15 pixels on screen is taken, the anchor inside it towards the cursor.
-bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit) const {
+bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit, bool allowNear) const {
     const auto grabbable = [](const ke::Frame::Body& b) { return b.movable && b.body >= 0 && !b.marker && b.mesh; };
     int index;
     if (pickAnyBody(ray, index, hit)) {
         const ke::Frame::Body& b = snap_->bodies[size_t(index)];
         body = grabbable(b) ? b.body : -1;
+        // Keep the contact on the visible surface even when the joint pulls an invisible parent.
+        if (b.grabOwner) {
+            for (int i = 0; i < int(snap_->bodies.size()); ++i) {
+                const auto& owner = snap_->bodies[size_t(i)];
+                if (owner.object != b.grabOwner) continue;
+                if (!unpickable(i) && grabbable(owner)) body = owner.body;
+                break;
+            }
+        }
         return body >= 0;
     }
     body = -1;
-    if (!snap_) return false;
+    if (!snap_ || !allowNear) return false;
     const float pixel = 2.0f * std::tan(qDegreesToRadians(camera_.fovDeg() * 0.5f)) / float(std::max(1, height()));
     float bestRatio = 1.0f;
-    for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!grabbable(b)) continue;
+    for (int i = 0; i < int(snap_->bodies.size()); ++i) {
+        const auto& b = snap_->bodies[size_t(i)];
+        if (!grabbable(b) || unpickable(i) || b.opacity <= 0) continue;
         const float t = ke::dot(b.pos - ray.origin, ray.dir);
         if (t <= 0) continue;
         thread_local const ke::TriMesh* extentOf = nullptr; // the bounds of one mesh, read once for a run of its bodies
@@ -778,6 +788,11 @@ void Viewport::drawBackground() {
     glEnable(GL_DEPTH_TEST);
 }
 
+static QVector4D emissionOf(const ke::Frame::Body& body) {
+    const auto& e = body.emission;
+    return e.enabled ? QVector4D(qv(e.color), float(e.intensity)) : QVector4D();
+}
+
 // Every opaque body from its mesh at its pose, in its colour (a model's own colours where it has
 // them) and with its surface; the see-through ones wait for drawSeeThrough. In the frame's order, and what a body
 // shares with the one before it - its surface, its mesh - is not set again: ten thousand cubes of one kind set a
@@ -789,7 +804,8 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
     meshProg_.setUniformValue("uProj", proj);
     meshProg_.setUniformValue("uAlpha", 1.0f);
     const int uModel = meshProg_.uniformLocation("uModel"), uColor = meshProg_.uniformLocation("uColor"), uVertexColor = meshProg_.uniformLocation("uVertexColor"),
-              uUvMap = meshProg_.uniformLocation("uUvMap");
+              uUvMap = meshProg_.uniformLocation("uUvMap"), uEmission = meshProg_.uniformLocation("uEmission");
+    QVector4D emission; // each pass leaves the uniform at zero
     const ke::SurfaceTexture* surface = nullptr;
     const GpuMesh* bound = nullptr;
     int coloured = -1, uvMapped = -1;
@@ -801,6 +817,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
     };
     for (const ke::Frame::Body& b : snap_->bodies) {
         if (!b.mesh || b.opacity < 1 || (b.marker && !b.goal && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
+        if (const auto next = emissionOf(b); next != emission) meshProg_.setUniformValue(uEmission, emission = next);
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
@@ -813,6 +830,7 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         for (const GpuMesh::Part& part : g.parts) draw(*b.mesh, part.surface, part.first, part.count); // the model's materials, a run each
     }
     if (bound) bound->vao->release();
+    if (!emission.isNull()) meshProg_.setUniformValue(uEmission, QVector4D());
     meshProg_.setUniformValue("uVertexColor", 0);
     meshProg_.setUniformValue("uUvMap", 0);
 }
@@ -854,12 +872,16 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
         meshProg_.setUniformValue("uModel", modelMatrix(*b));
         meshProg_.setUniformValue("uColor", qv(b->color));
         meshProg_.setUniformValue("uAlpha", float(b->opacity));
+        meshProg_.setUniformValue("uEmission", emissionOf(*b));
+        meshProg_.setUniformValue("uUvMap", b->texture.uv && b->mesh->textured() ? 1 : 0);
         GpuMesh& g = gpuMesh(b->mesh, b->smooth || b->rounded);
         g.vao->bind();
         for (GLenum face : {GL_FRONT, GL_BACK}) glCullFace(face), glDrawArrays(GL_TRIANGLES, 0, g.count);
         g.vao->release();
     }
     meshProg_.setUniformValue("uAlpha", 1.0f);
+    meshProg_.setUniformValue("uEmission", QVector4D());
+    meshProg_.setUniformValue("uUvMap", 0);
     setSurfaceTexture({});
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);

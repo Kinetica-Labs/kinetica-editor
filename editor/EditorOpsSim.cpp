@@ -560,15 +560,33 @@ void EditorOps::addViewOps() {
             "window draws its frames - no files, the window never waits for it; a camera shows on it when its output is on (scene word depth). on: open "
             "it (true) or close it; truth: beside the depth the renderer's true depth of the left eye and where the estimate is off by more than 2 % - "
             "for the one who verifies, never a robot's input. Answers on, truth, fps (passes shown a second) and within: of the last pass with the "
-            "truth, the share of estimated pixels within 2 % of it (-1: none yet)",
-            "{on?: bool, truth?: bool}", [this](const QJsonObject& a) {
+            "truth, the share of estimated pixels within 2 % of it (-1: none yet). models: list depth sources without loading weights. "
+            "model: a listed matcher word or stereo model path. engine: auto (default for a new model) or a built-in inference engine",
+            "{on?: bool, truth?: bool, models?: bool, model?: str, engine?: str}", [this](const QJsonObject& a) {
         auto* panel = window_->findChild<StereoPanel*>();
         auto* dock = window_->findChild<QDockWidget*>("stereoDock");
         if (!panel || !dock) return error("the window has no «Стерео» panel");
+        const bool select = a.contains("model") || a.contains("engine");
+        const bool list = a.value("models").toBool();
+        if (select) {
+            if ((a.contains("model") && !a.value("model").isString()) || (a.contains("engine") && !a.value("engine").isString()))
+                return error("model and engine must be strings");
+            QString why;
+            if (!panel->selectDepthSource(a.value("model").toString(panel->depthSource()), a.value("engine").toString("auto"), why))
+                return error(why);
+        }
         if (a.contains("truth")) panel->showTruth(a.value("truth").toBool());
-        if (a.value("on").toBool(true)) dock->show(), dock->raise();
-        else dock->hide();
-        return ok({{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"fps", panel->fps()}, {"within", panel->within()}});
+        if (a.contains("on") || !list || select) {
+            if (a.value("on").toBool(true)) dock->show(), dock->raise();
+            else dock->hide();
+        }
+        QJsonObject out{{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"fps", panel->fps()}, {"within", panel->within()}};
+        if (list) out.insert("models", QJsonArray::fromStringList(panel->depthSources()));
+        if (list || select) {
+            out.insert("model", panel->depthSource());
+            out.insert("engine", panel->engineWord());
+        }
+        return ok(out);
     });
     addSync("plots_clear", "The plots' recorded history erased, as «Очистить»: the charts stay, empty till the next numbers", "{}", [this](const QJsonObject&) {
         auto* plots = window_->findChild<PlotPanel*>();

@@ -765,6 +765,9 @@ private:
     QLabel* modelFile_ = nullptr;
     TexturePanel* texture_ = nullptr;
     Vec3Row* size_ = nullptr;
+    class QWidget* emissionRow_ = nullptr;
+    class QPushButton* emissionColor_ = nullptr;
+    class QDoubleSpinBox* emissionIntensity_ = nullptr;
     class QDoubleSpinBox* opacity_ = nullptr; // how solid the shape looks, 1 .. 0.05
     ComponentCard* cards_[int(RoleIcon::Count)] = {};
     QWidget* shapePart_ = nullptr;   // "Геометрия", the components and "+ Добавить компонент"

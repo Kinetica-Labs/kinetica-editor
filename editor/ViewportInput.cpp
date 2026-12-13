@@ -621,7 +621,7 @@ QString Viewport::mouseHint() const {
                                               : uiText("Kinetica", "»: щелчок по объекту или полу — точка, нормаль и объект уходят плагину · Esc — выход · ")) + cameraHint(scheme_);
     if (!editMode_ && gizmoShown() && !gizmo_.dragging() && gizmo_.hover() != GizmoHandle::None)
         return uiText("Kinetica", "Тяните: цель IK, рука идёт за ней моторами · ") + cameraHint(scheme_);
-    if (!editMode_ && !gizmo_.dragging()) return uiText("Kinetica", "ЛКМ по телу: схватить и тащить · ") + cameraHint(scheme_);
+    if (!editMode_ && !gizmo_.dragging()) return uiText("Kinetica", "ЛКМ: схватить и тащить · Shift+ЛКМ: толкнуть · ") + cameraHint(scheme_);
     if (createMode_) return createTool_.hint(createWhat_);
     if (gizmo_.modal()) return uiText("Kinetica", "X / Y / Z: ось (ещё раз — своя) · число: точно · Enter или ЛКМ: принять · Esc или ПКМ: отмена");
     if (gizmo_.dragging() && editTool_.cloning())

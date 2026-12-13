@@ -824,7 +824,7 @@ void MainWindow::runRoleOp(const QString& op, const QJsonObject& args) {
 void MainWindow::addActionButton(QToolBar* tb) {
     auto* button = new QToolButton;
     const auto [menu, why] = roleList(tb, button, "actionsButton", uiText("Kinetica", "Действие ▾"), svgIcon("joints/rotary-motor", 48),
-                                      uiText("Kinetica", "Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела"));
+                                      uiText("Kinetica", "Приводы сочленений, питание и излучение поверхности"));
     auto items = std::make_shared<std::vector<RoleItem>>();
     const auto run = [this](const QString& op, const QJsonObject& args) { runRoleOp(op, args); };
     const QString noJoint = uiText("Kinetica", "Выберите сочленение или тело, которое на нём висит");
@@ -850,6 +850,31 @@ void MainWindow::addActionButton(QToolBar* tb) {
                 uiText("Kinetica", "Линейный мотор постоянного тока 12 В (упор 25 Н) на ползун; команда — скважность его драйвера"),
                 motorOn(false), [this, run] {
                     run("assembly_drive", {{"joint", int(jointOfSelection(*builder_)->id)}, {"kind", "dcmotor"}, {"voltage", 12}, {"resistance", 2.4}, {"constant", 5}});
+                });
+    menu->addSection(uiText("Kinetica", "Свет"));
+    addRoleItem(menu, *items, statusBar(), "addEmission", sceneIcon(lightIcon(ke::LightKind::Point), 32), uiText("Kinetica", "Излучение"),
+                uiText("Kinetica", "Светится сама поверхность. Цвет и интенсивность задаются в инспекторе."),
+                [this]() -> QString {
+                    bool missing = false;
+                    for (uint32_t id : builder_->selection()) {
+                        const auto* e = ke::findEntity(builder_->graph(), id);
+                        if (!e || ke::isHandle(*e)) return uiText("Kinetica", "Выберите геометрию");
+                        if (!ke::resolveInstance(builder_->graph(), *e).emission.enabled) missing = true;
+                    }
+                    if (builder_->selection().empty()) return uiText("Kinetica", "Выберите геометрию");
+                    return missing ? QString() : uiText("Kinetica", "Излучение уже добавлено");
+                }, [this, run] {
+                    QJsonArray steps;
+                    std::set<uint32_t> seen;
+                    for (uint32_t id : builder_->selection()) {
+                        const uint32_t master = builder_->masterOf(id);
+                        const auto* e = ke::findEntity(builder_->graph(), master);
+                        if (!e || e->emission.enabled || !seen.insert(master).second) continue;
+                        const QJsonObject args{{"id", int(master)}, {"line", "emission"}, {"key", "intensity"}, {"values", QJsonArray{1}}};
+                        steps.append(QJsonObject{{"op", "scene_set"}, {"args", args}});
+                    }
+                    if (steps.size() == 1) run("scene_set", steps.first().toObject()["args"].toObject());
+                    else if (!steps.isEmpty()) run("scene_batch", {{"ops", steps}});
                 });
     menu->addSection(uiText("Kinetica", "Питание"));
     addRoleItem(menu, *items, statusBar(), "addDriver", deviceIcon(DeviceIcon::Driver, 48), uiText("Kinetica", "Драйвер с батареей"),

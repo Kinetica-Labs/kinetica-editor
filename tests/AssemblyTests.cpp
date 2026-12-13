@@ -717,6 +717,29 @@ void testSmoothPath() {
                 double((goal.pathSmooth = true, pathLength(goal))), c1, c0, 100 * v1, j1, j0, 1000 * n1, t1);
     CHECK(c1 < 3 && c0 > 80 && v1 < 0.01 && n1 < 1e-3 && t1 < 0.5, "the flight is not smooth, steady and through its points turned as they say");
     CHECK(j1 < 0.5 * j0, "SQUAD's spin jumps as much as slerp's at the points: %g against %g", j1, j0);
+
+    // A selection refresh previews the same flight as the simulation, including the closing segment.
+    goal.pathSmooth = true;
+    goal.pathSpeed = .115_r;
+    for (bool loop : {false, true}) {
+        goal.pathLoop = loop;
+        const auto preview = sampleSpline(goal, 64);
+        CHECK(preview.size() == 65, "spline preview omitted an endpoint");
+        const Real duration = pathLength(goal) / goal.pathSpeed;
+        for (size_t i = 0; i < preview.size(); ++i) {
+            Vector3 p;
+            Quaternion q;
+            pathPose(goal, duration * Real(i) / 64, p, q);
+            CHECK(length(p - preview[i].position) < 1e-4_r && std::fabs(dot(q, preview[i].turn)) > .99999_r,
+                  "preview differs from playback at sample %d (loop %d)", int(i), int(loop));
+        }
+    }
+    goal.path.assign(3, goal.position);
+    const auto still = sampleSpline(goal, 8);
+    CHECK(still.size() == 9 && std::all_of(still.begin(), still.end(), [&](const auto& p) {
+        return length(p.position - goal.position) < 1e-6_r;
+    }), "coincident spline control points must stay put");
+    CHECK(sampleSpline(goal, 0).empty(), "zero preview intervals should emit no points");
 }
 
 // A sensor's datasheet is data: a table's row (quoted cells with commas, an empty cell left at the field's value, an

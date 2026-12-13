@@ -24,7 +24,6 @@ class Viewport;
 class SceneBuilder;
 class QCheckBox;
 class QComboBox;
-class QPushButton;
 class QDoubleSpinBox;
 class QLabel;
 class QTimer;
@@ -68,11 +67,18 @@ public:
     bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
+    // sensor_watch: a plain matcher word or an absolute path. Listing reads recipes, never network weights.
+    static QStringList stereoFiles(const QString& directory);
+    QStringList depthSources() const;
+    QString depthSource() const;
+    QString engineWord() const;
+    bool selectDepthSource(const QString& source, const QString& engine, QString& error);
     size_t rows() const; // the cameras on the panel now, a row each
     bool serves(uint32_t sensor) const; // the one rule of what the panel shows: a stereo camera of the scene whose output is on (SensorObject::depth)
     int pickedSensor() const; // the camera the panel serves first: the selected one, else the first; 0 when it serves none
 
 signals:
+    void depthRequested(const QString& source, const QString& engine);
     void saveRequested(int sensor); // «Сохранить кадр…»: the window asks where to put the pair (sensor_frame) of this camera
 
 private:
@@ -121,7 +127,8 @@ private:
     QCheckBox* fit_ = nullptr; // each camera on a scale of its own, fitted to what it sees
     QTimer* timer_ = nullptr;
     QComboBox *who_ = nullptr, *engine_ = nullptr;
-    QPushButton* modelButton_ = nullptr;
+    void refreshSources();
+    void resetMatcher();
     QString model_; // the network's file, remembered between runs
     QString matcherKey_;
     std::shared_ptr<ke::StereoMatcher> matcher_; // one for the passes: a worker uses it alone, one pass at a time

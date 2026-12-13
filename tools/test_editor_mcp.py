@@ -125,7 +125,10 @@ class ClaudePlugin(unittest.TestCase):
         same name, version and words as Claude's; one stdio server, a bare command (Codex refuses a path), run in the
         plugin's folder on the door Claude runs; the logo and icon its face names are there."""
         root = os.path.dirname(os.path.dirname(self.DOOR))
-        read = lambda *path: json.load(open(os.path.join(root, *path), encoding="utf-8"))
+        def read(*path):
+            with open(os.path.join(root, *path), encoding="utf-8") as source:
+                return json.load(source)
+
         claude, codex, mcp = read(".claude-plugin", "plugin.json"), read("plugin.json"), read("mcp.json")
         for key in ("name", "version", "author", "homepage", "repository", "license", "keywords"):
             self.assertEqual(codex[key], claude[key], key)

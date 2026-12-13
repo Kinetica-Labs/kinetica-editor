@@ -227,6 +227,7 @@ struct Entity : SceneObject {
     Real pathTurnLength = 0;    // m of the path's length a radian of turn counts (0: the travel alone) - so a hand turned
                                 // on the spot, as a way planned in the joints asks, takes time and is not snapped round
     SurfaceTexture texture;
+    SurfaceEmission emission;
     RigidRole rigid;
     ColliderRole collider;
 };

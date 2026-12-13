@@ -563,7 +563,7 @@ def create(ed, b, given, folder, scene):
     return {"error": "no creator"}
 
 
-def set_lines(ed, grammar, b, n, given, objects):
+def set_lines(ed, grammar, b, n, given, objects, *, creating=False):
     """Set: each line of the block (its object line only when `objects`), as scene_set takes it; the refusals."""
     have = [words(l.strip()) for l in ed.scene_get(id=n)["text"].splitlines()[2:-1]]
     refused = []
@@ -571,11 +571,23 @@ def set_lines(ed, grammar, b, n, given, objects):
         ed.scene_set(id=n, line="model", values=[""])
     for line in (l for l in b["lines"] if (l.split()[0] == "object") == objects):
         w = grammar.remap(b["kind"], line, given)
+        # An entity can be a camera's aim point before that camera has an id.
+        # Keyed properties also need their owners and fields to exist first.
+        if creating and (w[0] == "target" or b["kind"] == "sequence"):
+            continue
+        if b["kind"] == "sequence" and w[0] == "field":
+            field = {"ids": [int(w[2])], "line": w[4].strip('"'), "key": w[6].strip('"')}
+            continue
         lead = grammar.head(b["kind"], w)
         name = w[:lead]
         alike = sum(1 for l in b["lines"] if words(l)[:lead] == words(line)[:lead])
         calls = []
-        if b["kind"] == "sensor" and w[0] in ("model", "spec"):  # a datasheet: its own operation
+        if b["kind"] == "sequence" and w[0] == "value":
+            # Two tracks can have identical values at the same time. Address the owning field explicitly.
+            end = w.index("interp") if "interp" in w else len(w)
+            calls = [("sequence_key", dict(field, sequence=n, time=float(w[2]), values=list(map(float, w[4:end])),
+                                           interp=w[end + 1] if end < len(w) else "linear"))]
+        elif b["kind"] == "sensor" and w[0] in ("model", "spec"):  # a datasheet: its own operation
             calls = [("sensor_spec", {"sensor": n, "model": w[1].strip('"')} if w[0] == "model" else
                       {"sensor": n, "spec": {w[i]: float(w[i + 1]) for i in range(1, len(w) - 1, 2)}})]
         elif b["kind"] == "controller" and w[0] in ("action", "bind"):
@@ -631,7 +643,7 @@ def reach(patterns=None):
                         continue
                     given[b["id"]] = made[b["id"]] = r["id"]
                     ed.scene_set(id=r["id"], line=kind, values=[b["name"].strip('"')])
-                    holes += set_lines(ed, grammar, b, r["id"], given, False)
+                    holes += set_lines(ed, grammar, b, r["id"], given, False, creating=True)
             for b in (x for x in source if x["id"] in made):  # hung last, then the lines again: a new parent keeps the world pose
                 if not b["parent"] and b["kind"] not in UNPOSED:
                     ed.scene_set_parent(ids=[made[b["id"]]], parent=0)

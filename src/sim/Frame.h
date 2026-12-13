@@ -36,6 +36,7 @@ struct Frame {
         std::shared_ptr<const TriMesh> collider; // its collider as a mesh in the same frame (null: none)
         Vector3 color{0.8_r};
         SurfaceTexture texture{};
+        SurfaceEmission emission{};
         Real opacity = 1;                    // < 1: see-through, drawn blended over the rest
         bool smooth = false;                 // drawn with smooth normals (a sphere), else faceted
         bool rounded = false;                // a cylinder or cone: the viewer smooths its side and keeps the cap edges (the ray tracer keeps facets)
@@ -44,6 +45,7 @@ struct Frame {
         bool marker = false;                 // an editor's mark (an IK goal: intent), not matter: no sensor sees it
         bool goal = false;                   // a goal of the robot (where it goes): a marker the person always sees - the marks' eye hides only the editor's helpers
         bool robot = false;                  // a link of a robot (bodies tied by joints), not a thing lying about
+        uint32_t grabOwner = 0;              // a visual shell follows this physical object, keeping its own pose and hit surface
     };
     std::vector<Body> bodies;
     std::vector<JointVis> joints;

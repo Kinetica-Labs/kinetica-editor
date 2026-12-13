@@ -4,6 +4,41 @@
 <context>
     <name>Kinetica</name>
     <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Излучение</source>
+        <translation>Emission</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Светится сама поверхность. Цвет и интенсивность задаются в инспекторе.</source>
+        <translation>Make the surface glow. Set its color and intensity in the inspector.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите геометрию</source>
+        <translation>Select a shape</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Излучение уже добавлено</source>
+        <translation>Emission already added</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Цвет излучения</source>
+        <translation>Emission color</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Интенсивность. Ноль гасит поверхность, сохраняя цвет.</source>
+        <translation>Intensity. Zero turns off emission and keeps its color.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Убрать излучение</source>
+        <translation>Remove emission</translation>
+    </message>
+    <message>
         <location filename="../editor/SettingsDialog.cpp" line="1"/>
         <source>Перезапустить сейчас</source>
         <translation>Restart now</translation>
@@ -2717,8 +2752,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
-        <source>Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела</source>
-        <translation>Act - actuators: they take a command and act on the world (article 18). On the selected body's joint</translation>
+        <source>Приводы сочленений, питание и излучение поверхности</source>
+        <translation>Joint drives, power and surface emission</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
@@ -6619,8 +6654,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="613"/>
-        <source>ЛКМ по телу: схватить и тащить · </source>
-        <translation>LMB on a body: grab and drag · </translation>
+        <source>ЛКМ: схватить и тащить · Shift+ЛКМ: толкнуть · </source>
+        <translation>LMB: grab and drag · Shift+LMB: push · </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="615"/>
@@ -8963,8 +8998,13 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра</source>
-        <translation>Who computes the depth from the pair: an algorithm or a neural network; the list is the core's table of matchers</translation>
+        <source>Выберите модель…</source>
+        <translation>Choose a model…</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Проверьте файл модели, рецепт stereo и поддержку формата движком.</source>
+        <translation>Check the model file, its stereo recipe and engine support for the format.</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -8973,8 +9013,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению</source>
-        <translation>The network's file (.engine for TensorRT): the engine for it is chosen by the extension</translation>
+        <source>Открыть файл стереосети из другой папки</source>
+        <translation>Open a stereo network file from another folder</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -8983,8 +9023,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)</source>
-        <translation>Models (*.engine *.plan *.onnx *.xml);;All files (*)</translation>
+        <source>Модели (*.engine *.plan *.trt *.onnx *.xml);;Все файлы (*)</source>
+        <translation>Models (*.engine *.plan *.trt *.onnx *.xml);;All files (*)</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>

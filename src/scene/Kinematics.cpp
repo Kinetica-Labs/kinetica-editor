@@ -283,19 +283,54 @@ void splineLocate(const std::vector<Vector3>& p, bool loop, Real s, size_t& segm
     segment = p.size() - 2, u = 1;
 }
 
-Real splineLength(const std::vector<Vector3>& p, bool loop) {
+Real splineLength(const std::vector<Vector3>& p, bool loop, std::vector<Real>* distances = nullptr) {
     Real total = 0;
     for (size_t k = 0; k + 1 < p.size(); ++k) {
         Vector3 last = p[k];
         for (int i = 1; i <= kSamples; ++i) {
             const Vector3 next = splineAt(p, k, Real(i) / kSamples, loop);
             total += length(next - last), last = next;
+            if (distances) distances->push_back(total);
         }
     }
     return total;
 }
 
+Quaternion splineTurn(const std::vector<Quaternion>& turns, size_t k, Real u, bool loop) {
+    const Quaternion outer = slerpKeep(turns[k], turns[k + 1], u);
+    const Quaternion inner = slerpKeep(squadControl(turns, k, loop), squadControl(turns, k + 1, loop), u);
+    return slerpKeep(outer, inner, 2 * u * (1 - u));
+}
+
 } // namespace
+
+std::vector<PathSample> sampleSpline(const Entity& goal, int intervals) {
+    if (!goal.pathSmooth || intervals <= 0) return {};
+    std::vector<Vector3> points;
+    std::vector<Quaternion> turns;
+    pathControls(goal, points, turns);
+    if (points.size() < 3) return {};
+    // Walk the chord table just once for the whole preview. A selection change
+    // must not integrate the whole spline again for every endpoint drawn.
+    std::vector<Real> distances{0};
+    distances.reserve(1 + (points.size() - 1) * kSamples);
+    const Real total = splineLength(points, goal.pathLoop, &distances);
+    std::vector<PathSample> result;
+    result.reserve(size_t(intervals) + 1);
+    result.push_back({points.front(), turns.front()});
+    size_t j = 0;
+    for (int i = 1; i < intervals; ++i) {
+        const Real s = total * (Real(i) / intervals);
+        while (j + 1 < distances.size() && (distances[j + 1] < s || distances[j + 1] == distances[j])) ++j;
+        if (j + 1 == distances.size()) break;
+        const size_t k = j / kSamples;
+        const Real fraction = (s - distances[j]) / (distances[j + 1] - distances[j]);
+        const Real u = (Real(j % kSamples) + fraction) / kSamples;
+        result.push_back({splineAt(points, k, u, goal.pathLoop), splineTurn(turns, k, u, goal.pathLoop)});
+    }
+    result.resize(size_t(intervals) + 1, {points.back(), turns.back()});
+    return result;
+}
 
 // A straight stretch's length as the path walks it: the travel, and the turn between its ends (2 acos |q1 . q2|, the
 // angle of the relative rotation) at pathTurnLength metres a radian.
@@ -330,8 +365,7 @@ void pathPose(const Entity& goal, Real elapsed, Vector3& position, Quaternion& t
         Real u = 0;
         splineLocate(points, goal.pathLoop, s, k, u);
         position = splineAt(points, k, u, goal.pathLoop);
-        const Quaternion outer = slerpKeep(turns[k], turns[k + 1], u), inner = slerpKeep(squadControl(turns, k, goal.pathLoop), squadControl(turns, k + 1, goal.pathLoop), u);
-        turn = slerpKeep(outer, inner, 2 * u * (1 - u));
+        turn = splineTurn(turns, k, u, goal.pathLoop);
         return;
     }
     for (size_t k = 1; k < points.size(); ++k) {

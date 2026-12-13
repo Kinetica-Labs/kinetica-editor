@@ -54,6 +54,13 @@ Vector3 pathPoint(const Entity& goal, Real elapsed, bool* done = nullptr);
 // (smooth: SQUAD along the spline); and the length a round of the path walks.
 void pathPose(const Entity& goal, Real elapsed, Vector3& position, Quaternion& turn, bool* done = nullptr);
 Real pathLength(const Entity& goal);
+// Equally spaced preview of a smooth goal, including both ends (one lap for a loop).
+// Empty for non-splines or zero intervals. Sampling does not depend on playback speed.
+struct PathSample {
+    Vector3 position;
+    Quaternion turn;
+};
+std::vector<PathSample> sampleSpline(const Entity& goal, int intervals);
 uint32_t addGoal(SceneGraph& g, uint32_t effector);
 
 } // namespace ke

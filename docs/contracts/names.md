@@ -170,6 +170,7 @@
 | `drawings`             | `bool`   | рисунки плагинов и агента поверх вида показаны (`view_show`)                                                                    | stable   |            |
 | `effector`             | `int`    | звено-эффектор цепи (кисть)                                                                                                     | stable   |            |
 | `effort`               | `number` | добавочный момент или сила серво по команде (τ_ff мотора MIT, effort ros2_control), Н·м или Н                                   | testing  |            |
+| `engine`               | `str`    | движок для модели стереопары, по умолчанию `auto` | testing | |
 | `encoder`              | `number` | энкодер колеса, линий на оборот; 0 - без энкодера                                                                               | stable   |            |
 | `eye`                  | `[3]`    | где стоит глаз камеры, м                                                                                                        | stable   |            |
 | `face`                 | `str`    | грань коробки: +x, -x, +y, -y, +z, -z                                                                                           | stable   |            |
@@ -227,7 +228,8 @@
 | `max_fps`              | `number` | предел кадров вида в секунду                                                                                                    | stable   |            |
 | `mirror`               | `bool`   | зеркально                                                                                                                       | stable   |            |
 | `mode`                 | `str`    | режим; значения - у операции                                                                                                    | stable   |            |
-| `model`                | `str`    | модель: строка таблицы датчика, файл корпуса или вид колеса - по операции                                                       | stable   |            |
+| `model`                | `str`    | модель: строка таблицы датчика, файл корпуса, вид колеса или источник глубины                                                       | stable   |            |
+| `models`               | `bool`   | перечислить варианты расчёта глубины в панели «Стерео» | testing | |
 | `modifiers`            | `[str]`  | клавиши-модификаторы: shift, ctrl, alt                                                                                          | stable   |            |
 | `name`                 | `str`    | имя, которое видит человек; не обязано быть единственным                                                                        | stable   |            |
 | `new_time`             | `number` | новое время ключа, с                                                                                                            | stable   |            |
@@ -410,7 +412,7 @@
 | `driver` | драйвер мотора | stable |  |
 | `effort` | сила или момент в суставе, Н или Н·м | stable |  |
 | `encoder` | энкодер | stable |  |
-| `engine` | движок, на котором играет мир: имя и версия (sim_state) | testing |  |
+| `engine` | движок мира (sim_state) или выбранный режим инференса (sensor_watch) | testing |  |
 | `engines` | физические движки этой сборки, первый - по умолчанию (world_get) | testing |  |
 | `error` | почему не вышло - текст для человека; есть, когда ok - false | stable |  |
 | `face` | грань формы: +x, -x, +y, -y, +z, -z | stable |  |
@@ -470,7 +472,8 @@
 | `max_perception_workers` | сколько работников восприятия можно сразу | stable |  |
 | `max_streams` | сколько потоков камер можно сразу | stable |  |
 | `mode` | режим окна: edit, playing, paused | stable |  |
-| `model` | модель датчика - строка его таблицы | stable |  |
+| `model` | модель датчика или выбранный источник глубины | stable |  |
+| `models` | варианты расчёта глубины, слова алгоритмов и пути стереосетей | testing | |
 | `most` | у проблемы joint_weak в assembly_check: наибольший момент привода (предел серво или пусковой K·U/R мотора), Н·м | testing |  |
 | `motion` | как движется каждая из шести степеней свободы: 0 - закрыта, 1 - в пределах, 2 - свободна | stable |  |
 | `motors` | моторы сустава `[{current, dof, power}]` | stable |  |
@@ -617,7 +620,7 @@ by Kinetica X, newer than this program (Y)…».
 | `coast` | bridge | выбег: мотор отпущен | stable |  |
 | `collide` | часть | тела сустава сталкиваются между собой | stable |  |
 | `collider` | часть | коллайдер: форма контакта | stable |  |
-| `color` | pose, shape | цвет [r, g, b], 0-1 | stable |  |
+| `color` | pose, shape, emission | цвет [r, g, b], 0-1 | stable |  |
 | `component` | часть | компонент плагина `плагин.имя` и его поля - слова плагина | stable |  |
 | `concavity` | collider | насколько выпуклая часть движущейся сетки может выступать в воздух, доля диагонали тела | stable  |  |
 | `cone` | shape; kind | конус; у прожектора - угол конуса, градусы | stable |  |
@@ -648,6 +651,8 @@ by Kinetica X, newer than this program (Y)…».
 | `effector` | goal | id эффектора, чья это цель | stable |  |
 | `effort` | датчик | датчик усилия в суставе | stable |  |
 | `current` | датчик | датчик тока на мотор постоянного тока сустава: ток обмотки по паспорту - `rate_hz`, `range_a`, `noise_a` и `offset_a` (3σ), `step_a`; таблица `data/sensors/current.csv` | testing |  |
+| `emission` | часть | собственное свечение геометрии, цвет sRGB и интенсивность | testing |  |
+| `enabled` | emission | 0 удаляет излучение, 1 добавляет | testing |  |
 | `encoder` | датчик | энкодер | stable |  |
 | `end` | строка | конец блока | stable |  |
 | `engine` | physics | физический движок сцены, одно из engines; нет слова - первый, Box3D | testing |  |
@@ -686,7 +691,7 @@ by Kinetica X, newer than this program (Y)…».
 | `imu` | датчик | инерциальный: акселерометр и гироскоп; паспорт среди прочего `latency_ms` - задержка выдачи, `cross_axis_pct` - доля каждой оси в других (±, 3σ); магнитометр 9-осевого чипа - `mag_rate_hz` (0 - нет), `mag_range_ut`, `mag_bits`, `mag_noise_ut`, `mag_offset_ut` | stable |  |
 | `inertia` | rigid | тензор инерции: диагональ и произведения, кг·м² | stable |  |
 | `instance` | object | копия чьего шаблона | stable |  |
-| `intensity` | kind | яркость света | stable |  |
+| `intensity` | kind, emission | яркость света или относительная интенсивность излучения поверхности (0–100) | stable |  |
 | `interp` | key | интерполяция: step, linear, smooth | stable |  |
 | `inverse_square` | effect | спад по обратному квадрату | stable |  |
 | `invert` | bind | обратное направление | stable |  |

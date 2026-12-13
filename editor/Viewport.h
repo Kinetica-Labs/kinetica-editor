@@ -158,7 +158,7 @@ public:
     Qt::KeyboardModifiers mouseKeys() const { return mouseKeys_ | QGuiApplication::keyboardModifiers(); }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
-    bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;
+    bool pickBody(const Ray& ray, int& body, ke::Vector3& hit, bool allowNear = true) const;
     // Any body under the cursor, static ones and drawn-only geometry too (not the marks): index into the frame's bodies.
     bool pickAnyBody(const Ray& ray, int& body, ke::Vector3& hit) const;
     // The scene builder's feedback (indices into the frame's bodies): the bodies of the selected thing
@@ -397,6 +397,7 @@ signals:
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
     void grabReleased();
+    void impulseRequested(uint32_t object, ke::Vector3 point, ke::Vector3 impulse);
     void goalDragged(uint32_t goal, ke::Vector3 position, ke::Quaternion turn, bool end); // play: the mouse drags an IK goal (GoalTool)
     void bodyClicked(int body);                       // play: left click on a body (index into the frame's bodies)
     void followChanged(uint32_t body);                // setFollow: the body the camera follows when the world plays (0: none)

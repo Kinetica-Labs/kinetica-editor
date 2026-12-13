@@ -12,6 +12,8 @@
 #include "devices/StereoMatcher.h"
 #include <QAction>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QTemporaryDir>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QPushButton>
@@ -57,6 +59,44 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         waitUntil([&] { return !answer.isEmpty(); }, 5000);
         return answer;
     };
+    // A catalogue query must neither open the dock nor run untrusted weights. Use empty stand-ins.
+    {
+        auto* dock = w.findChild<QDockWidget*>("stereoDock");
+        auto* choices = w.findChild<QComboBox*>("stereoWho");
+        const bool wasVisible = dock->isVisible();
+        const auto state = call("sensor_watch", {{"models", true}});
+        c.check(state["ok"].toBool() && state["models"].isArray() && dock->isVisible() == wasVisible,
+                "listing the stereo models preserves the dock");
+        const QString ext = makeInferenceEngine("openvino") ? ".onnx" : makeInferenceEngine("tensorrt") ? ".engine" : "";
+        QTemporaryDir dir;
+        if (!ext.isEmpty() && dir.isValid()) {
+            const auto put = [&](const QString& name, const QByteArray& data) {
+                QFile file(dir.filePath(name));
+                return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+            };
+            put("custom" + ext, "test");
+            put("custom.json", R"({"task":"stereo"})");
+            put("other" + ext, "test");
+            put("other.json", R"({"task":"detector"})");
+            put("unknown" + ext, "test");
+            put("lightstereo_sample" + ext, "test");
+            put("lightstereo_sample.bin", "test");
+            const QString custom = dir.filePath("custom" + ext);
+            c.check(StereoPanel::stereoFiles(dir.path()) == QStringList{custom, dir.filePath("lightstereo_sample" + ext)},
+                    "only stereo recipes of supported formats, by sidecar or family");
+            const auto chosen = call("sensor_watch", {{"on", false}, {"model", custom}});
+            c.check(chosen["model"] == custom && choices && choices->currentData() == custom,
+                    "a custom model is the same selection in the panel and the API");
+            c.check(!call("sensor_watch", {{"model", dir.filePath("other" + ext)}})["ok"].toBool() &&
+                    !call("sensor_watch", {{"model", custom}, {"engine", "unknown"}})["ok"].toBool() &&
+                    call("sensor_watch", {{"models", true}})["model"] == custom,
+                    "invalid recipe or engine leaves the model intact");
+            QFile::remove(custom);
+            c.check(!StereoPanel::stereoFiles(dir.path()).contains(custom), "reopening the list drops a removed model");
+            if (!state["model"].toString().isEmpty())
+                call("sensor_watch", {{"on", wasVisible}, {"model", state["model"]}, {"engine", state["engine"]}});
+        }
+    }
     b.newScene();
     pump(100);
     const auto box = [&](const char* name, double x, double y, double z, double sx, double sy, double sz, const char* kind, int repeats) {
