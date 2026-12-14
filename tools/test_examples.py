@@ -47,8 +47,14 @@ class SceneAssets(unittest.TestCase):
             with self.subTest(scene=scene.name):
                 text = scene.read_text(encoding="utf-8")
                 for plugin in set(re.findall(r"^\s*component (\w+)\.", text, re.M)):
+                    if plugin == "arena" and scene.name == "Go2 DEPZ — парк.kscene":
+                        # Walking is provided by kinetica-plugins. Keep the install instructions discoverable.
+                        info = asset(examples / "plugins", "README.md").read_text(encoding="utf-8")
+                        self.assertIn("kinetica-plugins/tree/", info)
+                        self.assertIn("examples/dog-nav/recovery.py", info)
+                        continue
                     asset(examples / "plugins", plugin + "/plugin.py")
-                for name in set(re.findall(r'\bfile "([^"]+)"', text)):
+                for name in set(re.findall(r'\b(?:normal_|height_)?file "([^"]+)"', text)):
                     mesh = asset(scene.parent, name)
                     if mesh.suffix.lower() != ".obj":
                         continue

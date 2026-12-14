@@ -1,0 +1,478 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 60 6 60 duration 600
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 60 0.02 60 position 3.5 -0.011 0 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 0.25 file "../models/depz-yard/concrete.jpg"
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Корпус"
+  object id 2 visible 1 locked 0
+  shape box size 0.376 0.114 0.196 position 0 0.286806 0 rotation 0 0 0 color 0.2 0.2 0.22 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 4.8137 center_of_mass 0 0 0 inertia 0.0155493 0.0662823 0.0582847 0 0 0
+  collider kind box fit 0 size 0.46 0.1857 0.194 offset 0.102 -0.004 0.0002 rotation 0 0 0
+  component arena.walker controller examples/dog-nav/recovery.py course flat cube 43 goal "" level 1 origin "0.0000, 0.0000" params {} rules 11 seed 4 trainer team-recovery
+end
+entity "FL_hip"
+  object id 3 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position 0.1881 0.286806 -0.08675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset -0.0106 -0.0001 0.0405 rotation 0 0 0
+end
+entity "FL_thigh"
+  object id 4 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position 0.104676 0.220604 -0.12675 rotation 0 0 -51.5662 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0968 0.2779 0.0734 offset 0 0.0181 0.0201 rotation 0 0 0
+end
+entity "FL_calf"
+  object id 5 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position 0.104676 0.0882015 -0.12675 rotation 0 0 51.5662 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0585 0.267 0.0585 offset 0.0032 0.0041 -0.0001 rotation 0 0 0
+end
+entity "FR_hip"
+  object id 9 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position 0.1881 0.286806 0.08675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 -0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset -0.0106 0.0001 -0.0405 rotation 0 0 0
+end
+entity "FR_thigh"
+  object id 10 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position 0.104676 0.220604 0.12675 rotation 0 0 -51.5662 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 -0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0969 0.2779 0.0733 offset 0 0.0181 -0.0202 rotation 0 0 0
+end
+entity "FR_calf"
+  object id 11 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position 0.104676 0.0882015 0.12675 rotation 0 0 51.5662 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0584 0.267 0.0584 offset 0.0032 0.0041 0.0001 rotation 0 0 0
+end
+entity "RL_hip"
+  object id 15 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -0.1881 0.286806 -0.08675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset 0.0106 0.0001 0.0405 rotation 0 0 0
+end
+entity "RL_thigh"
+  object id 16 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -0.271524 0.220604 -0.12675 rotation 0 0 -51.5662 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0968 0.2779 0.0734 offset 0 0.0181 0.0201 rotation 0 0 0
+end
+entity "RL_calf"
+  object id 17 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -0.271524 0.0882015 -0.12675 rotation 0 0 51.5662 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0585 0.267 0.0585 offset 0.0032 0.0041 -0.0001 rotation 0 0 0
+end
+entity "RR_hip"
+  object id 21 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -0.1881 0.286806 0.08675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 -0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset 0.0106 -0.0001 -0.0405 rotation 0 0 0
+end
+entity "RR_thigh"
+  object id 22 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -0.271524 0.220604 0.12675 rotation 0 0 -51.5662 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 -0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0969 0.2779 0.0733 offset 0 0.0181 -0.0202 rotation 0 0 0
+end
+entity "RR_calf"
+  object id 23 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -0.271524 0.0882015 0.12675 rotation 0 0 51.5662 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0584 0.267 0.0584 offset 0.0032 0.0041 0.0001 rotation 0 0 0
+end
+entity "Цель «Корпус»"
+  object id 43 visible 1 locked 0
+  shape box size 0.3 0.3 0.3 position 7.2 0.15 2.7 rotation 0 0 0 color 0.28 0.92 0.5 opacity 0.35
+  goal effector 2
+end
+entity "Ограда север"
+  object id 44 visible 1 locked 0
+  shape box size 9.2 0.5 0.2 position 3.5 0.25 -3.6 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ограда юг"
+  object id 45 visible 1 locked 0
+  shape box size 9.2 0.5 0.2 position 3.5 0.25 3.6 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ограда запад"
+  object id 46 visible 1 locked 0
+  shape box size 0.2 0.5 7 position -1 0.25 0 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ограда восток"
+  object id 47 visible 1 locked 0
+  shape box size 0.2 0.5 7 position 8 0.25 0 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 1а"
+  object id 48 visible 1 locked 0
+  shape box size 0.2 0.5 4.3 position 2.5 0.25 -1.35 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 1б"
+  object id 49 visible 1 locked 0
+  shape box size 0.2 0.5 1.5 position 2.5 0.25 2.75 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 2"
+  object id 50 visible 1 locked 0
+  shape box size 0.2 0.5 5.8 position 5 0.25 0.6 rotation 0 0 0 color 0.78 0.82 0.9
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Столб 1"
+  object id 51 visible 1 locked 0
+  shape cylinder size 0.3 0.8 0.3 position 1.2 0.4 -1.6 rotation 0 0 0 color 1 0.55 0.2
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Столб 2"
+  object id 52 visible 1 locked 0
+  shape cylinder size 0.3 0.8 0.3 position 1.4 0.4 2.2 rotation 0 0 0 color 1 0.55 0.2
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Столб 3"
+  object id 53 visible 1 locked 0
+  shape cylinder size 0.3 0.8 0.3 position 3.7 0.4 -0.4 rotation 0 0 0 color 1 0.55 0.2
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Столб 4"
+  object id 54 visible 1 locked 0
+  shape cylinder size 0.3 0.8 0.3 position 3.5 0.4 2.6 rotation 0 0 0 color 1 0.55 0.2
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Столб 5"
+  object id 55 visible 1 locked 0
+  shape cylinder size 0.3 0.8 0.3 position 3.2 0.4 -2.6 rotation 0 0 0 color 1 0.55 0.2
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик 1"
+  object id 56 visible 1 locked 0
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.5 0.5 0.5 position 6.2 0.25 0.4 rotation 0 25 0 color 1 1 1
+  texture kind image repeats 8 file "../models/depz-crates/crate.png" uv 1
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик 2"
+  object id 57 visible 1 locked 0
+  shape box size 0.6 0.5 0.4 position 6.9 0.25 -1.3 rotation 0 -15 0 color 0.62 0.42 0.25
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик 3"
+  object id 58 visible 1 locked 0
+  shape box size 0.45 0.45 0.45 position 6 0.225 2 rotation 0 40 0 color 0.62 0.42 0.25
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Go2 base"
+  object id 61 visible 1 locked 0 parent 2
+  shape mesh file "../models/depz-go2/base.obj" size 0.459956 0.459956 0.459956 position 0.10198 -0.0040025115 0.000223 rotation -90 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_hip"
+  object id 64 visible 1 locked 0 parent 3
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position -0.010576993 -0.00014650822 0.0405335 rotation -90 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_thigh"
+  object id 65 visible 1 locked 0 parent 4
+  shape mesh file "../models/depz-go2/thigh.obj" size 0.277931 0.277931 0.277931 position 3.490597e-05 0.018111572 0.020087503 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_calf"
+  object id 66 visible 1 locked 0 parent 5
+  shape mesh file "../models/depz-go2/calf.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519097 0.004262801 -0.00020208955 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FL_foot"
+  object id 69 visible 1 locked 0 parent 5
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033761896 -0.11001921 -2.7492642e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FR_hip"
+  object id 70 visible 1 locked 0 parent 9
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position -0.010576993 0.00014647841 -0.04053351 rotation 89.98021 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FR_thigh"
+  object id 71 visible 1 locked 0 parent 10
+  shape mesh file "../models/depz-go2/thigh_mirror.obj" size 0.277931 0.277931 0.277931 position 3.490597e-05 0.018111572 -0.020087406 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FR_calf"
+  object id 72 visible 1 locked 0 parent 11
+  shape mesh file "../models/depz-go2/calf_mirror.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519097 0.004262801 0.00020200014 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FR_foot"
+  object id 75 visible 1 locked 0 parent 11
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033761896 -0.11001921 -2.7507544e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RL_hip"
+  object id 76 visible 1 locked 0 parent 15
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position 0.010576993 0.0001474917 0.0405335 rotation 89.98021 179.99997 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RL_thigh"
+  object id 77 visible 1 locked 0 parent 16
+  shape mesh file "../models/depz-go2/thigh.obj" size 0.277931 0.277931 0.277931 position 3.500469e-05 0.0181116 0.020087503 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RL_calf"
+  object id 78 visible 1 locked 0 parent 17
+  shape mesh file "../models/depz-go2/calf.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519144 0.0042627947 -0.00020208955 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RL_foot"
+  object id 81 visible 1 locked 0 parent 17
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033760704 -0.11001924 -2.7492642e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RR_hip"
+  object id 82 visible 1 locked 0 parent 21
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position 0.010576993 -0.00014549494 -0.04053351 rotation -90 179.99997 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RR_thigh"
+  object id 83 visible 1 locked 0 parent 22
+  shape mesh file "../models/depz-go2/thigh_mirror.obj" size 0.277931 0.277931 0.277931 position 3.500469e-05 0.0181116 -0.020087406 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RR_calf"
+  object id 84 visible 1 locked 0 parent 23
+  shape mesh file "../models/depz-go2/calf_mirror.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519144 0.0042627947 0.00020200014 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RR_foot"
+  object id 87 visible 1 locked 0 parent 23
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033760704 -0.11001924 -2.7507544e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "DEPZ Minima"
+  object id 114 visible 1 locked 0 parent 2
+  shape mesh file "../models/depz/depz-minima.obj" size 0.0823 0.0823 0.0823 position 0.3005 0.005 0 rotation -90 0 0 color 1 1 1
+end
+light "Солнце"
+  object id 300 visible 1 locked 0
+  pose position -2.5 3 2.2 rotation 34 -128 -20 color 1 0.94 0.84
+  kind sun intensity 1.65 range 8 cone 40 softness 12 shadows 1
+end
+light "Заполняющий"
+  object id 301 visible 1 locked 0
+  pose position 4 2.5 3 rotation 28 140 0 color 0.78 0.86 1
+  kind sun intensity 0.55 range 8 cone 40 softness 12 shadows 0
+end
+light "Контровой"
+  object id 302 visible 1 locked 0
+  pose position 3 2 -3 rotation 22 40 0 color 0.85 0.9 1
+  kind sun intensity 0.45 range 8 cone 40 softness 12 shadows 0
+end
+camera "Пролёт"
+  object id 474 visible 1 locked 0
+  pose position -1.4857508 1.3185719 0.21169083 rotation -18.187365 -50.194427 1.3480056e-06 color 0.8 0.84 0.9
+  lens fov 50 near 0.05 far 200 active 1
+  target object 2
+end
+joint "FL_hip_joint"
+  object id 6
+  link a 3 b 2 anchor_a 0 0 0.04 frame_a 0 0 0 anchor_b 0.1881 0 -0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "FL_thigh_joint"
+  object id 7
+  link a 4 b 3 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 -0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 0.9 velocity 0 force 23.7
+end
+joint "FL_calf_joint"
+  object id 8
+  link a 5 b 4 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -1.8 velocity 0 force 35.55
+end
+joint "FR_hip_joint"
+  object id 12
+  link a 9 b 2 anchor_a 0 0 -0.04 frame_a 0 0 0 anchor_b 0.1881 0 0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "FR_thigh_joint"
+  object id 13
+  link a 10 b 9 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 0.9 velocity 0 force 23.7
+end
+joint "FR_calf_joint"
+  object id 14
+  link a 11 b 10 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -1.8 velocity 0 force 35.55
+end
+joint "RL_hip_joint"
+  object id 18
+  link a 15 b 2 anchor_a 0 0 0.04 frame_a 0 0 0 anchor_b -0.1881 0 -0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "RL_thigh_joint"
+  object id 19
+  link a 16 b 15 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 -0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 0.9 velocity 0 force 23.7
+end
+joint "RL_calf_joint"
+  object id 20
+  link a 17 b 16 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -1.8 velocity 0 force 35.55
+end
+joint "RR_hip_joint"
+  object id 24
+  link a 21 b 2 anchor_a 0 0 -0.04 frame_a 0 0 0 anchor_b -0.1881 0 0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "RR_thigh_joint"
+  object id 25
+  link a 22 b 21 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 0.9 velocity 0 force 23.7
+end
+joint "RR_calf_joint"
+  object id 26
+  link a 23 b 22 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -1.8 velocity 0 force 35.55
+end
+sensor "FL_hip_joint_encoder"
+  object id 27 visible 1 locked 0 parent 6
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "FL_thigh_joint_encoder"
+  object id 28 visible 1 locked 0 parent 7
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0.9
+end
+sensor "FL_calf_joint_encoder"
+  object id 29 visible 1 locked 0 parent 8
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -1.8
+end
+sensor "FR_hip_joint_encoder"
+  object id 30 visible 1 locked 0 parent 12
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "FR_thigh_joint_encoder"
+  object id 31 visible 1 locked 0 parent 13
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0.9
+end
+sensor "FR_calf_joint_encoder"
+  object id 32 visible 1 locked 0 parent 14
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -1.8
+end
+sensor "RL_hip_joint_encoder"
+  object id 33 visible 1 locked 0 parent 18
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "RL_thigh_joint_encoder"
+  object id 34 visible 1 locked 0 parent 19
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0.9
+end
+sensor "RL_calf_joint_encoder"
+  object id 35 visible 1 locked 0 parent 20
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -1.8
+end
+sensor "RR_hip_joint_encoder"
+  object id 36 visible 1 locked 0 parent 24
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "RR_thigh_joint_encoder"
+  object id 37 visible 1 locked 0 parent 25
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0.9
+end
+sensor "RR_calf_joint_encoder"
+  object id 38 visible 1 locked 0 parent 26
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -1.8
+end
+sensor "imu"
+  object id 39 visible 1 locked 0 parent 2
+  pose position 0 0.057 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 4012
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 8 gyro_range_dps 2000 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "gnss"
+  object id 40 visible 1 locked 0 parent 2
+  pose position 0 0.057 0 rotation 0 90 90 color 0.8 0.8 0.8
+  gnss noise 1 seed 4013
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "lidar"
+  object id 41 visible 1 locked 0 parent 2
+  pose position 0.28945 -0.046819 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 4014
+  model "Unitree L1"
+  spec rays_h 180 fov_h_deg 180 rays_v 15 fov_v_deg 180 min_m 0.05 max_m 30 accuracy_mm 20 accuracy_pct 0 rate_hz 8 mass_kg 0.23
+end
+sensor "Камера спереди 1"
+  object id 59 visible 1 locked 0 parent 2
+  pose position 0.3095 0.005 0 rotation -90 0 0 color 0.8 0.8 0.8
+  camera width 640 height 360 fov 120 noise 1 seed 0
+end
+sensor "DEPZ Minima стерео"
+  object id 116 visible 1 locked 0 parent 2
+  pose position 0.3095 0.005 0 rotation -90 0 0 color 0.8 0.8 0.8
+  stereo width 640 height 400 fov 90 baseline 0.063 projector 0 noise 1 seed 0
+end
+sequence "Пролёт камеры"
+  object id 475 visible 1 locked 0
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  clip time 0 loop 0 active 1 play 1
+  track object 474
+  key time 0 position -1.4857508 1.3185719 0.21169083 rotation -18.187363 -50.194427 8.986703e-07 interp smooth
+  key time 1 position -1.3525345 1.3252199 0.7371218 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 2 position -1.2695816 1.3266222 0.80751145 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 3 position -1.0890247 1.3326911 0.7948892 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 4 position -0.7816347 1.3310537 1.0568382 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 5 position -0.38456795 1.3281268 1.4215921 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 6 position 0.010826591 1.3228236 1.7956024 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 7 position 0.4747229 1.3150239 2.1681824 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 8 position 1.0552576 1.3017514 2.5856514 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 9 position 1.7868729 1.2889922 2.882777 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 10 position 2.5390878 1.2783761 2.9730275 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 11 position 3.4632401 1.266999 2.7676785 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 12 position 4.249736 1.2420293 2.1350405 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 13 position 4.39619 1.2284402 1.8501599 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 14 position 4.578017 1.2199832 1.5291308 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 15 position 4.4394307 1.1958102 1.5651319 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 16 position 3.8987367 1.1756467 1.8608276 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 17 position 4.2293677 1.1652886 1.7587147 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 18 position 5.1922674 1.1563674 1.1575127 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 19 position 5.3758006 1.1419643 0.5999913 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 20 position 5.539678 1.1418679 0.27961493 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 21 position 5.6423044 1.1347504 -0.4364638 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 22 position 5.5235863 1.1371458 -0.51666117 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 23 position 5.4971013 1.1307844 -0.7811027 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 24 position 5.4026423 1.1376903 -1.0318735 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 25 position 5.312325 1.1402489 -1.2168369 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 26 position 4.9075794 1.1530246 -1.2168247 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 27 position 4.1857753 1.1612769 -1.416298 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 28 position 3.8664312 1.1715841 -1.9187458 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 29 position 3.9053946 1.1867214 -2.683562 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 30 position 4.453779 1.2021631 -3.3912647 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 31 position 4.7308598 1.2222209 -3.2625327 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+  key time 32 position 4.8377585 1.2365053 -2.9102767 rotation -18.187365 -50.194427 1.3480056e-06 interp smooth
+end

@@ -1,0 +1,33 @@
+newmtl studio
+Kd 0.175 0.235 0.29
+Ns 0
+newmtl deck
+Kd 0.235 0.252 0.27
+Ns 14
+newmtl ice
+Kd 0.72 0.768 0.782
+Ns 75
+newmtl edge
+Kd 0.4 0.51 0.56
+Ns 130
+newmtl mist
+Kd 0.34 0.41 0.45
+Ns 80
+newmtl slate
+Kd 0.22 0.32 0.38
+Ns 140
+newmtl ink
+Kd 0.074 0.144 0.198
+Ns 85
+newmtl amber
+Kd 1 0.48 0.17
+Ns 45
+newmtl signal
+Kd 0.15 0.73 0.76
+Ns 125
+newmtl blue
+Kd 0.225 0.435 0.49
+Ns 115
+newmtl light
+Kd 0.31 0.89 0.94
+Ns 55

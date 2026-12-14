@@ -1,0 +1,590 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 4 3 4
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 6 0.02 6 position 0 -0.01 0 rotation 0 0 0 color 0.063 0.109 0.166 opacity 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Люми · шасси"
+  object id 3 visible 1 locked 0
+  shape box size 0.145 0.058 0.1 position 0 0.0535 0 rotation 0 0 0 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 0.025 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.86 center_of_mass 0 0 -0.00223135
+  collider kind box fit 0 size 0.16 0.084 0.096 offset 0 0 0 rotation 0 0 0
+  component lumi_follow.lumi_follow goal 30 fix 33 imu 29 right 15 left 16 right_encoder 17 left_encoder 18 neck 11 jack 125
+end
+entity "Корпус"
+  object id 4 visible 1 locked 0 parent 3
+  shape mesh file "../models/lumi/case.obj" size 0.184 0.118 0.132 position 0 0.0165 0.001 rotation 0 0 0 color 1 1 1
+end
+entity "Голова"
+  object id 5 visible 1 locked 0
+  shape box size 0.181 0.113 0.11 position 0 0.1995 0 rotation 0 0 0 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 0.4 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.285
+  collider kind box fit 0 size 0.232 0.142 0.146 offset 0 0 0 rotation 0 0 0
+  component lumi_follow.face interval 3.7
+end
+entity "Маска и антенна"
+  object id 6 visible 1 locked 0 parent 5
+  shape mesh file "../models/lumi/SeaGlass-head-display.obj" size 0.278 0.1953403 0.16375 position 0 0.0266701 0.00375 rotation 0 0 0 color 1 1 1
+end
+entity "Колесо · правое"
+  object id 7 visible 1 locked 0
+  shape cylinder size 0.095 0.034 0.095 position -0.111 0.0535 0 rotation 0 0 -90 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 1.1 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.105
+  collider kind sphere fit 0 size 0.106 0.106 0.106 offset 0 0 0 rotation 0 0 0
+end
+entity "Шина · правое"
+  object id 9 visible 1 locked 0 parent 7
+  shape mesh file "../models/lumi/SeaGlass-wheel.obj" size 0.106 0.059 0.106 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "Колесо · левое"
+  object id 8 visible 1 locked 0
+  shape cylinder size 0.095 0.034 0.095 position 0.111 0.0535 0 rotation 0 0 -90 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 1.1 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.105
+  collider kind sphere fit 0 size 0.106 0.106 0.106 offset 0 0 0 rotation 0 0 0
+end
+entity "Шина · левое"
+  object id 10 visible 1 locked 0 parent 8
+  shape mesh file "../models/lumi/SeaGlass-wheel.obj" size 0.106 0.059 0.106 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "DEPZ Minima"
+  object id 25 visible 1 locked 0
+  shape mesh file "../models/lumi/minima-pro.obj" size 0.0823 0.0823 0.0823 position 0 0.0345 0.06081736 rotation -90 -90 0 color 0.05 0.05 0.05
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.05
+  collider kind box fit 0 size 0.0169 0.0823 0.021 offset 0 0 0 rotation 0 0 0
+end
+entity "Куб-цель"
+  object id 30 visible 1 locked 0
+  shape box size 0.066 0.066 0.066 position 0 0.404 0 rotation 0 0 0 color 0.055 0.97 0.74 opacity 0.31
+  goal effector 3
+  path speed 0.115 loop 1 smooth 1
+  waypoint 0.00145488 0.404 0.14995904 turn 0 0 0
+  waypoint 0.01130416 0.404 0.28570416 turn 0 0 0
+  waypoint 0.03633392 0.404 0.39485488 turn 0 0 0
+  waypoint 0.08037008 0.404 0.46842992 turn 0 0 0
+  waypoint 0.14340032 0.404 0.50192016 turn 0 0 0
+  waypoint 0.22132096 0.404 0.49572096 turn 0 0 0
+  waypoint 0.30635136 0.404 0.45485552 turn 0 0 0
+  waypoint 0.38805984 0.404 0.38805984 turn 0 0 0
+  waypoint 0.45485552 0.404 0.30635136 turn 0 0 0
+  waypoint 0.49572096 0.404 0.22132096 turn 0 0 0
+  waypoint 0.50192016 0.404 0.14340032 turn 0 0 0
+  waypoint 0.46842992 0.404 0.08037008 turn 0 0 0
+  waypoint 0.39485488 0.404 0.03633392 turn 0 0 0
+  waypoint 0.28570416 0.404 0.01130416 turn 0 0 0
+  waypoint 0.14995904 0.404 0.00145488 turn 0 0 0
+  waypoint 0.00000000 0.404 0.00000000 turn 0 0 0
+  waypoint -0.14995904 0.404 -0.00145488 turn 0 0 0
+  waypoint -0.28570416 0.404 -0.01130416 turn 0 0 0
+  waypoint -0.39485488 0.404 -0.03633392 turn 0 0 0
+  waypoint -0.46842992 0.404 -0.08037008 turn 0 0 0
+  waypoint -0.50192016 0.404 -0.14340032 turn 0 0 0
+  waypoint -0.49572096 0.404 -0.22132096 turn 0 0 0
+  waypoint -0.45485552 0.404 -0.30635136 turn 0 0 0
+  waypoint -0.38805984 0.404 -0.38805984 turn 0 0 0
+  waypoint -0.30635136 0.404 -0.45485552 turn 0 0 0
+  waypoint -0.22132096 0.404 -0.49572096 turn 0 0 0
+  waypoint -0.14340032 0.404 -0.50192016 turn 0 0 0
+  waypoint -0.08037008 0.404 -0.46842992 turn 0 0 0
+  waypoint -0.03633392 0.404 -0.39485488 turn 0 0 0
+  waypoint -0.01130416 0.404 -0.28570416 turn 0 0 0
+  waypoint -0.00145488 0.404 -0.14995904 turn 0 0 0
+end
+entity "DEPZ · защитная оптика"
+  object id 32 visible 1 locked 0 parent 25
+  shape mesh file "../models/lumi/minima-glass.obj" size 0.06706 0.06706 0.06706 position 0.008225 0 0 rotation 0 0 0 color 0.105 0.3 0.51 opacity 0.43
+end
+entity "Дисплей · лицо Люми"
+  object id 34 visible 1 locked 0 parent 5
+  shape mesh file "../models/lumi/screen.obj" size 0.193 0.101 0.008 position 0 -0.001 0.081375 rotation 0 0 0 color 1 1 1
+  emission color 1 1 1 intensity 1.25
+end
+entity "DEPZ · логотип на крышке"
+  object id 36 visible 1 locked 0 parent 5
+  shape mesh file "../models/lumi/DEPZ-carbon.obj" size 0.082 0.01530667 0.0007 position 0 0.0075 -0.0749 rotation 0 0 0 color 1 1 1
+end
+entity "Индикатор · правый"
+  object id 37 visible 1 locked 0 parent 4
+  shape mesh file "../models/lumi/indicator.obj" size 0.016 0.02 0.003 position -0.06 -0.0035 0.0625 rotation 0 0 0 color 1 1 1
+  emission color 1 0.47 0.065 intensity 2.35
+end
+entity "Индикатор · левый"
+  object id 38 visible 1 locked 0 parent 4
+  shape mesh file "../models/lumi/indicator.obj" size 0.016 0.02 0.003 position 0.06 -0.0035 0.0625 rotation 0 0 0 color 1 1 1
+  emission color 1 0.47 0.065 intensity 2.35
+end
+entity "Подиум · разметка и обод"
+  object id 43 visible 1 locked 1
+  shape mesh file "../models/lumi/plinth-graphite.obj" size 1.8048 0.00324 1.8048 position 0 -0.00138 0 rotation 0 0 0 color 1 1 1
+end
+entity "Подиум · световое кольцо"
+  object id 44 visible 1 locked 1
+  shape mesh file "../models/lumi/perimeter.obj" size 1.734119 0.0002 1.7344 position 0 -0.0022 0 rotation 0 0 0 color 1 1 1
+  emission color 0.23 0.94 1 intensity 0.84
+end
+entity "Подиум · знак DEPZ"
+  object id 45 visible 1 locked 1
+  shape mesh file "../models/lumi/DEPZ-carbon.obj" size 0.217 0.0405 0.00065 position -0.434 0.00048 0.434 rotation 90 135 0 color 1 1 1
+end
+entity "Цель «Портрет»"
+  object id 46 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position 0 0.19 0 rotation 0 0 0 color 0.8 0.84 0.9
+  target camera 20
+end
+entity "Цель «Общий план»"
+  object id 47 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position 0 -0.106 0 rotation 0 0 0 color 0.8 0.84 0.9
+  target camera 40
+end
+entity "Маршрут · восьмёрка"
+  object id 48 visible 1 locked 1
+  shape mesh file "../models/lumi/turns.obj" size 1.03952212 0.00076 1.03952212 position -1e-08 0.00115 1e-08 rotation 0 0 0 color 1 1 1
+end
+entity "Конус 1"
+  object id 52 visible 1 locked 0
+  shape mesh file "../models/lumi/cone-hull.obj" size 0.1368 0.168 0.1368 position 1.0253048 0.0843 0.5727565 rotation 0 -31 0 color 1 1 1 opacity 0
+  rigid density 500 friction 0.72 restitution 0.1 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.09
+  collider kind hull fit 1 size 0.1368 0.168 0.1368 offset 0 0 0 rotation 0 0 0
+end
+entity "Конус 2"
+  object id 53 visible 1 locked 0
+  shape mesh file "../models/lumi/cone-hull.obj" size 0.1368 0.168 0.1368 position 1.0535891 0.0843 0.7707464 rotation 0 -53 0 color 1 1 1 opacity 0
+  rigid density 500 friction 0.72 restitution 0.1 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.09
+  collider kind hull fit 1 size 0.1368 0.168 0.1368 offset 0 0 0 rotation 0 0 0
+end
+entity "Конус 1 · полосы"
+  object id 55 visible 1 locked 0 parent 52
+  shape mesh file "../models/lumi/cone.obj" size 0.1368 0.168 0.1368 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "Конус 2 · полосы"
+  object id 56 visible 1 locked 0 parent 53
+  shape mesh file "../models/lumi/cone.obj" size 0.1368 0.168 0.1368 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "Пол · кассеты, стыки и дренаж"
+  object id 42 visible 1 locked 1
+  shape mesh file "../models/lumi/lab-floor.obj" size 7 0.006 7 position 0 -0.004 0 rotation 0 -45 0 color 1 1 1
+end
+entity "Стена 1"
+  object id 100 visible 1 locked 1
+  shape box size 0.115 2.6 5.62 position -1.9657569 1.3 -1.9657569 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.115 2.6 5.62 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 3"
+  object id 102 visible 1 locked 1
+  shape box size 5.62 2.6 0.115 position 1.9657569 1.3 -1.9657569 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 5.62 2.6 0.115 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 2"
+  object id 101 visible 1 locked 1
+  shape box size 0.115 2.6 5.62 position 1.9657569 1.3 1.9657569 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.115 2.6 5.62 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 4"
+  object id 103 visible 1 locked 1
+  shape box size 5.62 2.6 0.115 position -1.9657569 1.3 1.9657569 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 5.62 2.6 0.115 offset 0 0 0 rotation 0 0 0
+end
+entity "Зал · стеновые панели"
+  object id 57 visible 1 locked 1
+  shape mesh file "../models/lumi/lab-shell.obj" size 5.84 2.62 5.84 position 0 1.3 0 rotation 0 -45 0 color 1 1 1
+end
+entity "Зал · контурное освещение"
+  object id 58 visible 1 locked 1
+  shape mesh file "../models/lumi/lab-wall-led.obj" size 5.438 0.014 5.438 position 0 0.129 0 rotation 0 -45 0 color 1 1 1
+  emission color 0.23 0.93 1 intensity 1.2
+end
+entity "Тумба"
+  object id 80 visible 1 locked 1
+  shape box size 0.82 0.42 0.395 position 0.2262742 0.21 -1.7253405 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.82 0.42 0.395 offset 0 0 0 rotation 0 0 0
+end
+entity "Приборы"
+  object id 104 visible 1 locked 1
+  shape box size 0.705 0.157 0.244 position 0.2262742 0.4985 -1.7253405 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.705 0.157 0.244 offset 0 0 0 rotation 0 0 0
+end
+entity "Тумба"
+  object id 81 visible 1 locked 1
+  shape box size 0.82 0.42 0.395 position 1.7253405 0.21 -0.2262742 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.82 0.42 0.395 offset 0 0 0 rotation 0 0 0
+end
+entity "Приборы"
+  object id 105 visible 1 locked 1
+  shape box size 0.705 0.157 0.244 position 1.7253405 0.4985 -0.2262742 rotation 0 -45 0 color 0.1 0.1 0.1 opacity 0
+  collider kind box fit 1 size 0.705 0.157 0.244 offset 0 0 0 rotation 0 0 0
+end
+entity "Тумбы · осциллографы и батареи"
+  object id 59 visible 1 locked 1
+  shape mesh file "../models/lumi/bench-live.obj" size 2.963 0.5875 0.4295 position 0.9689131 0.29175 -0.9689131 rotation 0 -45 0 color 0.69 0.75 0.81
+end
+entity "Цель «Лаборатория»"
+  object id 106 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position 0 0.058 0 rotation 0 0 0 color 0.8 0.84 0.9
+  target camera 66
+end
+entity "Осциллограф · левый мотор"
+  object id 113 visible 1 locked 0
+  shape mesh file "../models/lumi/scope-L.obj" size 0.212 0.11 0.0006 position 0.23214316 0.5 -1.5247344 rotation 0 -45 0 color 1 1 1
+  emission color 1 1 1 intensity 1.22
+  component lumi_follow.motor_scope ammeter 111 encoder 18 right 0
+end
+entity "Осциллограф · правый мотор"
+  object id 114 visible 1 locked 0
+  shape mesh file "../models/lumi/scope-R.obj" size 0.212 0.11 0.0006 position 1.4766511 0.5 -0.2802264 rotation 0 -45 0 color 1 1 1
+  emission color 1 1 1 intensity 1.22
+  component lumi_follow.motor_scope ammeter 112 encoder 17 right 1
+end
+entity "Цель «Осциллограф · левый мотор»"
+  object id 117 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position 0.25597265 0.5 -1.5004805 rotation 0 0 0 color 0.8 0.84 0.9
+  target camera 115
+end
+entity "Цель «Осциллограф · правый мотор»"
+  object id 118 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position 1.5004805 0.5 -0.25597265 rotation 0 0 0 color 0.8 0.84 0.9
+  target camera 116
+end
+light "Основной"
+  object id 21 visible 1 locked 0
+  pose position -0.88 1.52 0.48 rotation 0 0 0 color 1 0.986 0.96
+  kind point intensity 0.98 range 3.6 cone 40 softness 10 shadows 1
+end
+light "Заполняющий"
+  object id 22 visible 1 locked 0
+  pose position 0.94 0.72 1.22 rotation 0 0 0 color 0.81 0.92 1
+  kind point intensity 0.68 range 3.1 cone 40 softness 10 shadows 0
+end
+light "Контровой"
+  object id 23 visible 1 locked 0
+  pose position 0.73 1.23 -0.52 rotation 0 0 0 color 0.86 0.93 1
+  kind point intensity 0.8 range 2.6 cone 40 softness 10 shadows 0
+end
+light "Рефлектор"
+  object id 24 visible 1 locked 0
+  pose position 0.08 0.34 1.35 rotation 0 0 0 color 0.87 0.96 1
+  kind point intensity 0.26 range 2.4 cone 40 softness 10 shadows 0
+end
+light "Фон · верх"
+  object id 41 visible 1 locked 1
+  pose position 0.08 1.46 -0.34 rotation 0 0 0 color 0.85 0.94 1
+  kind point intensity 0.25 range 3.1 cone 40 softness 10 shadows 0
+end
+camera "Портрет"
+  object id 20 visible 1 locked 0
+  pose position -1.04 0.9 1.12 rotation -24.91669 -42.8789 -1.8827952e-06 color 0.8 0.84 0.9
+  lens fov 35 near 0.01 far 40 active 0
+  target object 46
+end
+camera "Общий план"
+  object id 40 visible 1 locked 0
+  pose position -1.11 1.46 1.11 rotation -44.93099 -45.000004 0 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 40 active 0
+  target object 47
+end
+camera "Портрет · ручной"
+  object id 49 visible 1 locked 0
+  pose position 0.34987044 0.23351765 2.1542568 rotation -2.4897456 6.2729154 -1.3352817e-08 color 0.8 0.84 0.9
+  lens fov 28 near 0.01 far 40 active 0
+end
+camera "Портрет · боковой"
+  object id 64 visible 1 locked 0
+  pose position 4.3361425 1.8983994 -0.714365 rotation -32.61652 86.157845 -4.0545015e-06 color 0.8 0.84 0.9
+  lens fov 35 near 0.01 far 40 active 0
+end
+camera "Вдоль трассы"
+  object id 65 visible 1 locked 0
+  pose position 1.5324783 0.88352513 0.43956542 rotation -31.826828 73.99535 0 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 40 active 0
+end
+camera "Лаборатория"
+  object id 66 visible 1 locked 0
+  pose position -1.38 1.18 1.38 rotation -29.894964 -44.999996 -1.9696242e-06 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+  target object 106
+end
+camera "Лаборатория · боковой ракурс"
+  object id 107 visible 1 locked 0
+  pose position -1.7165508 0.70150757 -0.22156018 rotation -20.39513 -97.354675 0 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+end
+camera "Лаборатория · ручная камера"
+  object id 108 visible 1 locked 0
+  pose position -1.530679 0.45605326 -0.124335855 rotation -14.53108 -94.6439 0 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+end
+camera "Лаборатория · у пола"
+  object id 109 visible 1 locked 0
+  pose position -2.4719899 1.0462472 0.71426034 rotation -19.746445 -69.025475 0 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+end
+camera "Лаборатория · крупный план"
+  object id 110 visible 1 locked 0
+  pose position -1.0836658 0.4529572 -0.8604088 rotation -15.930593 -128.44885 -4.439362e-07 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+end
+camera "Осциллограф · левый мотор"
+  object id 115 visible 1 locked 0
+  pose position 0.02192031 0.544 -1.2367297 rotation -7.112505 -41.58584 2.1509861e-07 color 0.8 0.84 0.9
+  lens fov 28 near 0.005 far 30 active 0
+  target object 117
+end
+camera "Осциллограф · правый мотор"
+  object id 116 visible 1 locked 0
+  pose position 1.2664282 0.544 0.00777817 rotation -7.1125054 -41.585827 -2.1509861e-07 color 0.8 0.84 0.9
+  lens fov 28 near 0.005 far 30 active 0
+  target object 118
+end
+camera "Лаборатория · вдоль стенда"
+  object id 119 visible 1 locked 0
+  pose position -1.4614873 0.23142037 -0.4334191 rotation 3.0535553 -119.42531 6.4124066e-07 color 0.8 0.84 0.9
+  lens fov 44 near 0.01 far 30 active 0
+end
+camera "Люми · трасса"
+  object id 120 visible 1 locked 0
+  pose position -2.6003625 1.0684057 -0.23438138 rotation -19.129993 -91.40004 -1.8073539e-06 color 0.8 0.84 0.9
+  lens fov 32 near 0.01 far 30 active 0
+end
+camera "Люми · анфас"
+  object id 121 visible 1 locked 0
+  pose position -1.38 0.85 1.38 rotation -20.33 -45 0 color 0.8 0.84 0.9
+  lens fov 32 near 0.01 far 30 active 0
+end
+camera "Люми · ручной низкий"
+  object id 123 visible 1 locked 0
+  pose position 0.3722784 0.1669297 0.9349459 rotation -1.5299885 27.799995 -2.5355444e-06 color 0.8 0.84 0.9
+  lens fov 32 near 0.01 far 30 active 0
+end
+entity "Люми · откидной упор"
+  object id 124 visible 1 locked 0
+  shape box size 0.065 0.070 0.009 position 0 0.0705 -0.051 rotation 0 0 0 color 0.14 0.21 0.24
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.022
+  collider kind box fit 1 size 0.065 0.070 0.009 offset 0 0 0 rotation 0 0 0
+end
+joint "Подъём · сервопривод"
+  object id 125
+  link a 124 b 3 anchor_a 0 -0.035 0 frame_a 0 0 0 anchor_b 0 -0.018 -0.051 frame_b 0 0 0
+  limit rx lower -2.3 upper 0.01
+  drive rx stiffness 20 damping 0.35 target 0 velocity 0 force 1.5
+end
+joint "Поворот головы"
+  object id 11
+  link a 5 b 3 anchor_a 0 -0.073 0 frame_a 0 0 90 anchor_b 0 0.073 0 frame_b 0 0 90
+  limit rx lower -1.38 upper 1.38
+  drive rx stiffness 1.9 damping 0.108 target 0 velocity 0
+end
+joint "Ось правая"
+  object id 12
+  link a 7 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b -0.111 0 0 frame_b 0 0 0
+  free rx
+  dcmotor rx voltage 7.4 resistance 8 constant 0.52
+end
+joint "Ось левая"
+  object id 13
+  link a 8 b 3 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.111 0 0 frame_b 0 0 0
+  free rx
+  dcmotor rx voltage 7.4 resistance 8 constant 0.52
+end
+joint "Крепление DEPZ к шасси"
+  object id 27
+  link a 25 b 3 anchor_a -0.00845 0 0 frame_a 90 0 0 anchor_b 0 -0.019 0.05236736 frame_b 0 -90.00001 0
+end
+battery "Батарея"
+  object id 14
+  cells series 2 parallel 1 capacity 2.5 r0 0.03 r1 0.015 c1 2000 cutoff 3 soc 1
+end
+driver "Драйвер правый"
+  object id 15
+  bridge joint 12 dof rx battery 14 duty 0 switches 0.1 limit 1 stop brake
+end
+driver "Драйвер левый"
+  object id 16
+  bridge joint 13 dof rx battery 14 duty 0 switches 0.1 limit 1 stop brake
+end
+sensor "Энкодер правый"
+  object id 17 visible 1 locked 0 parent 12
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер левый"
+  object id 18 visible 1 locked 0 parent 13
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "DEPZ Minima: стереопара"
+  object id 26 visible 1 locked 0 parent 25
+  pose position 0.00945 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  stereo width 1280 height 720 fov 50.869164 baseline 0.06067 projector 0 noise 1 seed 0
+end
+sensor "IMU · ориентация шасси"
+  object id 29 visible 1 locked 0 parent 3
+  pose position 0 0 0 rotation -90 0 0 color 0.2 0.9 1
+  imu noise 1 seed 42
+  model "ICM-20948"
+  spec rate_hz 1000 bandwidth_hz 42 accel_range_g 4 gyro_range_dps 500 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 0 gyro_offset_dps 0 scale_error_pct 0 cross_axis_pct 0 latency_ms 0 mag_rate_hz 100 mag_range_ut 4900 mag_bits 16 mag_noise_ut 0.18 mag_offset_ut 0 mass_kg 0
+end
+sensor "RTK · положение шасси"
+  object id 33 visible 1 locked 0 parent 3
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  gnss noise 1 seed 73
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "Ток · левый мотор"
+  object id 111 visible 1 locked 0 parent 13
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  current dof rx noise 0 seed 7
+  spec rate_hz 1000 range_a 5 noise_a 0 offset_a 0 step_a 0.0001 mass_kg 0
+end
+sensor "Ток · правый мотор"
+  object id 112 visible 1 locked 0 parent 12
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  current dof rx noise 0 seed 8
+  spec rate_hz 1000 range_a 5 noise_a 0 offset_a 0 step_a 0.0001 mass_kg 0
+end
+camera "Люми · кинематографический облёт"
+  object id 122 visible 1 locked 0
+  pose position -0.3873981 0.3766921 0.7285899 rotation -10 -28 0 color 0.8 0.84 0.9
+  lens fov 36 near 0.01 far 30 active 1
+  target object 5
+end
+sequence "Люми · облёт и индикаторы"
+  object id 39 visible 1 locked 0
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  clip time 0 loop 1 active 1 play 1
+  track object 122
+  key time 0.000000 position -0.3873981 0.3766921 0.7285899 rotation 0 0 0 velocity 0.1485079 0.0012440 0.2050396 interp smooth
+  key time 0.559404 position -0.3017962 0.3796623 0.8399315 rotation 0 0 0 velocity 0.1588361 0.0102238 0.1931412 interp smooth
+  key time 1.118808 position -0.2096911 0.3881306 0.9446777 rotation 0 0 0 velocity 0.1727869 0.0213631 0.1807451 interp smooth
+  key time 1.678212 position -0.1084809 0.4035635 1.0421505 rotation 0 0 0 velocity 0.1900717 0.0354829 0.1661522 interp smooth
+  key time 2.237615 position 0.0029626 0.4278291 1.1305701 rotation 0 0 0 velocity 0.2112227 0.0529955 0.1469486 interp smooth
+  key time 2.797019 position 0.1278367 0.4628553 1.2065578 rotation 0 0 0 velocity 0.2355080 0.0734590 0.1204199 interp smooth
+  key time 3.356423 position 0.2664507 0.5100157 1.2652967 rotation 0 0 0 velocity 0.2628327 0.0951497 0.0826984 interp smooth
+  key time 3.915827 position 0.4218960 0.5693095 1.2990813 rotation 0 0 0 velocity 0.2936485 0.1149056 0.0263164 interp smooth
+  key time 4.475231 position 0.5949869 0.6385730 1.2947397 rotation 0 0 0 velocity 0.3167420 0.1285497 -0.0561180 interp smooth
+  key time 5.034635 position 0.7762694 0.7131318 1.2362961 rotation 0 0 0 velocity 0.3117511 0.1320556 -0.1526278 interp smooth
+  key time 5.594038 position 0.9437765 0.7863178 1.1239785 rotation 0 0 0 velocity 0.2741233 0.1232542 -0.2342202 interp smooth
+  key time 6.153442 position 1.0829607 0.8510296 0.9742488 rotation 0 0 0 velocity 0.2189486 0.1034257 -0.2877595 interp smooth
+  key time 6.712846 position 1.1887378 0.9020313 0.8020310 rotation 0 0 0 velocity 0.1575731 0.0779087 -0.3178843 interp smooth
+  key time 7.272250 position 1.2592547 0.9381944 0.6185974 rotation 0 0 0 velocity 0.0961060 0.0551412 -0.3287122 interp smooth
+  key time 7.831654 position 1.2962619 0.9637237 0.4342653 rotation 0 0 0 velocity 0.0384222 0.0442819 -0.3240043 interp smooth
+  key time 8.391058 position 1.3022417 0.9877373 0.2560988 rotation 0 0 0 velocity -0.0143128 0.0523045 -0.3083079 interp smooth
+  key time 8.950462 position 1.2802487 1.0222424 0.0893281 rotation 0 0 0 velocity -0.0659075 0.0817265 -0.2852719 interp smooth
+  key time 9.509865 position 1.2285038 1.0791736 -0.0630655 rotation 0 0 0 velocity -0.1249247 0.1297414 -0.2522332 interp smooth
+  key time 10.069269 position 1.1404819 1.1673980 -0.1928724 rotation 0 0 0 velocity -0.1847966 0.1888067 -0.1999627 interp smooth
+  key time 10.628673 position 1.0217519 1.2904120 -0.2867853 rotation 0 0 0 velocity -0.2235710 0.2481978 -0.1355314 interp smooth
+  key time 11.188077 position 0.8903490 1.4450836 -0.3445060 rotation 0 0 0 velocity -0.2349629 0.2959493 -0.0790873 interp smooth
+  key time 11.747481 position 0.7588737 1.6215223 -0.3752687 rotation 0 0 0 velocity -0.2298720 0.3208539 -0.0401250 interp smooth
+  key time 12.306885 position 0.6331664 1.8040573 -0.3893982 rotation 0 0 0 velocity -0.2172000 0.3144106 -0.0161017 interp smooth
+  key time 12.866288 position 0.5158687 1.9732873 -0.3932834 rotation 0 0 0 velocity -0.2009700 0.2726035 -0.0052124 interp smooth
+  key time 13.425692 position 0.4083197 2.1090483 -0.3952298 rotation 0 0 0 velocity -0.1836598 0.1971737 -0.0065107 interp smooth
+  key time 13.985096 position 0.3103886 2.1938867 -0.4005676 rotation 0 0 0 velocity -0.1676927 0.0958857 -0.0177479 interp smooth
+  key time 14.544500 position 0.2207038 2.2163260 -0.4150863 rotation 0 0 0 velocity -0.1552828 -0.0185869 -0.0372480 interp smooth
+  key time 15.103904 position 0.1366570 2.1730915 -0.4422409 rotation 0 0 0 velocity -0.1485066 -0.1311056 -0.0614696 interp smooth
+  key time 15.663308 position 0.0545535 2.0696440 -0.4838590 rotation 0 0 0 velocity -0.1490796 -0.2272431 -0.0883204 interp smooth
+  key time 16.222712 position -0.0301343 1.9188503 -0.5410544 rotation 0 0 0 velocity -0.1582273 -0.2962526 -0.1144971 interp smooth
+  key time 16.782115 position -0.1224724 1.7381943 -0.6119593 rotation 0 0 0 velocity -0.1762758 -0.3329487 -0.1382905 interp smooth
+  key time 17.341519 position -0.2273531 1.5463447 -0.6957749 rotation 0 0 0 velocity -0.2024411 -0.3380451 -0.1576611 interp smooth
+  key time 17.900923 position -0.3489651 1.3599868 -0.7883517 rotation 0 0 0 velocity -0.2328712 -0.3170727 -0.1721420 interp smooth
+  key time 18.460327 position -0.4878911 1.1916013 -0.8883687 rotation 0 0 0 velocity -0.2568092 -0.2784318 -0.1826530 interp smooth
+  key time 19.019731 position -0.6362852 1.0484752 -0.9927053 rotation 0 0 0 velocity -0.2591920 -0.2312686 -0.1793017 interp smooth
+  key time 19.579135 position -0.7778772 0.9328562 -1.0889729 rotation 0 0 0 velocity -0.2402497 -0.1837212 -0.1440706 interp smooth
+  key time 20.138538 position -0.9050784 0.8429265 -1.1538926 rotation 0 0 0 velocity -0.2154805 -0.1418060 -0.0759818 interp smooth
+  key time 20.697942 position -1.0189585 0.7742026 -1.1739819 rotation 0 0 0 velocity -0.1867626 -0.1089696 0.0051309 interp smooth
+  key time 21.257346 position -1.1140299 0.7210104 -1.1481521 rotation 0 0 0 velocity -0.1444690 -0.0861892 0.0828150 interp smooth
+  key time 21.816750 position -1.1805915 0.6777735 -1.0813278 rotation 0 0 0 velocity -0.0876005 -0.0724586 0.1469885 interp smooth
+  key time 22.376154 position -1.2120380 0.6399432 -0.9837002 rotation 0 0 0 velocity -0.0222141 -0.0655004 0.1924763 interp smooth
+  key time 22.935558 position -1.2054449 0.6044911 -0.8659839 rotation 0 0 0 velocity 0.0436466 -0.0625429 0.2201970 interp smooth
+  key time 23.494962 position -1.1632059 0.5699697 -0.7373422 rotation 0 0 0 velocity 0.1025007 -0.0610107 0.2387618 interp smooth
+  key time 24.054365 position -1.0907663 0.5362319 -0.5988553 rotation 0 0 0 velocity 0.1445069 -0.0590008 0.2625981 interp smooth
+  key time 24.613769 position -1.0015304 0.5039591 -0.4435454 rotation 0 0 0 velocity 0.1573016 -0.0554807 0.2902823 interp smooth
+  key time 25.173173 position -0.9147761 0.4741596 -0.2740852 rotation 0 0 0 velocity 0.1473669 -0.0502245 0.3031798 interp smooth
+  key time 25.732577 position -0.8366552 0.4477676 -0.1043455 rotation 0 0 0 velocity 0.1350854 -0.0435704 0.2963327 interp smooth
+  key time 26.291981 position -0.7636415 0.4254127 0.0574541 rotation 0 0 0 velocity 0.1299967 -0.0361157 0.2803917 interp smooth
+  key time 26.851385 position -0.6912139 0.4073611 0.2093589 rotation 0 0 0 velocity 0.1292960 -0.0284442 0.2630314 interp smooth
+  key time 27.410788 position -0.6189841 0.3935891 0.3517357 rotation 0 0 0 velocity 0.1310723 -0.0209398 0.2465250 interp smooth
+  key time 27.970192 position -0.5445692 0.3839335 0.4851729 rotation 0 0 0 velocity 0.1349973 -0.0136919 0.2313141 interp smooth
+  key time 28.529596 position -0.4679480 0.3782705 0.6105316 rotation 0 0 0 velocity 0.1404809 -0.0064725 0.2175681 interp smooth
+  key time 29.089000 position -0.3873981 0.3766921 0.7285899 rotation 0 0 0 velocity 0.1485079 0.0012440 0.2050396 interp smooth
+  field object 37 line "emission" key "intensity"
+  value time 0.000000 values 2.35 interp smooth
+  value time 0.808028 values 0.15 interp smooth
+  value time 1.616056 values 0.15 interp smooth
+  value time 2.424083 values 2.35 interp smooth
+  value time 3.232111 values 2.35 interp smooth
+  value time 4.040139 values 0.15 interp smooth
+  value time 4.848167 values 0.15 interp smooth
+  value time 5.656194 values 2.35 interp smooth
+  value time 6.464222 values 2.35 interp smooth
+  value time 7.272250 values 0.15 interp smooth
+  value time 8.080278 values 0.15 interp smooth
+  value time 8.888306 values 2.35 interp smooth
+  value time 9.696333 values 2.35 interp smooth
+  value time 10.504361 values 0.15 interp smooth
+  value time 11.312389 values 0.15 interp smooth
+  value time 12.120417 values 2.35 interp smooth
+  value time 12.928444 values 2.35 interp smooth
+  value time 13.736472 values 0.15 interp smooth
+  value time 14.544500 values 0.15 interp smooth
+  value time 15.352528 values 2.35 interp smooth
+  value time 16.160556 values 2.35 interp smooth
+  value time 16.968583 values 0.15 interp smooth
+  value time 17.776611 values 0.15 interp smooth
+  value time 18.584639 values 2.35 interp smooth
+  value time 19.392667 values 2.35 interp smooth
+  value time 20.200694 values 0.15 interp smooth
+  value time 21.008722 values 0.15 interp smooth
+  value time 21.816750 values 2.35 interp smooth
+  value time 22.624778 values 2.35 interp smooth
+  value time 23.432806 values 0.15 interp smooth
+  value time 24.240833 values 0.15 interp smooth
+  value time 25.048861 values 2.35 interp smooth
+  value time 25.856889 values 2.35 interp smooth
+  value time 26.664917 values 0.15 interp smooth
+  value time 27.472944 values 0.15 interp smooth
+  value time 28.280972 values 2.35 interp smooth
+  value time 29.089000 values 2.35 interp smooth
+  field object 38 line "emission" key "intensity"
+  value time 0.000000 values 2.35 interp smooth
+  value time 0.808028 values 2.35 interp smooth
+  value time 1.616056 values 0.15 interp smooth
+  value time 2.424083 values 0.15 interp smooth
+  value time 3.232111 values 2.35 interp smooth
+  value time 4.040139 values 2.35 interp smooth
+  value time 4.848167 values 0.15 interp smooth
+  value time 5.656194 values 0.15 interp smooth
+  value time 6.464222 values 2.35 interp smooth
+  value time 7.272250 values 2.35 interp smooth
+  value time 8.080278 values 0.15 interp smooth
+  value time 8.888306 values 0.15 interp smooth
+  value time 9.696333 values 2.35 interp smooth
+  value time 10.504361 values 2.35 interp smooth
+  value time 11.312389 values 0.15 interp smooth
+  value time 12.120417 values 0.15 interp smooth
+  value time 12.928444 values 2.35 interp smooth
+  value time 13.736472 values 2.35 interp smooth
+  value time 14.544500 values 0.15 interp smooth
+  value time 15.352528 values 0.15 interp smooth
+  value time 16.160556 values 2.35 interp smooth
+  value time 16.968583 values 2.35 interp smooth
+  value time 17.776611 values 0.15 interp smooth
+  value time 18.584639 values 0.15 interp smooth
+  value time 19.392667 values 2.35 interp smooth
+  value time 20.200694 values 2.35 interp smooth
+  value time 21.008722 values 0.15 interp smooth
+  value time 21.816750 values 0.15 interp smooth
+  value time 22.624778 values 2.35 interp smooth
+  value time 23.432806 values 2.35 interp smooth
+  value time 24.240833 values 0.15 interp smooth
+  value time 25.048861 values 0.15 interp smooth
+  value time 25.856889 values 2.35 interp smooth
+  value time 26.664917 values 2.35 interp smooth
+  value time 27.472944 values 0.15 interp smooth
+  value time 28.280972 values 0.15 interp smooth
+  value time 29.089000 values 2.35 interp smooth
+end
+camera "Люми · ручная перспектива"
+  object id 126 visible 1 locked 0
+  pose position -1.218672 0.74968404 -1.2042537 rotation -17.803162 -134.65904 0 color 0.8 0.84 0.9
+  lens fov 36 near 0.01 far 30 active 0
+  target object 5
+end

@@ -1,0 +1,51 @@
+newmtl slab
+Kd 0.248 0.302 0.357
+Ns 40
+newmtl alt
+Kd 0.261 0.315 0.37
+Ns 40
+newmtl joint
+Kd 0.095 0.126 0.16
+Ns 40
+newmtl chamfer
+Kd 0.34 0.393 0.426
+Ns 40
+newmtl seal
+Kd 0.058 0.105 0.141
+Ns 40
+newmtl gun
+Kd 0.137 0.193 0.234
+Ns 40
+newmtl rim
+Kd 0.4 0.496 0.543
+Ns 40
+newmtl steel
+Kd 0.56 0.642 0.67
+Ns 40
+newmtl shell
+Kd 0.78 0.823 0.832
+Ns 40
+newmtl orange
+Kd 0.98 0.39 0.118
+Ns 40
+newmtl paper
+Kd 0.91 0.94 0.931
+Ns 40
+newmtl teal
+Kd 0.086 0.52 0.54
+Ns 40
+newmtl lcd
+Kd 0.019 0.071 0.119
+Ns 40
+newmtl lit
+Kd 0.18 0.91 0.98
+Ns 40
+newmtl satin
+Kd 0.32 0.419 0.468
+Ns 40
+newmtl trim
+Kd 0.84 0.69 0.419
+Ns 40
+newmtl bolt
+Kd 0.18 0.231 0.274
+Ns 40

@@ -40,6 +40,22 @@ Python, `@command` становится кнопкой, строкой конс�
 Состояние: готовы ядро, модель сцены робота, физика на Box3D, мир робота с суставами, приводами, датчиками и питанием, ИК,
 окно редактора, плагины, импорт URDF и glTF. Пример — UR5e с целью ИК, схватом и кубиками (`examples/scenes/ur5e.kscene`).
 
+### Пять демонстрационных сцен
+
+Откройте файл из [examples/scenes](examples/scenes/) и нажмите «Пуск». Для управления нужен Python 3.
+Модели и текстуры лежат в [examples/models](examples/models/depz/SOURCE.md).
+
+| Робот | Сцена | Управление |
+|---|---|---|
+| Люми | [Баланс на двух колёсах и восьмёрка](examples/scenes/Lumi-Lab.kscene) | [lumi_follow](examples/plugins/lumi_follow/) |
+| Go2 | [Парк](examples/scenes/Go2%20DEPZ%20—%20парк.kscene) | [arena](examples/plugins/README.md#go2) |
+| Husky | [Площадка](examples/scenes/Husky%20DEPZ%20—%20площадка.kscene) | [car_path_follow](examples/plugins/car_path_follow/) |
+| E58 | [Двор с воротами](examples/scenes/Дрон%20DEPZ%20—%20двор%20с%20воротами.kscene) | [quad_attitude](examples/plugins/quad_attitude/) |
+| E58 | [Стена с окном](examples/scenes/Дрон%20DEPZ%20—%20стена%20с%20окном.kscene) | [quad_attitude](examples/plugins/quad_attitude/) |
+
+Для ходьбы Go2 дополнительно подключите [плагин arena](examples/plugins/README.md#go2).
+В галерее также доступны исходные примеры Husky и X500.
+
 ## Как это выглядит
 
 Окно — девять групп: 1 создание («Фигура», «Свет», «Камера»), 2 запуск («Пуск», «Запись», «Пауза», «Стоп»),

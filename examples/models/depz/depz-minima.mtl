@@ -1,0 +1,30 @@
+newmtl housing
+Ns 90
+Kd 0.020 0.020 0.023
+Ks 0.40 0.40 0.40
+illum 2
+newmtl barrel
+Ns 60
+Kd 0.050 0.050 0.055
+Ks 0.3 0.3 0.3
+illum 2
+newmtl ring
+Ns 160
+Kd 0.24 0.24 0.26
+Ks 0.7 0.7 0.7
+illum 2
+newmtl lens
+Ns 1800
+Kd 0.012 0.016 0.055
+Ks 1.0 1.0 1.0
+illum 3
+newmtl glass
+Ns 900
+Kd 0.010 0.014 0.040
+Ks 0.9 0.9 0.9
+illum 3
+newmtl print
+Ns 20
+Kd 0.93 0.91 0.84
+Ks 0.08 0.08 0.08
+illum 2
