@@ -131,6 +131,22 @@ class Editor:
         self.gizmo = Gizmo(scene)
         self.view = View(scene)
 
+    def graph_compile(self, source=None, *, document=None, apply=False, revision=None):
+        """Export the open graph, or check a Python assembly string or a nodes/wires dict.
+
+        Set apply=True to replace the graph in one undo step. Pass the revision from
+        the export to reject an intervening edit. No Python node is run by this call.
+        """
+        if source is not None and document is None and hasattr(getattr(self.scene, "_client", None), "_graph"):
+            from .node_worker import assembly
+            document = assembly(source)["document"]
+            source = None
+        args = {"source": source, "document": document, "apply": apply, "revision": revision}
+        result = self.scene._call("graph_compile", **{k: v for k, v in args.items() if v is not None})
+        if "python" not in result and "document" in result:
+            result["python"] = f"ed.graph_compile(document={result['document']!r}, apply=True)"
+        return result
+
     @property
     def selection(self):
         """The selected objects, the active one last."""
@@ -206,6 +222,12 @@ class Scene:
         self.editor = Editor(self)
         self.ed = Operations(self)
 
+    @classmethod
+    def native(cls, library, data_dir):
+        """Open one in-process scene via kinetica_c. Pass a trusted library path and the folder containing sensors/."""
+        from ._native import NativeCore
+        return cls(client=NativeCore(library, data_dir))
+
     def close(self):
         self._client.close()
 
@@ -257,6 +279,20 @@ class Scene:
     def open(self, file):
         """A scene file opened (one undo step back to the scene before)."""
         self._call("scene_open", f"scene.open({json.dumps(file, ensure_ascii=False)})", file=file)
+
+    def load_graph(self, file, *, trust_code=False, stereo=None):
+        """Compile the .kscene.graph.json beside file for the current standalone scene.
+
+        trust_code=True runs the local Python modules in this process, with full user privileges.
+        Only enable it on trusted files. A camera needs a provider stereo(sensor_id, ns).
+        """
+        if not hasattr(self._client, "_graph"):
+            raise RuntimeError("The editor owns its graph. Use scene.editor.graph_compile there.")
+        from ._graph import GraphPrograms
+        programs = GraphPrograms(file, trust_code, stereo, self._client._library_path)
+        answer = self.ed.graph_compile(document=programs.document, apply=True)
+        self._client._graph = programs if programs.sources else None
+        return answer
 
     def save(self, file):
         self._call("scene_save", f"scene.save({json.dumps(file, ensure_ascii=False)})", file=file)

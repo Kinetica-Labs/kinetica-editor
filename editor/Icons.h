@@ -57,8 +57,8 @@ QPixmap linkPixmap(LinkIcon kind, int size);
 enum class LayoutIcon { LeftBar, Customize, BottomPanel, RightBar, Count };
 // The window's panels and the inspector's tabs, beside their words on the tabs (a picture is found before a word is read;
 // the word stays: an icon alone is a riddle to a newcomer): data/icons/panels/*.svg - a polyline on axes, a prompt, keys
-// on a time line, a flask; the scene's tree, a cube, a globe.
-enum class PanelIcon { Plots, Console, Sequencer, Laboratory, Scene, Object, World, Count };
+// on a time line, a flask; the scene's tree, a cube, a globe, a stereo pair over a reading.
+enum class PanelIcon { Plots, Console, Sequencer, Laboratory, Scene, Object, World, Signals, Count };
 QIcon panelIcon(PanelIcon kind, int size = 16);
 // A line icon of data/icons/<name>.svg (the user's drawings: panels/, forces/, joints/), sharp at 1x and 2x.
 QIcon svgIcon(const QString& name, int size);

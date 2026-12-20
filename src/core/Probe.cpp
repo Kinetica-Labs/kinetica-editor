@@ -14,11 +14,9 @@ namespace ke {
 
 std::atomic<uint32_t> Probe::layers_{0};
 
-namespace {
-
 constexpr int kLayers = int(DrawLayer::Count);
 
-struct Store {
+struct ProbeStore {
     std::mutex mutex;
     // A map with a transparent comparator: find(const char*) compares without building a
     // std::string, so reporting a channel allocates only the first time its name is seen.
@@ -30,10 +28,17 @@ struct Store {
     std::array<bool, kLayers> capped{}; // the "(обрезано)" label is out for this layer
 };
 
-// One store for the process, made on first use (safe from static initialisation order).
+static thread_local ProbeStore* activeProbe = nullptr;
+
+std::shared_ptr<ProbeStore> ProbeScope::create() { return std::make_shared<ProbeStore>(); }
+ProbeScope::ProbeScope(ProbeStore& next) : previous_(activeProbe) { activeProbe = &next; }
+ProbeScope::~ProbeScope() { activeProbe = previous_; }
+
+namespace {
+using Store = ProbeStore;
 Store& store() {
-    static Store s;
-    return s;
+    static Store shared;
+    return activeProbe ? *activeProbe : shared;
 }
 
 Probe::Channel& channel(Store& s, const char* name, Probe::Kind kind) {

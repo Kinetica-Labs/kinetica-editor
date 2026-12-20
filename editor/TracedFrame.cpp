@@ -30,7 +30,7 @@ ke::Vector3 vec(const QVector3D& v) { return ke::Vector3(v.x(), v.y(), v.z()); }
 
 TracedFrame tracedFrame(Viewport& view, int width, int samples) {
     TracedFrame out;
-    out.frame = view.snapshot();
+    out.frame = view.displayFrame();
     if (!out.frame) return out;
     const OrbitCamera& c = view.camera();
     out.eye.eye = vec(c.eye()), out.eye.forward = vec(c.forward()), out.eye.up = vec(c.up()), out.eye.verticalFovDeg = c.fovDeg();

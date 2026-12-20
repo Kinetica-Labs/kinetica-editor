@@ -1,0 +1,3089 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 40 3 40
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 40 0.02 40 position 0 -0.011 0 rotation 0 0 0 color 0.47 0.5 0.54
+  texture kind stone repeats 2.4 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Корпус"
+  object id 2 visible 1 locked 0
+  shape box size 0.38 0.38 0.38 position -0.00320922 0.66 -4.1400857 rotation 0 -7.06604 0 color 0.09 0.62 0.65
+  rigid density 67.2165 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Левое колесо"
+  object id 3 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0.0275441 0.3 -4.388187 rotation 90 -7.06604 0 color 0.12 0.165 0.23
+  rigid density 40.8196 friction 1.1158 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Правое колесо"
+  object id 4 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position -0.03396254 0.3 -3.8919847 rotation 90 -7.06604 0 color 0.12 0.165 0.23
+  rigid density 40.8196 friction 1.1158 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Нос · полоса"
+  object id 19 visible 1 locked 1 parent 2
+  shape box size 0.088 0.005 0.034 position 0.083 0.192 0 rotation 0 0 0 color 1 0.77 0.2
+end
+entity "Нос · левая риска"
+  object id 20 visible 1 locked 1 parent 2
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 -0.038 rotation 0 -42 0 color 1 0.77 0.2
+end
+entity "Нос · правая риска"
+  object id 21 visible 1 locked 1 parent 2
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 0.038 rotation 0 42 0 color 1 0.77 0.2
+end
+entity "Модуль стереокамеры"
+  object id 25 visible 1 locked 1 parent 2
+  shape box size 0.019 0.063 0.19 position 0.199 0.12 0 rotation 0 0 0 color 0.065 0.092 0.128
+end
+entity "Оправа Л"
+  object id 26 visible 1 locked 1 parent 2
+  shape cylinder size 0.045 0.005 0.045 position 0.211 0.12 -0.05 rotation 0 0 90 color 0.28 0.42 0.49
+end
+entity "Объектив Л"
+  object id 27 visible 1 locked 1 parent 2
+  shape cylinder size 0.032 0.005 0.032 position 0.214 0.12 -0.05 rotation 0 0 90 color 0.018 0.03 0.063
+end
+entity "Оправа П"
+  object id 28 visible 1 locked 1 parent 2
+  shape cylinder size 0.045 0.005 0.045 position 0.211 0.12 0.05 rotation 0 0 90 color 0.28 0.42 0.49
+end
+entity "Объектив П"
+  object id 29 visible 1 locked 1 parent 2
+  shape cylinder size 0.032 0.005 0.032 position 0.214 0.12 0.05 rotation 0 0 90 color 0.018 0.03 0.063
+end
+entity "Стена 100"
+  object id 100 visible 1 locked 1
+  shape box size 0.244981 1.14 0.08 position 0.247653 0.57 -4.978873 rotation 0 -9.959481 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 101"
+  object id 101 visible 1 locked 1
+  shape box size 0.218024 1.14 0.08 position -0.03146 0.57 -3.383155 rotation 0 -9.964455 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 102"
+  object id 102 visible 1 locked 1
+  shape box size 0.219502 0.004 0.035 position 0.108096 0.003 -4.181014 rotation 0 -9.961816 0 color 0.85 0.94 0.96
+end
+entity "Стена 103"
+  object id 103 visible 1 locked 1
+  shape box size 0.238051 1.14 0.08 position 0.473459 0.57 -4.937799 rotation 0 -10.669938 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 104"
+  object id 104 visible 1 locked 1
+  shape box size 0.224957 1.14 0.08 position 0.174635 0.57 -3.345611 rotation 0 -10.67241 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 105"
+  object id 105 visible 1 locked 1
+  shape box size 0.230902 1.14 0.08 position 0.692014 0.57 -4.896207 rotation 0 -10.88305 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 106"
+  object id 106 visible 1 locked 1
+  shape box size 0.232107 1.14 0.08 position 0.387346 0.57 -3.305114 rotation 0 -10.882814 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 107"
+  object id 107 visible 1 locked 1
+  shape box size 0.22344 1.14 0.08 position 0.903419 0.57 -4.85613 rotation 0 -10.580286 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 108"
+  object id 108 visible 1 locked 1
+  shape box size 0.239568 1.14 0.08 position 0.607271 0.57 -3.26345 rotation 0 -10.576967 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 109"
+  object id 109 visible 1 locked 1
+  shape box size 0.219504 0.004 0.035 position 0.755345 0.003 -4.05979 rotation 0 -10.578566 0 color 0.85 0.94 0.96
+end
+entity "Стена 110"
+  object id 110 visible 1 locked 1
+  shape box size 0.215558 1.14 0.08 position 1.107655 0.57 -4.819507 rotation 0 -9.735982 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 111"
+  object id 111 visible 1 locked 1
+  shape box size 0.247444 1.14 0.08 position 0.83515 0.57 -3.222671 rotation 0 -9.728994 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 112"
+  object id 112 visible 1 locked 1
+  shape box size 0.207174 1.14 0.08 position 1.304529 0.57 -4.788179 rotation 0 -8.317573 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 113"
+  object id 113 visible 1 locked 1
+  shape box size 0.255819 1.14 0.08 position 1.07181 0.57 -3.185166 rotation 0 -8.306137 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 114"
+  object id 114 visible 1 locked 1
+  shape box size 0.198268 1.14 0.08 position 1.493663 0.57 -4.76386 rotation 0 -6.288426 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 115"
+  object id 115 visible 1 locked 1
+  shape box size 0.264711 1.14 0.08 position 1.31804 0.57 -3.153751 rotation 0 -6.27173 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 116"
+  object id 116 visible 1 locked 1
+  shape box size 0.219489 0.004 0.035 position 1.405851 0.003 -3.958806 rotation 0 -6.278815 0 color 0.85 0.94 0.96
+end
+entity "Стена 117"
+  object id 117 visible 1 locked 1
+  shape box size 0.188953 1.14 0.08 position 1.674536 0.57 -4.748081 rotation 0 -3.61456 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 118"
+  object id 118 visible 1 locked 1
+  shape box size 0.274007 1.14 0.08 position 1.574385 0.57 -3.131739 rotation 0 -3.592175 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 119"
+  object id 119 visible 1 locked 1
+  shape box size 0.179559 1.14 0.08 position 1.846615 0.57 -4.742099 rotation 0 -0.276635 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 120"
+  object id 120 visible 1 locked 1
+  shape box size 0.283375 1.14 0.08 position 1.840817 0.57 -3.122941 rotation 0 -0.249289 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 121"
+  object id 121 visible 1 locked 1
+  shape box size 0.170699 1.14 0.08 position 2.009576 0.57 -4.746832 rotation 0 3.712432 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 122"
+  object id 122 visible 1 locked 1
+  shape box size 0.292208 1.14 0.08 position 2.116309 0.57 -3.131494 rotation 0 3.741865 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 123"
+  object id 123 visible 1 locked 1
+  shape box size 0.219453 0.004 0.035 position 2.062943 0.003 -3.939163 rotation 0 3.731222 0 color 0.85 0.94 0.96
+end
+entity "Стена 124"
+  object id 124 visible 1 locked 1
+  shape box size 0.163247 1.14 0.08 position 2.163593 0.57 -4.76287 rotation 0 8.287122 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 125"
+  object id 125 visible 1 locked 1
+  shape box size 0.299633 1.14 0.08 position 2.39842 0.57 -3.161431 rotation 0 8.313196 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 126"
+  object id 126 visible 1 locked 1
+  shape box size 0.167229 1.14 0.08 position 2.314004 0.57 -4.791436 rotation 0 13.15709 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 127"
+  object id 127 visible 1 locked 1
+  shape box size 0.295666 1.14 0.08 position 2.678868 0.57 -3.214366 rotation 0 13.097972 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 128"
+  object id 128 visible 1 locked 1
+  shape box size 0.182322 1.14 0.08 position 2.470957 0.57 -4.834209 rotation 0 17.14579 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 129"
+  object id 129 visible 1 locked 1
+  shape box size 0.28062 1.14 0.08 position 2.94538 0.57 -3.286014 rotation 0 17.105965 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 130"
+  object id 130 visible 1 locked 1
+  shape box size 0.219471 0.004 0.035 position 2.708168 0.003 -4.060111 rotation 0 17.121418 0 color 0.85 0.94 0.96
+end
+entity "Стена 131"
+  object id 131 visible 1 locked 1
+  shape box size 0.195835 1.14 0.08 position 2.638638 0.57 -4.890942 rotation 0 20.125935 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 132"
+  object id 132 visible 1 locked 1
+  shape box size 0.267139 1.14 0.08 position 3.193547 0.57 -3.369362 rotation 0 20.10096 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 133"
+  object id 133 visible 1 locked 1
+  shape box size 0.207854 1.14 0.08 position 2.815604 0.57 -4.959584 rotation 0 22.209055 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 134"
+  object id 134 visible 1 locked 1
+  shape box size 0.25514 1.14 0.08 position 3.425909 0.57 -3.459128 rotation 0 22.19443 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 135"
+  object id 135 visible 1 locked 1
+  shape box size 0.218797 1.14 0.08 position 3.001099 0.57 -5.037806 rotation 0 23.485554 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 136"
+  object id 136 visible 1 locked 1
+  shape box size 0.244208 1.14 0.08 position 3.644964 0.57 -3.551308 rotation 0 23.478321 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 137"
+  object id 137 visible 1 locked 1
+  shape box size 0.219503 0.004 0.035 position 3.323031 0.003 -4.294557 rotation 0 23.48173 0 color 0.85 0.94 0.96
+end
+entity "Стена 138"
+  object id 138 visible 1 locked 1
+  shape box size 0.229187 1.14 0.08 position 3.195128 0.57 -5.123202 rotation 0 24.012115 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 139"
+  object id 139 visible 1 locked 1
+  shape box size 0.233822 1.14 0.08 position 3.85277 0.57 -3.642694 rotation 0 24.010834 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 140"
+  object id 140 visible 1 locked 1
+  shape box size 0.239586 1.14 0.08 position 3.398434 0.57 -5.213325 rotation 0 23.807129 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 141"
+  object id 141 visible 1 locked 1
+  shape box size 0.223422 1.14 0.08 position 4.050796 0.57 -3.730504 rotation 0 23.811731 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 142"
+  object id 142 visible 1 locked 1
+  shape box size 0.250581 1.14 0.08 position 3.612475 0.57 -5.305579 rotation 0 22.848507 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 143"
+  object id 143 visible 1 locked 1
+  shape box size 0.212418 1.14 0.08 position 4.239846 0.57 -3.812113 rotation 0 22.860374 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 144"
+  object id 144 visible 1 locked 1
+  shape box size 0.2195 0.004 0.035 position 3.926161 0.003 -4.558846 rotation 0 22.853926 0 color 0.85 0.94 0.96
+end
+entity "Стена 145"
+  object id 145 visible 1 locked 1
+  shape box size 0.262784 1.14 0.08 position 3.839412 0.57 -5.396982 rotation 0 21.071632 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 146"
+  object id 146 visible 1 locked 1
+  shape box size 0.200199 1.14 0.08 position 4.419978 0.57 -3.884909 rotation 0 21.093964 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 147"
+  object id 147 visible 1 locked 1
+  shape box size 0.276788 1.14 0.08 position 4.082068 0.57 -5.483786 rotation 0 18.36862 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 148"
+  object id 148 visible 1 locked 1
+  shape box size 0.186164 1.14 0.08 position 4.590399 0.57 -3.946273 rotation 0 18.40699 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 149"
+  object id 149 visible 1 locked 1
+  shape box size 0.292997 1.14 0.08 position 4.343681 0.57 -5.56091 rotation 0 14.594863 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 150"
+  object id 150 visible 1 locked 1
+  shape box size 0.169907 1.14 0.08 position 4.74941 0.57 -3.993748 rotation 0 14.657225 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 151"
+  object id 151 visible 1 locked 1
+  shape box size 0.219452 0.004 0.035 position 4.546546 0.003 -4.777329 rotation 0 14.617299 0 color 0.85 0.94 0.96
+end
+entity "Стена 152"
+  object id 152 visible 1 locked 1
+  shape box size 0.311189 1.14 0.08 position 4.627147 0.57 -5.621253 rotation 0 9.596868 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 153"
+  object id 153 visible 1 locked 1
+  shape box size 0.151643 1.14 0.08 position 4.89462 0.57 -4.025479 rotation 0 9.6903 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 154"
+  object id 154 visible 1 locked 1
+  shape box size 0.329758 1.14 0.08 position 4.933266 0.57 -5.655292 rotation 0 3.283416 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 155"
+  object id 155 visible 1 locked 1
+  shape box size 0.132981 1.14 0.08 position 5.023829 0.57 -4.040821 rotation 0 3.401801 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 156"
+  object id 156 visible 1 locked 1
+  shape box size 0.342533 1.14 0.08 position 5.256706 0.57 -5.652288 rotation 0 -4.19998 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 157"
+  object id 157 visible 1 locked 1
+  shape box size 0.120126 1.14 0.08 position 5.138132 0.57 -4.040465 rotation 0 -4.1847 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 158"
+  object id 158 visible 1 locked 1
+  shape box size 0.21933 0.004 0.035 position 5.197419 0.003 -4.846377 rotation 0 -4.196214 0 color 0.85 0.94 0.96
+end
+entity "Стена 159"
+  object id 159 visible 1 locked 1
+  shape box size 0.334559 1.14 0.08 position 5.579376 0.57 -5.607087 rotation 0 -11.842466 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 160"
+  object id 160 visible 1 locked 1
+  shape box size 0.128154 1.14 0.08 position 5.248874 0.57 -4.02452 rotation 0 -11.92496 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 161"
+  object id 161 visible 1 locked 1
+  shape box size 0.323229 1.14 0.08 position 5.884584 0.57 -5.523983 rotation 0 -18.744274 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 162"
+  object id 162 visible 1 locked 1
+  shape box size 0.139545 1.14 0.08 position 5.366065 0.57 -3.991957 rotation 0 -18.81012 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 163"
+  object id 163 visible 1 locked 1
+  shape box size 0.312985 1.14 0.08 position 6.168475 0.57 -5.410672 rotation 0 -24.875628 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 164"
+  object id 164 visible 1 locked 1
+  shape box size 0.149839 1.14 0.08 position 5.488932 0.57 -3.942351 rotation 0 -24.923937 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 165"
+  object id 165 visible 1 locked 1
+  shape box size 0.219412 0.004 0.035 position 5.828704 0.003 -4.676511 rotation 0 -24.890802 0 color 0.85 0.94 0.96
+end
+entity "Стена 166"
+  object id 166 visible 1 locked 1
+  shape box size 0.304398 1.14 0.08 position 6.431185 0.57 -5.273525 rotation 0 -30.336819 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 167"
+  object id 167 visible 1 locked 1
+  shape box size 0.158464 1.14 0.08 position 5.614616 0.57 -3.876281 rotation 0 -30.370886 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 168"
+  object id 168 visible 1 locked 1
+  shape box size 0.29755 1.14 0.08 position 6.673961 0.57 -5.11728 rotation 0 -35.25016 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 169"
+  object id 169 visible 1 locked 1
+  shape box size 0.165337 1.14 0.08 position 5.740391 0.57 -3.794981 rotation 0 -35.2737 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 170"
+  object id 170 visible 1 locked 1
+  shape box size 0.292312 1.14 0.08 position 6.898338 0.57 -4.945284 rotation 0 -39.735294 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 171"
+  object id 171 visible 1 locked 1
+  shape box size 0.170594 1.14 0.08 position 5.863949 0.57 -3.699999 rotation 0 -39.75125 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 172"
+  object id 172 visible 1 locked 1
+  shape box size 0.219453 0.004 0.035 position 6.381143 0.003 -4.322642 rotation 0 -39.74106 0 color 0.85 0.94 0.96
+end
+entity "Стена 173"
+  object id 173 visible 1 locked 1
+  shape box size 0.28849 1.14 0.08 position 7.105731 0.57 -4.759832 rotation 0 -43.899788 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 174"
+  object id 174 visible 1 locked 1
+  shape box size 0.174429 1.14 0.08 position 5.983424 0.57 -3.592967 rotation 0 -43.910236 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 175"
+  object id 175 visible 1 locked 1
+  shape box size 0.285906 1.14 0.08 position 7.297271 0.57 -4.562457 rotation 0 -47.837757 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 176"
+  object id 176 visible 1 locked 1
+  shape box size 0.177021 1.14 0.08 position 6.09731 0.57 -3.475475 rotation 0 -47.844048 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 177"
+  object id 177 visible 1 locked 1
+  shape box size 0.284419 1.14 0.08 position 7.473746 0.57 -4.354147 rotation 0 -51.631897 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 178"
+  object id 178 visible 1 locked 1
+  shape box size 0.178512 1.14 0.08 position 6.204362 0.57 -3.34903 rotation 0 -51.634834 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 179"
+  object id 179 visible 1 locked 1
+  shape box size 0.219466 0.004 0.035 position 6.839054 0.003 -3.851589 rotation 0 -51.63301 0 color 0.85 0.94 0.96
+end
+entity "Стена 180"
+  object id 180 visible 1 locked 1
+  shape box size 0.283937 1.14 0.08 position 7.635586 0.57 -4.135491 rotation 0 -55.356556 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 181"
+  object id 181 visible 1 locked 1
+  shape box size 0.178996 1.14 0.08 position 6.303502 0.57 -3.215057 rotation 0 -55.356556 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 182"
+  object id 182 visible 1 locked 1
+  shape box size 0.28441 1.14 0.08 position 7.782866 0.57 -3.90678 rotation 0 -59.081028 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 183"
+  object id 183 visible 1 locked 1
+  shape box size 0.178521 1.14 0.08 position 6.393753 0.57 -3.074936 rotation 0 -59.078175 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 184"
+  object id 184 visible 1 locked 1
+  shape box size 0.285828 1.14 0.08 position 7.91528 0.57 -3.668077 rotation 0 -62.872524 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 185"
+  object id 185 visible 1 locked 1
+  shape box size 0.177099 1.14 0.08 position 6.474186 0.57 -2.930045 rotation 0 -62.866615 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 186"
+  object id 186 visible 1 locked 1
+  shape box size 0.219464 0.004 0.035 position 7.194733 0.003 -3.299061 rotation 0 -62.870304 0 color 0.85 0.94 0.96
+end
+entity "Стена 187"
+  object id 187 visible 1 locked 1
+  shape box size 0.288215 1.14 0.08 position 8.032118 0.57 -3.419286 rotation 0 -66.79878 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 188"
+  object id 188 visible 1 locked 1
+  shape box size 0.174705 1.14 0.08 position 6.543896 0.57 -2.781812 rotation 0 -66.789345 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 189"
+  object id 189 visible 1 locked 1
+  shape box size 0.290595 1.14 0.08 position 8.132089 0.57 -3.160712 rotation 0 -70.90813 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 190"
+  object id 190 visible 1 locked 1
+  shape box size 0.172317 1.14 0.08 position 6.60218 0.57 -2.631296 rotation 0 -70.9052 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 191"
+  object id 191 visible 1 locked 1
+  shape box size 0.291184 1.14 0.08 position 8.213362 0.57 -2.89413 rotation 0 -75.17773 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 192"
+  object id 192 visible 1 locked 1
+  shape box size 0.171727 1.14 0.08 position 6.649071 0.57 -2.478405 rotation 0 -75.001884 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 193"
+  object id 193 visible 1 locked 1
+  shape box size 0.219455 0.004 0.035 position 7.431216 0.003 -2.686268 rotation 0 -75.11373 0 color 0.85 0.94 0.96
+end
+entity "Стена 194"
+  object id 194 visible 1 locked 1
+  shape box size 0.291891 1.14 0.08 position 8.27361 0.57 -2.621406 rotation 0 -79.9016 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 195"
+  object id 195 visible 1 locked 1
+  shape box size 0.17105 1.14 0.08 position 6.685693 0.57 -2.323354 rotation 0 -78.426254 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 196"
+  object id 196 visible 1 locked 1
+  shape box size 0.292782 1.14 0.08 position 8.310993 0.57 -2.343826 rotation 0 -84.7505 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 197"
+  object id 197 visible 1 locked 1
+  shape box size 0.170255 1.14 0.08 position 6.712925 0.57 -2.167126 rotation 0 -81.80679 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 198"
+  object id 198 visible 1 locked 1
+  shape box size 0.293867 1.14 0.08 position 8.324672 0.57 -2.063093 rotation 0 -89.660866 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 199"
+  object id 199 visible 1 locked 1
+  shape box size 0.16932 1.14 0.08 position 6.730615 0.57 -2.010408 rotation 0 -85.32336 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 200"
+  object id 200 visible 1 locked 1
+  shape box size 0.219449 0.004 0.035 position 7.527643 0.003 -2.03675 rotation 0 -88.10741 0 color 0.85 0.94 0.96
+end
+entity "Стена 201"
+  object id 201 visible 1 locked 1
+  shape box size 0.295151 1.14 0.08 position 8.314038 0.57 -1.781052 rotation 0 -94.646454 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 202"
+  object id 202 visible 1 locked 1
+  shape box size 0.168224 1.14 0.08 position 6.738354 0.57 -1.853909 rotation 0 -89.02719 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 203"
+  object id 203 visible 1 locked 1
+  shape box size 0.296612 1.14 0.08 position 8.278535 0.57 -1.49968 rotation 0 -99.72345 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 204"
+  object id 204 visible 1 locked 1
+  shape box size 0.166968 1.14 0.08 position 6.735667 0.57 -1.698429 rotation 0 -92.96924 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 205"
+  object id 205 visible 1 locked 1
+  shape box size 0.298191 1.14 0.08 position 8.217684 0.57 -1.22114 rotation 0 -104.90884 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 206"
+  object id 206 visible 1 locked 1
+  shape box size 0.165585 1.14 0.08 position 6.722031 0.57 -1.544861 rotation 0 -97.19838 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 207"
+  object id 207 visible 1 locked 1
+  shape box size 0.219436 0.004 0.035 position 7.469857 0.003 -1.383001 rotation 0 -102.217674 0 color 0.85 0.94 0.96
+end
+entity "Стена 208"
+  object id 208 visible 1 locked 1
+  shape box size 0.299792 1.14 0.08 position 8.13114 0.57 -0.947831 rotation 0 -110.21773 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 209"
+  object id 209 visible 1 locked 1
+  shape box size 0.164152 1.14 0.08 position 6.696904 0.57 -1.394194 rotation 0 -101.758766 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 210"
+  object id 210 visible 1 locked 1
+  shape box size 0.301268 1.14 0.08 position 8.018782 0.57 -0.682431 rotation 0 -115.65938 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 211"
+  object id 211 visible 1 locked 1
+  shape box size 0.162794 1.14 0.08 position 6.659752 0.57 -1.247492 rotation 0 -106.6858 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 212"
+  object id 212 visible 1 locked 1
+  shape box size 0.302427 1.14 0.08 position 7.880858 0.57 -0.427892 rotation 0 -121.23194 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 213"
+  object id 213 visible 1 locked 1
+  shape box size 0.161688 1.14 0.08 position 6.610067 0.57 -1.105875 rotation 0 -112.00014 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 214"
+  object id 214 visible 1 locked 1
+  shape box size 0.219417 0.004 0.035 position 7.245463 0.003 -0.766884 rotation 0 -118.09497 0 color 0.85 0.94 0.96
+end
+entity "Стена 215"
+  object id 215 visible 1 locked 1
+  shape box size 0.300371 1.14 0.08 position 7.719023 0.57 -0.188398 rotation 0 -126.884964 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 216"
+  object id 216 visible 1 locked 1
+  shape box size 0.163715 1.14 0.08 position 6.546661 0.57 -0.969373 rotation 0 -117.79072 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 217"
+  object id 217 visible 1 locked 1
+  shape box size 0.287842 1.46 0.08 position 7.540082 0.73 0.029322 rotation 0 -132.06262 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 218"
+  object id 218 visible 1 locked 1
+  shape box size 0.176177 1.46 0.08 position 6.465906 0.73 -0.833865 rotation 0 -123.56661 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 219"
+  object id 219 visible 1 locked 1
+  shape box size 0.364444 0.06 1.4895 position 7.002994 1.49 -0.402272 rotation 0 -128.8945 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 220"
+  object id 220 visible 1 locked 1
+  shape box size 0.275043 1.46 0.08 position 7.352797 0.73 0.222792 rotation 0 -136.17393 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 221"
+  object id 221 visible 1 locked 1
+  shape box size 0.188866 1.46 0.08 position 6.365592 0.73 -0.696159 rotation 0 -128.39706 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 222"
+  object id 222 visible 1 locked 1
+  shape box size 0.219467 0.004 0.035 position 6.859195 0.003 -0.236683 rotation 0 -133.04836 0 color 0.85 0.94 0.96
+end
+entity "Свод 223"
+  object id 223 visible 1 locked 1
+  shape box size 0.364467 0.06 1.45882 position 6.859195 1.49 -0.236683 rotation 0 -133.04836 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 224"
+  object id 224 visible 1 locked 1
+  shape box size 0.263586 1.46 0.08 position 7.162659 0.73 0.39603 rotation 0 -139.21976 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 225"
+  object id 225 visible 1 locked 1
+  shape box size 0.20017 1.46 0.08 position 6.24737 0.73 -0.557241 rotation 0 -132.27988 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 226"
+  object id 226 visible 1 locked 1
+  shape box size 0.364484 0.06 1.43 position 6.705014 1.49 -0.080606 rotation 0 -136.25081 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 227"
+  object id 227 visible 1 locked 1
+  shape box size 1.335 0.035 0.06 position 6.784289 1.535 -0.156492 rotation 0 135.19809 0 color 0.3 0.86 0.87
+end
+entity "Стена 228"
+  object id 228 visible 1 locked 1
+  shape box size 0.253496 1.46 0.08 position 6.973206 0.73 0.553734 rotation 0 -141.27293 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 229"
+  object id 229 visible 1 locked 1
+  shape box size 0.210085 1.46 0.08 position 6.113679 0.73 -0.41796 rotation 0 -135.2964 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 230"
+  object id 230 visible 1 locked 1
+  shape box size 0.364495 0.06 1.40385 position 6.543442 1.49 0.067887 rotation 0 -138.58003 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 231"
+  object id 231 visible 1 locked 1
+  shape box size 0.244477 1.46 0.08 position 6.786899 0.73 0.700181 rotation 0 -142.41045 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 232"
+  object id 232 visible 1 locked 1
+  shape box size 0.218923 1.46 0.08 position 5.966976 0.73 -0.278421 rotation 0 -137.52243 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 233"
+  object id 233 visible 1 locked 1
+  shape box size 0.219501 0.004 0.035 position 6.376938 0.003 0.21088 rotation 0 -140.10866 0 color 0.85 0.94 0.96
+end
+entity "Свод 234"
+  object id 234 visible 1 locked 1
+  shape box size 0.364501 0.06 1.3811 position 6.376938 1.49 0.21088 rotation 0 -140.10866 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 235"
+  object id 235 visible 1 locked 1
+  shape box size 0.236105 1.46 0.08 position 6.605668 0.73 0.839004 rotation 0 -142.69049 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 236"
+  object id 236 visible 1 locked 1
+  shape box size 0.227131 1.46 0.08 position 5.809484 0.73 -0.137989 rotation 0 -139.00342 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 237"
+  object id 237 visible 1 locked 1
+  shape box size 0.364504 0.06 1.3624 position 6.207576 1.49 0.350507 rotation 0 -140.88463 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 238"
+  object id 238 visible 1 locked 1
+  shape box size 0.227888 1.46 0.08 position 6.431322 0.73 0.97317 rotation 0 -142.1398 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 239"
+  object id 239 visible 1 locked 1
+  shape box size 0.235217 1.46 0.08 position 5.643123 0.73 0.004697 rotation 0 -139.74422 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 240"
+  object id 240 visible 1 locked 1
+  shape box size 0.364504 0.06 1.34827 position 6.037222 1.49 0.488933 rotation 0 -140.92201 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 241"
+  object id 241 visible 1 locked 1
+  shape box size 1.253267 0.035 0.06 position 6.122422 1.535 0.419748 rotation 0 128.97285 0 color 0.3 0.86 0.87
+end
+entity "Стена 242"
+  object id 242 visible 1 locked 1
+  shape box size 0.219284 1.46 0.08 position 6.265845 0.73 1.105001 rotation 0 -140.74458 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 243"
+  object id 243 visible 1 locked 1
+  shape box size 0.243736 1.46 0.08 position 5.469573 0.73 0.151755 rotation 0 -139.70398 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 244"
+  object id 244 visible 1 locked 1
+  shape box size 0.219501 0.004 0.035 position 5.867709 0.003 0.628378 rotation 0 -140.1953 0 color 0.85 0.94 0.96
+end
+entity "Свод 245"
+  object id 245 visible 1 locked 1
+  shape box size 0.364501 0.06 1.3391 position 5.867709 1.49 0.628378 rotation 0 -140.1953 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 246"
+  object id 246 visible 1 locked 1
+  shape box size 0.209686 1.46 0.08 position 6.11163 0.73 1.236155 rotation 0 -138.4416 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 247"
+  object id 247 visible 1 locked 1
+  shape box size 0.253304 1.46 0.08 position 5.29043 0.73 0.306176 rotation 0 -138.79192 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 248"
+  object id 248 visible 1 locked 1
+  shape box size 0.364494 0.06 1.33654 position 5.70103 1.49 0.771165 rotation 0 -138.63417 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 249"
+  object id 249 visible 1 locked 1
+  shape box size 0.198421 1.46 0.08 position 5.971634 0.73 1.36751 rotation 0 -135.10825 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 250"
+  object id 250 visible 1 locked 1
+  shape box size 0.264587 1.46 0.08 position 5.1075 0.73 0.472012 rotation 0 -136.86424 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 251"
+  object id 251 visible 1 locked 1
+  shape box size 0.364479 0.06 1.34323 position 5.539567 1.49 0.919761 rotation 0 -136.11859 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 252"
+  object id 252 visible 1 locked 1
+  shape box size 0.184861 1.46 0.08 position 5.849403 0.73 1.498962 rotation 0 -130.5562 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 253"
+  object id 253 visible 1 locked 1
+  shape box size 0.278208 1.46 0.08 position 4.923331 0.73 0.654546 rotation 0 -133.7285 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 254"
+  object id 254 visible 1 locked 1
+  shape box size 0.219454 0.004 0.035 position 5.386367 0.003 1.076754 rotation 0 -132.47964 0 color 0.85 0.94 0.96
+end
+entity "Свод 255"
+  object id 255 visible 1 locked 1
+  shape box size 0.364454 0.06 1.35502 position 5.386367 1.49 1.076754 rotation 0 -132.47964 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 256"
+  object id 256 visible 1 locked 1
+  shape box size 1.248228 0.035 0.06 position 5.460469 1.535 0.995829 rotation 0 135.49751 0 color 0.3 0.86 0.87
+end
+entity "Стена 257"
+  object id 257 visible 1 locked 1
+  shape box size 0.168778 1.46 0.08 position 5.748755 0.73 1.629197 rotation 0 -124.54573 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 258"
+  object id 258 visible 1 locked 1
+  shape box size 0.29438 1.46 0.08 position 4.742141 0.73 0.860188 rotation 0 -129.17233 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 259"
+  object id 259 visible 1 locked 1
+  shape box size 0.364415 0.06 1.37159 position 5.245448 1.49 1.244692 rotation 0 -127.52098 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 260"
+  object id 260 visible 1 locked 1
+  shape box size 0.151154 1.46 0.08 position 5.672859 0.73 1.75583 rotation 0 -116.86797 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 261"
+  object id 261 visible 1 locked 1
+  shape box size 0.312121 1.46 0.08 position 4.571125 0.73 1.095429 rotation 0 -123.04733 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 262"
+  object id 262 visible 1 locked 1
+  shape box size 0.364361 0.06 1.39247 position 5.121992 1.49 1.42563 rotation 0 -121.090775 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 263"
+  object id 263 visible 1 locked 1
+  shape box size 0.144478 1.46 0.08 position 5.620848 0.73 1.880861 rotation 0 -108.0886 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 264"
+  object id 264 visible 1 locked 1
+  shape box size 0.319036 1.46 0.08 position 4.422528 0.73 1.359453 rotation 0 -115.77881 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 265"
+  object id 265 visible 1 locked 1
+  shape box size 0.21934 0.004 0.035 position 5.021688 0.003 1.620157 rotation 0 -113.46277 0 color 0.85 0.94 0.96
+end
+entity "Свод 266"
+  object id 266 visible 1 locked 1
+  shape box size 0.36434 0.06 1.41707 position 5.021688 1.49 1.620157 rotation 0 -113.46277 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 267"
+  object id 267 visible 1 locked 1
+  shape box size 0.158106 1.46 0.08 position 5.586405 0.73 2.015549 rotation 0 -100.950195 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 268"
+  object id 268 visible 1 locked 1
+  shape box size 0.305678 1.46 0.08 position 4.307591 0.73 1.636404 rotation 0 -109.1511 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 269"
+  object id 269 visible 1 locked 1
+  shape box size 0.364392 0.06 1.4447 position 4.946998 1.49 1.825977 rotation 0 -106.42867 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 270"
+  object id 270 visible 1 locked 1
+  shape box size 1.322068 0.035 0.06 position 4.978022 1.535 1.720759 rotation 0 160.27829 0 color 0.3 0.86 0.87
+end
+entity "Стена 271"
+  object id 271 visible 1 locked 1
+  shape box size 0.173251 1.46 0.08 position 5.564898 0.73 2.167536 rotation 0 -95.43017 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 272"
+  object id 272 visible 1 locked 1
+  shape box size 0.290732 1.46 0.08 position 4.225988 0.73 1.910414 rotation 0 -103.87944 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 273"
+  object id 273 visible 1 locked 1
+  shape box size 0.364437 0.06 1.47459 position 4.895443 1.49 2.038975 rotation 0 -100.78474 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 274"
+  object id 274 visible 1 locked 1
+  shape box size 0.187443 1.46 0.08 position 5.55521 0.73 2.335497 rotation 0 -91.34484 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 275"
+  object id 275 visible 1 locked 1
+  shape box size 0.276665 1.46 0.08 position 4.169823 0.73 2.176076 rotation 0 -99.89209 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 276"
+  object id 276 visible 1 locked 1
+  shape box size 0.219467 0.004 0.035 position 4.862516 0.003 2.255786 rotation 0 -96.48639 0 color 0.85 0.94 0.96
+end
+entity "Свод 277"
+  object id 277 visible 1 locked 1
+  shape box size 0.364467 0.06 1.5059 position 4.862516 1.49 2.255786 rotation 0 -96.48639 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 278"
+  object id 278 visible 1 locked 1
+  shape box size 0.200014 1.14 0.08 position 5.555612 0.57 2.517169 rotation 0 -88.499794 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 279"
+  object id 279 visible 1 locked 1
+  shape box size 0.264144 1.14 0.08 position 4.131723 0.57 2.431573 rotation 0 -97.00107 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 280"
+  object id 280 visible 1 locked 1
+  shape box size 0.211095 1.14 0.08 position 5.563767 0.57 2.710528 rotation 0 -86.72133 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 281"
+  object id 281 visible 1 locked 1
+  shape box size 0.253041 1.14 0.08 position 4.105822 0.57 2.676764 rotation 0 -95.014404 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 282"
+  object id 282 visible 1 locked 1
+  shape box size 0.221109 1.14 0.08 position 5.576984 0.57 2.914196 rotation 0 -85.87325 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 283"
+  object id 283 visible 1 locked 1
+  shape box size 0.242941 1.14 0.08 position 4.087674 0.57 2.912042 rotation 0 -93.78062 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 284"
+  object id 284 visible 1 locked 1
+  shape box size 0.219503 0.004 0.035 position 4.832329 0.003 2.913119 rotation 0 -90.02339 0 color 0.85 0.94 0.96
+end
+entity "Стена 285"
+  object id 285 visible 1 locked 1
+  shape box size 0.230535 1.14 0.08 position 5.592399 0.57 3.127462 rotation 0 -85.85893 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 286"
+  object id 286 visible 1 locked 1
+  shape box size 0.233376 1.14 0.08 position 4.073885 0.57 3.137777 rotation 0 -93.19789 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 287"
+  object id 287 visible 1 locked 1
+  shape box size 0.239827 1.14 0.08 position 5.60701 0.57 3.35016 rotation 0 -86.61777 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 288"
+  object id 288 visible 1 locked 1
+  shape box size 0.223907 1.14 0.08 position 4.061777 0.57 3.35408 rotation 0 -93.2102 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 289"
+  object id 289 visible 1 locked 1
+  shape box size 0.24939 1.14 0.08 position 5.617623 0.57 3.582506 rotation 0 -88.120575 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 290"
+  object id 290 visible 1 locked 1
+  shape box size 0.214146 1.14 0.08 position 4.049145 0.57 3.560718 rotation 0 -93.80016 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 291"
+  object id 291 visible 1 locked 1
+  shape box size 0.2195 0.004 0.035 position 4.833384 0.003 3.571612 rotation 0 -90.732475 0 color 0.85 0.94 0.96
+end
+entity "Стена 292"
+  object id 292 visible 1 locked 1
+  shape box size 0.259568 1.14 0.08 position 5.620727 0.57 3.824919 rotation 0 -90.36523 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 293"
+  object id 293 visible 1 locked 1
+  shape box size 0.20377 1.14 0.08 position 4.03412 0.57 3.757092 rotation 0 -94.981415 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 294"
+  object id 294 visible 1 locked 1
+  shape box size 0.270596 1.14 0.08 position 5.612333 0.57 4.077774 rotation 0 -93.37175 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 295"
+  object id 295 visible 1 locked 1
+  shape box size 0.19256 1.14 0.08 position 4.015121 0.57 3.942262 rotation 0 -96.7896 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 296"
+  object id 296 visible 1 locked 1
+  shape box size 0.282509 1.14 0.08 position 5.587837 0.57 4.341044 rotation 0 -97.1742 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 297"
+  object id 297 visible 1 locked 1
+  shape box size 0.180497 1.14 0.08 position 3.990877 0.57 4.115057 rotation 0 -99.26972 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 298"
+  object id 298 visible 1 locked 1
+  shape box size 0.219468 0.004 0.035 position 4.789357 0.003 4.22805 rotation 0 -97.97847 0 color 0.85 0.94 0.96
+end
+entity "Стена 299"
+  object id 299 visible 1 locked 1
+  shape box size 0.294973 1.14 0.08 position 5.542001 0.57 4.613733 rotation 0 -101.804565 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 300"
+  object id 300 visible 1 locked 1
+  shape box size 0.16793 1.14 0.08 position 3.960486 0.57 4.274334 rotation 0 -102.45871 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 301"
+  object id 301 visible 1 locked 1
+  shape box size 0.307145 1.14 0.08 position 5.469942 0.57 4.893362 rotation 0 -106.9873 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 302"
+  object id 302 visible 1 locked 1
+  shape box size 0.155704 1.14 0.08 position 3.922739 0.57 4.4192 rotation 0 -106.93346 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 303"
+  object id 303 visible 1 locked 1
+  shape box size 0.313019 1.14 0.08 position 5.36894 0.57 5.173428 rotation 0 -112.6192 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 304"
+  object id 304 visible 1 locked 1
+  shape box size 0.149804 1.14 0.08 position 3.875292 0.57 4.551531 rotation 0 -112.6361 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 305"
+  object id 305 visible 1 locked 1
+  shape box size 0.219411 0.004 0.035 position 4.622116 0.003 4.86248 rotation 0 -112.624504 0 color 0.85 0.94 0.96
+end
+entity "Стена 306"
+  object id 306 visible 1 locked 1
+  shape box size 0.308794 1.14 0.08 position 5.240818 0.57 5.443084 rotation 0 -118.24847 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 307"
+  object id 307 visible 1 locked 1
+  shape box size 0.154049 1.14 0.08 position 3.815136 0.57 4.67768 rotation 0 -118.26862 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 308"
+  object id 308 visible 1 locked 1
+  shape box size 0.304912 1.14 0.08 position 5.089571 0.57 5.695818 rotation 0 -123.58286 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 309"
+  object id 309 visible 1 locked 1
+  shape box size 0.157947 1.14 0.08 position 3.741117 0.57 4.801016 rotation 0 -123.59853 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 310"
+  object id 310 visible 1 locked 1
+  shape box size 0.30181 1.14 0.08 position 4.918021 0.57 5.930966 rotation 0 -128.66887 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 311"
+  object id 311 visible 1 locked 1
+  shape box size 0.161062 1.14 0.08 position 3.654156 0.57 4.91998 rotation 0 -128.6802 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 312"
+  object id 312 visible 1 locked 1
+  shape box size 0.219436 0.004 0.035 position 4.286088 0.003 5.425473 rotation 0 -128.67271 0 color 0.85 0.94 0.96
+end
+entity "Стена 313"
+  object id 313 visible 1 locked 1
+  shape box size 0.299557 1.14 0.08 position 4.728393 0.57 6.148285 rotation 0 -133.56468 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 314"
+  object id 314 visible 1 locked 1
+  shape box size 0.163323 1.14 0.08 position 3.555425 0.57 5.03298 rotation 0 -133.57208 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 315"
+  object id 315 visible 1 locked 1
+  shape box size 0.298166 1.14 0.08 position 4.522422 0.57 6.347591 rotation 0 -138.33124 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 316"
+  object id 316 visible 1 locked 1
+  shape box size 0.164719 1.14 0.08 position 3.44623 0.57 5.138559 rotation 0 -138.33507 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 317"
+  object id 317 visible 1 locked 1
+  shape box size 0.297616 1.14 0.08 position 4.301443 0.57 6.528602 rotation 0 -143.02907 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 318"
+  object id 318 visible 1 locked 1
+  shape box size 0.165271 1.14 0.08 position 3.327958 0.57 5.23541 rotation 0 -143.0296 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 319"
+  object id 319 visible 1 locked 1
+  shape box size 0.219444 0.004 0.035 position 3.814701 0.003 5.882006 rotation 0 -143.02925 0 color 0.85 0.94 0.96
+end
+entity "Стена 320"
+  object id 320 visible 1 locked 1
+  shape box size 0.29787 1.14 0.08 position 4.066509 0.57 6.690831 rotation 0 -147.71657 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 321"
+  object id 321 visible 1 locked 1
+  shape box size 0.165017 1.14 0.08 position 3.202051 0.57 5.322365 rotation 0 -147.71405 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 322"
+  object id 322 visible 1 locked 1
+  shape box size 0.298874 1.14 0.08 position 3.818498 0.57 6.833519 rotation 0 -152.44897 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 323"
+  object id 323 visible 1 locked 1
+  shape box size 0.164009 1.14 0.08 position 3.069989 0.57 5.398393 rotation 0 -152.44353 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 324"
+  object id 324 visible 1 locked 1
+  shape box size 0.300552 1.14 0.08 position 3.558249 0.57 6.955595 rotation 0 -157.27695 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 325"
+  object id 325 visible 1 locked 1
+  shape box size 0.162324 1.14 0.08 position 2.933282 0.57 5.462598 rotation 0 -157.26874 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 326"
+  object id 326 visible 1 locked 1
+  shape box size 0.219438 0.004 0.035 position 3.245766 0.003 6.209096 rotation 0 -157.27412 0 color 0.85 0.94 0.96
+end
+entity "Стена 327"
+  object id 327 visible 1 locked 1
+  shape box size 0.302796 1.14 0.08 position 3.286699 0.57 7.055665 rotation 0 -162.2447 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 328"
+  object id 328 visible 1 locked 1
+  shape box size 0.160071 1.14 0.08 position 2.793454 0.57 5.514232 rotation 0 -162.23402 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 329"
+  object id 329 visible 1 locked 1
+  shape box size 0.305445 1.14 0.08 position 3.005045 0.57 7.132044 rotation 0 -167.38692 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 330"
+  object id 330 visible 1 locked 1
+  shape box size 0.157412 1.14 0.08 position 2.652001 0.57 5.552714 rotation 0 -167.37439 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 331"
+  object id 331 visible 1 locked 1
+  shape box size 0.308266 1.14 0.08 position 2.714923 0.57 7.182843 rotation 0 -172.72438 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 332"
+  object id 332 visible 1 locked 1
+  shape box size 0.154579 1.14 0.08 position 2.510339 0.57 5.577651 rotation 0 -172.71107 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 333"
+  object id 333 visible 1 locked 1
+  shape box size 0.219422 0.004 0.035 position 2.612631 0.003 6.380247 rotation 0 -172.72006 0 color 0.85 0.94 0.96
+end
+entity "Стена 334"
+  object id 334 visible 1 locked 1
+  shape box size 0.309893 1.14 0.08 position 2.419107 0.57 7.20618 rotation 0 -178.239 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 335"
+  object id 335 visible 1 locked 1
+  shape box size 0.152944 1.14 0.08 position 2.369187 0.57 5.588852 rotation 0 -178.24672 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 336"
+  object id 336 visible 1 locked 1
+  shape box size 0.306217 1.14 0.08 position 2.123424 0.57 7.201337 rotation 0 176.32874 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 337"
+  object id 337 visible 1 locked 1
+  shape box size 0.156636 1.14 0.08 position 2.226579 0.57 5.586356 rotation 0 176.31163 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 338"
+  object id 338 visible 1 locked 1
+  shape box size 0.303358 1.14 0.08 position 1.832675 0.57 7.169495 rotation 0 171.14577 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 339"
+  object id 339 visible 1 locked 1
+  shape box size 0.159507 1.14 0.08 position 2.081538 0.57 5.57034 rotation 0 171.13725 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 340"
+  object id 340 visible 1 locked 1
+  shape box size 0.219433 0.004 0.035 position 1.957106 0.003 6.369917 rotation 0 171.1429 0 color 0.85 0.94 0.96
+end
+entity "Стена 341"
+  object id 341 visible 1 locked 1
+  shape box size 0.302332 1.14 0.08 position 1.547816 0.57 7.112201 rotation 0 166.10117 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 342"
+  object id 342 visible 1 locked 1
+  shape box size 0.160538 1.14 0.08 position 1.93657 0.57 5.541137 rotation 0 166.10083 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 343"
+  object id 343 visible 1 locked 1
+  shape box size 0.303255 1.14 0.08 position 1.269156 0.57 7.030066 rotation 0 161.06094 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 344"
+  object id 344 visible 1 locked 1
+  shape box size 0.159611 1.14 0.08 position 1.794663 0.57 5.499352 rotation 0 161.06943 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 345"
+  object id 345 visible 1 locked 1
+  shape box size 0.306345 1.14 0.08 position 0.99709 0.57 6.922658 rotation 0 155.87941 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 346"
+  object id 346 visible 1 locked 1
+  shape box size 0.156509 1.14 0.08 position 1.658894 0.57 5.445903 rotation 0 155.89893 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 347"
+  object id 347 visible 1 locked 1
+  shape box size 0.219427 0.004 0.035 position 1.327992 0.003 6.184281 rotation 0 155.88583 0 color 0.85 0.94 0.96
+end
+entity "Стена 348"
+  object id 348 visible 1 locked 1
+  shape box size 0.311953 1.14 0.08 position 0.732376 0.57 6.788414 rotation 0 150.39066 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 349"
+  object id 349 visible 1 locked 1
+  shape box size 0.150876 1.14 0.08 position 1.532546 0.57 5.382127 rotation 0 150.42586 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 350"
+  object id 350 visible 1 locked 1
+  shape box size 0.32057 1.14 0.08 position 0.476537 0.57 6.624497 rotation 0 144.39847 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 351"
+  object id 351 visible 1 locked 1
+  shape box size 0.142218 1.14 0.08 position 1.419176 0.57 5.310008 rotation 0 144.45784 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 352"
+  object id 352 visible 1 locked 1
+  shape box size 0.332726 1.14 0.08 position 0.232539 0.57 6.42669 rotation 0 137.66916 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 353"
+  object id 353 visible 1 locked 1
+  shape box size 0.129996 1.14 0.08 position 1.322514 0.57 5.232505 rotation 0 137.76703 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 354"
+  object id 354 visible 1 locked 1
+  shape box size 0.219361 0.004 0.035 position 0.777527 0.003 5.829597 rotation 0 137.69548 0 color 0.85 0.94 0.96
+end
+entity "Стена 355"
+  object id 355 visible 1 locked 1
+  shape box size 0.348633 1.14 0.08 position 0.005931 0.57 6.189648 rotation 0 129.93997 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 356"
+  object id 356 visible 1 locked 1
+  shape box size 0.113993 1.14 0.08 position 1.245985 0.57 5.153839 rotation 0 130.09683 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 357"
+  object id 357 visible 1 locked 1
+  shape box size 0.352308 1.14 0.08 position -0.19072 0.57 5.915327 rotation 0 121.37719 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 358"
+  object id 358 visible 1 locked 1
+  shape box size 0.110291 1.14 0.08 position 1.187655 0.57 5.072807 rotation 0 121.234886 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 359"
+  object id 359 visible 1 locked 1
+  shape box size 0.332339 1.14 0.08 position -0.343134 0.57 5.623151 rotation 0 113.48153 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 360"
+  object id 360 visible 1 locked 1
+  shape box size 0.130386 1.14 0.08 position 1.138741 0.57 4.976427 rotation 0 113.31775 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 361"
+  object id 361 visible 1 locked 1
+  shape box size 0.219362 0.004 0.035 position 0.397803 0.003 5.299789 rotation 0 113.43733 0 color 0.85 0.94 0.96
+end
+entity "Стена 362"
+  object id 362 visible 1 locked 1
+  shape box size 0.307643 1.14 0.08 position -0.45066 0.57 5.335032 rotation 0 107.19754 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 363"
+  object id 363 visible 1 locked 1
+  shape box size 0.155204 1.14 0.08 position 1.094279 0.57 4.853625 rotation 0 107.08083 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 364"
+  object id 364 visible 1 locked 1
+  shape box size 0.283732 1.14 0.08 position -0.524129 0.57 5.061254 rotation 0 102.65383 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 365"
+  object id 365 visible 1 locked 1
+  shape box size 0.179201 1.14 0.08 position 1.055031 0.57 4.70359 rotation 0 102.58645 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 366"
+  object id 366 visible 1 locked 1
+  shape box size 0.262713 1.14 0.08 position -0.57503 0.57 4.805127 rotation 0 99.70794 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 367"
+  object id 367 visible 1 locked 1
+  shape box size 0.20027 1.14 0.08 position 1.020993 0.57 4.529202 rotation 0 99.67459 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 368"
+  object id 368 visible 1 locked 1
+  shape box size 0.219491 0.004 0.035 position 0.222982 0.003 4.667164 rotation 0 99.693634 0 color 0.85 0.94 0.96
+end
+entity "Стена 369"
+  object id 369 visible 1 locked 1
+  shape box size 0.2446 1.14 0.08 position -0.61265 0.57 4.566439 rotation 0 98.14708 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 370"
+  object id 370 visible 1 locked 1
+  shape box size 0.218404 1.14 0.08 position 0.99057 0.57 4.334242 rotation 0 98.13517 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 371"
+  object id 371 visible 1 locked 1
+  shape box size 0.22868 1.14 0.08 position -0.643811 0.57 4.343972 rotation 0 97.78757 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 372"
+  object id 372 visible 1 locked 1
+  shape box size 0.23433 1.14 0.08 position 0.960898 0.57 4.121939 rotation 0 97.789856 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 373"
+  object id 373 visible 1 locked 1
+  shape box size 0.214191 1.14 0.08 position -0.673435 0.57 4.136647 rotation 0 98.500374 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 374"
+  object id 374 visible 1 locked 1
+  shape box size 0.24881 1.14 0.08 position 0.928302 0.57 3.8947 rotation 0 98.513435 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 375"
+  object id 375 visible 1 locked 1
+  shape box size 0.219501 0.004 0.035 position 0.127434 0.003 4.015673 rotation 0 98.507416 0 color 0.85 0.94 0.96
+end
+entity "Стена 376"
+  object id 376 visible 1 locked 1
+  shape box size 0.200598 1.14 0.08 position -0.705084 0.57 3.943854 rotation 0 100.20386 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 377"
+  object id 377 visible 1 locked 1
+  shape box size 0.262385 1.14 0.08 position 0.888547 0.57 3.654396 rotation 0 100.226265 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 378"
+  object id 378 visible 1 locked 1
+  shape box size 0.187704 1.14 0.08 position -0.741318 0.57 3.765393 rotation 0 102.84369 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 379"
+  object id 379 visible 1 locked 1
+  shape box size 0.275252 1.14 0.08 position 0.836993 0.57 3.402875 rotation 0 102.874306 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 380"
+  object id 380 visible 1 locked 1
+  shape box size 0.175734 1.14 0.08 position -0.783914 0.57 3.601189 rotation 0 106.36603 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 381"
+  object id 381 visible 1 locked 1
+  shape box size 0.287189 1.14 0.08 position 0.768811 0.57 3.142563 rotation 0 106.40226 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 382"
+  object id 382 visible 1 locked 1
+  shape box size 0.219462 0.004 0.035 position -0.007551 0.003 3.371876 rotation 0 106.38874 0 color 0.85 0.94 0.96
+end
+entity "Стена 383"
+  object id 383 visible 1 locked 1
+  shape box size 0.16564 1.14 0.08 position -0.834122 0.57 3.450773 rotation 0 110.68923 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 384"
+  object id 384 visible 1 locked 1
+  shape box size 0.297248 1.14 0.08 position 0.679498 0.57 2.877168 rotation 0 110.7195 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 385"
+  object id 385 visible 1 locked 1
+  shape box size 0.167041 1.14 0.08 position -0.894527 0.57 3.308887 rotation 0 115.41063 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 386"
+  object id 386 visible 1 locked 1
+  shape box size 0.295853 1.14 0.08 position 0.568188 0.57 2.615549 rotation 0 115.38825 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 387"
+  object id 387 visible 1 locked 1
+  shape box size 0.171896 1.14 0.08 position -0.967497 0.57 3.169475 rotation 0 119.77779 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 388"
+  object id 388 visible 1 locked 1
+  shape box size 0.291014 1.14 0.08 position 0.43808 0.57 2.366227 rotation 0 119.76454 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 389"
+  object id 389 visible 1 locked 1
+  shape box size 0.219455 0.004 0.035 position -0.264708 0.003 2.767851 rotation 0 119.76936 0 color 0.85 0.94 0.96
+end
+entity "Стена 390"
+  object id 390 visible 1 locked 1
+  shape box size 0.174812 1.14 0.08 position -1.052574 0.57 3.032494 rotation 0 123.87367 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 391"
+  object id 391 visible 1 locked 1
+  shape box size 0.288109 1.14 0.08 position 0.29189 0.57 2.130493 rotation 0 123.867096 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 392"
+  object id 392 visible 1 locked 1
+  shape box size 0.175977 1.14 0.08 position -1.148229 0.57 2.900145 rotation 0 127.82686 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 393"
+  object id 393 visible 1 locked 1
+  shape box size 0.286947 1.14 0.08 position 0.130649 0.57 1.907275 rotation 0 127.82585 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 394"
+  object id 394 visible 1 locked 1
+  shape box size 0.175435 1.14 0.08 position -1.252933 0.57 2.774427 rotation 0 131.75784 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 395"
+  object id 395 visible 1 locked 1
+  shape box size 0.287487 1.14 0.08 position -0.045401 0.57 1.695943 rotation 0 131.76239 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 396"
+  object id 396 visible 1 locked 1
+  shape box size 0.219461 0.004 0.035 position -0.649167 0.003 2.235185 rotation 0 131.7607 0 color 0.85 0.94 0.96
+end
+entity "Стена 397"
+  object id 397 visible 1 locked 1
+  shape box size 0.173069 1.14 0.08 position -1.365081 0.57 2.657312 rotation 0 135.78954 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 398"
+  object id 398 visible 1 locked 1
+  shape box size 0.289846 1.14 0.08 position -0.236741 0.57 1.496347 rotation 0 135.80086 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 399"
+  object id 399 visible 1 locked 1
+  shape box size 0.16857 1.14 0.08 position -1.482829 0.57 2.550897 rotation 0 140.05927 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 400"
+  object id 400 visible 1 locked 1
+  shape box size 0.294329 1.14 0.08 position -0.444603 0.57 1.308909 rotation 0 140.08029 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 401"
+  object id 401 visible 1 locked 1
+  shape box size 0.161384 1.14 0.08 position -1.603835 0.57 2.457513 rotation 0 144.7334 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 402"
+  object id 402 visible 1 locked 1
+  shape box size 0.30149 1.14 0.08 position -0.671103 0.57 1.134825 rotation 0 144.77014 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 403"
+  object id 403 visible 1 locked 1
+  shape box size 0.219437 0.004 0.035 position -1.137469 0.003 1.796169 rotation 0 144.75763 0 color 0.85 0.94 0.96
+end
+entity "Стена 404"
+  object id 404 visible 1 locked 1
+  shape box size 0.150638 1.14 0.08 position -1.724866 0.57 2.379754 rotation 0 150.02568 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 405"
+  object id 405 visible 1 locked 1
+  shape box size 0.312189 1.14 0.08 position -0.919441 0.57 0.976485 rotation 0 150.09029 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 406"
+  object id 406 visible 1 locked 1
+  shape box size 0.13513 1.14 0.08 position -1.841251 0.57 2.320295 rotation 0 156.21751 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 407"
+  object id 407 visible 1 locked 1
+  shape box size 0.327623 1.14 0.08 position -1.194085 0.57 0.838299 rotation 0 156.33478 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 408"
+  object id 408 visible 1 locked 1
+  shape box size 0.11361 1.14 0.08 position -1.946343 0.57 2.281181 rotation 0 163.66737 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 409"
+  object id 409 visible 1 locked 1
+  shape box size 0.349014 1.14 0.08 position -1.500513 0.57 0.728189 rotation 0 163.8874 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 410"
+  object id 410 visible 1 locked 1
+  shape box size 0.219312 0.004 0.035 position -1.723428 0.003 1.504685 rotation 0 163.83644 0 color 0.85 0.94 0.96
+end
+entity "Стена 411"
+  object id 411 visible 1 locked 1
+  shape box size 0.086138 1.14 0.08 position -2.031872 0.57 2.262228 rotation 0 172.77019 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 412"
+  object id 412 visible 1 locked 1
+  shape box size 0.376285 1.14 0.08 position -1.843255 0.57 0.6598 rotation 0 173.18164 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 413"
+  object id 413 visible 1 locked 1
+  shape box size 0.063649 1.14 0.08 position -2.094399 0.57 2.259484 rotation 0 -175.73514 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 414"
+  object id 414 visible 1 locked 1
+  shape box size 0.398562 1.14 0.08 position -2.216831 0.57 0.652865 rotation 0 -175.64119 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 415"
+  object id 415 visible 1 locked 1
+  shape box size 0.086567 1.14 0.08 position -2.156285 0.57 2.270592 rotation 0 -165.73302 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 416"
+  object id 416 visible 1 locked 1
+  shape box size 0.37588 1.14 0.08 position -2.584521 0.57 0.717435 rotation 0 -164.08826 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 417"
+  object id 417 visible 1 locked 1
+  shape box size 0.21921 0.004 0.035 position -2.370403 0.003 1.494014 rotation 0 -164.36797 0 color 0.85 0.94 0.96
+end
+entity "Стена 418"
+  object id 418 visible 1 locked 1
+  shape box size 0.124347 1.14 0.08 position -2.244553 0.57 2.300696 rotation 0 -158.14056 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 419"
+  object id 419 visible 1 locked 1
+  shape box size 0.338509 1.14 0.08 position -2.906813 0.57 0.837657 rotation 0 -154.47704 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 420"
+  object id 420 visible 1 locked 1
+  shape box size 0.158557 1.14 0.08 position -2.361662 0.57 2.355494 rotation 0 -152.45883 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 421"
+  object id 421 visible 1 locked 1
+  shape box size 0.304696 1.14 0.08 position -3.177272 0.57 0.98709 rotation 0 -147.28719 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 422"
+  object id 422 visible 1 locked 1
+  shape box size 0.185289 1.14 0.08 position -2.500661 0.57 2.434406 rotation 0 -148.68785 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 423"
+  object id 423 visible 1 locked 1
+  shape box size 0.278339 1.14 0.08 position -3.40557 0.57 1.147881 rotation 0 -142.15633 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 424"
+  object id 424 visible 1 locked 1
+  shape box size 0.219473 0.004 0.035 position -2.953116 0.003 1.791143 rotation 0 -144.73016 0 color 0.85 0.94 0.96
+end
+entity "Стена 425"
+  object id 425 visible 1 locked 1
+  shape box size 0.205615 1.14 0.08 position -2.65536 0.57 2.532945 rotation 0 -146.44437 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 426"
+  object id 426 visible 1 locked 1
+  shape box size 0.258373 1.14 0.08 position -3.603223 0.57 1.310947 rotation 0 -138.66135 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 427"
+  object id 427 visible 1 locked 1
+  shape box size 0.221499 1.14 0.08 position -2.82224 0.57 2.645962 rotation 0 -145.38304 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 428"
+  object id 428 visible 1 locked 1
+  shape box size 0.242828 1.14 0.08 position -3.779421 0.57 1.471771 rotation 0 -136.49197 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 429"
+  object id 429 visible 1 locked 1
+  shape box size 0.23458 1.14 0.08 position -2.999912 0.57 2.768867 rotation 0 -145.27278 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 430"
+  object id 430 visible 1 locked 1
+  shape box size 0.230044 1.14 0.08 position -3.940835 0.57 1.627698 rotation 0 -135.45961 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 431"
+  object id 431 visible 1 locked 1
+  shape box size 0.219505 0.004 0.035 position -3.470374 0.003 2.198283 rotation 0 -140.41684 0 color 0.85 0.94 0.96
+end
+entity "Стена 432"
+  object id 432 visible 1 locked 1
+  shape box size 0.246042 1.14 0.08 position -3.188378 0.57 2.897726 rotation 0 -145.9865 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 433"
+  object id 433 visible 1 locked 1
+  shape box size 0.218809 1.14 0.08 position -4.092257 0.57 1.776683 rotation 0 -135.47028 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 434"
+  object id 434 visible 1 locked 1
+  shape box size 0.256719 1.14 0.08 position -3.388551 0.57 3.028966 rotation 0 -147.47984 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 435"
+  object id 435 visible 1 locked 1
+  shape box size 0.208266 1.14 0.08 position -4.237156 0.57 1.916748 rotation 0 -136.5005 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 436"
+  object id 436 visible 1 locked 1
+  shape box size 0.267168 1.14 0.08 position -3.601963 0.57 3.158976 rotation 0 -149.77301 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 437"
+  object id 437 visible 1 locked 1
+  shape box size 0.197843 1.14 0.08 position -4.378021 0.57 2.045771 rotation 0 -138.58067 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 438"
+  object id 438 visible 1 locked 1
+  shape box size 0.219481 0.004 0.035 position -3.989992 0.003 2.602373 rotation 0 -145.05928 0 color 0.85 0.94 0.96
+end
+entity "Стена 439"
+  object id 439 visible 1 locked 1
+  shape box size 0.277653 1.46 0.08 position -3.830477 0.73 3.283648 rotation 0 -152.9317 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 440"
+  object id 440 visible 1 locked 1
+  shape box size 0.187267 1.46 0.08 position -4.516552 0.73 2.16146 rotation 0 -141.78172 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 441"
+  object id 441 visible 1 locked 1
+  shape box size 0.364461 0.06 1.43154 position -4.173515 1.49 2.722554 rotation 0 -148.503 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 442"
+  object id 442 visible 1 locked 1
+  shape box size 1.336537 0.035 0.06 position -4.079951 1.535 2.665225 rotation 0 123.38786 0 color 0.3 0.86 0.87
+end
+entity "Стена 443"
+  object id 443 visible 1 locked 1
+  shape box size 0.287345 1.46 0.08 position -4.075517 0.73 3.397804 rotation 0 -157.03598 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 444"
+  object id 444 visible 1 locked 1
+  shape box size 0.177363 1.46 0.08 position -4.654131 0.73 2.261638 rotation 0 -146.22705 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 445"
+  object id 445 visible 1 locked 1
+  shape box size 0.364435 0.06 1.39062 position -4.364824 1.49 2.829721 rotation 0 -152.984 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 446"
+  object id 446 visible 1 locked 1
+  shape box size 0.287114 1.46 0.08 position -4.332953 0.73 3.494484 rotation 0 -161.7989 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 447"
+  object id 447 visible 1 locked 1
+  shape box size 0.177288 1.46 0.08 position -4.795769 0.73 2.346513 rotation 0 -151.91129 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 448"
+  object id 448 visible 1 locked 1
+  shape box size 0.219432 0.004 0.035 position -4.564361 0.003 2.920498 rotation 0 -158.09084 0 color 0.85 0.94 0.96
+end
+entity "Свод 449"
+  object id 449 visible 1 locked 1
+  shape box size 0.364432 0.06 1.3518 position -4.564361 1.49 2.920498 rotation 0 -158.09084 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 450"
+  object id 450 visible 1 locked 1
+  shape box size 0.284319 1.46 0.08 position -4.595988 0.73 3.569386 rotation 0 -166.4351 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 451"
+  object id 451 visible 1 locked 1
+  shape box size 0.179742 1.46 0.08 position -4.946308 0.73 2.417176 rotation 0 -157.7547 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 452"
+  object id 452 visible 1 locked 1
+  shape box size 0.364436 0.06 1.31616 position -4.771148 1.49 2.993281 rotation 0 -163.12819 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 453"
+  object id 453 visible 1 locked 1
+  shape box size 0.282378 1.46 0.08 position -4.861829 0.73 3.622758 rotation 0 -170.87631 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 454"
+  object id 454 visible 1 locked 1
+  shape box size 0.181332 1.46 0.08 position -5.105165 0.73 2.472809 rotation 0 -163.61629 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 455"
+  object id 455 visible 1 locked 1
+  shape box size 0.364437 0.06 1.2847 position -4.983497 1.49 3.047784 rotation 0 -168.08156 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 456"
+  object id 456 visible 1 locked 1
+  shape box size 1.189699 0.035 0.06 position -4.876143 1.535 3.025125 rotation 0 104.38612 0 color 0.3 0.86 0.87
+end
+entity "Стена 457"
+  object id 457 visible 1 locked 1
+  shape box size 0.281392 1.46 0.08 position -5.129532 0.73 3.655458 rotation 0 -175.20331 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 458"
+  object id 458 visible 1 locked 1
+  shape box size 0.181989 1.46 0.08 position -5.269976 0.73 2.512114 rotation 0 -169.54524 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 459"
+  object id 459 visible 1 locked 1
+  shape box size 0.219437 0.004 0.035 position -5.199754 0.003 3.083786 rotation 0 -173.0148 0 color 0.85 0.94 0.96
+end
+entity "Свод 460"
+  object id 460 visible 1 locked 1
+  shape box size 0.364437 0.06 1.25831 position -5.199754 1.49 3.083786 rotation 0 -173.0148 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 461"
+  object id 461 visible 1 locked 1
+  shape box size 0.281458 1.46 0.08 position -5.398481 0.73 3.667869 rotation 0 -179.51195 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 462"
+  object id 462 visible 1 locked 1
+  shape box size 0.181653 1.46 0.08 position -5.438136 0.73 2.534042 rotation 0 -175.6018 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 463"
+  object id 463 visible 1 locked 1
+  shape box size 0.364434 0.06 1.23772 position -5.418308 1.49 3.100955 rotation 0 -178.0014 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 464"
+  object id 464 visible 1 locked 1
+  shape box size 0.28268 1.46 0.08 position -5.668229 0.73 3.659784 rotation 0 176.08833 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 465"
+  object id 465 visible 1 locked 1
+  shape box size 0.180245 1.46 0.08 position -5.606791 0.73 2.537821 rotation 0 178.14314 0 color 0.15 0.24 0.31
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 466"
+  object id 466 visible 1 locked 1
+  shape box size 0.364429 0.06 1.22352 position -5.63751 1.49 3.098802 rotation 0 176.87595 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 467"
+  object id 467 visible 1 locked 1
+  shape box size 0.285172 1.46 0.08 position -5.938331 0.73 3.630306 rotation 0 171.47583 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 468"
+  object id 468 visible 1 locked 1
+  shape box size 0.177669 1.46 0.08 position -5.772817 0.73 2.523005 rotation 0 171.60713 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 469"
+  object id 469 visible 1 locked 1
+  shape box size 0.219421 0.004 0.035 position -5.855574 0.003 3.076655 rotation 0 171.52539 0 color 0.85 0.94 0.96
+end
+entity "Свод 470"
+  object id 470 visible 1 locked 1
+  shape box size 0.364421 0.06 1.2161 position -5.855574 1.49 3.076655 rotation 0 171.52539 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 471"
+  object id 471 visible 1 locked 1
+  shape box size 1.121103 0.035 0.06 position -5.747061 1.535 3.092823 rotation 0 84.24674 0 color 0.3 0.86 0.87
+end
+entity "Стена 472"
+  object id 472 visible 1 locked 1
+  shape box size 0.289048 1.46 0.08 position -6.208116 0.73 3.577768 rotation 0 166.51941 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 473"
+  object id 473 visible 1 locked 1
+  shape box size 0.173821 1.46 0.08 position -5.932806 0.73 2.489558 rotation 0 164.69585 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 474"
+  object id 474 visible 1 locked 1
+  shape box size 0.364409 0.06 1.22226 position -6.070461 1.49 3.033663 rotation 0 165.84703 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 475"
+  object id 475 visible 1 locked 1
+  shape box size 0.294369 1.46 0.08 position -6.476384 0.73 3.499709 rotation 0 161.0854 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 476"
+  object id 476 visible 1 locked 1
+  shape box size 0.168635 1.46 0.08 position -6.083101 0.73 2.437988 rotation 0 157.30666 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 477"
+  object id 477 visible 1 locked 1
+  shape box size 0.364392 0.06 1.23567 position -6.279743 1.49 2.968849 rotation 0 159.73734 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 478"
+  object id 478 visible 1 locked 1
+  shape box size 0.299482 1.46 0.08 position -6.740333 0.73 3.393441 rotation 0 155.10785 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 479"
+  object id 479 visible 1 locked 1
+  shape box size 0.163764 1.46 0.08 position -6.220667 0.73 2.369139 rotation 0 149.3943 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 480"
+  object id 480 visible 1 locked 1
+  shape box size 0.219376 0.004 0.035 position -6.4805 0.003 2.88129 rotation 0 153.13441 0 color 0.85 0.94 0.96
+end
+entity "Свод 481"
+  object id 481 visible 1 locked 1
+  shape box size 0.364376 0.06 1.25552 position -6.4805 1.49 2.88129 rotation 0 153.13441 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 482"
+  object id 482 visible 1 locked 1
+  shape box size 0.299223 1.46 0.08 position -6.993803 0.73 3.258946 rotation 0 148.98729 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 483"
+  object id 483 visible 1 locked 1
+  shape box size 0.164377 1.46 0.08 position -6.345663 0.73 2.283151 rotation 0 141.57106 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 484"
+  object id 484 visible 1 locked 1
+  shape box size 0.364383 0.06 1.28125 position -6.669733 1.49 2.771049 rotation 0 146.41808 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 485"
+  object id 485 visible 1 locked 1
+  shape box size 1.160515 0.035 0.06 position -6.578349 1.535 2.831722 rotation 0 59.744007 0 color 0.3 0.86 0.87
+end
+entity "Стена 486"
+  object id 486 visible 1 locked 1
+  shape box size 0.297013 1.46 0.08 position -7.230855 0.73 3.099402 rotation 0 143.1061 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 487"
+  object id 487 visible 1 locked 1
+  shape box size 0.166975 1.46 0.08 position -6.459434 0.73 2.180308 rotation 0 134.26701 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 488"
+  object id 488 visible 1 locked 1
+  shape box size 0.364397 0.06 1.31214 position -6.845144 1.49 2.639855 rotation 0 139.99512 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 489"
+  object id 489 visible 1 locked 1
+  shape box size 0.293729 1.46 0.08 position -7.448841 0.73 2.918859 rotation 0 137.59676 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 490"
+  object id 490 visible 1 locked 1
+  shape box size 0.17063 1.46 0.08 position -6.561951 0.73 2.062008 rotation 0 127.63379 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 491"
+  object id 491 visible 1 locked 1
+  shape box size 0.219413 0.004 0.035 position -7.005396 0.003 2.490434 rotation 0 134.01106 0 color 0.85 0.94 0.96
+end
+entity "Свод 492"
+  object id 492 visible 1 locked 1
+  shape box size 0.364413 0.06 1.34734 position -7.005396 1.49 2.490434 rotation 0 134.01106 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 493"
+  object id 493 visible 1 locked 1
+  shape box size 0.289924 1.46 0.08 position -7.646761 0.73 2.721433 rotation 0 132.51178 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 494"
+  object id 494 visible 1 locked 1
+  shape box size 0.174748 1.46 0.08 position -6.653183 0.73 1.929988 rotation 0 121.73454 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 495"
+  object id 495 visible 1 locked 1
+  shape box size 0.364429 0.06 1.38583 position -7.149972 1.49 2.325711 rotation 0 128.53543 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 496"
+  object id 496 visible 1 locked 1
+  shape box size 0.286028 1.46 0.08 position -7.824722 0.73 2.5108 rotation 0 127.8432 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 497"
+  object id 497 visible 1 locked 1
+  shape box size 0.178867 1.46 0.08 position -6.733293 0.73 1.786153 rotation 0 116.56175 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 498"
+  object id 498 visible 1 locked 1
+  shape box size 0.364443 0.06 1.42655 position -7.279007 1.49 2.148476 rotation 0 123.57766 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 499"
+  object id 499 visible 1 locked 1
+  shape box size 1.290833 0.035 0.06 position -7.218324 1.535 2.239889 rotation 0 35.971798 0 color 0.3 0.86 0.87
+end
+entity "Стена 500"
+  object id 500 visible 1 locked 1
+  shape box size 0.282311 1.46 0.08 position -7.983468 0.73 2.289956 rotation 0 123.545815 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 501"
+  object id 501 visible 1 locked 1
+  shape box size 0.182695 1.46 0.08 position -6.802667 0.73 1.632431 rotation 0 112.06827 0 color 0.15 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 502"
+  object id 502 visible 1 locked 1
+  shape box size 0.219455 0.004 0.035 position -7.393067 0.003 1.961194 rotation 0 119.10746 0 color 0.85 0.94 0.96
+end
+entity "Свод 503"
+  object id 503 visible 1 locked 1
+  shape box size 0.364455 0.06 1.46836 position -7.393067 1.49 1.961194 rotation 0 119.10746 0 color 0.2 0.52 0.61
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 504"
+  object id 504 visible 1 locked 1
+  shape box size 0.278912 1.14 0.08 position -8.12399 0.57 2.061224 rotation 0 119.55808 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 505"
+  object id 505 visible 1 locked 1
+  shape box size 0.186088 1.14 0.08 position -6.861905 0.57 1.470642 rotation 0 108.18947 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 506"
+  object id 506 visible 1 locked 1
+  shape box size 0.27588 1.14 0.08 position -8.247283 0.57 1.826365 rotation 0 115.81643 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 507"
+  object id 507 visible 1 locked 1
+  shape box size 0.188999 1.14 0.08 position -6.911766 0.57 1.302406 rotation 0 104.85578 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 508"
+  object id 508 visible 1 locked 1
+  shape box size 0.273217 1.14 0.08 position -8.354223 0.57 1.586722 rotation 0 112.26315 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 509"
+  object id 509 visible 1 locked 1
+  shape box size 0.191442 1.14 0.08 position -6.953109 0.57 1.129104 rotation 0 101.998726 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 510"
+  object id 510 visible 1 locked 1
+  shape box size 0.219476 0.004 0.035 position -7.653666 0.003 1.357913 rotation 0 108.085815 0 color 0.85 0.94 0.96
+end
+entity "Стена 511"
+  object id 511 visible 1 locked 1
+  shape box size 0.270905 1.14 0.08 position -8.445531 0.57 1.34334 rotation 0 108.849976 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 512"
+  object id 512 visible 1 locked 1
+  shape box size 0.19346 1.14 0.08 position -6.986818 0.57 0.951872 rotation 0 99.552986 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 513"
+  object id 513 visible 1 locked 1
+  shape box size 0.268921 1.14 0.08 position -8.52177 0.57 1.097065 rotation 0 105.53898 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 514"
+  object id 514 visible 1 locked 1
+  shape box size 0.19511 1.14 0.08 position -7.013757 0.57 0.771619 rotation 0 97.45667 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 515"
+  object id 515 visible 1 locked 1
+  shape box size 0.267242 1.14 0.08 position -8.583375 0.57 0.848609 rotation 0 102.30204 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 516"
+  object id 516 visible 1 locked 1
+  shape box size 0.196451 1.14 0.08 position -7.03472 0.57 0.589061 rotation 0 95.65085 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 517"
+  object id 517 visible 1 locked 1
+  shape box size 0.219486 0.004 0.035 position -7.809048 0.003 0.718835 rotation 0 99.51245 0 color 0.85 0.94 0.96
+end
+entity "Стена 518"
+  object id 518 visible 1 locked 1
+  shape box size 0.265883 1.14 0.08 position -8.630686 0.57 0.598582 rotation 0 99.11929 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 519"
+  object id 519 visible 1 locked 1
+  shape box size 0.197508 1.14 0.08 position -7.050398 0.57 0.404764 rotation 0 94.07828 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 520"
+  object id 520 visible 1 locked 1
+  shape box size 0.266295 1.14 0.08 position -8.663934 0.57 0.346777 rotation 0 95.926735 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 521"
+  object id 521 visible 1 locked 1
+  shape box size 0.196858 1.14 0.08 position -7.061234 0.57 0.219914 rotation 0 92.62902 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 522"
+  object id 522 visible 1 locked 1
+  shape box size 0.268338 1.14 0.08 position -8.682902 0.57 0.092273 rotation 0 92.61137 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 523"
+  object id 523 visible 1 locked 1
+  shape box size 0.194669 1.14 0.08 position -7.067303 0.57 0.036266 rotation 0 91.147644 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 524"
+  object id 524 visible 1 locked 1
+  shape box size 0.219486 0.004 0.035 position -7.875102 0.003 0.06427 rotation 0 92.00232 0 color 0.85 0.94 0.96
+end
+entity "Стена 525"
+  object id 525 visible 1 locked 1
+  shape box size 0.271501 1.14 0.08 position -8.687193 0.57 -0.165503 rotation 0 89.31602 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 526"
+  object id 526 visible 1 locked 1
+  shape box size 0.191464 1.14 0.08 position -7.067958 0.57 -0.144775 rotation 0 89.24993 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 527"
+  object id 527 visible 1 locked 1
+  shape box size 0.276064 1.14 0.08 position -8.677124 0.57 -0.427002 rotation 0 86.30042 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 528"
+  object id 528 visible 1 locked 1
+  shape box size 0.18689 1.14 0.08 position -7.061161 0.57 -0.321764 rotation 0 86.313934 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 529"
+  object id 529 visible 1 locked 1
+  shape box size 0.282489 1.14 0.08 position -8.651954 0.57 -0.692974 rotation 0 82.92813 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 530"
+  object id 530 visible 1 locked 1
+  shape box size 0.180449 1.14 0.08 position -7.045202 0.57 -0.492615 rotation 0 82.950005 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 531"
+  object id 531 visible 1 locked 1
+  shape box size 0.219469 0.004 0.035 position -7.848578 0.003 -0.592795 rotation 0 82.93652 0 color 0.85 0.94 0.96
+end
+entity "Стена 532"
+  object id 532 visible 1 locked 1
+  shape box size 0.291415 1.14 0.08 position -8.608681 0.57 -0.964337 rotation 0 79.014565 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 533"
+  object id 533 visible 1 locked 1
+  shape box size 0.171495 1.14 0.08 position -7.019718 0.57 -0.654498 rotation 0 79.050995 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 534"
+  object id 534 visible 1 locked 1
+  shape box size 0.303756 1.14 0.08 position -8.542707 0.57 -1.241954 rotation 0 74.35022 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 535"
+  object id 535 visible 1 locked 1
+  shape box size 0.159107 1.14 0.08 position -6.984807 0.57 -0.803643 rotation 0 74.41319 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 536"
+  object id 536 visible 1 locked 1
+  shape box size 0.320661 1.14 0.08 position -8.447172 0.57 -1.526164 rotation 0 68.650894 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 537"
+  object id 537 visible 1 locked 1
+  shape box size 0.142128 1.14 0.08 position -6.941476 0.57 -0.935138 rotation 0 68.76377 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 538"
+  object id 538 visible 1 locked 1
+  shape box size 0.219394 0.004 0.035 position -7.694324 0.003 -1.230651 rotation 0 68.68437 0 color 0.85 0.94 0.96
+end
+entity "Стена 539"
+  object id 539 visible 1 locked 1
+  shape box size 0.343064 1.14 0.08 position -8.31214 0.57 -1.815451 rotation 0 61.55394 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 540"
+  object id 540 visible 1 locked 1
+  shape box size 0.119598 1.14 0.08 position -6.892453 0.57 -1.043179 rotation 0 61.75951 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 541"
+  object id 541 visible 1 locked 1
+  shape box size 0.370129 1.14 0.08 position -8.124741 0.57 -2.103409 rotation 0 52.68424 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 542"
+  object id 542 visible 1 locked 1
+  shape box size 0.092342 1.14 0.08 position -6.842843 0.57 -1.122672 rotation 0 53.03909 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 543"
+  object id 543 visible 1 locked 1
+  shape box size 0.396099 1.14 0.08 position -7.873231 0.57 -2.37406 rotation 0 41.893017 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 544"
+  object id 544 visible 1 locked 1
+  shape box size 0.066149 1.14 0.08 position -6.79868 0.57 -1.173009 rotation 0 42.348915 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 545"
+  object id 545 visible 1 locked 1
+  shape box size 0.219123 0.004 0.035 position -7.335956 0.003 -1.773535 rotation 0 41.94935 0 color 0.85 0.94 0.96
+end
+entity "Стена 546"
+  object id 546 visible 1 locked 1
+  shape box size 0.387293 1.14 0.08 position -7.568254 0.57 -2.596966 rotation 0 30.297626 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 547"
+  object id 547 visible 1 locked 1
+  shape box size 0.075037 1.14 0.08 position -6.75126 0.57 -1.206806 rotation 0 29.579273 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 548"
+  object id 548 visible 1 locked 1
+  shape box size 0.344279 1.14 0.08 position -7.250873 0.57 -2.750493 rotation 0 20.749866 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 549"
+  object id 549 visible 1 locked 1
+  shape box size 0.118376 1.14 0.08 position -6.673998 0.57 -1.240905 rotation 0 20.401508 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 550"
+  object id 550 visible 1 locked 1
+  shape box size 0.30671 1.14 0.08 position -6.952599 0.57 -2.84527 rotation 0 14.107039 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 551"
+  object id 551 visible 1 locked 1
+  shape box size 0.156142 1.14 0.08 position -6.554203 0.57 -1.276827 rotation 0 13.955461 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 552"
+  object id 552 visible 1 locked 1
+  shape box size 0.219426 0.004 0.035 position -6.753401 0.003 -2.061049 rotation 0 14.057253 0 color 0.85 0.94 0.96
+end
+entity "Стена 553"
+  object id 553 visible 1 locked 1
+  shape box size 0.278002 1.14 0.08 position -6.678636 0.57 -2.903874 rotation 0 9.821805 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 554"
+  object id 554 visible 1 locked 1
+  shape box size 0.184947 1.14 0.08 position -6.399036 0.57 -1.308863 rotation 0 9.756747 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 555"
+  object id 555 visible 1 locked 1
+  shape box size 0.256011 1.14 0.08 position -6.426575 0.57 -2.942119 rotation 0 7.32614 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 556"
+  object id 556 visible 1 locked 1
+  shape box size 0.206981 1.14 0.08 position -6.217113 0.57 -1.335905 rotation 0 7.300065 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 557"
+  object id 557 visible 1 locked 1
+  shape box size 0.238003 1.14 0.08 position -6.193232 0.57 -2.969954 rotation 0 6.236884 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 558"
+  object id 558 visible 1 locked 1
+  shape box size 0.225006 1.14 0.08 position -6.014539 0.57 -1.359852 rotation 0 6.231025 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 559"
+  object id 559 visible 1 locked 1
+  shape box size 0.219504 0.004 0.035 position -6.103886 0.003 -2.164903 rotation 0 6.234041 0 color 0.85 0.94 0.96
+end
+entity "Стена 560"
+  object id 560 visible 1 locked 1
+  shape box size 0.221759 1.14 0.08 position -5.976664 0.57 -2.993829 rotation 0 6.349377 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 561"
+  object id 561 visible 1 locked 1
+  shape box size 0.241248 1.14 0.08 position -5.794746 0.57 -1.384105 rotation 0 6.357738 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 562"
+  object id 562 visible 1 locked 1
+  shape box size 0.205524 1.14 0.08 position -5.776515 0.57 -3.018224 rotation 0 7.59926 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 563"
+  object id 563 visible 1 locked 1
+  shape box size 0.257466 1.14 0.08 position -5.559179 0.57 -1.413079 rotation 0 7.622896 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 564"
+  object id 564 visible 1 locked 1
+  shape box size 0.187827 1.14 0.08 position -5.594034 0.57 -3.046339 rotation 0 10.035042 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 565"
+  object id 565 visible 1 locked 1
+  shape box size 0.275129 1.14 0.08 position -5.307997 0.57 -1.452389 rotation 0 10.080998 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 566"
+  object id 566 visible 1 locked 1
+  shape box size 0.219478 0.004 0.035 position -5.451015 0.003 -2.249364 rotation 0 10.06259 0 color 0.85 0.94 0.96
+end
+entity "Стена 567"
+  object id 567 visible 1 locked 1
+  shape box size 0.167503 1.14 0.08 position -5.431958 0.57 -3.080201 rotation 0 13.797939 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 568"
+  object id 568 visible 1 locked 1
+  shape box size 0.295393 1.14 0.08 position -5.040905 0.57 -1.509409 rotation 0 13.879989 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 569"
+  object id 569 visible 1 locked 1
+  shape box size 0.15554 1.14 0.08 position -5.288578 0.57 -3.122078 rotation 0 18.972132 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 570"
+  object id 570 visible 1 locked 1
+  shape box size 0.307307 1.14 0.08 position -4.763693 0.57 -1.591347 rotation 0 18.948809 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 571"
+  object id 571 visible 1 locked 1
+  shape box size 0.163236 1.14 0.08 position -5.151682 0.57 -3.176292 rotation 0 24.102966 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 572"
+  object id 572 visible 1 locked 1
+  shape box size 0.299644 1.14 0.08 position -4.49272 0.57 -1.697942 rotation 0 24.06576 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 573"
+  object id 573 visible 1 locked 1
+  shape box size 0.21944 0.004 0.035 position -4.822201 0.003 -2.437117 rotation 0 24.07858 0 color 0.85 0.94 0.96
+end
+entity "Стена 574"
+  object id 574 visible 1 locked 1
+  shape box size 0.173161 1.14 0.08 position -5.011898 0.57 -3.245726 rotation 0 28.584042 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 575"
+  object id 575 visible 1 locked 1
+  shape box size 0.289753 1.14 0.08 position -4.239409 0.57 -1.82296 rotation 0 28.548635 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 576"
+  object id 576 visible 1 locked 1
+  shape box size 0.183916 1.14 0.08 position -4.868502 0.57 -3.330245 rotation 0 32.326042 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 577"
+  object id 577 visible 1 locked 1
+  shape box size 0.27903 1.14 0.08 position -4.004559 0.57 -1.960668 rotation 0 32.29688 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 578"
+  object id 578 visible 1 locked 1
+  shape box size 0.194738 1.14 0.08 position -4.721298 0.57 -3.42901 rotation 0 35.30195 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 579"
+  object id 579 visible 1 locked 1
+  shape box size 0.268234 1.14 0.08 position -3.787113 0.57 -2.106003 rotation 0 35.280224 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 580"
+  object id 580 visible 1 locked 1
+  shape box size 0.219486 0.004 0.035 position -4.254206 0.003 -2.767507 rotation 0 35.28927 0 color 0.85 0.94 0.96
+end
+entity "Стена 581"
+  object id 581 visible 1 locked 1
+  shape box size 0.205257 1.14 0.08 position -4.570094 0.57 -3.540665 rotation 0 37.523167 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 582"
+  object id 582 visible 1 locked 1
+  shape box size 0.257734 1.14 0.08 position -3.58506 0.57 -2.254812 rotation 0 37.50841 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 583"
+  object id 583 visible 1 locked 1
+  shape box size 0.215412 1.14 0.08 position -4.414434 0.57 -3.663546 rotation 0 39.01478 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 584"
+  object id 584 visible 1 locked 1
+  shape box size 0.247591 1.14 0.08 position -3.396058 0.57 -2.403763 rotation 0 39.00609 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 585"
+  object id 585 visible 1 locked 1
+  shape box size 0.225336 1.14 0.08 position -4.253457 0.57 -3.795849 rotation 0 39.79831 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 586"
+  object id 586 visible 1 locked 1
+  shape box size 0.237672 1.14 0.08 position -3.217825 0.57 -2.550124 rotation 0 39.795033 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 587"
+  object id 587 visible 1 locked 1
+  shape box size 0.219504 0.004 0.035 position -3.735641 0.003 -3.172986 rotation 0 39.796623 0 color 0.85 0.94 0.96
+end
+entity "Стена 588"
+  object id 588 visible 1 locked 1
+  shape box size 0.235275 1.14 0.08 position -4.085836 0.57 -3.935708 rotation 0 39.88135 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 589"
+  object id 589 visible 1 locked 1
+  shape box size 0.227734 1.14 0.08 position -3.048357 0.57 -2.691511 rotation 0 39.883385 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 590"
+  object id 590 visible 1 locked 1
+  shape box size 0.245524 1.14 0.08 position -3.909751 0.57 -4.081169 rotation 0 39.252094 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 591"
+  object id 591 visible 1 locked 1
+  shape box size 0.217481 1.14 0.08 position -2.886036 0.57 -2.825697 rotation 0 39.260036 0 color 0.45 0.39 0.32
+  texture kind checker repeats 2.5 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 592"
+  object id 592 visible 1 locked 1
+  shape box size 0.256375 1.14 0.08 position -3.722889 0.57 -4.230068 rotation 0 37.877567 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 593"
+  object id 593 visible 1 locked 1
+  shape box size 0.206617 1.14 0.08 position -2.729693 0.57 -2.950481 rotation 0 37.892788 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 594"
+  object id 594 visible 1 locked 1
+  shape box size 0.219496 0.004 0.035 position -3.226291 0.003 -3.590274 rotation 0 37.884315 0 color 0.85 0.94 0.96
+end
+entity "Стена 595"
+  object id 595 visible 1 locked 1
+  shape box size 0.268052 1.14 0.08 position -3.522483 0.57 -4.379808 rotation 0 35.706074 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 596"
+  object id 596 visible 1 locked 1
+  shape box size 0.19492 1.14 0.08 position -2.578656 0.57 -3.063657 rotation 0 35.730602 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 597"
+  object id 597 visible 1 locked 1
+  shape box size 0.280582 1.14 0.08 position -3.305486 0.57 -4.52703 rotation 0 32.67636 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 598"
+  object id 598 visible 1 locked 1
+  shape box size 0.18236 1.14 0.08 position -2.432742 0.57 -3.1631 rotation 0 32.71223 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 599"
+  object id 599 visible 1 locked 1
+  shape box size 0.293606 1.14 0.08 position -3.068989 0.57 -4.667232 rotation 0 28.738098 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 600"
+  object id 600 visible 1 locked 1
+  shape box size 0.169296 1.14 0.08 position -2.292142 0.57 -3.247004 rotation 0 28.785519 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 601"
+  object id 601 visible 1 locked 1
+  shape box size 0.219451 0.004 0.035 position -2.680565 0.003 -3.957118 rotation 0 28.755093 0 color 0.85 0.94 0.96
+end
+entity "Стена 602"
+  object id 602 visible 1 locked 1
+  shape box size 0.30333 1.14 0.08 position -2.812397 0.57 -4.794043 rotation 0 23.941854 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 603"
+  object id 603 visible 1 locked 1
+  shape box size 0.159533 1.14 0.08 position -2.155797 0.57 -3.314818 rotation 0 23.947996 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 604"
+  object id 604 visible 1 locked 1
+  shape box size 0.299034 1.14 0.08 position -2.543545 0.57 -4.899814 rotation 0 18.972017 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 605"
+  object id 605 visible 1 locked 1
+  shape box size 0.163848 1.14 0.08 position -2.016569 0.57 -3.369412 rotation 0 18.946623 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 606"
+  object id 606 visible 1 locked 1
+  shape box size 0.292518 1.14 0.08 position -2.271983 0.57 -4.981396 rotation 0 14.418275 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 607"
+  object id 607 visible 1 locked 1
+  shape box size 0.170388 1.14 0.08 position -1.868051 0.57 -3.413751 rotation 0 14.394593 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 608"
+  object id 608 visible 1 locked 1
+  shape box size 0.219453 0.004 0.035 position -2.070017 0.003 -4.197574 rotation 0 14.409729 0 color 0.85 0.94 0.96
+end
+entity "Стена 609"
+  object id 609 visible 1 locked 1
+  shape box size 0.285922 1.14 0.08 position -2.001401 0.57 -5.040884 rotation 0 10.331525 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 610"
+  object id 610 visible 1 locked 1
+  shape box size 0.177005 1.14 0.08 position -1.710174 0.57 -3.448206 rotation 0 10.311225 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 611"
+  object id 611 visible 1 locked 1
+  shape box size 0.279626 1.14 0.08 position -1.733762 0.57 -5.081066 rotation 0 6.703108 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 612"
+  object id 612 visible 1 locked 1
+  shape box size 0.183319 1.14 0.08 position -1.543927 0.57 -3.472948 rotation 0 6.686585 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 613"
+  object id 613 visible 1 locked 1
+  shape box size 0.273831 1.14 0.08 position -1.470193 0.57 -5.104686 rotation 0 3.503866 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 614"
+  object id 614 visible 1 locked 1
+  shape box size 0.189129 1.14 0.08 position -1.37045 0.57 -3.488315 rotation 0 3.490823 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 615"
+  object id 615 visible 1 locked 1
+  shape box size 0.21948 0.004 0.035 position -1.420322 0.003 -4.2965 rotation 0 3.498603 0 color 0.85 0.94 0.96
+end
+entity "Стена 616"
+  object id 616 visible 1 locked 1
+  shape box size 0.268612 1.14 0.08 position -1.211226 0.57 -5.114244 rotation 0 0.695048 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 617"
+  object id 617 visible 1 locked 1
+  shape box size 0.19436 1.14 0.08 position -1.190877 0.57 -3.494797 rotation 0 0.684917 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 618"
+  object id 618 visible 1 locked 1
+  shape box size 0.263962 1.14 0.08 position -0.957008 0.57 -5.111921 rotation 0 -1.764304 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 619"
+  object id 619 visible 1 locked 1
+  shape box size 0.199018 1.14 0.08 position -1.006239 0.57 -3.492995 rotation 0 -1.77212 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 620"
+  object id 620 visible 1 locked 1
+  shape box size 0.259832 1.14 0.08 position -0.70746 0.57 -5.099587 rotation 0 -3.912997 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 621"
+  object id 621 visible 1 locked 1
+  shape box size 0.203155 1.14 0.08 position -0.817421 0.57 -3.483571 rotation 0 -3.919026 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 622"
+  object id 622 visible 1 locked 1
+  shape box size 0.219494 0.004 0.035 position -0.76244 0.003 -4.291579 rotation 0 -3.915622 0 color 0.85 0.94 0.96
+end
+entity "Стена 623"
+  object id 623 visible 1 locked 1
+  shape box size 0.256151 1.14 0.08 position -0.462379 0.57 -5.078825 rotation 0 -5.785463 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 624"
+  object id 624 visible 1 locked 1
+  shape box size 0.206842 1.14 0.08 position -0.625143 0.57 -3.467211 rotation 0 -5.790135 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 625"
+  object id 625 visible 1 locked 1
+  shape box size 0.252841 1.14 0.08 position -0.221511 0.57 -5.050987 rotation 0 -7.410809 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 626"
+  object id 626 visible 1 locked 1
+  shape box size 0.210156 1.14 0.08 position -0.42997 0.57 -3.444597 rotation 0 -7.414457 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 627"
+  object id 627 visible 1 locked 1
+  shape box size 0.249822 1.14 0.08 position 0.015411 0.57 -5.017237 rotation 0 -8.812526 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 628"
+  object id 628 visible 1 locked 1
+  shape box size 0.213178 1.14 0.08 position -0.232319 0.57 -3.416396 rotation 0 -8.8154 0 color 0.31 0.49 0.55
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 629"
+  object id 629 visible 1 locked 1
+  shape box size 0.2195 0.004 0.035 position -0.108454 0.003 -4.216816 rotation 0 -8.813843 0 color 0.85 0.94 0.96
+end
+light "Солнечный свет"
+  object id 950 visible 1 locked 1
+  pose position -2.5 3 2.2 rotation 34 -128 -20 color 1 0.93 0.79
+  kind sun intensity 1.32 range 8 cone 40 softness 12 shadows 1
+end
+light "Рассеянный свет"
+  object id 951 visible 1 locked 1
+  pose position 4 2.5 3 rotation 28 140 0 color 0.74 0.85 1
+  kind sun intensity 0.48 range 8 cone 40 softness 12 shadows 0
+end
+joint "Левый шарнир"
+  object id 5
+  link a 3 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 -0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+joint "Правый шарнир"
+  object id 6
+  link a 4 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+sensor "Энкодер Л"
+  object id 7 visible 1 locked 0 parent 5
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер П"
+  object id 8 visible 1 locked 0 parent 6
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU корпуса"
+  object id 9 visible 1 locked 0 parent 2
+  pose position 0 0.19 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 60113
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "Стереокамера · 100 мм"
+  object id 24 visible 1 locked 0 parent 2
+  pose position 0.217 0.12 0 rotation -90 0 0 color 0.18 0.84 0.77
+  stereo width 512 height 256 fov 126 baseline 0.1 projector 1 noise 0 seed 0
+end

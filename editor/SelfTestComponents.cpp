@@ -175,25 +175,23 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* forces = w.findChild<QToolButton*>("forcesButton");
     const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    // The bar as the user placed it (2026-12-11, as Fusion's application bar): the history (Undo, Redo) at the left edge;
-    // Joint, Force; a gap; the run (2026-12-12: before the behaviour - ▶ is pressed most, Fitts), then the behaviour by the
-    // robot's roles (Приём, Действие, Композиция - constitution, articles 17-19) and Script.
+    const auto* graph = w.findChild<QToolButton*>("actionGraphButton");
     const auto* undo = w.findChild<QAction*>("actionUndo");
     const auto* acts = w.findChild<QToolButton*>("actionsButton");
     const auto* composition = w.findChild<QToolButton*>("compositionButton");
     const auto* redo = w.findChild<QAction*>("actionRedo");
-    c.check(at >= 0 && at + 13 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+    c.check(at >= 0 && at + 15 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
             !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
             actions[0] == undo && actions[1] == redo && actions[2]->isSeparator() &&
-            at + 13 < actions.size() && acts && composition &&
+            acts && composition && graph && graph->defaultAction() && graph->defaultAction()->objectName() == "actionGraph" &&
             bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4])) &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction() &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction()->objectName() == "actionPlay" &&
             actions[at + 8]->isSeparator() && bar->widgetForAction(actions[at + 9]) == sensors && bar->widgetForAction(actions[at + 10]) == acts &&
-            bar->widgetForAction(actions[at + 11]) == composition && bar->widgetForAction(actions[at + 12]) == script && actions[at + 13]->isSeparator(),
-            "the history - Undo, Redo - at the left edge; the bond: Joint, Force; then the run (▶ nearer the view: pressed most) and the behaviour - "
-            "Приём, Действие, Композиция, Script");
+            bar->widgetForAction(actions[at + 11]) == composition && actions[at + 12]->isSeparator() &&
+            bar->widgetForAction(actions[at + 13]) == graph && bar->widgetForAction(actions[at + 14]) == script && actions[at + 15]->isSeparator(),
+            "Undo and Redo first, Joint and Force, run controls, devices, then Graph and Script together");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     // Nothing selected, every sensor that needs a body grey (a camera stands free): the menu says why at its top, no hover needed; a body selected, the line goes.
     const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;

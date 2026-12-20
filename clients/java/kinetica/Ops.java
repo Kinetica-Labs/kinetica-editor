@@ -846,15 +846,67 @@ public final class Ops {
         }
     }
 
-    /** <code>ops_list</code>: Every operation of the editor: name, help, arguments, their JSON Schema, and kind - query (reads), edit (the scene, one undo step), window (the selection, the view, play and pause: never the authored scene) or action (files, plugins, the program). families: only the operations whose names begin so - ["scene", "sim"] gives scene_* and sim_*; protocol_version - what a client built for it may call: a client of N works with every program of N and later */
+    /** <code>graph_compile</code>: Export or validate document {nodes,wires} and revision. Ports use names or indices. Only apply:true replaces the graph in Edit. Pass revision to reject stale edits. Code execution requires separate authorization. The editor also accepts a literal ed.graph_compile(document={...}, apply=True) as source, returns python and mechanics, and supports undo. */
+    public static final class GraphCompile implements Operation {
+        public Boolean apply;
+        /** {} */
+        public String document;
+        public String revision;
+        public String source;
+        public GraphCompile() {}
+        public GraphCompile apply(boolean v) { this.apply = v; return this; }
+        public GraphCompile document(String v) { this.document = v; return this; }
+        public GraphCompile revision(String v) { this.revision = v; return this; }
+        public GraphCompile source(String v) { this.source = v; return this; }
+        @Override public String opName() { return "graph_compile"; }
+        @Override public String argsJson() {
+            Json o = new Json();
+            o.put("apply", apply);
+            o.put("document", document, true);
+            o.put("revision", revision);
+            o.put("source", source);
+            return o.end();
+        }
+    }
+
+    /** <code>graph_get</code>: Read nodes, typed ports, sampled wires and errors. The editor also returns physical mounts, overlays, selection, focus and compact view. In the editor use id, side and index to query compatible ports, or python for assembly commands. Use graph_compile for a reversible document. */
+    public static final class GraphGet implements Operation {
+        public Long id;
+        public Long index;
+        public Boolean python;
+        /** one of: in, out */
+        public String side;
+        public GraphGet() {}
+        public GraphGet id(long v) { this.id = v; return this; }
+        public GraphGet index(long v) { this.index = v; return this; }
+        public GraphGet python(boolean v) { this.python = v; return this; }
+        public GraphGet side(String v) { this.side = v; return this; }
+        @Override public String opName() { return "graph_get"; }
+        @Override public String argsJson() {
+            Json o = new Json();
+            o.put("id", id);
+            o.put("index", index);
+            o.put("python", python);
+            o.put("side", side);
+            return o.end();
+        }
+    }
+
+    /** <code>ops_list</code>: Look up operations by exact names or families (first word, e.g. assembly). Filters intersect. brief:true returns name, args and kind only. Omit brief for help and JSON Schema. Without filters returns the entire catalog. */
     public static final class OpsList implements Operation {
+        public Boolean brief;
         public String families;
+        public String names;
         public OpsList() {}
+        public OpsList brief(boolean v) { this.brief = v; return this; }
         public OpsList families(String v) { this.families = v; return this; }
+        public OpsList names(String v) { this.names = v; return this; }
         @Override public String opName() { return "ops_list"; }
         @Override public String argsJson() {
             Json o = new Json();
+            o.put("brief", brief);
             o.put("families", families, true);
+            o.put("names", names, true);
             return o.end();
         }
     }

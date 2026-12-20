@@ -184,6 +184,9 @@ class Body(SceneObject):
     opacity = property(lambda self: (lambda v: 1.0 if v is None else v)(self._get("shape", "opacity")),
                        lambda self, v: self._set("shape", "opacity", float(v), f"{self.ref}.opacity = {float(v)}"),
                        doc="How solid it looks: 1 - solid, less - see-through (glass). Its look only")
+    camera_ghost = property(lambda self: self._get("shape", "camera_ghost") == 1,
+                            lambda self, v: self._set("shape", "camera_ghost", int(bool(v)), f"{self.ref}.camera_ghost = {bool(v)}"),
+                            doc="Omit the shape from imaging sensors and shadow maps. Physics is unchanged.")
     mass = property(lambda self: self._get("rigid", "mass") or 0.0,
                     lambda self, v: self._set("rigid", "mass", float(v), f"{self.ref}.mass = {float(v)}"),
                     doc="Its mass given, kg (0: the shape's volume times the density)")

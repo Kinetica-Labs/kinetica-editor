@@ -5,6 +5,7 @@
 #include "SceneBuilder.h"
 #include "ApiConsole.h"
 #include "CodeEditor.h"
+#include "GraphScriptRows.h"
 #include "NumberField.h"
 #include "UiLanguage.h"
 #include "scene/SceneOps.h"
@@ -175,6 +176,7 @@ void SceneBuilder::buildSceneList() {
     listPanel_->setObjectName("builderPanel");
     auto* col = column(listPanel_, 8);
     list_ = new QTreeWidget;
+    auto* scripts = new GraphScriptRows(list_);
     list_->setMinimumHeight(150);
     list_->setColumnCount(3);
     list_->setHeaderHidden(true);
@@ -206,13 +208,17 @@ void SceneBuilder::buildSceneList() {
         }
         openSource(source, schema.value("source_line").toInt());
     };
-    connect(list_, &QTreeWidget::itemClicked, this, [this, openComponent](QTreeWidgetItem* row, int column) {
+    connect(list_, &QTreeWidget::itemClicked, this, [this, openComponent, scripts](QTreeWidgetItem* row, int column) {
+        if (GraphScriptRows::owns(row)) return scripts->activate(row,false);
         if (row->data(0, kPluginComponentRole).isValid()) openComponent(row);
         else onListClicked(row, column);
     });
     auto* openComponentKey = new QShortcut(QKeySequence(Qt::Key_Return), list_, nullptr, nullptr, Qt::WidgetShortcut);
-    connect(openComponentKey, &QShortcut::activated, this, [this, openComponent] {
-        if (auto* row = list_->currentItem()) openComponent(row);
+    connect(openComponentKey, &QShortcut::activated, this, [this, openComponent, scripts] {
+        if (auto* row = list_->currentItem()) {
+            if (GraphScriptRows::owns(row)) scripts->activate(row,true);
+            else openComponent(row);
+        }
     });
     // The window handles scene objects. Component rows have no scene object ID and their own menu.
     connect(list_, &QWidget::customContextMenuRequested, this, [this, openSource](const QPoint& at) {
@@ -277,13 +283,13 @@ void SceneBuilder::buildSceneList() {
     connect(list_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
         const bool adding = (QApplication::keyboardModifiers() | listKeys_) & (Qt::ShiftModifier | Qt::ControlModifier);
         const QScopedValueRollback<bool> picking(listPicking_, true);
-        if (item && !filling_ && !adding && !item->data(0, kPluginComponentRole).isValid())
+        if (item && !filling_ && !adding && !GraphScriptRows::owns(item) && !item->data(0, kPluginComponentRole).isValid())
             setSelected(item->data(0, Qt::UserRole).toUInt()); // the arrow keys
     });
     auto* del = new QShortcut(QKeySequence::Delete, list_, nullptr, nullptr, Qt::WidgetShortcut);
     connect(del, &QShortcut::activated, this, [this] {
         const auto* row = list_->currentItem();
-        if (!row || !row->data(0, kPluginComponentRole).isValid()) removeSelected();
+        if (!GraphScriptRows::owns(row) && (!row || !row->data(0, kPluginComponentRole).isValid())) removeSelected();
     });
     // A tree of a robot grows a row per hub, joint and sensor: a tester spent 25 calls finding the chassis in 30 rows.
     // Typing here keeps the rows whose name has the words, and their parents - as a 3D program's outliner search.
@@ -467,6 +473,10 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     opacity_->setToolTip(uiText("Kinetica", "1 — сплошное; меньше — просвечивает: стекло, экран, ограждение. Только вид: физика этого не знает."));
     connect(opacity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &SceneBuilder::onDetailsEdited);
     f->addRow(uiText("Kinetica", "Непрозрачность"), opacity_);
+    cameraGhost_ = new QCheckBox(uiText("Kinetica", "Призрак для камер"));
+    cameraGhost_->setObjectName("cameraGhost");
+    cameraGhost_->setToolTip(uiText("Kinetica", "Объект виден в редакторе. Камеры и стереопары видят фон за ним. Тень отключается, физика не меняется."));
+    f->addRow(cameraGhost_);
 
     // One independent surface property, shared by instances. Keep zero distinct from removing the row.
     emissionRow_ = new QWidget;
@@ -492,18 +502,25 @@ void SceneBuilder::buildGeometryCard(QVBoxLayout* col) {
     remove->setToolTip(uiText("Kinetica", "Убрать излучение"));
     row->addWidget(remove);
     f->addRow(emissionRow_);
-    const auto editEmission = [this](auto change, bool click) {
+    const auto editShapes = [this](auto change, bool click) {
         if (filling_) return;
         SceneGraph before, after;
         std::set<uint32_t> seen;
         for (uint32_t id : selection_) {
             const Entity* e = masterById(id);
-            if (!e || !e->emission.enabled || !seen.insert(e->id).second) continue;
+            if (!e || !seen.insert(e->id).second) continue;
             before.entities.push_back(*e);
             after.entities.push_back(*e);
-            change(after.entities.back().emission);
+            change(after.entities.back());
         }
         commitInspectorFields(before, after, click);
+    };
+    connect(cameraGhost_, &QCheckBox::clicked, this, [this, editShapes](bool on) {
+        editShapes([on](Entity& e) { e.cameraGhost = on; }, true);
+        fillInspector();
+    });
+    const auto editEmission = [editShapes](auto change, bool click) {
+        editShapes([&](Entity& e) { if (e.emission.enabled) change(e.emission); }, click);
     };
     connect(emissionIntensity_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [editEmission](double value) {
         if (value >= 0) editEmission([value](SurfaceEmission& e) { e.intensity = Real(value); }, false);
@@ -788,6 +805,12 @@ void SceneBuilder::fillInspector() {
         texture_->setTexture(shown.texture, QString::fromStdString(graph_.baseDirectory), shown.size);
         size_->setValue(shown.size);
         opacity_->setValue(shown.opacity);
+        const bool mixedGhost = std::any_of(selection_.begin(), selection_.end(), [&](uint32_t id) {
+            const auto* part = masterById(id);
+            return part && part->cameraGhost != shown.cameraGhost;
+        });
+        cameraGhost_->setTristate(mixedGhost);
+        cameraGhost_->setCheckState(mixedGhost ? Qt::PartiallyChecked : shown.cameraGhost ? Qt::Checked : Qt::Unchecked);
         bool allEmit = !goal, mixedColor = false, mixedIntensity = false;
         const auto& tint = shown.emission.color;
         for (uint32_t id : selection_) {
@@ -989,6 +1012,7 @@ void SceneBuilder::applyListFilter() {
 
 void SceneBuilder::refreshCodeEditorShortcuts() {
     const QSignalBlocker quiet(list_);
+    list_->findChild<GraphScriptRows*>()->refresh();
     CodeEditorShortcut shortcut;
     for (QTreeWidgetItemIterator it(list_); *it; ++it) {
         auto* row = *it;
@@ -1068,6 +1092,7 @@ bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
         const bool key = type == QEvent::KeyPress || type == QEvent::ShortcutOverride; // Esc while dragging is the drag's, not the window's
         const int k = key ? static_cast<QKeyEvent*>(event)->key() : 0;
         if (k == Qt::Key_Escape && !listDragged_.empty()) return event->accept(), type == QEvent::KeyPress ? (endListDrag(), true) : true;
+        if (k == Qt::Key_F2 && GraphScriptRows::owns(list_->currentItem())) return true;
         if (k == Qt::Key_F2 && selectedId_ && type == QEvent::KeyPress) return startRename(selectedId_), true;
         return false;
     }
@@ -1081,7 +1106,9 @@ bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
         listKeys_ = m->modifiers();
         const QModelIndex index = list_->indexAt(at);
         const uint32_t id = index.isValid() ? index.siblingAtColumn(0).data(Qt::UserRole).toUInt() : 0;
-        listPress_ = m->button() == Qt::LeftButton && index.column() == 0 && objectById(id) && !objectById(id)->locked ? at : QPoint(-1, -1);
+        const auto* rowObject = objectById(id);
+        const bool draggable = rowObject ? !rowObject->locked : ke::findJoint(graph_, id) != nullptr;
+        listPress_ = m->button() == Qt::LeftButton && index.column() == 0 && draggable ? at : QPoint(-1, -1);
         if (m->button() != Qt::LeftButton || (index.column() != 1 && index.column() != 2) || !objectById(id)) return false;
         index.column() == 1 ? toggleVisible(id) : toggleLocked(id);
         return true;
@@ -1091,10 +1118,14 @@ bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
         if (listDragged_.empty()) { // past the drag distance: the selected rows go, or the pressed one alone
             if ((at - listPress_).manhattanLength() < QApplication::startDragDistance()) return false;
             const uint32_t id = list_->indexAt(listPress_).siblingAtColumn(0).data(Qt::UserRole).toUInt();
-            listDragged_ = isSelected(id) ? selectionRoots() : ke::topmost(graph_, {id});
+            // Joint rows may bind to a graph node but cannot be reparented like bodies.
+            if (ke::findJoint(graph_, id)) listDragged_ = {id};
+            else listDragged_ = isSelected(id) ? selectionRoots() : ke::topmost(graph_, {id});
             if (listDragged_.empty()) return listPress_ = QPoint(-1, -1), false;
         }
-        listDragTo(at);
+        if (!ke::findJoint(graph_, listDragged_.front())) listDragTo(at);
+        emit sceneRowDrag(listDragged_.size() == 1 ? listDragged_.front() : 0,
+                          list_->viewport()->mapToGlobal(at), false);
         return true;
     case QEvent::MouseButtonRelease: {
         listPress_ = QPoint(-1, -1);
@@ -1103,7 +1134,9 @@ bool SceneBuilder::listEvent(QObject* watched, QEvent* event) {
         const std::vector<uint32_t> dragged = listDragged_;
         endListDrag();
         const QScopedValueRollback<bool> picking(listPicking_, true); // the list stays in front with what was dropped selected
-        if (list_->viewport()->rect().contains(at)) hangUnder(dragged, listDropParent(at, mark)); // let go outside: nothing
+        if (list_->viewport()->rect().contains(at)) {
+            if (!ke::findJoint(graph_, dragged.front())) hangUnder(dragged, listDropParent(at, mark));
+        } else if (dragged.size() == 1) emit sceneRowDrag(dragged.front(), list_->viewport()->mapToGlobal(at), true);
         return true; // not a click on the row it was dropped on
     }
     default:
@@ -1157,7 +1190,9 @@ void SceneBuilder::listDragTo(const QPoint& at) {
 }
 
 void SceneBuilder::endListDrag() {
+    listPress_ = QPoint(-1, -1);
     listDragged_.clear();
+    emit sceneRowDrag(0, {}, false);
     dropParent_ = UINT32_MAX;
     dropMark_->hide();
     list_->viewport()->unsetCursor();

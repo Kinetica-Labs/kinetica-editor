@@ -29,6 +29,8 @@ public:
     ~ControllerKeys() override;
     void usePad(std::unique_ptr<Gamepad> pad); // a pad besides the one plugged in (a phone's thumb sticks, a self-test's)
     double pluggedValue(const std::string& control) const; // the plugged-in pad's control now (0: none)
+    void watchGraphPad(bool on);
+    const Gamepad* currentPad() const { return found_ ? found_.get() : given_.get(); }
     void sync();                // the mode changed: on at ▶ with a panel, off at ■, every key let go
     bool active() const { return active_; }
     bool waiting() const { return active_ && !pressed_; } // on, and no key of a panel pressed yet: the robot stands still
@@ -37,6 +39,7 @@ public:
     QString note() const;       // the rows in one line, for the simulation bar (empty: off)
 
 signals:
+    void padSampled();
     void changed();             // on or off
 
 protected:
@@ -58,6 +61,7 @@ private:
     std::map<std::string, std::string> sent_; // "panel/action": the value sent last, as text
     std::unique_ptr<Gamepad> given_, found_;  // usePad's, and the one plugged in: their controls summed
     QTimer* padTimer_ = nullptr;
+    bool graphPad_ = false, panelPad_ = false;
     int padLooks_ = 0;                        // ticks since the last look for a pad
     std::map<std::string, bool> padDown_;     // "panel/action": a toggle's pad button down at the last read
 };

@@ -42,7 +42,8 @@ struct Frame {
         bool rounded = false;                // a cylinder or cone: the viewer smooths its side and keeps the cap edges (the ray tracer keeps facets)
         bool sleeping = false;
         bool movable = true;                 // a dynamic body the mouse may grab
-        bool marker = false;                 // an editor's mark (an IK goal: intent), not matter: no sensor sees it
+        bool marker = false;                 // a pickable editor handle, including visible goal markers
+        bool cameraGhost = false;            // omitted from imaging sensors and shadow maps
         bool goal = false;                   // a goal of the robot (where it goes): a marker the person always sees - the marks' eye hides only the editor's helpers
         bool robot = false;                  // a link of a robot (bodies tied by joints), not a thing lying about
         uint32_t grabOwner = 0;              // a visual shell follows this physical object, keeping its own pose and hit surface

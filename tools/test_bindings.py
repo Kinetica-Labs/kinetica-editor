@@ -1,7 +1,7 @@
 """The bindings' contract (docs/contracts/bindings.md): every language's first rung gives the C one's answer byte for byte -
 a box falls 60 frames and sim_measure answers, sent by the operations' own classes (level 2) - every binding has exactly
-the contract's level-1 names, and the level-2 classes are what tools/gen_bindings.py writes from the core's ops_list now. Python goes
-over the wire (kinetica-core) and is compared parsed. A missing build or toolchain skips with the reason, never silently.
+the contract's level-1 names, and the level-2 classes are what tools/gen_bindings.py writes from the core's ops_list now. Python
+compares decoded replies through both the child process and the C library. A missing build or toolchain skips with the reason.
 
     python3 tools/test_bindings.py        (after cmake --build build: kinetica_c, ke-hello-c, kinetica-core, kinetica_jni)
 """
@@ -12,11 +12,17 @@ import shutil
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build")
 sys.path.insert(0, os.path.join(ROOT, "clients", "python"))
 from kinetica.core import Core, find_core  # noqa: E402
+from kinetica import OperationError, Scene  # noqa: E402
+
+LIB = Path(BUILD) / ("kinetica_c.dll" if os.name == "nt" else
+                     "libkinetica_c.dylib" if sys.platform == "darwin" else "libkinetica_c.so")
+DATA = Path(ROOT) / "data"
 
 
 def run(cmd, **env):
@@ -69,6 +75,59 @@ class Bindings(unittest.TestCase):
             self.assertEqual(core.call("sim_measure", objects=[box]), json.loads(self.answer))
         finally:
             core.close()
+
+    def test_python_in_process_answers_as_c(self):
+        with Scene.native(LIB, DATA) as scene:
+            box = scene.add("box", role="rigid", position=[0, 1, 0])
+            scene.ed.sim_step(frames=60, state=False)
+            self.assertEqual(scene.ed.sim_measure(objects=[box.id]), json.loads(self.answer))
+
+    def test_native_errors_and_ownership(self):
+        with self.assertRaisesRegex(RuntimeError, "sensors"):
+            Scene.native(LIB, DATA / "no-such-folder")
+        with Scene.native(LIB, DATA) as scene:
+            robot = scene.add(name="Робот α")
+            with Scene.native(LIB, DATA) as second:
+                self.assertNotIn("Робот α", [obj.name for obj in second.objects])
+                second.add(name="Робот β")
+                self.assertNotIn("Робот β", [obj.name for obj in scene.objects])
+            with self.assertRaises(OperationError):
+                scene.ed.scene_list(bogus=True)
+            self.assertEqual(scene.objects[robot.id].name, "Робот α")
+        scene.close()
+        with self.assertRaises(ConnectionError):
+            scene.ed.scene_list()
+        with Scene.native(LIB, DATA) as another:
+            self.assertNotIn("Робот α", [obj.name for obj in another.objects])
+
+    def test_native_and_process_physics(self):
+        # No window, Python nodes or pilot. Compare every body, joint, sensor and contact at the same ticks.
+        try:
+            find_core()
+        except FileNotFoundError:
+            self.skipTest("kinetica-core is not built")
+        folder = Path(ROOT) / "examples/scenes"
+        scenes = [folder / "ur5e.kscene"]
+        scenes.extend(p.with_suffix("").with_suffix("") for p in sorted(folder.rglob("*.kscene.graph.json")))
+        for path in scenes:
+            with self.subTest(scene=path.name):
+                self.compare_physics(path)
+
+    def compare_physics(self, path):
+        with Scene.native(LIB, DATA) as native, Scene() as process:
+            self.assertEqual(native.ed.ops_list(), process.ed.ops_list())
+            for scene in (native, process):
+                scene.open(str(path))
+            self.assertEqual(native.ed.assembly_check(), process.ed.assembly_check())
+            for frames in (1, 9, 50):
+                states = []
+                for scene in (native, process):
+                    result = scene.ed.sim_step(frames=frames, state=False)
+                    self.assertEqual(result["completed_frames"], frames)
+                    state = scene.ed.sim_state()
+                    state.pop("step_ms", None)  # Wall-clock duration, not simulated time.
+                    states.append(state)
+                self.assertEqual(*states)
 
     def test_the_operations_classes_are_current(self):
         # Level 2 is written by tools/gen_bindings.py from the core's ops_list: an operation changed, the files follow.

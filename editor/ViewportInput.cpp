@@ -72,7 +72,7 @@ void Viewport::viewAlong(int k) {
 QVector3D Viewport::pointUnderCursor(const QPointF& pos) const {
     const Ray ray = camera_.screenRay(pos, size());
     const auto q = [](const Vector3& p) { return QVector3D(p.x, p.y, p.z); };
-    if (editMode_) {
+    if (editMode_ && !layout_.frame) {
         for (const PickHit& h : pickAll(ray))
             if (h.normal.x != 0 || h.normal.y != 0 || h.normal.z != 0) return q(h.point); // a mesh's polygon, not a glyph
     } else {
@@ -114,6 +114,17 @@ void Viewport::mousePressEvent(QMouseEvent* e) {
     setFocus(Qt::MouseFocusReason); // the keys (W A S D, X Y Z during a drag) come here
     stopGlide();                    // a person takes the view: view_look's glide and turntable end
     if (navPress(e)) return;
+    if (layout_.frame) {
+        // Inspect a displaced mesh, but never start a transform at a fictitious position.
+        if (e->button() == Qt::LeftButton && cameraMoveFor(e->button(), e->modifiers()) == CameraMove::None) {
+            int body;
+            Vector3 point;
+            const bool hit = pickAnyBody(camera_.screenRay(e->position(), size()), body, point);
+            return emit entityClicked(hit ? layout_.frame->bodies[size_t(body)].object : 0);
+        }
+        grabbed_ = &cameraTool_;
+        return grabbed_->press(*this, e);
+    }
     if (!toolOp_.isEmpty() && e->button() == Qt::LeftButton && !(e->modifiers() & Qt::AltModifier)) { // a plugin's tool takes the click
         grabbed_ = &pluginTool_;
         return pluginTool_.press(*this, e);
@@ -185,6 +196,7 @@ void Viewport::mouseMoveEvent(QMouseEvent* e) {
         update();
     }
     if (grabbed_) grabbed_->move(*this, e);
+    else if (layout_.frame) return;
     else if (editMode_ && createMode_) createTool_.move(*this, e); // the cross under the mouse, or a shape's height
     else if (editMode_ && magnetMode_) magnetTool_.move(*this, e); // the face under the mouse
     else if (editMode_) editTool_.move(*this, e); // hover, or a keyboard transform following the mouse
@@ -222,6 +234,7 @@ void Viewport::wheelEvent(QWheelEvent* e) {
 // A double click is F: the selected object framed (on empty space the first click selected nothing,
 // so the whole scene). Not on the navigation cube or a gizmo handle.
 void Viewport::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (layout_.frame) return;
     if (editMode_ && createMode_) return mousePressEvent(e); // making shapes: a quick second click is a click
     if (e->button() != Qt::LeftButton || navCube_.hit(e->position(), viewMatrix(), size()) != NavCube::kOutside) return;
     if (!editMode_) return frameScene();
@@ -260,6 +273,8 @@ bool isMagnetKey(const QKeyEvent* k) {
 } // namespace
 
 void Viewport::keyPressEvent(QKeyEvent* e) {
+    if (layout_.frame && e->key() == Qt::Key_Escape) return setLayoutOffsets({}, 0.55, false);
+    if (layout_.frame) return QOpenGLWidget::keyPressEvent(e);
     if (!toolOp_.isEmpty() && e->key() == Qt::Key_Escape) return setPluginTool({}, {});
     if (editMode_ && createMode_ && createTool_.type(*this, e)) return updateHint(); // a size typed, Enter takes it
     if (editMode_ && createMode_ && e->key() == Qt::Key_Escape) { // the thing begun dropped; nothing begun: the mode left
@@ -353,7 +368,7 @@ bool Viewport::event(QEvent* e) {
         const bool magnet = editMode_ && magnetMode_ && !rightHeld_ && isMagnetKey(k);
         const bool create = editMode_ && createMode_ && (k->key() == Qt::Key_Escape || k->key() == Qt::Key_Backspace || createTool_.takes(createWhat_, k));
         const bool tool = !toolOp_.isEmpty() && k->key() == Qt::Key_Escape;
-        if (gizmo_.dragging() || flight || magnet || create || tool) { // X, Esc, digits, W A S D... belong to the drag, not to the window's shortcuts
+        if (gizmo_.dragging() || flight || magnet || create || tool || (layout_.frame && k->key() == Qt::Key_Escape)) {
             e->accept();
             return true;
         }
@@ -365,6 +380,7 @@ bool Viewport::event(QEvent* e) {
 // Edit mode: picking, the gizmo, keyboard transforms
 // ---------------------------------------------------------------------------
 void Viewport::setEditMode(bool on) {
+    if (!on && layout_.frame) setLayoutOffsets({}, 0, false);
     if (!on) cancelModal(), setCreateMode(false);
     editMode_ = on;
     setMouseTracking(true); // the navigation cube lights up under the mouse in every mode

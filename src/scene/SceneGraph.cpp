@@ -375,6 +375,7 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
     o << " size " << vec(e.size) << " position " << vec(e.position)
       << " rotation " << vec(e.rotationDeg) << " color " << vec(e.color);
     if (e.opacity < 1) o << " opacity " << num(e.opacity); // written when set, as the words that came after the first sample
+    if (e.cameraGhost) o << " camera_ghost 1";
     o << "\n";
     if (e.goalOf != 0) o << "  goal effector " << e.goalOf << "\n";
     if (e.targetOf != 0) o << "  target camera " << e.targetOf << "\n";
@@ -771,6 +772,7 @@ static const Key<Entity> kShapeKeys[] = {
     {"color", "vector 0..1", "", [](LineReader& r, Entity& e, std::string&) { return r.vector(e.color); }},
     {"file", "text: an OBJ or STL file, from the scene's folder", "", text<Entity, &Entity::meshFile>},
     {"opacity", "number 0..1", "", [](LineReader& r, Entity& e, std::string&) { return within(r, e.opacity, 0, 1); }},
+    {"camera_ghost", "flag: omit from camera and stereo frames and shadow maps", "", flag<Entity, &Entity::cameraGhost>},
 };
 static const char* const kTextureNames[] = {"none", "checker", "image", "speckle", "stone"}; // in the order of TextureKind
 static const Key<SurfaceEmission> kEmissionKeys[] = {

@@ -1,0 +1,1509 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 40 3 40
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 40 0.02 40 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
+  texture kind image repeats 0.25 file "../models/ur5e/studio-floor.png"
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Корпус"
+  object id 2 visible 1 locked 0
+  shape box size 0.38 0.38 0.38 position 0.00854223 0.66 -4.32061119 rotation 0 4.18503597 0 color 0.09 0.62 0.65
+  rigid density 67.2165 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Левое колесо"
+  object id 3 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position -0.00970221 0.3 -4.56994459 rotation 90 4.18503597 0 color 0.12 0.165 0.23
+  rigid density 40.8196 friction 1.1158 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Правое колесо"
+  object id 4 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0.02678666 0.3 -4.07127780 rotation 90 4.18503597 0 color 0.12 0.165 0.23
+  rigid density 40.8196 friction 1.1158 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Нос · полоса"
+  object id 19 visible 1 locked 1 parent 2
+  shape box size 0.088 0.005 0.034 position 0.083 0.192 0 rotation 0 0 0 color 1 0.77 0.2
+end
+entity "Нос · левая риска"
+  object id 20 visible 1 locked 1 parent 2
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 -0.038 rotation 0 -42 0 color 1 0.77 0.2
+end
+entity "Нос · правая риска"
+  object id 21 visible 1 locked 1 parent 2
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 0.038 rotation 0 42 0 color 1 0.77 0.2
+end
+joint "Левый шарнир"
+  object id 5
+  link a 3 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 -0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+joint "Правый шарнир"
+  object id 6
+  link a 4 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+sensor "Энкодер Л"
+  object id 7 visible 1 locked 0 parent 5
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер П"
+  object id 8 visible 1 locked 0 parent 6
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU корпуса"
+  object id 9 visible 1 locked 0 parent 2
+  pose position 0 0.19 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 1907
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "Лидар RPLIDAR A1"
+  object id 24 visible 1 locked 0 parent 2
+  pose position 0 0.235 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 1907
+  model "RPLIDAR A1"
+  spec rays_h 17 fov_h_deg 144 rays_v 1 fov_v_deg 0 min_m 0.15 max_m 12 accuracy_mm 150 accuracy_pct 1.55 rate_hz 5.5 mass_kg 0.17
+end
+entity "Стена 100"
+  object id 100 visible 1 locked 1
+  shape box size 0.437301 1.14 0.08000 position 0.101298 0.57 -5.151888 rotation 0 -0.59248 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 101"
+  object id 101 visible 1 locked 1
+  shape box size 0.090963 1.14 0.08000 position 0.149593 0.57 -3.615690 rotation 0 14.33849 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 102"
+  object id 102 visible 1 locked 1
+  shape box size 0.263005 0.004 0.03500 position 0.125445 0.003 -4.383789 rotation 0 1.73020 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 103"
+  object id 103 visible 1 locked 1
+  shape box size 0.426486 1.14 0.08000 position 0.515189 0.57 -5.100220 rotation 0 -13.81011 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 104"
+  object id 104 visible 1 locked 1
+  shape box size 0.103594 1.14 0.08000 position 0.233618 0.57 -3.626909 rotation 0 1.80379 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 105"
+  object id 105 visible 1 locked 1
+  shape box size 0.408344 1.14 0.08000 position 0.894500 0.57 -4.963760 rotation 0 -26.03756 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 106"
+  object id 106 visible 1 locked 1
+  shape box size 0.130214 1.14 0.08000 position 0.337309 0.57 -3.616548 rotation 0 -11.51907 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 107"
+  object id 107 visible 1 locked 1
+  shape box size 0.386078 1.14 0.08000 position 1.222705 0.57 -4.765237 rotation 0 -36.60613 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 108"
+  object id 108 visible 1 locked 1
+  shape box size 0.162713 1.14 0.08000 position 0.464500 0.57 -3.575086 rotation 0 -23.17680 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 109"
+  object id 109 visible 1 locked 1
+  shape box size 0.272923 0.004 0.03500 position 0.843603 0.003 -4.170162 rotation 0 -32.76017 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 110"
+  object id 110 visible 1 locked 1
+  shape box size 0.361134 1.14 0.08000 position 1.495865 0.57 -4.529844 rotation 0 -45.19636 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 111"
+  object id 111 visible 1 locked 1
+  shape box size 0.193833 1.14 0.08000 position 0.610498 0.57 -3.496650 rotation 0 -32.44719 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 112"
+  object id 112 visible 1 locked 1
+  shape box size 0.332942 1.14 0.08000 position 1.718293 0.57 -4.280018 rotation 0 -51.71898 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 113"
+  object id 113 visible 1 locked 1
+  shape box size 0.219512 1.14 0.08000 position 0.767471 0.57 -3.382104 rotation 0 -39.33541 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 114"
+  object id 114 visible 1 locked 1
+  shape box size 0.300277 1.14 0.08000 position 1.898005 0.57 -4.034350 rotation 0 -56.14592 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 115"
+  object id 115 visible 1 locked 1
+  shape box size 0.238790 1.14 0.08000 position 0.929381 0.57 -3.237661 rotation 0 -43.93428 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 116"
+  object id 116 visible 1 locked 1
+  shape box size 0.268093 0.004 0.03500 position 1.413693 0.003 -3.636005 rotation 0 -50.77174 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 117"
+  object id 117 visible 1 locked 1
+  shape box size 0.262730 1.14 0.08000 position 2.044001 0.57 -3.807878 rotation 0 -58.39472 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 118"
+  object id 118 visible 1 locked 1
+  shape box size 0.252872 1.14 0.08000 position 1.094347 0.57 -3.072007 rotation 0 -46.23468 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 119"
+  object id 119 visible 1 locked 1
+  shape box size 0.222067 1.14 0.08000 position 2.164912 0.57 -3.611755 rotation 0 -58.28766 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 120"
+  object id 120 visible 1 locked 1
+  shape box size 0.263888 1.14 0.08000 position 1.264966 0.57 -2.894267 rotation 0 -46.11028 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 121"
+  object id 121 visible 1 locked 1
+  shape box size 0.183748 1.14 0.08000 position 2.268690 0.57 -3.451582 rotation 0 -55.55852 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 122"
+  object id 122 visible 1 locked 1
+  shape box size 0.273015 1.14 0.08000 position 1.447018 0.57 -2.713742 rotation 0 -43.45434 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 123"
+  object id 123 visible 1 locked 1
+  shape box size 0.227227 0.004 0.03500 position 1.857854 0.003 -3.082662 rotation 0 -48.25359 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 124"
+  object id 124 visible 1 locked 1
+  shape box size 0.157455 1.46 0.08000 position 2.364105 0.73 -3.325132 rotation 0 -49.89868 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 125"
+  object id 125 visible 1 locked 1
+  shape box size 0.278557 1.46 0.08000 position 1.645999 0.73 -2.540935 rotation 0 -38.54329 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 126"
+  object id 126 visible 1 locked 1
+  shape box size 0.345083 0.06 1.14419 position 2.005052 1.49 -2.933033 rotation 0 -42.54715 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 127"
+  object id 127 visible 1 locked 1
+  shape box size 0.152947 1.46 0.08000 position 2.463628 0.73 -3.222686 rotation 0 -41.62893 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 128"
+  object id 128 visible 1 locked 1
+  shape box size 0.277205 1.46 0.08000 position 1.862133 0.73 -2.386730 rotation 0 -32.45434 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 129"
+  object id 129 visible 1 locked 1
+  shape box size 0.342486 0.06 1.11076 position 2.162881 1.49 -2.804708 rotation 0 -35.63547 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 130"
+  object id 130 visible 1 locked 1
+  shape box size 0.171565 1.46 0.08000 position 2.583202 0.73 -3.132397 rotation 0 -33.01760 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 131"
+  object id 131 visible 1 locked 1
+  shape box size 0.269106 1.46 0.08000 position 2.088652 0.73 -2.257376 rotation 0 -26.91727 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 132"
+  object id 132 visible 1 locked 1
+  shape box size 0.348056 0.06 1.08521 position 2.335927 1.49 -2.694886 rotation 0 -29.25276 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 133"
+  object id 133 visible 1 locked 1
+  shape box size 1.028945 0.035 0.06000 position 2.245165 1.535 -2.745721 rotation 0 -122.22479 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Разметка 134"
+  object id 134 visible 1 locked 1
+  shape box size 0.220056 0.004 0.03500 position 2.335927 0.003 -2.694886 rotation 0 -29.25276 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 135"
+  object id 135 visible 1 locked 1
+  shape box size 0.204398 1.46 0.08000 position 2.736063 0.73 -3.045742 rotation 0 -26.67162 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 136"
+  object id 136 visible 1 locked 1
+  shape box size 0.258568 1.46 0.08000 position 2.316382 0.73 -2.150125 rotation 0 -23.44698 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 137"
+  object id 137 visible 1 locked 1
+  shape box size 0.359398 0.06 1.06830 position 2.526222 1.49 -2.597934 rotation 0 -24.86028 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 138"
+  object id 138 visible 1 locked 1
+  shape box size 0.240583 1.46 0.08000 position 2.926868 0.73 -2.957058 rotation 0 -23.46154 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 139"
+  object id 139 visible 1 locked 1
+  shape box size 0.248621 1.46 0.08000 position 2.538631 0.73 -2.055409 rotation 0 -22.70201 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 140"
+  object id 140 visible 1 locked 1
+  shape box size 0.372597 0.06 1.06052 position 2.732750 1.49 -2.506233 rotation 0 -23.07522 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 141"
+  object id 141 visible 1 locked 1
+  shape box size 0.273550 1.46 0.08000 position 3.151897 0.73 -2.860003 rotation 0 -23.21576 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 142"
+  object id 142 visible 1 locked 1
+  shape box size 0.238560 1.46 0.08000 position 2.750720 0.73 -1.962477 rotation 0 -24.66417 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 143"
+  object id 143 visible 1 locked 1
+  shape box size 0.384036 0.06 1.06209 position 2.951309 1.49 -2.411240 rotation 0 -23.88805 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 144"
+  object id 144 visible 1 locked 1
+  shape box size 0.256036 0.004 0.03500 position 2.951309 0.003 -2.411240 rotation 0 -23.88805 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 145"
+  object id 145 visible 1 locked 1
+  shape box size 0.301034 1.46 0.08000 position 3.402435 0.73 -2.746053 rotation 0 -25.58040 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 146"
+  object id 146 visible 1 locked 1
+  shape box size 0.225940 1.46 0.08000 position 2.947112 0.73 -1.863145 rotation 0 -29.12298 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 147"
+  object id 147 visible 1 locked 1
+  shape box size 0.391370 0.06 1.07298 position 3.174773 1.49 -2.304599 rotation 0 -27.08715 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 148"
+  object id 148 visible 1 locked 1
+  shape box size 0.998389 0.035 0.06000 position 3.062874 1.535 -2.361829 rotation 0 -115.09948 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Стена 149"
+  object id 149 visible 1 locked 1
+  shape box size 0.323305 1.46 0.08000 position 3.667176 0.73 -2.605124 rotation 0 -30.29986 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 150"
+  object id 150 visible 1 locked 1
+  shape box size 0.208903 1.46 0.08000 position 3.120255 0.73 -1.753281 rotation 0 -35.95318 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 151"
+  object id 151 visible 1 locked 1
+  shape box size 0.393811 0.06 1.09287 position 3.393716 1.49 -2.179202 rotation 0 -32.48973 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 152"
+  object id 152 visible 1 locked 1
+  shape box size 0.341781 1.46 0.08000 position 3.932855 0.73 -2.426833 rotation 0 -37.22916 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 153"
+  object id 153 visible 1 locked 1
+  shape box size 0.187452 1.46 0.08000 position 3.261817 0.73 -1.633280 rotation 0 -45.15369 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 154"
+  object id 154 visible 1 locked 1
+  shape box size 0.392069 0.06 1.12116 position 3.597336 1.49 -2.030056 rotation 0 -39.97935 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 155"
+  object id 155 visible 1 locked 1
+  shape box size 0.264069 0.004 0.03500 position 3.597336 0.003 -2.030056 rotation 0 -39.97935 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 156"
+  object id 156 visible 1 locked 1
+  shape box size 0.357844 1.46 0.08000 position 4.183779 0.73 -2.202215 rotation 0 -46.22429 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 157"
+  object id 157 visible 1 locked 1
+  shape box size 0.164093 1.46 0.08000 position 3.365417 0.73 -1.507511 rotation 0 -56.71423 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 158"
+  object id 158 visible 1 locked 1
+  shape box size 0.388084 0.06 1.15704 position 3.774598 1.49 -1.854863 rotation 0 -49.42355 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 159"
+  object id 159 visible 1 locked 1
+  shape box size 0.371688 1.14 0.08000 position 4.401454 0.57 -1.926586 rotation 0 -56.96509 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 160"
+  object id 160 visible 1 locked 1
+  shape box size 0.143830 1.14 0.08000 position 3.429421 0.57 -1.381902 rotation 0 -70.25472 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 161"
+  object id 161 visible 1 locked 1
+  shape box size 0.381944 1.14 0.08000 position 4.566350 0.57 -1.603348 rotation 0 -68.81222 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 162"
+  object id 162 visible 1 locked 1
+  shape box size 0.132597 1.14 0.08000 position 3.457477 0.57 -1.259842 rotation 0 -84.49219 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 163"
+  object id 163 visible 1 locked 1
+  shape box size 0.255572 0.004 0.03500 position 4.011913 0.003 -1.431595 rotation 0 -72.64854 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 164"
+  object id 164 visible 1 locked 1
+  shape box size 0.386823 1.14 0.08000 position 4.662987 0.57 -1.245850 rotation 0 -80.85571 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 165"
+  object id 165 visible 1 locked 1
+  shape box size 0.134005 1.14 0.08000 position 3.455328 0.57 -1.139338 rotation 0 -97.47513 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 166"
+  object id 166 visible 1 locked 1
+  shape box size 0.385582 1.14 0.08000 position 4.685665 0.57 -0.874164 rotation 0 -92.17999 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 167"
+  object id 167 visible 1 locked 1
+  shape box size 0.147054 1.14 0.08000 position 3.426377 0.57 -1.014680 rotation 0 -108.13217 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 168"
+  object id 168 visible 1 locked 1
+  shape box size 0.378296 1.14 0.08000 position 4.640082 0.57 -0.508448 rotation 0 -102.12776 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 169"
+  object id 169 visible 1 locked 1
+  shape box size 0.167147 1.14 0.08000 position 3.370573 0.57 -0.881171 rotation 0 -116.64548 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 170"
+  object id 170 visible 1 locked 1
+  shape box size 0.270976 0.004 0.03500 position 4.005328 0.003 -0.694810 rotation 0 -106.43407 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 171"
+  object id 171 visible 1 locked 1
+  shape box size 0.364511 1.14 0.08000 position 4.540301 0.57 -0.164137 rotation 0 -110.35347 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 172"
+  object id 172 visible 1 locked 1
+  shape box size 0.189049 1.14 0.08000 position 3.287101 0.57 -0.737900 rotation 0 -123.36228 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 173"
+  object id 173 visible 1 locked 1
+  shape box size 0.342625 1.14 0.08000 position 4.404737 0.57 0.148808 rotation 0 -116.69318 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 174"
+  object id 174 visible 1 locked 1
+  shape box size 0.209281 1.14 0.08000 position 3.177226 0.57 -0.586598 rotation 0 -128.34233 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 175"
+  object id 175 visible 1 locked 1
+  shape box size 0.310247 1.14 0.08000 position 4.253696 0.57 0.424341 rotation 0 -120.98908 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 176"
+  object id 176 visible 1 locked 1
+  shape box size 0.227142 1.14 0.08000 position 3.044867 0.57 -0.428567 rotation 0 -131.42064 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 177"
+  object id 177 visible 1 locked 1
+  shape box size 0.267660 0.004 0.03500 position 3.649282 0.003 -0.002113 rotation 0 -125.35827 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 178"
+  object id 178 visible 1 locked 1
+  shape box size 0.264898 1.14 0.08000 position 4.108157 0.57 0.658300 rotation 0 -122.94066 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 179"
+  object id 179 visible 1 locked 1
+  shape box size 0.244882 1.14 0.08000 position 2.895412 0.57 -0.261708 rotation 0 -132.24766 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 180"
+  object id 180 visible 1 locked 1
+  shape box size 0.205195 1.14 0.08000 position 3.988222 0.57 0.846348 rotation 0 -121.99067 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 181"
+  object id 181 visible 1 locked 1
+  shape box size 0.267164 1.14 0.08000 position 2.734610 0.57 -0.078207 rotation 0 -130.29759 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 182"
+  object id 182 visible 1 locked 1
+  shape box size 0.134453 1.14 0.08000 position 3.908986 0.57 0.982694 rotation 0 -117.27755 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 183"
+  object id 183 visible 1 locked 1
+  shape box size 0.298032 1.14 0.08000 position 2.570068 0.57 0.136254 rotation 0 -124.99838 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 184"
+  object id 184 visible 1 locked 1
+  shape box size 0.215854 0.004 0.03500 position 3.239527 0.003 0.559474 rotation 0 -122.68585 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 185"
+  object id 185 visible 1 locked 1
+  shape box size 0.069086 1.14 0.08000 position 3.872162 0.57 1.064276 rotation 0 -107.88085 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 186"
+  object id 186 visible 1 locked 1
+  shape box size 0.332388 1.14 0.08000 position 2.417313 0.57 0.397143 rotation 0 -116.20034 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 187"
+  object id 187 visible 1 locked 1
+  shape box size 0.041493 1.14 0.08000 position 3.861253 0.57 1.106030 rotation 0 -98.36428 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 188"
+  object id 188 visible 1 locked 1
+  shape box size 0.349952 1.14 0.08000 position 2.302874 0.57 0.704102 rotation 0 -104.99212 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 189"
+  object id 189 visible 1 locked 1
+  shape box size 0.071964 1.14 0.08000 position 3.856583 0.57 1.150496 rotation 0 -94.83033 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 190"
+  object id 190 visible 1 locked 1
+  shape box size 0.336642 1.14 0.08000 position 2.248263 0.57 1.029281 rotation 0 -93.85016 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 191"
+  object id 191 visible 1 locked 1
+  shape box size 0.204299 0.004 0.03500 position 3.052423 0.003 1.089888 rotation 0 -94.00297 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 192"
+  object id 192 visible 1 locked 1
+  shape box size 0.140562 1.14 0.08000 position 3.855392 0.57 1.244638 rotation 0 -88.81172 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 193"
+  object id 193 visible 1 locked 1
+  shape box size 0.307303 1.14 0.08000 position 2.249761 0.57 1.338365 rotation 0 -85.18338 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 194"
+  object id 194 visible 1 locked 1
+  shape box size 0.214981 1.14 0.08000 position 3.865309 0.57 1.410032 rotation 0 -85.14814 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 195"
+  object id 195 visible 1 locked 1
+  shape box size 0.281985 1.14 0.08000 position 2.285699 0.57 1.618420 rotation 0 -79.95763 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 196"
+  object id 196 visible 1 locked 1
+  shape box size 0.278900 1.14 0.08000 position 3.886687 0.57 1.643995 rotation 0 -84.49841 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 197"
+  object id 197 visible 1 locked 1
+  shape box size 0.265273 1.14 0.08000 position 2.335667 0.57 1.875192 rotation 0 -77.95390 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 198"
+  object id 198 visible 1 locked 1
+  shape box size 0.271663 0.004 0.03500 position 3.111177 0.003 1.759593 rotation 0 -81.31197 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 199"
+  object id 199 visible 1 locked 1
+  shape box size 0.328587 1.14 0.08000 position 3.909401 0.57 1.934812 rotation 0 -86.40709 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 200"
+  object id 200 visible 1 locked 1
+  shape box size 0.252571 1.14 0.08000 position 2.385884 0.57 2.116950 rotation 0 -78.59385 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 201"
+  object id 201 visible 1 locked 1
+  shape box size 0.364888 1.14 0.08000 position 3.917922 0.57 2.269233 rotation 0 -90.45435 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 202"
+  object id 202 visible 1 locked 1
+  shape box size 0.238449 1.14 0.08000 position 2.426656 0.57 2.346803 rotation 0 -81.37270 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 203"
+  object id 203 visible 1 locked 1
+  shape box size 0.389986 1.14 0.08000 position 3.895384 0.57 2.633479 rotation 0 -96.42181 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 204"
+  object id 204 visible 1 locked 1
+  shape box size 0.219625 1.14 0.08000 position 2.450948 0.57 2.562302 rotation 0 -85.96354 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 205"
+  object id 205 visible 1 locked 1
+  shape box size 0.303691 0.004 0.03500 position 3.173166 0.003 2.597891 rotation 0 -92.71777 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 206"
+  object id 206 visible 1 locked 1
+  shape box size 0.406472 1.14 0.08000 position 3.825676 0.57 3.012449 rotation 0 -104.25602 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 207"
+  object id 207 visible 1 locked 1
+  shape box size 0.195603 1.14 0.08000 position 2.454738 0.57 2.757591 rotation 0 -92.19637 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 208"
+  object id 208 visible 1 locked 1
+  shape box size 0.416706 1.14 0.08000 position 3.694890 0.57 3.388509 rotation 0 -113.97248 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 209"
+  object id 209 visible 1 locked 1
+  shape box size 0.168926 1.14 0.08000 position 2.437549 0.57 2.926588 rotation 0 -100.03357 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 210"
+  object id 210 visible 1 locked 1
+  shape box size 0.421924 1.14 0.08000 position 3.493657 0.57 3.740273 rotation 0 -125.49847 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 211"
+  object id 211 visible 1 locked 1
+  shape box size 0.145221 1.14 0.08000 position 2.401451 0.57 3.066572 rotation 0 -109.67630 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 212"
+  object id 212 visible 1 locked 1
+  shape box size 0.281661 0.004 0.03500 position 2.947554 0.003 3.403423 rotation 0 -121.63671 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 213"
+  object id 213 visible 1 locked 1
+  shape box size 0.421806 1.14 0.08000 position 3.221269 0.57 4.043016 rotation 0 -138.46083 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 214"
+  object id 214 visible 1 locked 1
+  shape box size 0.131923 1.14 0.08000 position 2.347455 0.57 3.180273 rotation 0 -121.76695 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 215"
+  object id 215 visible 1 locked 1
+  shape box size 0.415762 1.14 0.08000 position 2.889566 0.57 4.273515 rotation 0 -152.05022 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 216"
+  object id 216 visible 1 locked 1
+  shape box size 0.134665 1.14 0.08000 position 2.271325 0.57 3.273394 rotation 0 -136.59883 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 217"
+  object id 217 visible 1 locked 1
+  shape box size 0.405016 1.14 0.08000 position 2.521265 0.57 4.418416 rotation 0 -165.17508 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 218"
+  object id 218 visible 1 locked 1
+  shape box size 0.153231 1.14 0.08000 position 2.164153 0.57 3.348191 rotation 0 -152.45472 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 219"
+  object id 219 visible 1 locked 1
+  shape box size 0.277845 0.004 0.03500 position 2.342709 0.003 3.883304 rotation 0 -161.82201 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 220"
+  object id 220 visible 1 locked 1
+  shape box size 0.392168 1.46 0.08000 position 2.141497 0.73 4.479061 rotation 0 -176.87412 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 221"
+  object id 221 visible 1 locked 1
+  shape box size 0.181265 1.46 0.08000 position 2.019095 0.73 3.399958 rotation 0 -166.94988 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 222"
+  object id 222 visible 1 locked 1
+  shape box size 0.413839 0.06 1.17039 position 2.080296 1.49 3.939509 rotation 0 -173.82081 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 223"
+  object id 223 visible 1 locked 1
+  shape box size 0.378549 1.46 0.08000 position 1.769643 0.73 4.468301 rotation 0 173.38114 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 224"
+  object id 224 visible 1 locked 1
+  shape box size 0.210570 1.46 0.08000 position 1.837377 0.73 3.420716 rotation 0 -179.04860 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 225"
+  object id 225 visible 1 locked 1
+  shape box size 0.421998 0.06 1.13223 position 1.803510 1.49 3.944509 rotation 0 176.03967 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 226"
+  object id 226 visible 1 locked 1
+  shape box size 0.363077 1.46 0.08000 position 1.417472 0.73 4.403893 rotation 0 165.72507 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 227"
+  object id 227 visible 1 locked 1
+  shape box size 0.235126 1.46 0.08000 position 1.627829 0.73 3.405472 rotation 0 171.29075 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 228"
+  object id 228 visible 1 locked 1
+  shape box size 0.426780 0.06 1.10132 position 1.522650 1.49 3.904682 rotation 0 167.88734 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 229"
+  object id 229 visible 1 locked 1
+  shape box size 1.047805 0.035 0.06000 position 1.662848 1.535 3.934771 rotation 0 81.64462 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Разметка 230"
+  object id 230 visible 1 locked 1
+  shape box size 0.298780 0.004 0.03500 position 1.522650 0.003 3.904682 rotation 0 167.88734 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 231"
+  object id 231 visible 1 locked 1
+  shape box size 0.343283 1.46 0.08000 position 1.091574 0.73 4.304306 rotation 0 160.12849 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 232"
+  object id 232 visible 1 locked 1
+  shape box size 0.252109 1.46 0.08000 position 1.402230 0.73 3.355204 rotation 0 163.85913 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 233"
+  object id 233 visible 1 locked 1
+  shape box size 0.425549 0.06 1.07858 position 1.246902 1.49 3.829755 rotation 0 161.69607 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 234"
+  object id 234 visible 1 locked 1
+  shape box size 0.316710 1.46 0.08000 position 0.795963 0.73 4.187514 rotation 0 156.60779 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 235"
+  object id 235 visible 1 locked 1
+  shape box size 0.261440 1.46 0.08000 position 1.170848 0.73 3.276164 rotation 0 158.52219 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 236"
+  object id 236 visible 1 locked 1
+  shape box size 0.417037 0.06 1.06467 position 0.983405 1.49 3.731839 rotation 0 157.46951 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 237"
+  object id 237 visible 1 locked 1
+  shape box size 0.281776 1.46 0.08000 position 0.533528 0.73 4.070781 rotation 0 155.35639 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 238"
+  object id 238 visible 1 locked 1
+  shape box size 0.265300 1.46 0.08000 position 0.939688 0.73 3.177658 rotation 0 155.34109 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 239"
+  object id 239 visible 1 locked 1
+  shape box size 0.401538 0.06 1.06000 position 0.736608 1.49 3.624220 rotation 0 155.34898 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 240"
+  object id 240 visible 1 locked 1
+  shape box size 0.273538 0.004 0.03500 position 0.736608 0.003 3.624220 rotation 0 155.34898 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 241"
+  object id 241 visible 1 locked 1
+  shape box size 0.238399 1.46 0.08000 position 0.306860 0.73 3.969990 rotation 0 156.82628 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 242"
+  object id 242 visible 1 locked 1
+  shape box size 0.267675 1.46 0.08000 position 0.709083 0.73 3.070037 rotation 0 154.62615 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 243"
+  object id 243 visible 1 locked 1
+  shape box size 0.380993 0.06 1.06470 position 0.507971 1.49 3.520013 rotation 0 155.65940 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 244"
+  object id 244 visible 1 locked 1
+  shape box size 0.993180 0.035 0.06000 position 0.617757 1.535 3.569677 rotation 0 65.06458 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Стена 245"
+  object id 245 visible 1 locked 1
+  shape box size 0.189440 1.46 0.08000 position 0.118535 0.73 3.897662 rotation 0 161.75182 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 246"
+  object id 246 visible 1 locked 1
+  shape box size 0.272967 1.46 0.08000 position 0.473574 0.73 2.964021 rotation 0 156.88024 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 247"
+  object id 247 visible 1 locked 1
+  shape box size 0.359013 0.06 1.07864 position 0.296054 1.49 3.430841 rotation 0 158.85169 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 248"
+  object id 248 visible 1 locked 1
+  shape box size 0.143947 1.46 0.08000 position -0.030864 0.73 3.859426 rotation 0 170.88187 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 249"
+  object id 249 visible 1 locked 1
+  shape box size 0.282231 1.46 0.08000 position 0.224787 0.73 2.871907 rotation 0 162.38950 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 250"
+  object id 250 visible 1 locked 1
+  shape box size 0.340603 0.06 1.10140 position 0.096962 1.49 3.365667 rotation 0 165.17333 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 251"
+  object id 251 visible 1 locked 1
+  shape box size 0.212603 0.004 0.03500 position 0.096962 0.003 3.365667 rotation 0 165.17333 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 252"
+  object id 252 visible 1 locked 1
+  shape box size 0.118595 1.46 0.08000 position -0.149217 0.73 3.851970 rotation 0 -176.77471 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 253"
+  object id 253 visible 1 locked 1
+  shape box size 0.289144 1.46 0.08000 position -0.040618 0.73 2.807861 rotation 0 170.37556 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 254"
+  object id 254 visible 1 locked 1
+  shape box size 0.330903 0.06 1.13232 position -0.094917 1.49 3.329915 rotation 0 173.93532 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 255"
+  object id 255 visible 1 locked 1
+  shape box size 0.126381 1.46 0.08000 position -0.258015 0.73 3.868424 rotation 0 -166.39248 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 256"
+  object id 256 visible 1 locked 1
+  shape box size 0.285427 1.46 0.08000 position -0.313917 0.73 2.781536 rotation 0 178.67667 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 257"
+  object id 257 visible 1 locked 1
+  shape box size 0.332537 0.06 1.17050 position -0.285966 1.49 3.324980 rotation 0 -176.93407 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 258"
+  object id 258 visible 1 locked 1
+  shape box size 1.082572 0.035 0.06000 position -0.189835 1.535 3.319831 rotation 0 88.65174 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Стена 259"
+  object id 259 visible 1 locked 1
+  shape box size 0.161967 1.14 0.08000 position -0.384371 0.57 3.906657 rotation 0 -160.70404 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 260"
+  object id 260 visible 1 locked 1
+  shape box size 0.272320 1.14 0.08000 position -0.580265 0.57 2.789646 rotation 0 -175.03396 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 261"
+  object id 261 visible 1 locked 1
+  shape box size 0.215658 0.004 0.03500 position -0.482318 0.003 3.348151 rotation 0 -169.80551 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 262"
+  object id 262 visible 1 locked 1
+  shape box size 0.208963 1.14 0.08000 position -0.546689 0.57 3.967736 rotation 0 -158.37031 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 263"
+  object id 263 visible 1 locked 1
+  shape box size 0.256777 1.14 0.08000 position -0.831092 0.57 2.818244 rotation 0 -171.85922 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 264"
+  object id 264 visible 1 locked 1
+  shape box size 0.254926 1.14 0.08000 position -0.751408 0.57 4.048144 rotation 0 -158.70728 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 265"
+  object id 265 visible 1 locked 1
+  shape box size 0.241394 1.14 0.08000 position -1.065759 0.57 2.852020 rotation 0 -171.75669 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 266"
+  object id 266 visible 1 locked 1
+  shape box size 0.294795 1.14 0.08000 position -0.998620 0.57 4.137269 rotation 0 -161.43543 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 267"
+  object id 267 visible 1 locked 1
+  shape box size 0.224278 1.14 0.08000 position -1.284892 0.57 2.878934 rotation 0 -174.33949 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 268"
+  object id 268 visible 1 locked 1
+  shape box size 0.258001 0.004 0.03500 position -1.141756 0.003 3.508101 rotation 0 -166.96462 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 269"
+  object id 269 visible 1 locked 1
+  shape box size 0.327891 1.14 0.08000 position -1.286140 0.57 4.219576 rotation 0 -166.34378 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 270"
+  object id 270 visible 1 locked 1
+  shape box size 0.202868 1.14 0.08000 position -1.485941 0.57 2.890527 rotation 0 -179.32511 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 271"
+  object id 271 visible 1 locked 1
+  shape box size 0.355333 1.14 0.08000 position -1.610113 0.57 4.276901 rotation 0 -173.29772 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 272"
+  object id 272 visible 1 locked 1
+  shape box size 0.176216 1.14 0.08000 position -1.662931 0.57 2.882204 rotation 0 173.39309 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 273"
+  object id 273 visible 1 locked 1
+  shape box size 0.378422 1.14 0.08000 position -1.963684 0.57 4.289933 rotation 0 177.80923 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 274"
+  object id 274 visible 1 locked 1
+  shape box size 0.145986 1.14 0.08000 position -1.808843 0.57 2.854121 rotation 0 163.84864 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 275"
+  object id 275 visible 1 locked 1
+  shape box size 0.260751 0.004 0.03500 position -1.886264 0.003 3.572027 rotation 0 174.08386 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 276"
+  object id 276 visible 1 locked 1
+  shape box size 0.397268 1.14 0.08000 position -2.334593 0.57 4.240188 rotation 0 167.18045 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 277"
+  object id 277 visible 1 locked 1
+  shape box size 0.116866 1.14 0.08000 position -1.919623 0.57 2.811125 rotation 0 152.31641 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 278"
+  object id 278 visible 1 locked 1
+  shape box size 0.410038 1.14 0.08000 position -2.703177 0.57 4.114153 rotation 0 155.25912 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 279"
+  object id 279 visible 1 locked 1
+  shape box size 0.095781 1.14 0.08000 position -1.998169 0.57 2.759868 rotation 0 140.05295 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 280"
+  object id 280 visible 1 locked 1
+  shape box size 0.413989 1.14 0.08000 position -3.043978 0.57 3.909276 rotation 0 142.77725 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 281"
+  object id 281 visible 1 locked 1
+  shape box size 0.089015 1.14 0.08000 position -2.054819 0.57 2.703292 rotation 0 129.57973 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 282"
+  object id 282 visible 1 locked 1
+  shape box size 0.250647 0.004 0.03500 position -2.549398 0.003 3.306284 rotation 0 140.66603 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 283"
+  object id 283 visible 1 locked 1
+  shape box size 0.407876 1.14 0.08000 position -3.332887 0.57 3.637442 rotation 0 130.61755 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 284"
+  object id 284 visible 1 locked 1
+  shape box size 0.098637 1.14 0.08000 position -2.102186 0.57 2.636800 rotation 0 121.80739 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 285"
+  object id 285 visible 1 locked 1
+  shape box size 0.392868 1.14 0.08000 position -3.555689 0.57 3.321544 rotation 0 119.55850 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 286"
+  object id 286 visible 1 locked 1
+  shape box size 0.121129 1.14 0.08000 position -2.148194 0.57 2.550589 rotation 0 115.13523 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 287"
+  object id 287 visible 1 locked 1
+  shape box size 0.370822 1.14 0.08000 position -3.711300 0.57 2.987415 rotation 0 110.10392 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 288"
+  object id 288 visible 1 locked 1
+  shape box size 0.149910 1.14 0.08000 position -2.193845 0.57 2.436001 rotation 0 109.02161 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 289"
+  object id 289 visible 1 locked 1
+  shape box size 0.260357 0.004 0.03500 position -2.952573 0.003 2.711708 rotation 0 109.80344 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 290"
+  object id 290 visible 1 locked 1
+  shape box size 0.342431 1.14 0.08000 position -3.808718 0.57 2.657634 rotation 0 102.49694 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 291"
+  object id 291 visible 1 locked 1
+  shape box size 0.179358 1.14 0.08000 position -2.236536 0.57 2.289612 rotation 0 103.98108 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 292"
+  object id 292 visible 1 locked 1
+  shape box size 0.307105 1.14 0.08000 position -3.862035 0.57 2.349830 rotation 0 96.83737 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 293"
+  object id 293 visible 1 locked 1
+  shape box size 0.206752 1.14 0.08000 position -2.274546 0.57 2.112675 rotation 0 100.52859 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 294"
+  object id 294 visible 1 locked 1
+  shape box size 0.264137 1.14 0.08000 position -3.886586 0.57 2.077452 rotation 0 93.17607 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 295"
+  object id 295 visible 1 locked 1
+  shape box size 0.232145 1.14 0.08000 position -2.309640 0.57 1.908234 rotation 0 99.04293 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 296"
+  object id 296 visible 1 locked 1
+  shape box size 0.247833 0.004 0.03500 position -3.098113 0.003 1.992843 rotation 0 95.91062 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 297"
+  object id 297 visible 1 locked 1
+  shape box size 0.214547 1.14 0.08000 position -3.896218 0.57 1.850338 rotation 0 91.49759 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 298"
+  object id 298 visible 1 locked 1
+  shape box size 0.257069 1.14 0.08000 position -2.347947 0.57 1.678809 rotation 0 99.87112 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 299"
+  object id 299 visible 1 locked 1
+  shape box size 0.163913 1.14 0.08000 position -3.900942 0.57 1.673171 rotation 0 91.56738 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 300"
+  object id 300 visible 1 locked 1
+  shape box size 0.281882 1.14 0.08000 position -2.400043 0.57 1.426778 rotation 0 103.32046 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 301"
+  object id 301 visible 1 locked 1
+  shape box size 0.125159 1.14 0.08000 position -3.906200 0.57 1.540753 rotation 0 93.22159 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 302"
+  object id 302 visible 1 locked 1
+  shape box size 0.302102 1.14 0.08000 position -2.479275 0.57 1.158639 rotation 0 109.38365 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 303"
+  object id 303 visible 1 locked 1
+  shape box size 0.212015 0.004 0.03500 position -3.192737 0.003 1.349696 rotation 0 104.86751 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 304"
+  object id 304 visible 1 locked 1
+  shape box size 0.114521 1.14 0.08000 position -3.916899 0.57 1.433557 rotation 0 98.43517 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 305"
+  object id 305 visible 1 locked 1
+  shape box size 0.309101 1.14 0.08000 position -2.595421 0.57 0.889739 rotation 0 117.24478 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 306"
+  object id 306 visible 1 locked 1
+  shape box size 0.137628 1.14 0.08000 position -3.943776 0.57 1.323095 rotation 0 107.94977 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 307"
+  object id 307 visible 1 locked 1
+  shape box size 0.300180 1.14 0.08000 position -2.746438 0.57 0.639894 rotation 0 125.17746 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 308"
+  object id 308 visible 1 locked 1
+  shape box size 0.183128 1.14 0.08000 position -4.001357 0.57 1.186786 rotation 0 116.53274 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 309"
+  object id 309 visible 1 locked 1
+  shape box size 0.283842 1.14 0.08000 position -2.919212 0.57 0.420054 rotation 0 131.33014 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 310"
+  object id 310 visible 1 locked 1
+  shape box size 0.231737 0.004 0.03500 position -3.460284 0.003 0.803420 rotation 0 125.62252 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 311"
+  object id 311 visible 1 locked 1
+  shape box size 0.233818 1.14 0.08000 position -4.097597 0.57 1.015709 rotation 0 121.54113 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 312"
+  object id 312 visible 1 locked 1
+  shape box size 0.269339 1.14 0.08000 position -3.099407 0.57 0.226460 rotation 0 134.65527 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 313"
+  object id 313 visible 1 locked 1
+  shape box size 0.278819 1.14 0.08000 position -4.228589 0.57 0.809504 rotation 0 123.16132 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 314"
+  object id 314 visible 1 locked 1
+  shape box size 0.258686 1.14 0.08000 position -3.277112 0.57 0.047769 rotation 0 135.03543 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 315"
+  object id 315 visible 1 locked 1
+  shape box size 0.314266 1.14 0.08000 position -4.381660 0.57 0.569660 rotation 0 122.00382 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 316"
+  object id 316 visible 1 locked 1
+  shape box size 0.249043 1.14 0.08000 position -3.444909 0.57 -0.126358 rotation 0 132.79914 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 317"
+  object id 317 visible 1 locked 1
+  shape box size 0.280476 0.004 0.03500 position -3.913285 0.003 0.221651 rotation 0 126.74679 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 318"
+  object id 318 visible 1 locked 1
+  shape box size 0.339989 1.14 0.08000 position -4.540029 0.57 0.297387 rotation 0 118.50801 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 319"
+  object id 319 visible 1 locked 1
+  shape box size 0.236946 1.14 0.08000 position -3.595112 0.57 -0.301614 rotation 0 128.27867 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 320"
+  object id 320 visible 1 locked 1
+  shape box size 0.357494 1.46 0.08000 position -4.685513 0.73 -0.005858 rotation 0 112.89743 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 321"
+  object id 321 visible 1 locked 1
+  shape box size 0.220443 1.46 0.08000 position -3.719450 0.73 -0.478642 rotation 0 121.63387 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 322"
+  object id 322 visible 1 locked 1
+  shape box size 0.416213 0.06 1.15692 position -4.202482 1.49 -0.242250 rotation 0 116.18293 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 323"
+  object id 323 visible 1 locked 1
+  shape box size 0.369024 1.46 0.08000 position -4.799680 0.73 -0.337219 rotation 0 105.24994 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 324"
+  object id 324 visible 1 locked 1
+  shape box size 0.199884 1.46 0.08000 position -3.810590 0.73 -0.653949 rotation 0 112.84822 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 325"
+  object id 325 visible 1 locked 1
+  shape box size 0.411913 0.06 1.12107 position -4.305135 1.49 -0.495584 rotation 0 107.86826 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 326"
+  object id 326 visible 1 locked 1
+  shape box size 1.070110 0.035 0.06000 position -4.263420 1.535 -0.366185 rotation 0 22.35145 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Разметка 327"
+  object id 327 visible 1 locked 1
+  shape box size 0.283913 0.004 0.03500 position -4.305135 0.003 -0.495584 rotation 0 107.86826 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 328"
+  object id 328 visible 1 locked 1
+  shape box size 0.376761 1.46 0.08000 position -4.864519 0.73 -0.690947 rotation 0 95.62782 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 329"
+  object id 329 visible 1 locked 1
+  shape box size 0.178270 1.46 0.08000 position -3.864085 0.73 -0.821895 rotation 0 101.81218 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 330"
+  object id 330 visible 1 locked 1
+  shape box size 0.405183 0.06 1.09280 position -4.364302 1.49 -0.756421 rotation 0 97.56322 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 331"
+  object id 331 visible 1 locked 1
+  shape box size 0.381944 1.46 0.08000 position -4.863949 0.73 -1.056497 rotation 0 84.27365 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 332"
+  object id 332 visible 1 locked 1
+  shape box size 0.161047 1.46 0.08000 position -3.879187 0.73 -0.977768 rotation 0 88.52649 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 333"
+  object id 333 visible 1 locked 1
+  shape box size 0.399349 0.06 1.07294 position -4.371568 1.49 -1.017132 rotation 0 85.49466 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 334"
+  object id 334 visible 1 locked 1
+  shape box size 0.384625 1.46 0.08000 position -4.787303 0.73 -1.417538 rotation 0 71.80062 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 335"
+  object id 335 visible 1 locked 1
+  shape box size 0.154317 1.46 0.08000 position -3.857100 0.73 -1.120506 rotation 0 73.53310 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 336"
+  object id 336 visible 1 locked 1
+  shape box size 0.397447 0.06 1.06208 position -4.322201 1.49 -1.269022 rotation 0 72.27941 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 337"
+  object id 337 visible 1 locked 1
+  shape box size 0.269447 0.004 0.03500 position -4.322201 0.003 -1.269022 rotation 0 72.27941 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 338"
+  object id 338 visible 1 locked 1
+  shape box size 0.384645 1.46 0.08000 position -4.633646 0.73 -1.754536 rotation 0 59.17778 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 339"
+  object id 339 visible 1 locked 1
+  shape box size 0.161206 1.46 0.08000 position -3.797655 0.73 -1.252174 rotation 0 58.23400 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 340"
+  object id 340 visible 1 locked 1
+  shape box size 0.400918 0.06 1.06053 position -4.215650 1.49 -1.503355 rotation 0 58.90794 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 341"
+  object id 341 visible 1 locked 1
+  shape box size 0.992128 0.035 0.06000 position -4.283021 1.535 -1.391638 rotation 0 -24.45703 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Стена 342"
+  object id 342 visible 1 locked 1
+  shape box size 0.382488 1.46 0.08000 position -4.412823 0.73 -2.050929 rotation 0 47.41314 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 343"
+  object id 343 visible 1 locked 1
+  shape box size 0.179390 1.46 0.08000 position -3.698374 0.73 -1.373947 rotation 0 44.19586 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 344"
+  object id 344 visible 1 locked 1
+  shape box size 0.408848 0.06 1.06833 position -4.055598 1.49 -1.712438 rotation 0 46.41204 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 345"
+  object id 345 visible 1 locked 1
+  shape box size 0.378432 1.46 0.08000 position -4.141522 0.73 -2.298077 rotation 0 37.19577 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 346"
+  object id 346 visible 1 locked 1
+  shape box size 0.202800 1.46 0.08000 position -3.557652 0.73 -1.483147 rotation 0 32.21326 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 347"
+  object id 347 visible 1 locked 1
+  shape box size 0.418379 0.06 1.08527 position -3.849587 1.49 -1.890612 rotation 0 35.49017 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 348"
+  object id 348 visible 1 locked 1
+  shape box size 0.290379 0.004 0.03500 position -3.849587 0.003 -1.890612 rotation 0 35.49017 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 349"
+  object id 349 visible 1 locked 1
+  shape box size 0.371330 1.46 0.08000 position -3.838159 0.73 -2.495436 rotation 0 28.81585 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 350"
+  object id 350 visible 1 locked 1
+  shape box size 0.225315 1.46 0.08000 position -3.378324 0.73 -1.574638 rotation 0 22.39497 0 color 0.15 0.24 0.31 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 351"
+  object id 351 visible 1 locked 1
+  shape box size 0.425902 0.06 1.11084 position -3.608241 1.49 -2.035037 rotation 0 26.42483 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 352"
+  object id 352 visible 1 locked 1
+  shape box size 0.358690 1.46 0.08000 position -3.520401 0.73 -2.647908 rotation 0 22.33500 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 353"
+  object id 353 visible 1 locked 1
+  shape box size 0.242956 1.46 0.08000 position -3.167971 0.73 -1.644419 rotation 0 14.61944 0 color 0.98 0.50 0.12 opacity 0.48
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Свод 354"
+  object id 354 visible 1 locked 1
+  shape box size 0.428195 0.06 1.14430 position -3.344186 1.49 -2.146164 rotation 0 19.25126 0 color 0.20 0.52 0.61 opacity 0.22
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Дуга 355"
+  object id 355 visible 1 locked 1
+  shape box size 1.058638 0.035 0.06000 position -3.480226 1.535 -2.098653 rotation 0 -67.47041 0 color 0.30 0.86 0.87 opacity 1.0
+end
+entity "Стена 356"
+  object id 356 visible 1 locked 1
+  shape box size 0.337539 1.14 0.08000 position -3.205084 0.57 -2.763544 rotation 0 17.80118 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 357"
+  object id 357 visible 1 locked 1
+  shape box size 0.254391 1.14 0.08000 position -2.936466 0.57 -1.692122 rotation 0 8.80743 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 358"
+  object id 358 visible 1 locked 1
+  shape box size 0.295110 0.004 0.03500 position -3.070775 0.003 -2.227833 rotation 0 13.96400 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 359"
+  object id 359 visible 1 locked 1
+  shape box size 0.305102 1.14 0.08000 position -2.908832 0.57 -2.852270 rotation 0 15.41932 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 360"
+  object id 360 visible 1 locked 1
+  shape box size 0.260956 1.14 0.08000 position -2.692708 0.57 -1.721675 rotation 0 5.06770 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 361"
+  object id 361 visible 1 locked 1
+  shape box size 0.259122 1.14 0.08000 position -2.648615 0.57 -2.924711 rotation 0 15.71915 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 362"
+  object id 362 visible 1 locked 1
+  shape box size 0.266763 1.14 0.08000 position -2.441616 0.57 -1.741131 rotation 0 3.80871 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 363"
+  object id 363 visible 1 locked 1
+  shape box size 0.198719 1.14 0.08000 position -2.441859 0.57 -2.989878 rotation 0 19.84401 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 364"
+  object id 364 visible 1 locked 1
+  shape box size 0.278330 1.14 0.08000 position -2.182030 0.57 -1.763024 rotation 0 5.78861 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 365"
+  object id 365 visible 1 locked 1
+  shape box size 0.236875 0.004 0.03500 position -2.311944 0.003 -2.376451 rotation 0 11.57535 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 366"
+  object id 366 visible 1 locked 1
+  shape box size 0.128640 1.14 0.08000 position -2.303726 0.57 -3.051055 rotation 0 30.36868 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 367"
+  object id 367 visible 1 locked 1
+  shape box size 0.301054 1.14 0.08000 position -1.908093 0.57 -1.806115 rotation 0 11.84266 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 368"
+  object id 368 visible 1 locked 1
+  shape box size 0.070011 1.14 0.08000 position -2.236108 0.57 -3.103820 rotation 0 53.38413 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 369"
+  object id 369 visible 1 locked 1
+  shape box size 0.328715 1.14 0.08000 position -1.619727 0.57 -1.894876 rotation 0 21.91350 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 370"
+  object id 370 visible 1 locked 1
+  shape box size 0.055205 1.14 0.08000 position -2.213204 0.57 -3.147964 rotation 0 74.96625 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 371"
+  object id 371 visible 1 locked 1
+  shape box size 0.338639 1.14 0.08000 position -1.337354 0.57 -2.045216 rotation 0 33.96320 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 372"
+  object id 372 visible 1 locked 1
+  shape box size 0.192181 0.004 0.03500 position -1.775279 0.003 -2.596590 rotation 0 38.47489 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 373"
+  object id 373 visible 1 locked 1
+  shape box size 0.090941 1.14 0.08000 position -2.192183 0.57 -3.205162 rotation 0 67.00717 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 374"
+  object id 374 visible 1 locked 1
+  shape box size 0.320282 1.14 0.08000 position -1.092324 0.57 -2.244868 rotation 0 44.69466 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 375"
+  object id 375 visible 1 locked 1
+  shape box size 0.158913 1.14 0.08000 position -2.145178 0.57 -3.307815 rotation 0 64.53133 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 376"
+  object id 376 visible 1 locked 1
+  shape box size 0.291340 1.14 0.08000 position -0.896635 0.57 -2.463242 rotation 0 51.93421 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 377"
+  object id 377 visible 1 locked 1
+  shape box size 0.228792 1.14 0.08000 position -2.066124 0.57 -3.471584 rotation 0 64.03070 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 378"
+  object id 378 visible 1 locked 1
+  shape box size 0.267240 1.14 0.08000 position -0.738247 0.57 -2.678388 rotation 0 55.50709 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 379"
+  object id 379 visible 1 locked 1
+  shape box size 0.247368 0.004 0.03500 position -1.402186 0.003 -3.074986 rotation 0 59.42113 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 380"
+  object id 380 visible 1 locked 1
+  shape box size 0.287911 1.14 0.08000 position -1.954165 0.57 -3.690987 rotation 0 62.12801 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 381"
+  object id 381 visible 1 locked 1
+  shape box size 0.248589 1.14 0.08000 position -0.600001 0.57 -2.881761 rotation 0 56.10216 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 382"
+  object id 382 visible 1 locked 1
+  shape box size 0.334371 1.14 0.08000 position -1.805067 0.57 -3.950136 rotation 0 58.33943 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 383"
+  object id 383 visible 1 locked 1
+  shape box size 0.230362 1.14 0.08000 position -0.470406 0.57 -3.068679 rotation 0 54.35859 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 384"
+  object id 384 visible 1 locked 1
+  shape box size 0.369685 1.14 0.08000 position -1.612105 0.57 -4.229612 rotation 0 52.70757 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 385"
+  object id 385 visible 1 locked 1
+  shape box size 0.208318 1.14 0.08000 position -0.344614 0.57 -3.233368 rotation 0 50.70123 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 386"
+  object id 386 visible 1 locked 1
+  shape box size 0.288963 0.004 0.03500 position -0.978360 0.003 -3.731490 rotation 0 51.99662 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 387"
+  object id 387 visible 1 locked 1
+  shape box size 0.396242 1.14 0.08000 position -1.368559 0.57 -4.508400 rotation 0 45.27853 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 388"
+  object id 388 visible 1 locked 1
+  shape box size 0.180818 1.14 0.08000 position -0.223211 0.57 -3.369465 rotation 0 45.43315 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 389"
+  object id 389 visible 1 locked 1
+  shape box size 0.416254 1.14 0.08000 position -1.069966 0.57 -4.763879 rotation 0 36.05717 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 390"
+  object id 390 visible 1 locked 1
+  shape box size 0.149316 1.14 0.08000 position -0.110536 0.57 -3.472705 rotation 0 38.88930 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 391"
+  object id 391 visible 1 locked 1
+  shape box size 0.430693 1.14 0.08000 position -0.716985 0.57 -4.971659 rotation 0 25.10149 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 392"
+  object id 392 visible 1 locked 1
+  shape box size 0.118700 1.14 0.08000 position -0.011645 0.57 -3.543747 rotation 0 31.57765 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Разметка 393"
+  object id 393 visible 1 locked 1
+  shape box size 0.274425 0.004 0.03500 position -0.364315 0.003 -4.257703 rotation 0 26.41538 0 color 0.85 0.94 0.96 opacity 1.0
+end
+entity "Стена 394"
+  object id 394 visible 1 locked 1
+  shape box size 0.438471 1.14 0.08000 position -0.319375 0.57 -5.107278 rotation 0 12.68087 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стена 395"
+  object id 395 visible 1 locked 1
+  shape box size 0.096755 1.14 0.08000 position 0.072573 0.57 -3.588798 rotation 0 23.81933 0 color 0.26 0.39 0.49 opacity 0.74
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end

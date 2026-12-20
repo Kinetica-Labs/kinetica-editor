@@ -27,6 +27,7 @@ class QProcess;
 class ApiConsole : public QWidget {
 public:
     explicit ApiConsole(EditorOps* ops, QWidget* parent = nullptr);
+    static QString pythonLiteral(const QJsonValue& value);
 
     // The Python line of a call: ed.name(key=value, ...), values as Python literals.
     static QString pythonCall(const QString& name, const QJsonObject& args, int longest = 0); // longest > 0: longer strings cut with …

@@ -60,9 +60,15 @@ struct KalmanAxis {
     }
 
     // A GNSS fix: its place - the place plus the GNSS's error - and its velocity, white, good to velocitySigma.
+    void correctPosition(Real place) {
+        const Real atPlace[N] = {1, 0, 0, 0, 1};
+        correct(atPlace, place, kFixSigma);
+    }
+
     void correctFix(Real place, Real velocity, Real velocitySigma) {
-        const Real atPlace[N] = {1, 0, 0, 0, 1}, atVelocity[N] = {0, 1, 0, 0, 0};
-        correct(atPlace, place, kFixSigma), correct(atVelocity, velocity, velocitySigma);
+        const Real atVelocity[N] = {0, 1, 0, 0, 0};
+        correctPosition(place);
+        correct(atVelocity, velocity, velocitySigma);
     }
 
     // A barometer's height, good to sigma between samples, its unit's offset within offsetSigma: the first sets that offset.

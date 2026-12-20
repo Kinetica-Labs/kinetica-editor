@@ -11,6 +11,7 @@
 #include <QAction>
 
 #include <algorithm>
+#include <cmath>
 #include <QWidget>
 
 using namespace ke;
@@ -21,6 +22,8 @@ const char* kTools[] = {"select", "move", "rotate", "scale"}; // GizmoMode's ord
 const char* kToolActions[] = {"toolSelect", "toolMove", "toolRotate", "toolScale"};
 
 QJsonArray json(const QVector3D& v) { return QJsonArray{double(v.x()), double(v.y()), double(v.z())}; }
+
+QJsonArray xyz(const Vector3& v) { return {v.x, v.y, v.z}; }
 
 bool vector(const QJsonValue& v, QVector3D& out) {
     const QJsonArray a = v.toArray();
@@ -82,6 +85,56 @@ void EditorOps::addStateOps() {
         }
         if (QAction* local = action(window_, "toolLocal"); local && a.contains("local")) local->setChecked(a.value("local").toBool());
         return gizmo();
+    });
+    addSync("view_get_layout", "Edit view meshes: id, original world bounding box centre (position) and size in metres, opacity, "
+            "fixed base and current visual displacement (by). No markers. Use relation_list for attachments.", "{}", [this](const QJsonObject&) {
+        if (!builder_->editing() || !view_->snapshot()) return error("view_get_layout requires Edit mode");
+        const SceneGraph& graph = builder_->graph();
+        std::set<uint32_t> fixed;
+        for (const auto& entity : graph.entities) {
+            const auto& rigid = resolveInstance(graph, entity).rigid;
+            if (rigid.enabled && rigid.fixed) fixed.insert(entity.id);
+        }
+        const auto& offsets = view_->layoutOffsets();
+        QJsonArray objects;
+        for (const auto& body : view_->snapshot()->bodies) {
+            if (body.marker || !body.mesh || !body.object) continue;
+            AABB bounds;
+            const auto rotation = body.rot.toMatrix3x3();
+            for (const auto& p : body.mesh->positions) bounds.expand(rotation * p);
+            if (!bounds.valid()) continue;
+            const auto it = offsets.find(body.object);
+            objects.append(QJsonObject{{"id", int(body.object)}, {"position", xyz(body.pos + bounds.center())},
+                                       {"size", xyz(bounds.extent())}, {"opacity", body.opacity}, {"fixed", fixed.count(body.object) != 0},
+                                       {"by", xyz(it == offsets.end() ? Vector3{} : it->second)}});
+        }
+        return ok({{"objects", objects}});
+    });
+    addSync("view_set_layout", "Replace the edit view's temporary mesh displacements in world metres. Empty offsets restore the "
+            "assembly. glide: seconds (0..30). guides: draw joint attachments. fit: frame the parts. Edits and Play clear the preview. No scene edits.",
+            "{offsets: [{id: int, by: [x,y,z]}], glide?: number, guides?: bool, fit?: bool}", [this](const QJsonObject& a) {
+        if (!builder_->editing() || !view_->snapshot()) return error("view_set_layout requires Edit mode");
+        const double glide = a.value("glide").toDouble();
+        if (glide < 0 || glide > 30) return error("glide must be in 0..30 seconds");
+        std::set<uint32_t> visible;
+        for (const auto& b : view_->snapshot()->bodies)
+            if (!b.marker && b.mesh && b.object) visible.insert(b.object);
+        Viewport::Offsets offsets;
+        for (const auto& value : a.value("offsets").toArray()) {
+            const auto item = value.toObject();
+            const int id = item.value("id").toInt();
+            if (id <= 0 || !visible.count(uint32_t(id))) return error(QString("no mesh for object %1 in the edit view").arg(id));
+            const auto by = item.value("by").toArray();
+            if (item.size() != 2 || by.size() != 3) return error("each offset needs id and by: [x,y,z]");
+            for (const auto& v : by)
+                if (!v.isDouble() || !std::isfinite(float(v.toDouble()))) return error("by must hold three finite numbers");
+            if (!offsets.emplace(uint32_t(id), Vector3(float(by[0].toDouble()), float(by[1].toDouble()), float(by[2].toDouble()))).second)
+                return error(QString("duplicate offset for object %1").arg(id));
+        }
+        const int count = int(offsets.size());
+        if (!offsets.empty() && builder_->lookingThrough()) builder_->lookThrough(0);
+        view_->setLayoutOffsets(std::move(offsets), glide, a.value("guides").toBool(), a.value("fit").toBool());
+        return ok({{"count", count}});
     });
     addSync("view_get", "The view's camera: the eye, the point it orbits, the distance, the vertical field of view", "{}", [this](const QJsonObject&) {
         const OrbitCamera& c = view_->camera();

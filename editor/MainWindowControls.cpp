@@ -95,6 +95,7 @@ void MainWindow::buildEditMenu() {
     auto* esc = keyAction(menu, "actionEscape", uiText("Kinetica", "Стоп / снять выделение"), {QKeySequence(Qt::Key_Escape)});
     esc->setToolTip(uiText("Kinetica", "Идёт симуляция — стоп и сцена как до ▶; в правке — снять выделение"));
     connect(esc, &QAction::triggered, this, [this] {
+        if (startCard_ && startCard_->isVisible()) return dismissStartCard();
         if (view_->followWish() || view_->followedBody()) view_->setFollow(0);
         else if (builder_->lookingThrough()) builder_->lookThrough(0); // first out of the camera
         else if (!builder_->editing()) builder_->stop();

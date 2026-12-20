@@ -430,6 +430,8 @@ TRANSCRIPT = [
       mask=["fps", "gpu_ms", "gpu_shadow_ms", "paint_ms", "renderer"], window_only=True),
     R("the «Стерео» panel closed, its truth off (its passes a second and the share within 2 % masked: the machine's)", "sensor_watch",
       {"on": False, "truth": False}, mask=["fps", "within"], window_only=True),
+    R("the inspector filters stereo rows by name", "ui_show_signals",
+      {"mode": "cameras", "text": "missing_camera"}, window_only=True),
     R("a note in the API console", "console_note", {"text": "запись"}, window_only=True),
     R("a plugin that is not there: refused", "plugin_reload", {"name": "no_such_plugin"}, window_only=True),
     R("a lamp given its name", "scene_add_light", {"kind": "point", "at": [1, 2, 0], "name": "Фара"}),

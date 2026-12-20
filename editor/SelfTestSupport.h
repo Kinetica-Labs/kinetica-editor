@@ -191,6 +191,7 @@ int runScriptTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& 
 // orbit pivot, the blank-window check (SelfTestPlay.cpp).
 int runPlayTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir);
 // The layout buttons of the top bar (SelfTestLayout.cpp).
+void testSignalGraphs(selftest::Checker& c);
 int runLayoutTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& shotsDir);
 // Shadows by the checkbox: a spotlight's and a lamp's shadow on the floor, on and off, the budget,
 // the checkbox through undo and a saved file (SelfTestShadows.cpp).

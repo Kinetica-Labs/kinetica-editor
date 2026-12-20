@@ -1,0 +1,608 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "pinned": true,
+      "x": 0,
+      "y": 0,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "object": 9,
+      "hidden": [
+        "out0"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 220,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 7,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 355,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 8,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Баланс · LQR",
+      "type": "code",
+      "x": 2250,
+      "y": 5,
+      "inputs": [
+        "throttle",
+        "turn",
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate"
+      ],
+      "outputs": [
+        "left_speed",
+        "right_speed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "channels": [
+        "value",
+        "value",
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed"
+      ],
+      "file": "balance.py",
+      "returns": [
+        "angularSpeed",
+        "angularSpeed"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Привод Л",
+      "type": "joint",
+      "x": 2620,
+      "y": -5,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Привод П",
+      "type": "joint",
+      "x": 2620,
+      "y": 160,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 7,
+      "type": "counter",
+      "name": "Счётчик Л",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 220
+    },
+    {
+      "id": 8,
+      "type": "counter",
+      "name": "Счётчик П",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 355
+    },
+    {
+      "id": 14,
+      "name": "GNSS · центр оси",
+      "type": "gnss",
+      "object": 17,
+      "x": 350,
+      "y": -410,
+      "inputs": [],
+      "outputs": [
+        "position"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 16,
+      "name": "Куб-цель",
+      "type": "body",
+      "object": 16,
+      "x": 350,
+      "y": -590,
+      "inputs": [],
+      "outputs": [
+        "position",
+        "orientation"
+      ],
+      "properties": {},
+      "hidden": [
+        "out1"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Ведение к точке",
+      "type": "code",
+      "file": "track.py",
+      "object": 0,
+      "x": 1790,
+      "y": -270,
+      "properties": {},
+      "hidden": [],
+      "inputs": [
+        "error",
+        "distance_m",
+        "final",
+        "valid",
+        "speed_mps"
+      ],
+      "channels": [
+        "angle",
+        "value",
+        "value",
+        "value",
+        "value"
+      ],
+      "outputs": [
+        "throttle",
+        "turn"
+      ],
+      "returns": [
+        "value",
+        "value"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Корпус",
+      "type": "body",
+      "object": 2,
+      "x": 2250,
+      "y": -370,
+      "inputs": [],
+      "outputs": [
+        "position",
+        "orientation"
+      ],
+      "properties": {},
+      "hidden": [
+        "out1"
+      ],
+      "pinned": true
+    },
+    {
+      "id": 22,
+      "name": "Оценка состояния",
+      "type": "code",
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "file": "fusion.py",
+      "inputs": [
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "speed_mps"
+      ],
+      "channels": [
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "returns": [
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "value"
+      ],
+      "x": 745,
+      "y": 52
+    },
+    {
+      "id": 23,
+      "name": "Лидар RPLIDAR A1",
+      "type": "lidar",
+      "object": 24,
+      "x": 0,
+      "y": 515,
+      "inputs": [],
+      "outputs": [
+        "scan"
+      ],
+      "properties": {},
+      "hidden": [],
+      "ray_mode": "live"
+    },
+    {
+      "id": 24,
+      "name": "Фильтр пола",
+      "type": "groundFilter",
+      "object": 0,
+      "x": 540,
+      "y": 515,
+      "inputs": [
+        "scan",
+        "bodyOrientation"
+      ],
+      "outputs": [
+        "obstacles",
+        "ground"
+      ],
+      "properties": {},
+      "hidden": [],
+      "pinned": true,
+      "pivot_height_m": 0.85,
+      "tolerance_m": 0.03
+    },
+    {
+      "id": 26,
+      "name": "Положение · EKF",
+      "type": "code",
+      "file": "localize.py",
+      "object": 0,
+      "x": 805,
+      "y": -365,
+      "properties": {},
+      "hidden": [],
+      "inputs": [
+        "fix",
+        "attitude",
+        "wheel",
+        "pitch",
+        "scan",
+        "left",
+        "right"
+      ],
+      "channels": [
+        "position",
+        "bodyOrientation",
+        "angle",
+        "angle",
+        "scan",
+        "count",
+        "count"
+      ],
+      "outputs": [
+        "pos_x",
+        "pos_z",
+        "yaw_bias"
+      ],
+      "returns": [
+        "value",
+        "value",
+        "angle"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Выбор прохода · MLP",
+      "type": "code",
+      "file": "frontier.py",
+      "object": 0,
+      "x": 1320,
+      "y": -425,
+      "properties": {},
+      "hidden": [],
+      "inputs": [
+        "pos_x",
+        "pos_z",
+        "goal",
+        "scan",
+        "attitude",
+        "yaw_bias"
+      ],
+      "channels": [
+        "value",
+        "value",
+        "position",
+        "scan",
+        "bodyOrientation",
+        "angle"
+      ],
+      "outputs": [
+        "error",
+        "distance_m",
+        "final",
+        "valid",
+        "probe_x",
+        "probe_z",
+        "p_open",
+        "remaining_m",
+        "detour_m",
+        "choices"
+      ],
+      "returns": [
+        "angle",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value"
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "from": 2,
+      "out": 2,
+      "to": 7,
+      "in": 0
+    },
+    {
+      "from": 3,
+      "out": 2,
+      "to": 8,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 1,
+      "to": 6,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 1,
+      "to": 22,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 2,
+      "to": 22,
+      "in": 1
+    },
+    {
+      "from": 7,
+      "out": 0,
+      "to": 22,
+      "in": 2
+    },
+    {
+      "from": 8,
+      "out": 0,
+      "to": 22,
+      "in": 3
+    },
+    {
+      "from": 22,
+      "out": 0,
+      "to": 4,
+      "in": 2
+    },
+    {
+      "from": 22,
+      "out": 1,
+      "to": 4,
+      "in": 3
+    },
+    {
+      "from": 22,
+      "out": 2,
+      "to": 4,
+      "in": 4
+    },
+    {
+      "from": 22,
+      "out": 3,
+      "to": 4,
+      "in": 5
+    },
+    {
+      "from": 23,
+      "out": 0,
+      "to": 24,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 24,
+      "in": 1
+    },
+    {
+      "from": 14,
+      "out": 0,
+      "to": 26,
+      "in": 0
+    },
+    {
+      "from": 16,
+      "out": 0,
+      "to": 27,
+      "in": 2
+    },
+    {
+      "from": 24,
+      "out": 0,
+      "to": 27,
+      "in": 3
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 27,
+      "in": 4
+    },
+    {
+      "from": 17,
+      "out": 0,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 17,
+      "out": 1,
+      "to": 4,
+      "in": 1
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 26,
+      "in": 1
+    },
+    {
+      "from": 22,
+      "out": 2,
+      "to": 26,
+      "in": 2
+    },
+    {
+      "from": 22,
+      "out": 0,
+      "to": 26,
+      "in": 3
+    },
+    {
+      "from": 26,
+      "out": 0,
+      "to": 27,
+      "in": 0
+    },
+    {
+      "from": 26,
+      "out": 1,
+      "to": 27,
+      "in": 1
+    },
+    {
+      "from": 24,
+      "out": 0,
+      "to": 26,
+      "in": 4
+    },
+    {
+      "from": 22,
+      "out": 4,
+      "to": 17,
+      "in": 4
+    },
+    {
+      "from": 7,
+      "out": 0,
+      "to": 26,
+      "in": 5
+    },
+    {
+      "from": 8,
+      "out": 0,
+      "to": 26,
+      "in": 6
+    },
+    {
+      "from": 26,
+      "out": 2,
+      "to": 27,
+      "in": 5
+    },
+    {
+      "from": 27,
+      "out": 0,
+      "to": 17,
+      "in": 0
+    },
+    {
+      "from": 27,
+      "out": 1,
+      "to": 17,
+      "in": 1
+    },
+    {
+      "from": 27,
+      "out": 2,
+      "to": 17,
+      "in": 2
+    },
+    {
+      "from": 27,
+      "out": 3,
+      "to": 17,
+      "in": 3
+    }
+  ]
+}

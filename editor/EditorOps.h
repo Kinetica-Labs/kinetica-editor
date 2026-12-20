@@ -37,9 +37,7 @@ class Viewport;
 class EditorRuntime;
 class AnimationRender;
 
-QJsonObject coreAnswerJson(const ke::Value& answer); // a core answer as the API's: its keys and ok true (EditorOpsCore.cpp)
-ke::Value coreValue(const QJsonValue& v);            // a JSON value as the core's arguments take it
-QJsonValue coreJson(const ke::Value& v);             // a core value as the API's JSON (ops_list's schema, the self-test group wire-parity)
+#include "CoreJson.h"
 
 class EditorOps : public QObject {
 public:
@@ -53,7 +51,7 @@ public:
     void run(const QString& name, const QJsonObject& args, const Reply& reply, const QString& source = "api");
     // An operation that answers at once (every edit and query), called by the user interface: its answer.
     QJsonObject runNow(const QString& name, const QJsonObject& args);
-    QJsonArray list(const ke::Value& families = ke::Value()) const; // name, help, args, schema, kind of every operation (of these families only)
+    QJsonArray list(const ke::Value& filters = ke::Value()) const; // ops_list arguments or no filter
     // What brings the window up to the simulation's newest frame (MainWindow sets it).
     void setRefresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
     // What runs a game's build where a person sees it (MainWindow: its «Терминал»): the program and its arguments, the
@@ -79,6 +77,7 @@ public:
     // the journal - the edits it makes through the API are, and they make one undo step.
     // `schema`: its arguments as JSON Schema (ops_list gives it; MCP makes it the tool's inputSchema).
     void addPluginOp(const QString& name, const QString& help, const QString& args, Handler run, const QJsonObject& schema = {});
+    void addHost(const char* name, Handler run);
     void addOp(const QString& name, const QString& help, const QString& args, Handler run) { add(name, help, args, std::move(run)); } // the plugins' own
     void removePluginOp(const QString& name);
     // Why a name is no operation now, when someone knows (a plugin's command while the plugin is down: PluginHost).
@@ -130,7 +129,7 @@ private:
     QJsonObject pressOrOpen(const QString& want); // ui_trigger's press: a button, an item, a tab - by its words or name
     void addSync(const QString& name, const QString& help, const QString& args, std::function<QJsonObject(const QJsonObject&)> run);
     // One of the operations the windowless host has too: its help and arguments line are ke::hostOps()'s.
-    void addHost(const char* name, Handler run);
+
     void addHostSync(const char* name, std::function<QJsonObject(const QJsonObject&)> run);
     // An edit is an operation of its own (one undo step) and a step of scene_batch.
     QJsonObject transact(const std::function<QJsonObject(ke::SceneGraph&)>& change);

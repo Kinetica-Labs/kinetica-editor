@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <mutex>
+#include <stdexcept>
 
 namespace ke {
 
@@ -78,6 +80,10 @@ int assertToStderr(const char* condition, const char* fileName, int lineNumber) 
     return 1;
 }
 
+// Box3D scans a process-wide slot table on create. Only allocation/release needs this lock.
+std::mutex worldSlots;
+int liveWorlds = 0;
+
 class Box3dWorld final : public PhysicsWorld {
 public:
     Box3dWorld(const PhysicsSettings& s, const Vector3& gravity, int threads) : settings_(s) {
@@ -91,13 +97,21 @@ public:
         def.enableContinuous = s.continuous;
         def.maximumLinearSpeed = 10000; // m/s: past orbit (7.8 km/s) - its own 400 m/s would cap a rocket
         def.workerCount = uint32_t(std::max(threads, 1)); // Box3D's own scheduler; the same bits on any count (tested)
-        world_ = b3CreateWorld(&def);
+        {
+            std::lock_guard<std::mutex> lock(worldSlots);
+            if (liveWorlds >= B3_MAX_WORLDS) throw std::runtime_error("Box3D: world limit reached");
+            world_ = b3CreateWorld(&def);
+            if (!world_.index1) throw std::runtime_error("Box3D: cannot allocate world");
+            ++liveWorlds;
+        }
         b3World_SetCustomFilterCallback(world_, &Box3dWorld::mayTouch, this);
         b3BodyDef ground = b3DefaultBodyDef();
         ground_ = b3CreateBody(world_, &ground);
     }
     ~Box3dWorld() override {
+        std::lock_guard<std::mutex> lock(worldSlots);
         b3DestroyWorld(world_);
+        --liveWorlds;
         for (b3MeshData* m : meshes_) b3DestroyMesh(m); // a mesh shape reads its data as long as it lives
     }
 

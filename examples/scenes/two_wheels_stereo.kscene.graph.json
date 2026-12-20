@@ -1,0 +1,425 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "pinned": false,
+      "x": 0,
+      "y": 0,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "object": 9,
+      "hidden": [
+        "out0"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 220,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 7,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 355,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 8,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Курс + баланс · LQR",
+      "type": "code",
+      "x": 1760,
+      "y": 5,
+      "inputs": [
+        "throttle",
+        "turn",
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "attitude"
+      ],
+      "outputs": [
+        "left_speed",
+        "right_speed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "channels": [
+        "value",
+        "value",
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "bodyOrientation"
+      ],
+      "file": "balance.py",
+      "returns": [
+        "angularSpeed",
+        "angularSpeed"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Привод Л",
+      "type": "joint",
+      "x": 2130,
+      "y": -5,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Привод П",
+      "type": "joint",
+      "x": 2130,
+      "y": 160,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 7,
+      "type": "counter",
+      "name": "Счётчик Л",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 220
+    },
+    {
+      "id": 8,
+      "type": "counter",
+      "name": "Счётчик П",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 355
+    },
+    {
+      "id": 17,
+      "name": "Пилот · MLP",
+      "type": "code",
+      "file": "pilot.py",
+      "object": 0,
+      "x": 1190,
+      "y": -260,
+      "properties": {},
+      "hidden": [],
+      "inputs": [
+        "aim",
+        "quality",
+        "age_s",
+        "attitude",
+        "speed_mps"
+      ],
+      "channels": [
+        "angle",
+        "value",
+        "value",
+        "bodyOrientation",
+        "value"
+      ],
+      "outputs": [
+        "throttle",
+        "turn"
+      ],
+      "returns": [
+        "value",
+        "value"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Корпус",
+      "type": "body",
+      "object": 2,
+      "x": 1760,
+      "y": -370,
+      "inputs": [],
+      "outputs": [
+        "position",
+        "orientation"
+      ],
+      "properties": {},
+      "hidden": [
+        "out1"
+      ],
+      "pinned": true
+    },
+    {
+      "id": 22,
+      "name": "Оценка состояния",
+      "type": "code",
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "file": "fusion.py",
+      "inputs": [
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "speed_mps"
+      ],
+      "channels": [
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "returns": [
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "value"
+      ],
+      "x": 745,
+      "y": 52
+    },
+    {
+      "id": 23,
+      "type": "code",
+      "name": "Глубина · SGBM",
+      "file": "camera.py",
+      "object": 0,
+      "x": 483,
+      "y": -323,
+      "inputs": [
+        "attitude",
+        "camera"
+      ],
+      "channels": [
+        "bodyOrientation",
+        "camera"
+      ],
+      "outputs": [
+        "aim",
+        "quality",
+        "age_s"
+      ],
+      "returns": [
+        "angle",
+        "value",
+        "value"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 24,
+      "name": "Стереокамера",
+      "type": "stereo",
+      "object": 24,
+      "x": 95,
+      "y": -350,
+      "inputs": [],
+      "outputs": [
+        "camera"
+      ],
+      "hidden": [],
+      "properties": {},
+      "depth_preview": true
+    }
+  ],
+  "wires": [
+    {
+      "from": 2,
+      "out": 2,
+      "to": 7,
+      "in": 0
+    },
+    {
+      "from": 3,
+      "out": 2,
+      "to": 8,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 1,
+      "to": 6,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 1,
+      "to": 22,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 2,
+      "to": 22,
+      "in": 1
+    },
+    {
+      "from": 7,
+      "out": 0,
+      "to": 22,
+      "in": 2
+    },
+    {
+      "from": 8,
+      "out": 0,
+      "to": 22,
+      "in": 3
+    },
+    {
+      "from": 22,
+      "out": 0,
+      "to": 4,
+      "in": 2
+    },
+    {
+      "from": 22,
+      "out": 1,
+      "to": 4,
+      "in": 3
+    },
+    {
+      "from": 22,
+      "out": 2,
+      "to": 4,
+      "in": 4
+    },
+    {
+      "from": 22,
+      "out": 3,
+      "to": 4,
+      "in": 5
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 4,
+      "in": 6
+    },
+    {
+      "from": 17,
+      "out": 0,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 17,
+      "out": 1,
+      "to": 4,
+      "in": 1
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 23,
+      "in": 0
+    },
+    {
+      "from": 23,
+      "out": 0,
+      "to": 17,
+      "in": 0
+    },
+    {
+      "from": 23,
+      "out": 1,
+      "to": 17,
+      "in": 1
+    },
+    {
+      "from": 23,
+      "out": 2,
+      "to": 17,
+      "in": 2
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 17,
+      "in": 3
+    },
+    {
+      "from": 22,
+      "out": 4,
+      "to": 17,
+      "in": 4
+    },
+    {
+      "from": 24,
+      "out": 0,
+      "to": 23,
+      "in": 1
+    }
+  ]
+}

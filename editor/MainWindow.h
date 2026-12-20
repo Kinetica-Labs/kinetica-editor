@@ -258,7 +258,7 @@ private:
 
     QAction* graphsAct_ = nullptr;
     QAction* collidersAct_ = nullptr; // every object's collider as a green wireframe, not only the selected one's
-    class QTabWidget* inspectorTabs_ = nullptr; // "Сцена" | "Объект" | "Мир" | "Плагины" - the person orders them
+    class QTabWidget* inspectorTabs_ = nullptr; // Scene, Object, World, Signals and Plugins in user order
     QWidget* sceneTab_ = nullptr;               // the inspector's own tabs, found by themselves, not by their place
     QWidget* objectTab_ = nullptr;
     QWidget* worldTab_ = nullptr;
@@ -317,7 +317,9 @@ private:
     std::vector<class QToolButton*> runButtons_;    // run / pause / record / stop
     class FirstStartHint* hint_ = nullptr;
     QWidget* startCard_ = nullptr; // in the middle of an empty scene: open a robot, or all the examples
-    void showStartCard();          // shown while the scene is empty and edited
+    bool startDismissed_ = false;   // local to this editor window, survives edits and play/stop
+    void showStartCard();
+    void dismissStartCard();
     QPushButton* playCard_ = nullptr; // under a scene just opened: «▶ Пуск», the next step, big - until the first run or pick
     bool sceneFresh_ = false;         // opened and not yet run nor touched
     void showPlayCard();

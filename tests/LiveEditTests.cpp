@@ -59,6 +59,8 @@ void testLiveEditClassifier() {
     CHECK(only(after([](SceneGraph& g) { g.joints[0].name = "other"; }), false, false, false, true), "a joint is handed to the world");
     const LiveEdit lit = after([](SceneGraph& g) { g.entities[1].emission.enabled = true; });
     CHECK(only(lit, false, false, false, false) && lit.colours, "a surface can light up during play without rebuilding physics");
+    const LiveEdit ghost = after([](SceneGraph& g) { g.entities[1].cameraGhost = true; });
+    CHECK(only(ghost, false, false, false, false) && ghost.colours, "camera ghosts change appearance without rebuilding physics");
     const LiveEdit painted = after([](SceneGraph& g) { g.entities[1].color = Vector3(1, 0, 0); });
     CHECK(only(painted, false, false, false, false) && painted.colours, "a body's colour is taken while it runs: a look, no new world");
     CHECK(after([](SceneGraph& g) { g.entities[1].color = Vector3(1, 0, 0); g.entities[1].size = Vector3(2.0_r); }).reload == Reload::Bodies,

@@ -13,6 +13,7 @@
 #include "math/KalmanAxis.h"
 #include "physics/PhysicsWorld.h"
 #include "scene/SceneGraph.h"
+#include "scene/EntityChannels.h"
 #include "sim/Frame.h"
 #include "sim/LiveSensors.h"
 
@@ -91,6 +92,10 @@ public:
     const SceneGraph& graph() const { return graph_; }
     const std::vector<Entity>& built() const { return flat_; } // worldEntities(graph()) as the world was built from them
     const SceneGraph& live() const { return live_; }
+    // Update only the supplied world channels of unanimated visual geometry, preserving the authored pose.
+    bool setVisualPose(uint32_t id, const Vector3* position, const Quaternion* rotation);
+    // Live-only writes. Material and mesh changes invalidate the cached render frame.
+    bool setVisualChannel(uint32_t id, const EntityChannel& channel, const ChannelValue& value);
     uint32_t objectIdOfBody(int body) const; // the entity a body is (0: none)
     int bodyOf(uint32_t entity) const;       // -1: none
     // The zones - the shapes whose collider is a trigger - and the entities that stood inside each after the last step.

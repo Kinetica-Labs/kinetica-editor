@@ -262,6 +262,7 @@ class PluginSdk(unittest.TestCase):
             plugin._changes[:] = before
 
     def test_svg_is_data(self):
+        self.assertEqual(ui.network(), {"kind": "network"})
         self.assertEqual(ui.svg("net", height=260), {"kind": "svg", "name": "net", "height": 260})
         self.assertEqual(ui.svg("net"), {"kind": "svg", "name": "net"})
 

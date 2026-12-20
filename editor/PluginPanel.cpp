@@ -1,5 +1,6 @@
 // A plugin's panel from its description (see PluginPanel.h).
 #include "PluginPanel.h"
+#include "NetworkView.h"
 #include "UiLanguage.h"
 
 #include "InspectorWidgets.h"
@@ -113,7 +114,7 @@ PluginPanel::PluginPanel(const QJsonObject& d, std::function<void(const QString&
     soon_->setInterval(40);
     connect(soon_, &QTimer::timeout, this, [this] { refresh(); });
     for (const QJsonValue& c : d.value("children").toArray()) build(c.toObject(), col);
-    col->addStretch(1);
+    if (!findChild<graphui::NetworkView*>()) col->addStretch(1);
     refresh();
 }
 
@@ -189,6 +190,8 @@ void PluginPanel::build(const QJsonObject& n, QBoxLayout* into) {
         texts_.push_back({name, line});
         connect(line, &QLineEdit::textEdited, this, [this, name](const QString& t) { values_.insert(name, t); });
         into->addWidget(line);
+    } else if (kind == "network") {
+        into->addWidget(new graphui::NetworkView(this), 1);
     } else if (kind == "svg") {
         auto* v = new SvgView(n.value("height").toInt(), this);
         v->setObjectName("pluginSvg_" + name);

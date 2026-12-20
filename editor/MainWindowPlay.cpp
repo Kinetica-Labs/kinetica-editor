@@ -49,6 +49,30 @@ void MainWindow::buildPlayExtras() {
     QMenu* sim = menuBar()->findChild<QMenu*>("simulationMenu");
     if (sim) sim->addAction(keepAct_);
     else addAction(keepAct_);
+    auto* hints = new QAction(uiText("Kinetica", "Подсказка клавиш поверх сцены"), this);
+    hints->setObjectName("sceneKeysCard");
+    hints->setCheckable(true);
+    hints->setChecked(true);
+    connect(hints, &QAction::toggled, view_, [this](bool on) {
+        view_->setProperty("hideControlHints", !on);
+        view_->update();
+    });
+    if (sim) sim->addAction(hints);
+    connect(builder_, &SceneBuilder::sceneFileChanged, hints, [hints](const QString& file) {
+        hints->setData(file);
+        hints->setChecked(!QSettings().value("hints/hiddenKeysCards").toStringList().contains(file));
+    });
+    connect(hints, &QAction::triggered, this, [this, hints](bool on) {
+        const auto file = hints->data().toString();
+        if (!file.isEmpty()) {
+            QSettings settings;
+            auto hidden = settings.value("hints/hiddenKeysCards").toStringList();
+            hidden.removeAll(file);
+            if (!on) hidden.append(file);
+            settings.setValue("hints/hiddenKeysCards", hidden);
+        }
+        showKeysCard();
+    });
     simulationBar_ = new SimulationBar(centralWidget(), keepAct_);
     qobject_cast<QVBoxLayout*>(centralWidget()->layout())->addWidget(simulationBar_);
 
@@ -72,10 +96,6 @@ void MainWindow::buildPlayExtras() {
 // The frame, status row and available actions follow every mode change.
 void MainWindow::updateSimulationBar() {
     if (!simulationBar_) return;
-    if (!controllerKeys_ && ops_) { // the keys of the scene's panels while it plays: their words on this bar
-        controllerKeys_ = new ControllerKeys(ops_, builder_, this);
-        connect(controllerKeys_, &ControllerKeys::changed, this, &MainWindow::updateSimulationBar);
-    }
     if (controllerKeys_) controllerKeys_->sync(), simulationBar_->setNote(controllerKeys_->note());
     showKeysCard();
     const SceneBuilder::Mode m = builder_->mode();
@@ -97,6 +117,7 @@ void MainWindow::showKeysCard() {
                                  "color: #e8eef4; padding: 14px 20px; }");
         keysCard_->hide();
     }
+    if (auto* hints = findChild<QAction*>("sceneKeysCard"); hints && !hints->isChecked()) return keysCard_->hide();
     if (game_ || !controllerKeys_ || !controllerKeys_->waiting()) return keysCard_->hide(); // a game's pad is no key
     QString rows;
     for (const ControllerKeys::KeyRow& row : controllerKeys_->rows()) {

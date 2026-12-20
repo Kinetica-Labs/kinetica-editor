@@ -38,18 +38,23 @@ jobs:
         run: cd tools && python3 -m unittest test_agent_eval test_plugin_sdk test_editor_mcp test_scene_core test_examples test_names test_gltf test_kpkg test_agent_bench test_project_map test_project_state test_op_algebra
       - name: Ядро из Rust, C# и Java отвечает байт в байт, как из C (docs/contracts/bindings.md)
         run: python3 tools/test_bindings.py
+      - name: Сверка C++ с Python для регуляторов и стереосети Sprint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sprint"
+          "$RUNNER_TEMP/sprint/bin/python" -m pip install numpy opencv-python-headless
+          "$RUNNER_TEMP/sprint/bin/python" -m unittest discover -s tools -p 'test_native_*.py'
       - name: Окно и kinetica-core отвечают одинаково
         timeout-minutes: 10
         env:
           KE_SOFTWARE_GL: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: xvfb-run -a -s "-screen 0 1600x1000x24" python3 tools/test_hosts_agree.py
-      - name: Прогон сцены в скрытом окне - тело у точки, касания (tools/ke_run.py)
+      - name: Прогон сцены в скрытом окне и разнесённый вид сборки
         timeout-minutes: 5
         env:
           KE_SOFTWARE_GL: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: cd tools && xvfb-run -a -s "-screen 0 1600x1000x24" python3 -m unittest test_ke_run
+        run: cd tools && xvfb-run -a -s "-screen 0 1600x1000x24" python3 -m unittest test_ke_run test_explode
       - name: Самотест окна (программный OpenGL)
         timeout-minutes: 20
         env:
@@ -87,7 +92,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item build/Release/kinetica.exe, build/Release/kinetica-core.exe dist/
+          Copy-Item build/Release/kinetica.exe, build/Release/kinetica-core.exe, build/Release/kinetica_c.dll dist/
           windeployqt --release --no-translations dist/kinetica.exe
           Copy-Item -Recurse examples, clients, data dist/
           # The plugins that ship with the editor (plugins/urdf): its host scans the folder next to the program
@@ -277,7 +282,12 @@ jobs:
       - name: Нет нежёсткой физики, один движок Box3D и только в плагине, ядро без Qt
         run: |
           # each line exits by itself: bash -e passes over a failed command under '!'
-          ! git grep -nIiE 'gas|plasma|fluid|cloth|soft ?bod|particle|fracture|mhd|smoke' -- src plugins tests editor shaders tools clients examples CMakeLists.txt ':!tests/AblationTests.cpp' || exit 1
+          # Skip exactly the Lumi seal material and the Lean flag. Both contain "gas".
+          if git grep -nIiP '\bgasket\b(*SKIP)(*F)|-DwarningAsError=true(*SKIP)(*F)|gas|plasma|fluid|cloth|soft ?bod|particle|fracture|mhd|smoke' -- src plugins tests editor shaders tools clients examples CMakeLists.txt ':!tests/AblationTests.cpp'; then
+            exit 1
+          else
+            test "$?" = 1
+          fi
           ! git grep -lI 'box3d/' -- src editor tests || exit 1
           ! git grep -lI 'opencv2/' -- src editor tests || exit 1 # OpenCV only in plugins/vision/opencv
           ! git grep -lIE 'NvInfer|cuda_runtime' -- src editor tests || exit 1 # TensorRT and CUDA only in plugins/infer/tensorrt

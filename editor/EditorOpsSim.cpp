@@ -16,6 +16,7 @@
 #include "scene/Animation.h"
 #include "SequencerViews.h"
 #include "StereoPanel.h"
+#include "SignalPanel.h"
 #include "Viewport.h"
 #include "api/Scene.h"
 #include "scene/SceneGraph.h"
@@ -39,6 +40,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -420,9 +422,11 @@ void EditorOps::addViewOps() {
             "answers the same with its one picture as left, its own pose as left_position and left_rotation and baseline_m 0; no right, no seen; "
             "its lens (scene word distortion, OpenCV's D) bends the picture as the lens would, and distortion gives D: 5 numbers [k1, k2, p1, "
             "p2, k3] (ROS' plumb_bob) or 8 with k4 k5 k6 (rational_polynomial); a pair: zeros - rectified. A camera with rectify (crop "
-            "alpha 0..1) gives rectified too: the picture made straight again (<file>_rect.png) and its ideal camera fx fy cx cy",
-            "{sensor: int, truth?: bool, file?: str, samples?: int}", [this](const QJsonObject& a) {
-        const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
+            "alpha 0..1) gives rectified too: the picture made straight again (<file>_rect.png) and its ideal camera fx fy cx cy. "
+            "time: simulation seconds at exposure. Stereo only: raw writes packed top-down rgb8 (.rgb) instead of PNG and only left depth for truth. "
+            "stereo overrides the centred pinhole pair for this exposure (no projector), retaining the sensor's pose.",
+            "{sensor: int, truth?: bool, file?: str, samples?: int, raw?: bool, stereo?: {width: int, height: int, focal_px: number, baseline_m: number}}", [this](const QJsonObject& a) {
+        const auto frame = view_->snapshot();
         const int id = a.value("sensor").toInt();
         const ke::SensorVis* found = nullptr;
         if (frame)
@@ -435,8 +439,22 @@ void EditorOps::addViewOps() {
         QImage left, right;
         std::vector<float> depth, rightDepth;
         const bool truth = a.value("truth").toBool(false);
+        const bool raw = a.value("raw").toBool(false);
         const int samples = a.value("samples").toInt(1);
         if (samples < 1 || samples > 7 || samples % 2 == 0) return error("samples is odd, 1..7");
+        if (mono && (raw || a.contains("stereo"))) return error("raw and stereo require a stereo sensor");
+        if (a.contains("stereo")) {
+            const auto camera = a.value("stereo").toObject();
+            const int w = camera.value("width").toInt(), h = camera.value("height").toInt();
+            const double f = camera.value("focal_px").toDouble(), b = camera.value("baseline_m").toDouble();
+            const double fov = 2 * std::atan2(0.5 * w, f) * 180 / M_PI;
+            if (w < 1 || h < 1 || w > 4096 / samples || h > 4096 / samples || !(fov >= 1 && fov <= 170 && b > 0 && b <= 100))
+                return error("stereo needs width and height (1..4096 including samples), focal_px (1..170 degrees) and baseline_m (0..100, positive)");
+            s.width = w, s.height = h, s.cx = ke::Real((w - 1) / 2.0), s.cy = ke::Real((h - 1) / 2.0);
+            s.fovDeg = ke::Real(fov);
+            s.baseline = ke::Real(b);
+            s.projector = false;
+        }
         const ke::LensDistortion& lensModel = s.lens;
         QImage straight; // the picture made straight again (rectify): drawn from the same wide drawing by the rectified camera's K
         ke::LensDistortion::Rectified rect;
@@ -496,13 +514,15 @@ void EditorOps::addViewOps() {
                     if (truth) depth[size_t(v) * size_t(s.width) + size_t(u)] = sourceDepth[size_t(std::clamp(int(std::lround(sv)), 0, wide.height - 1)) * size_t(wide.width) +
                                                                             size_t(std::clamp(int(std::lround(su)), 0, wide.width - 1))];
                 }
-        } else if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth ? &rightDepth : nullptr, samples))
+        } else if (!view_->renderStereo(s, left, right, truth ? &depth : nullptr, truth && !raw ? &rightDepth : nullptr, samples))
             return error("the view could not draw the pair (no OpenGL, or nothing in the scene yet)");
         static int counter = 0;
         const QString base = a.contains("file") ? a.value("file").toString() : QDir::temp().filePath(QString("kinetica-stereo-%1-%2").arg(QCoreApplication::applicationPid()).arg(++counter));
         const double fx = double(s.lens.focalFor(s.width, s.fovDeg)), B = double(s.baseline);
         const ke::Vector3 eye = s.position + s.rotation.toMatrix3x3() * ke::Vector3(0, B / 2, 0); // the left eye: b/2 along the sensor's +y
-        QJsonObject out{{"left", base + "_left.png"}, {"right", base + "_right.png"}, {"width", s.width}, {"height", s.height},
+        const QString suffix = raw ? ".rgb" : ".png";
+        QJsonObject out{{"left", base + "_left" + suffix}, {"right", base + "_right" + suffix}, {"width", s.width}, {"height", s.height},
+                        {"time", double(frame->time)},
                         {"baseline_m", B}, {"fov_deg", double(s.fovDeg)}, {"focal_px", fx}, {"fx", fx}, {"fy", fx}, {"cx", double(s.cx)}, {"cy", double(s.cy)}, {"samples", samples},
 
                         {"left_position", QJsonArray{double(eye.x), double(eye.y), double(eye.z)}},
@@ -517,8 +537,20 @@ void EditorOps::addViewOps() {
             out["rectified"] = QJsonObject{{"file", base + "_rect.png"}, {"fx", double(rect.f)}, {"fy", double(rect.f)}, {"cx", double(rect.cx)}, {"cy", double(rect.cy)}, {"alpha", double(s.rectify)}};
         }
         if (mono) out.remove("right");
-        if (!left.save(out["left"].toString()) || (!mono && !right.save(out["right"].toString()))) return error("could not write the pictures: " + base);
-        if (truth && mono) {
+        const auto saveEye = [raw](const QImage& image, const QString& path) {
+            if (!raw) return image.save(path);
+            const QImage rgb = image.convertToFormat(QImage::Format_RGB888);
+            QFile file(path);
+            if (rgb.isNull() || !file.open(QIODevice::WriteOnly)) return false;
+            const int row = rgb.width() * 3;
+            if (rgb.bytesPerLine() == row)
+                return file.write(reinterpret_cast<const char*>(rgb.constBits()), rgb.sizeInBytes()) == rgb.sizeInBytes();
+            for (int y = 0; y < rgb.height(); ++y)
+                if (file.write(reinterpret_cast<const char*>(rgb.constScanLine(y)), row) != row) return false;
+            return true;
+        };
+        if (!saveEye(left, out["left"].toString()) || (!mono && !saveEye(right, out["right"].toString()))) return error("could not write the pictures: " + base);
+        if (truth && (mono || raw)) {
             QFile f(base + "_depth.f32");
             if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(depth.data()), qint64(depth.size() * sizeof(float))) != qint64(depth.size() * sizeof(float)))
                 return error("could not write the truth: " + base);
@@ -556,13 +588,29 @@ void EditorOps::addViewOps() {
         out["camera"] = base + "_camera.json";
         return ok(out);
     });
+    addSync("ui_show_signals", "Show the inspector's scrolling list of stereo cameras and graph outputs. Filter by mode and text, "
+            "scroll to a zero-based filtered index, focus camera/ID, node/ID or node/ID/PORT with key (empty returns to the list), or set a favourite with key and on. Returns mode, text, count and optional focused key.",
+            "{mode?: 'all'|'cameras'|'values'|'favorites', text?: str, index?: int, key?: str, on?: bool}", [this](const QJsonObject& a) {
+        auto* panel = window_->findChild<SignalPanel*>();
+        auto* dock = window_->findChild<QDockWidget*>("inspectorDock");
+        auto* tabs = window_->findChild<QTabWidget*>("inspectorTabs");
+        if (!panel || !dock || !tabs) return error("missing signals inspector");
+        const auto answer = panel->configure(a);
+        if (!answer["ok"].toBool()) return answer;
+        if (tabs->currentWidget() != panel || !panel->isVisible()) {
+            tabs->setCurrentWidget(panel);
+            dock->show();
+            dock->raise();
+        }
+        return answer;
+    });
     addSync("sensor_watch", "The «Стерео» panel, live: what the scene's stereo cameras see and the depth a matcher finds from it, the pair read back the way the "
             "window draws its frames - no files, the window never waits for it; a camera shows on it when its output is on (scene word depth). on: open "
             "it (true) or close it; truth: beside the depth the renderer's true depth of the left eye and where the estimate is off by more than 2 % - "
             "for the one who verifies, never a robot's input. Answers on, truth, fps (passes shown a second) and within: of the last pass with the "
             "truth, the share of estimated pixels within 2 % of it (-1: none yet). models: list depth sources without loading weights. "
-            "model: a listed matcher word or stereo model path. engine: auto (default for a new model) or a built-in inference engine",
-            "{on?: bool, truth?: bool, models?: bool, model?: str, engine?: str}", [this](const QJsonObject& a) {
+            "grayscale: near white, far dark, missing black. model: a listed matcher word or stereo model path. engine: auto (default for a new model) or a built-in inference engine",
+            "{on?: bool, truth?: bool, grayscale?: bool, models?: bool, model?: str, engine?: str}", [this](const QJsonObject& a) {
         auto* panel = window_->findChild<StereoPanel*>();
         auto* dock = window_->findChild<QDockWidget*>("stereoDock");
         if (!panel || !dock) return error("the window has no «Стерео» panel");
@@ -576,11 +624,12 @@ void EditorOps::addViewOps() {
                 return error(why);
         }
         if (a.contains("truth")) panel->showTruth(a.value("truth").toBool());
-        if (a.contains("on") || !list || select) {
+        if (a.contains("grayscale")) panel->setGrayscale(a["grayscale"].toBool());
+        if (a.contains("on") || (!list && !a.contains("grayscale")) || select) {
             if (a.value("on").toBool(true)) dock->show(), dock->raise();
             else dock->hide();
         }
-        QJsonObject out{{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"fps", panel->fps()}, {"within", panel->within()}};
+        QJsonObject out{{"on", dock->isVisible()}, {"truth", panel->truthShown()}, {"grayscale", panel->grayscale()}, {"fps", panel->fps()}, {"within", panel->within()}};
         if (list) out.insert("models", QJsonArray::fromStringList(panel->depthSources()));
         if (list || select) {
             out.insert("model", panel->depthSource());

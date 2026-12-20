@@ -1,0 +1,238 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "x": 0,
+      "y": -65,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro"
+      ],
+      "object": 9,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 100,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "object": 7,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 255,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "object": 8,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Наклон корпуса · X",
+      "type": "tiltX",
+      "x": 400,
+      "y": -65,
+      "inputs": [
+        "orientation"
+      ],
+      "outputs": [
+        "angle"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 5,
+      "name": "Средний угол колёс",
+      "type": "meanAngle",
+      "x": 400,
+      "y": 185,
+      "inputs": [
+        "angle",
+        "angleB"
+      ],
+      "outputs": [
+        "angle"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Баланс · обратная связь",
+      "type": "feedback",
+      "x": 810,
+      "y": 74,
+      "inputs": [
+        "angle",
+        "angleB"
+      ],
+      "outputs": [
+        "angularSpeed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "gain": 10,
+      "derivative": 3.5,
+      "gain_b": 1.4,
+      "derivative_b": 2.538,
+      "smoothing": 0.38,
+      "limit": 5
+    },
+    {
+      "id": 7,
+      "name": "Левый шарнир",
+      "type": "joint",
+      "x": 1210,
+      "y": -50,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 8,
+      "name": "Правый шарнир",
+      "type": "joint",
+      "x": 1210,
+      "y": 245,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 9,
+      "name": "Наклон · рад",
+      "type": "scope",
+      "x": 810,
+      "y": -76,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [],
+      "object": 0,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 10,
+      "name": "Путь колёс · рад",
+      "type": "scope",
+      "x": 810,
+      "y": 242,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [],
+      "object": 0,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 11,
+      "name": "Скорость · рад/с",
+      "type": "scope",
+      "x": 1210,
+      "y": 95,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [],
+      "object": 0,
+      "hidden": [],
+      "properties": {}
+    }
+  ],
+  "wires": [
+    {
+      "from": 1,
+      "out": 0,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 2,
+      "out": 1,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 3,
+      "out": 1,
+      "to": 5,
+      "in": 1
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 6,
+      "in": 0
+    },
+    {
+      "from": 5,
+      "out": 0,
+      "to": 6,
+      "in": 1
+    },
+    {
+      "from": 6,
+      "out": 0,
+      "to": 7,
+      "in": 0
+    },
+    {
+      "from": 6,
+      "out": 0,
+      "to": 8,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 9,
+      "in": 0
+    },
+    {
+      "from": 5,
+      "out": 0,
+      "to": 10,
+      "in": 0
+    },
+    {
+      "from": 6,
+      "out": 0,
+      "to": 11,
+      "in": 0
+    }
+  ]
+}

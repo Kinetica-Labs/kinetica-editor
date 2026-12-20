@@ -1,0 +1,134 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "x": 0,
+      "y": -65,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro"
+      ],
+      "object": 9,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 100,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "object": 7,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 255,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "object": 8,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Контроллер баланса",
+      "type": "code",
+      "x": 430,
+      "y": 87,
+      "inputs": [
+        "imu",
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "angularSpeed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "channels": [
+        "orientation",
+        "angle",
+        "angle"
+      ],
+      "file": "balance.py"
+    },
+    {
+      "id": 5,
+      "name": "Левый шарнир",
+      "type": "joint",
+      "x": 865,
+      "y": 4,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Правый шарнир",
+      "type": "joint",
+      "x": 865,
+      "y": 213,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    }
+  ],
+  "wires": [
+    {
+      "from": 1,
+      "out": 0,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 2,
+      "out": 1,
+      "to": 4,
+      "in": 1
+    },
+    {
+      "from": 3,
+      "out": 1,
+      "to": 4,
+      "in": 2
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 6,
+      "in": 0
+    }
+  ]
+}

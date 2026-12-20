@@ -1,0 +1,382 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "pinned": true,
+      "x": 0,
+      "y": 0,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "object": 9,
+      "hidden": [
+        "out0"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 220,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 7,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 355,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 8,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Контроллер баланса",
+      "type": "code",
+      "x": 745,
+      "y": -25,
+      "inputs": [
+        "throttle",
+        "turn",
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "left_speed",
+        "right_speed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "channels": [
+        "value",
+        "value",
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "file": "balance.py",
+      "returns": [
+        "angularSpeed",
+        "angularSpeed"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Привод Л",
+      "type": "joint",
+      "x": 1130,
+      "y": -25,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Привод П",
+      "type": "joint",
+      "x": 1130,
+      "y": 155,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 7,
+      "type": "counter",
+      "name": "Счётчик Л",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 220
+    },
+    {
+      "id": 8,
+      "type": "counter",
+      "name": "Счётчик П",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 350,
+      "y": 355
+    },
+    {
+      "id": 14,
+      "name": "GNSS Л",
+      "type": "gnss",
+      "object": 17,
+      "x": 0,
+      "y": -535,
+      "inputs": [],
+      "outputs": [
+        "position"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 15,
+      "name": "GNSS П",
+      "type": "gnss",
+      "object": 18,
+      "x": 0,
+      "y": -409,
+      "inputs": [],
+      "outputs": [
+        "position"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 17,
+      "x": 350,
+      "y": -218,
+      "name": "Курс по IMU",
+      "type": "code",
+      "object": 0,
+      "inputs": [
+        "attitude"
+      ],
+      "outputs": [
+        "throttle",
+        "turn",
+        "target",
+        "measured"
+      ],
+      "properties": {},
+      "hidden": [],
+      "file": "yaw.py",
+      "channels": [
+        "bodyOrientation"
+      ],
+      "returns": [
+        "value",
+        "value",
+        "angle",
+        "angle"
+      ]
+    },
+    {
+      "id": 18,
+      "x": 350,
+      "y": -523,
+      "name": "Контроль по GNSS",
+      "type": "code",
+      "object": 0,
+      "inputs": [
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "angle"
+      ],
+      "properties": {},
+      "hidden": [],
+      "file": "reference.py",
+      "channels": [
+        "position",
+        "position"
+      ]
+    },
+    {
+      "id": 19,
+      "x": 775,
+      "y": -268,
+      "name": "Задание",
+      "type": "scope",
+      "object": 0,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [
+        "signal"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 20,
+      "x": 775,
+      "y": -158,
+      "name": "Курс IMU",
+      "type": "scope",
+      "object": 0,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [
+        "signal"
+      ],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 21,
+      "x": 775,
+      "y": -498,
+      "name": "Курс GNSS",
+      "type": "scope",
+      "object": 0,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [
+        "signal"
+      ],
+      "properties": {},
+      "hidden": []
+    }
+  ],
+  "wires": [
+    {
+      "from": 1,
+      "out": 1,
+      "to": 4,
+      "in": 2
+    },
+    {
+      "from": 1,
+      "out": 2,
+      "to": 4,
+      "in": 3
+    },
+    {
+      "from": 2,
+      "out": 2,
+      "to": 7,
+      "in": 0
+    },
+    {
+      "from": 3,
+      "out": 2,
+      "to": 8,
+      "in": 0
+    },
+    {
+      "from": 7,
+      "out": 0,
+      "to": 4,
+      "in": 4
+    },
+    {
+      "from": 8,
+      "out": 0,
+      "to": 4,
+      "in": 5
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 1,
+      "to": 6,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 3,
+      "to": 17,
+      "in": 0
+    },
+    {
+      "from": 17,
+      "out": 0,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 17,
+      "out": 1,
+      "to": 4,
+      "in": 1
+    },
+    {
+      "from": 14,
+      "out": 0,
+      "to": 18,
+      "in": 0
+    },
+    {
+      "from": 15,
+      "out": 0,
+      "to": 18,
+      "in": 1
+    },
+    {
+      "from": 17,
+      "out": 2,
+      "to": 19,
+      "in": 0
+    },
+    {
+      "from": 17,
+      "out": 3,
+      "to": 20,
+      "in": 0
+    },
+    {
+      "from": 18,
+      "out": 0,
+      "to": 21,
+      "in": 0
+    }
+  ]
+}

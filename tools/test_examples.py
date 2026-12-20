@@ -43,7 +43,7 @@ class SceneAssets(unittest.TestCase):
             self.assertTrue(path.is_file(), path)
             return path
 
-        for scene in (examples / "scenes").glob("*.kscene"):
+        for scene in (examples / "scenes").rglob("*.kscene"):
             with self.subTest(scene=scene.name):
                 text = scene.read_text(encoding="utf-8")
                 for plugin in set(re.findall(r"^\s*component (\w+)\.", text, re.M)):

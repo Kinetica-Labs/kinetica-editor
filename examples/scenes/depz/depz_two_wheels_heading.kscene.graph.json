@@ -1,0 +1,253 @@
+{
+  "nodes": [
+    {
+      "hidden": [],
+      "id": 1,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Левый шарнир",
+      "object": 5,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 365,
+      "y": -125
+    },
+    {
+      "hidden": [],
+      "id": 2,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Правый шарнир",
+      "object": 6,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 365,
+      "y": 64
+    },
+    {
+      "generator": {
+        "amplitude": 45,
+        "axis": "z",
+        "bias": 0,
+        "delay_s": 1.5,
+        "frequency_hz": 0.125,
+        "phase_deg": 0,
+        "signal": "orientation",
+        "wave": "square"
+      },
+      "hidden": [],
+      "id": 3,
+      "inputs": [],
+      "name": "Целевой курс",
+      "object": 0,
+      "outputs": [
+        "orientation"
+      ],
+      "properties": {},
+      "type": "generator",
+      "x": -800,
+      "y": 62
+    },
+    {
+      "hidden": [],
+      "id": 4,
+      "inputs": [],
+      "name": "Энкодер Л",
+      "object": 7,
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 745,
+      "y": -125
+    },
+    {
+      "hidden": [],
+      "id": 5,
+      "inputs": [],
+      "name": "Энкодер П",
+      "object": 8,
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 745,
+      "y": 64
+    },
+    {
+      "hidden": [],
+      "id": 6,
+      "inputs": [
+        "Signal"
+      ],
+      "name": "Левое колесо",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": 1135,
+      "y": -125
+    },
+    {
+      "hidden": [],
+      "id": 7,
+      "inputs": [
+        "Signal"
+      ],
+      "name": "Правое колесо",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": 1135,
+      "y": 64
+    },
+    {
+      "hidden": [],
+      "id": 8,
+      "inputs": [],
+      "name": "IMU корпуса",
+      "object": 9,
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro"
+      ],
+      "properties": {},
+      "type": "imu",
+      "x": -800,
+      "y": -125
+    },
+    {
+      "hidden": [],
+      "id": 9,
+      "inputs": [
+        "Signal"
+      ],
+      "name": "Ошибка курса · рад",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": -15,
+      "y": -20
+    },
+    {
+      "hidden": [],
+      "id": 10,
+      "inputs": [
+        "orientation",
+        "targetOrientation"
+      ],
+      "name": "Ошибка курса",
+      "object": 0,
+      "outputs": [
+        "angle"
+      ],
+      "properties": {},
+      "type": "headingError",
+      "x": -390,
+      "y": -26
+    },
+    {
+      "gain": 2,
+      "hidden": [],
+      "id": 11,
+      "inputs": [
+        "angle"
+      ],
+      "limit": 1.3,
+      "name": "Левый · угол → скорость",
+      "object": 0,
+      "outputs": [
+        "angularSpeed"
+      ],
+      "properties": {},
+      "type": "angularGain",
+      "x": -15,
+      "y": -125
+    },
+    {
+      "gain": -2,
+      "hidden": [],
+      "id": 12,
+      "inputs": [
+        "angle"
+      ],
+      "limit": 1.3,
+      "name": "Правый · угол → скорость",
+      "object": 0,
+      "outputs": [
+        "angularSpeed"
+      ],
+      "properties": {},
+      "type": "angularGain",
+      "x": -15,
+      "y": 64
+    }
+  ],
+  "wires": [
+    {
+      "from": 4,
+      "in": 0,
+      "out": 0,
+      "to": 6
+    },
+    {
+      "from": 5,
+      "in": 0,
+      "out": 0,
+      "to": 7
+    },
+    {
+      "from": 8,
+      "in": 0,
+      "out": 0,
+      "to": 10
+    },
+    {
+      "from": 3,
+      "in": 1,
+      "out": 0,
+      "to": 10
+    },
+    {
+      "from": 10,
+      "in": 0,
+      "out": 0,
+      "to": 9
+    },
+    {
+      "from": 10,
+      "in": 0,
+      "out": 0,
+      "to": 11
+    },
+    {
+      "from": 10,
+      "in": 0,
+      "out": 0,
+      "to": 12
+    },
+    {
+      "from": 11,
+      "in": 0,
+      "out": 0,
+      "to": 1
+    },
+    {
+      "from": 12,
+      "in": 0,
+      "out": 0,
+      "to": 2
+    }
+  ]
+}

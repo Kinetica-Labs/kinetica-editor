@@ -17,67 +17,10 @@
 
 using namespace ke;
 
-namespace {
-
-// The editor's JSON as the core's values and back (a whole number stays whole: an id).
-Value valueOf(const QJsonValue& v) {
-    switch (v.type()) {
-    case QJsonValue::Bool: return Value(v.toBool());
-    case QJsonValue::Double: {
-        const double d = v.toDouble();
-        return d == std::floor(d) && std::fabs(d) < 9e15 ? Value(int64_t(d)) : Value(d);
-    }
-    case QJsonValue::String: return Value(v.toString().toStdString());
-    case QJsonValue::Array: {
-        Value l = Value::list();
-        for (const QJsonValue& x : v.toArray()) l.push(valueOf(x));
-        return l;
-    }
-    case QJsonValue::Object: {
-        Value m = Value::map();
-        const QJsonObject o = v.toObject();
-        for (auto it = o.begin(); it != o.end(); ++it) m.set(it.key().toStdString(), valueOf(it.value()));
-        return m;
-    }
-    default: return Value();
-    }
-}
-
-QJsonValue jsonOf(const Value& v) {
-    switch (v.type()) {
-    case Value::Type::Bool: return v.truth();
-    case Value::Type::Number: return v.number();
-    case Value::Type::Text: return QString::fromStdString(v.text());
-    case Value::Type::List: {
-        QJsonArray a;
-        for (const Value& x : v.items()) a.append(jsonOf(x));
-        return a;
-    }
-    case Value::Type::Map: {
-        QJsonObject o;
-        for (size_t k = 0; k < v.keys().size(); ++k) o.insert(QString::fromStdString(v.keys()[k]), jsonOf(v.at(k)));
-        return o;
-    }
-    default: return QJsonValue();
-    }
-}
-
-QJsonObject answerJson(const Value& answer) {
-    QJsonObject o = jsonOf(answer).toObject();
-    o.insert("ok", true);
-    return o;
-}
-
-} // namespace
-
-QJsonObject coreAnswerJson(const Value& answer) { return answerJson(answer); }
-Value coreValue(const QJsonValue& v) { return valueOf(v); }
-QJsonValue coreJson(const Value& v) { return jsonOf(v); }
-
 // What the window adds to a call: its selection as `ids` (the active object last), a light over the
 // selected object, a camera at the view's eye.
 Value EditorOps::withWindow(const SceneOp& op, const QJsonObject& a) {
-    Value args = valueOf(QJsonValue(a));
+    Value args = coreValue(QJsonValue(a));
     if (op.takesIds && !args.has("ids")) args.set("ids", idsValue(builder_->orderedSelection()));
     if (op.name == "scene_add_light" && !args.has("at")) args.set("at", vectorValue(builder_->spawnTarget()));
     if (op.name == "scene_add_camera" && !args.has("eye")) {
@@ -99,7 +42,7 @@ void EditorOps::addCoreOps() {
             addSync(name, help, args, [this, &op](const QJsonObject& a) {
                 Value answer = Value::map();
                 std::string why;
-                return op.query(builder_->graph(), withWindow(op, a), answer, why) ? answerJson(answer) : error(QString::fromStdString(why));
+                return op.query(builder_->graph(), withWindow(op, a), answer, why) ? coreAnswerJson(answer) : error(QString::fromStdString(why));
             });
             continue;
         }
@@ -110,12 +53,12 @@ void EditorOps::addCoreOps() {
             const SceneGraph before = moves ? builder_->graph() : SceneGraph();
             const QJsonObject reply = transact([&](SceneGraph& g) {
                 std::string why;
-                return op.edit(g, args, answer, why) ? answerJson(answer) : error(QString::fromStdString(why));
+                return op.edit(g, args, answer, why) ? coreAnswerJson(answer) : error(QString::fromStdString(why));
             });
             if (reply.value("ok").toBool()) afterAction(answer);
             if (reply.value("ok").toBool() && moves) builder_->noteGoalSolves(before);
             QJsonObject out = reply;
-            out.insert("_args", jsonOf(args)); // the journal keeps the ids and places the window filled in: a replay needs no window
+            out.insert("_args", coreJson(args)); // the journal keeps the ids and places the window filled in: a replay needs no window
             return out;
         });
     }

@@ -203,16 +203,20 @@ private:
 class ScanProbe : public SensorProbe {
 public:
     ScanProbe(const Mount& m, const LidarSpec& spec) : mount_(m), maxM_(spec.maxM), rays_(Lidar::directions(spec)), periodNs_(Lidar(spec).periodNs()) {}
+    bool scanPose(Vector3& position, Quaternion& rotation) const override {
+        if (!nextNs_) return false;
+        position = origin_;
+        rotation = turn_;
+        return true;
+    }
     bool sense(const PhysicsWorld& physics, const RobotWorld&, Real, int64_t untilNs, SensorValues& truth, std::string&) override {
         if (untilNs < nextNs_) return true;
         nextNs_ += periodNs_ * ((untilNs - nextNs_) / periodNs_ + 1);
-        Vector3 origin;
-        Quaternion turn;
-        mount_.pose(physics, origin, turn);
+        mount_.pose(physics, origin_, turn_);
         truth.ranges.resize(rays_.size());
         for (size_t k = 0; k < rays_.size(); ++k) {
             BodyHit hit;
-            truth.ranges[k] = physics.castRay(origin, origin + turn.rotate(rays_[k]) * Real(maxM_), hit, mount_.body) ? hit.distance : -1.0_r;
+            truth.ranges[k] = physics.castRay(origin_, origin_ + turn_.rotate(rays_[k]) * Real(maxM_), hit, mount_.body) ? hit.distance : -1.0_r;
         }
         ++truth.count;
         return true;
@@ -222,6 +226,8 @@ private:
     Mount mount_;
     double maxM_;
     std::vector<Vector3> rays_;
+    Vector3 origin_{0};
+    Quaternion turn_;
     int64_t periodNs_, nextNs_ = 0;
 };
 
@@ -431,25 +437,41 @@ class EncoderDevice : public SensorDevice {
 public:
     EncoderDevice(const SensorObject& s) : encoder_(s.dof >= DofRx ? std::max(s.lines, 1) : 0, s.dof >= DofRx ? 0 : 4.0 * std::max(s.lines, 1)),
                                            referenced_(s.hasEncoderReference), zero_(s.encoderReference) {}
+    void beginFrame() override {
+        pins_.edges.clear();
+        pins_.a = encoder_.a();
+        pins_.b = encoder_.b();
+        pins_.z = encoder_.z();
+    }
+    const EncoderFrame* encoderFrame() const override { return &pins_; }
     void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) override {
-        if (!started_) encoder_.start(double(truth.value)), started_ = true;
-        else encoder_.advance(last_, double(truth.value), lastNs_, untilNs, edges_);
-        edges_.clear();
+        if (!started_) {
+            encoder_.start(double(truth.value));
+            beginFrame();
+            receiver_.start(pins_.a,pins_.b);
+            started_ = true;
+        } else {
+            const auto first = pins_.edges.size();
+            encoder_.advance(last_,double(truth.value),lastNs_,untilNs,pins_.edges);
+            // Existing sensor clients still get a decoded reading at each substep.
+            for (size_t i = first; i < pins_.edges.size(); ++i) receiver_.accept(pins_.edges[i]);
+        }
         last_ = double(truth.value), lastNs_ = untilNs;
-        out.count = encoder_.count();
-        out.value = Real(double(encoder_.count()) / encoder_.stepsPerUnit() + (referenced_ ? double(zero_) : 0));
+        out.count = receiver_.count();
+        out.value = Real(double(out.count) / encoder_.stepsPerUnit() + (referenced_ ? double(zero_) : 0));
         out.referenced = referenced_;
         out.sampleNs = untilNs;
     }
 
 private:
     Encoder encoder_;
+    EncoderFrame pins_;
+    QuadratureCounter receiver_;
     bool referenced_;
     Real zero_;
     bool started_ = false;
     double last_ = 0;
     int64_t lastNs_ = 0;
-    std::vector<PinEdge> edges_;
 };
 
 // No datasheet yet: the truth as it is, every substep (a touch pad, a drive's effort).

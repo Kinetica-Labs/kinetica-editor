@@ -15,7 +15,9 @@ a call with a field the operation has not is refused, naming the fields. An answ
 is read-only; an edit of the scene and a change of the window's state are not destructive - an edit is one undo step;
 an action (a file written, the program stopped, a plugin's command) is left as it may be.
 
-The profile, by default "agent": the hyper-operations first - a ready assembly in one call, terrain in one call, a whole
+The default "compact" profile exposes a short build/check loop. Full operation descriptions and schemas remain
+available by exact name through ops_list, and editor_call reaches every family. KE_MCP_FAMILIES=agent keeps the
+broader profile: the hyper-operations first - a ready assembly in one call, terrain in one call, a whole
 robot in one scene_batch - and the few operations a build is checked with (AGENT), and every command of the plugins the
 editor runs (what they add - a chess move, a sensor leading an arm, a formula - is one tool each); measured on a weak model (Haiku), the
 full list of 150 tools - some 25 000 tokens a turn - and learning the file format cost it about 18 calls a task; the
@@ -48,8 +50,7 @@ LOCAL_TOOLS = [
     {"name": "editor_launch", "description": "Start the editor with its API (if it is not running) and wait for it. "
      "scene: a .kscene file to open.",
      "inputSchema": {"type": "object", "properties": {"scene": {"type": "string"}}}},
-    {"name": "editor_call", "description": "Call any editor operation by name with its arguments - also one that is not a tool here. "
-     "The operation ops_list names them all with their arguments ({families: [\"scene\"]}: one family).",
+    {"name": "editor_call", "description": "Вызвать любую операцию, включая плагины. Например, op=scene_get, args={id:2}. Аргументы уточняйте через ops_list.",
      "inputSchema": {"type": "object", "properties": {"op": {"type": "string"}, "args": OPEN}, "required": ["op"]}},
 ]
 # The guide's topics (docs/agent/<topic>.md): what a model reads when it builds that kind of robot - the instructions
@@ -58,7 +59,7 @@ LOCAL_TOOLS = [
 DOCS = os.environ.get("KE_AGENT_GUIDE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 TOPICS = os.path.join(DOCS, "agent")
 TYPING = os.environ.get("KE_MCP_TYPING") == "1"
-UNTYPED = {"narration_say", "console_note", "view_screenshot"}  # seen in the view or as a comment, or the agent's own look
+UNTYPED = {"narration_say", "console_note", "view_screenshot", "graph_compile"}  # avoid typing whole documents
 
 
 def topics():
@@ -71,15 +72,30 @@ def topics():
     return found
 
 
-LOCAL_TOOLS.append({"name": "guide", "description": "A topic of the guide to building with this editor - read yours before building: "
+LOCAL_TOOLS.append({"name": "guide", "description": "Открыть одну инструкцию по задаче. "
                     + "; ".join(f"{k} - {v}" for k, v in topics().items()),
                     "inputSchema": {"type": "object", "properties": {"topic": {"type": "string", "enum": sorted(topics())}}, "required": ["topic"]},
                     "annotations": {"readOnlyHint": True}})
-FAMILIES = [f for f in os.environ.get("KE_MCP_FAMILIES", "agent").replace(" ", "").split(",") if f]  # agent, all, or families
+FAMILIES = [f for f in os.environ.get("KE_MCP_FAMILIES", "compact").replace(" ", "").split(",") if f]
+# These are menu labels, not a second API. Types, required fields and permissions come from the running host.
+COMPACT = {
+    "ops_list": "Справка по names или families. brief=true даёт только имя, аргументы и вид. Без фильтра каталог большой.",
+    "scene_list": "Получить ID и имена объектов. Можно выбрать один вид или метку.",
+    "assembly_list": "Найти готовый механизм по имени.",
+    "assembly_add": "Поставить готовую сборку по имени или файлу.",
+    "scene_batch": "Выполнить пакет правок целиком с одной отменой. $имя ссылается на ID из предыдущего шага as.",
+    "assembly_check": "Проверить механику перед запуском. Изучить problems, даже если ok=true.",
+    "graph_compile": "Без аргументов читать граф и revision. С document проверить. С apply=true заменить весь граф в Edit, передайте исходную revision.",
+    "graph_get": "Проверить порты, привязки, сигналы и ошибки узлов.",
+    "sim_step": "Продвинуть симуляцию на frames шагов по 1/60 с. state=false даёт короткий ответ.",
+    "sim_measure": "Измерить объекты или суставы с единицами. Только для проверки.",
+    "sim_stop": "Завершить прогон и вернуть исходную сцену. Временные правки исчезнут.",
+}
 AGENT = {"assembly_list", "assembly_describe", "assembly_add", "assembly_save", "assembly_joint", "assembly_actuator", "assembly_drive", "assembly_power", "assembly_sensor",
          "assembly_goal", "controller_add", "terrain_make", "scene_batch",
          "scene_get", "scene_list", "scene_new", "scene_delete", "scene_set", "sim_play", "sim_step", "sim_measure", "sim_stop",
-         "controller_input", "view_screenshot", "view_follow", "view_draw", "formula_callout", "narration_say", "scene_add", "ops_list",
+         "controller_input", "view_screenshot", "view_follow", "view_draw", "view_get_layout", "view_set_layout", "graph_get", "graph_edit", "graph_compile",
+         "relation_list", "formula_callout", "narration_say", "scene_add", "ops_list",
          # the hand's own operations, as the window's buttons make them, and named by the guide and the build topics
          # (test_editor_mcp holds it): a model takes an operation it is not given as a tool for one that does not exist - the
          # bench's ride_along never found scene_set_parent (the list's drag), build_car missed the wheels
@@ -129,10 +145,14 @@ def join_plugins(ed):
 
 def remote_tools():
     """The running editor's operations as tools (none when no editor answers)."""
-    if not ke_editor.reachable():
-        return []
     global _names
-    tools = [{"name": op["name"], "description": op["help"], "inputSchema": op.get("schema", OPEN), "annotations": HINTS.get(op.get("kind"), {})}
+    if not ke_editor.reachable():
+        # A client may list tools before editor_launch. Remember that it saw
+        # just the local tools, so startup can notify it about the live catalog.
+        _names = set()
+        return []
+    labels = COMPACT if FAMILIES == ["compact"] else {}
+    tools = [{"name": op["name"], "description": labels.get(op["name"], op["help"]), "inputSchema": op.get("schema", OPEN), "annotations": HINTS.get(op.get("kind"), {})}
              for op in listed() if op["name"] not in WIRING]
     _names = {t["name"] for t in tools}
     return tools
@@ -142,6 +162,12 @@ def listed():
     """The editor's operations this server offers as tools: the agent's and every running plugin's commands (named
     <plugin>_<command>: what a plugin adds, the model can ask for - chess_move, terrain_make, narration_stage), all of them,
     or the profile's families."""
+    if FAMILIES == ["compact"]:
+        # Filter on the host. Older editors only support families, so keep the local fallback.
+        try:
+            return editor().ops_list(names=sorted(COMPACT))["ops"]
+        except ke_editor.EditorError:
+            return [op for op in editor().ops_list()["ops"] if op["name"] in COMPACT]
     if FAMILIES == ["agent"]:
         plugins = tuple(p["name"] + "_" for p in editor().plugin_list()["plugins"])
         return [op for op in editor().ops_list()["ops"] if op["name"] in AGENT or op["name"].startswith(plugins)]
@@ -150,6 +176,9 @@ def listed():
 
 def tools_changed():
     """Whether the editor's operations are no longer those of the last list (a plugin came, went or fell)."""
+    # Once all compact operations are present, plugins cannot affect this list.
+    if FAMILIES == ["compact"] and _names == COMPACT.keys():
+        return False
     if _names is None or not ke_editor.reachable():
         return False
     return {op["name"] for op in listed() if op["name"] not in WIRING} != _names
@@ -189,7 +218,7 @@ def handle(msg):
     method, params = msg.get("method"), msg.get("params", {})
     if method == "initialize":
         profile = (" Only the families " + ", ".join(FAMILIES) + " are tools here; any other operation: editor_call (ops_list names them)."
-                   if FAMILIES not in (["agent"], ["all"]) else "")
+                   if FAMILIES not in (["compact"], ["agent"], ["all"]) else "")
         return {"protocolVersion": params.get("protocolVersion", PROTOCOL), "capabilities": {"tools": {"listChanged": True}}, "instructions": INSTRUCTIONS + profile,
                 "serverInfo": {"name": "ke-editor", "version": "1"}}
     if method == "tools/list":

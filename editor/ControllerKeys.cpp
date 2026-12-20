@@ -69,6 +69,13 @@ bool ControllerKeys::hasBinds(const char* device) const {
 
 bool ControllerKeys::hasKeys() const { return hasBinds("keys"); }
 
+void ControllerKeys::watchGraphPad(bool on) {
+    if (graphPad_ == on) return;
+    graphPad_ = on;
+    if (graphPad_ || panelPad_) padTimer_->start();
+    else padTimer_->stop();
+}
+
 void ControllerKeys::readPad() {
     // None: looked for again every second - by a person's window only: a run nobody watches (a self-test) is not driven
     // by whatever pad the machine has (a test's is its own, usePad).
@@ -79,6 +86,8 @@ void ControllerKeys::readPad() {
         if (*pad && !(*pad)->read()) pad->reset(); // unplugged: its controls at rest - a car let go stops, it does not run on
         touched = touched || (*pad && (*pad)->touched());
     }
+    if (graphPad_) emit padSampled();
+    if (!panelPad_) return;
     if (!pressed_ && touched) pressed_ = true, emit changed();
     send();
 }
@@ -124,7 +133,8 @@ void ControllerKeys::sync() {
     const bool playing = builder_->mode() == SceneBuilder::Mode::Playing;
     const bool edited = builder_->editing();
     if (playing && !playing_ && !active_ && hasKeys()) setActive(true); // ▶ with a panel: the keys are its
-    if (playing && hasBinds("gamepad")) padTimer_->start();
+    panelPad_ = playing && hasBinds("gamepad");
+    if (panelPad_ || graphPad_) padTimer_->start();
     else padTimer_->stop();
     if (edited) setActive(false), toggled_.clear(), sent_.clear(), padDown_.clear();
     else if (!playing && !held_.empty()) held_.clear(), send(); // paused: nothing held

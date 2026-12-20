@@ -197,9 +197,7 @@ def run(task, model, profile, plugins, timeout, guide=None):
         ed.scene_new()
         with tempfile.TemporaryDirectory() as cwd:  # nothing of the repository's to read: the tools are all it has
             config = os.path.join(cwd, "mcp.json")
-            mcp_env = {"KE_EDITOR_PORT": str(port)}
-            if profile != "agent":
-                mcp_env["KE_MCP_FAMILIES"] = profile
+            mcp_env = {"KE_EDITOR_PORT": str(port), "KE_MCP_FAMILIES": profile}
             if guide:
                 mcp_env["KE_AGENT_GUIDE"] = os.path.abspath(guide)
             with open(config, "w") as f:
@@ -248,7 +246,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--tasks", nargs="*", help="the tasks' ids (none: all)")
     p.add_argument("--models", nargs="*", default=["haiku"])
-    p.add_argument("--profile", default="agent", help="the MCP profile: agent, all, or families")
+    p.add_argument("--profile", default="compact", help="the MCP profile: compact, agent, all, or families")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--guide", default=None, help="a folder with agent-guide.md and agent/ in place of docs/ (a translation); its name joins the profile")
     p.add_argument("--plugins", default=os.path.join(os.path.dirname(EDITOR), "kinetica-plugins"), help="a plugins folder (KE_PLUGINS)")

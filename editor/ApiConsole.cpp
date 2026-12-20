@@ -52,10 +52,16 @@ QString pyValue(const QJsonValue& v) {
     case QJsonValue::Bool: return v.toBool() ? "True" : "False";
     case QJsonValue::Null:
     case QJsonValue::Undefined: return "None";
-    case QJsonValue::Double: return QString::number(v.toDouble(), 'g', 10);
+    case QJsonValue::Double: return QString::number(v.toDouble(), 'g', QLocale::FloatingPointShortest);
     case QJsonValue::String: return QString::fromUtf8(QJsonDocument(QJsonArray{v}).toJson(QJsonDocument::Compact)).mid(1).chopped(1);
     case QJsonValue::Array: return pyList(v.toArray());
-    case QJsonValue::Object: return QString::fromUtf8(QJsonDocument(v.toObject()).toJson(QJsonDocument::Compact));
+    case QJsonValue::Object: {
+        const auto object = v.toObject();
+        QStringList entries;
+        for (auto it = object.begin(); it != object.end(); ++it)
+            entries << pyValue(it.key()) + ": " + pyValue(it.value());
+        return "{" + entries.join(", ") + "}";
+    }
     }
     return "None";
 }
@@ -104,7 +110,13 @@ QString summary(const QJsonObject& answer) {
 
 } // namespace
 
+QString ApiConsole::pythonLiteral(const QJsonValue& value) {
+    return pyValue(value);
+}
+
 QString ApiConsole::pythonCall(const QString& name, const QJsonObject& args, int longest) {
+    // Python reserves both endpoint keys of a graph connection.
+    if (args.contains("from") || args.contains("in")) return "ed." + name + "(**" + pyValue(args) + ")";
     QStringList parts;
     for (auto it = args.begin(); it != args.end(); ++it) {
         QString v = pyValue(it.value());
@@ -124,6 +136,7 @@ bool ApiConsole::parseCall(const QString& text, QString& name, QJsonObject& args
     if (name.isEmpty()) return error = uiText("Kinetica", "нужно имя операции: ed.scene_list()"), false;
     QString json = "{}";
     if (rest.startsWith('{')) json = rest;
+    else if (rest.startsWith("(**{") && rest.endsWith("})")) json = argumentsAsJson(rest.mid(4,rest.size()-6));
     else if (rest.startsWith('(') && rest.endsWith(')')) json = argumentsAsJson(rest.mid(1, rest.size() - 2));
     else if (!rest.isEmpty()) return error = uiText("Kinetica", "аргументы — в скобках: ") + name + "(key=value, ...)", false;
     QJsonParseError bad;

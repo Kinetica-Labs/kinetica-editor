@@ -36,6 +36,13 @@
 
 #include <cmath>
 
+// Keep the independent node canvas visible when starting the simulation. Explicit F9 and plot selections still win.
+static void raiseDefaultPlots(QMainWindow* window) {
+    auto* graph = window->findChild<QDockWidget*>("actionGraphDock");
+    if (graph && !graph->isFloating() && !graph->visibleRegion().isEmpty()) return;
+    if (auto* dock = window->findChild<QDockWidget*>("resultsDock"); dock && dock->isVisible()) dock->raise();
+}
+
 // The charts, and under them a quiet bar: «Ещё величины…» and the layouts on the left, the history
 // and the file on the right.
 QWidget* MainWindow::buildPlots() {
@@ -211,7 +218,7 @@ bool MainWindow::watchArm() {
     prefixes.push_back(goal->name + "/");
     const QString key = "arm " + QString::number(goal->id);
     if (plots_->objectKey() != key) // a goal newly selected: the plots come to the front of their dock, as a body's do
-        if (auto* dock = findChild<QDockWidget*>("resultsDock"); dock && dock->isVisible()) dock->raise();
+        raiseDefaultPlots(this);
     armWatched_ = true;
     ctrl_->post([asked](ke::Simulation& sim) { sim.channels.joints = asked.joints, sim.channels.goals = asked.goals; });
     plots_->showSection(key, uiText("Kinetica", "Рука: ") + QString::fromStdString(goal->name), charts, prefixes);
@@ -260,7 +267,7 @@ void MainWindow::updatePlotObjects(const ke::Frame& snapshot) {
     if (object > 0) watchBody(object);
     const QString label = object > 0 ? watchLabel(object) : QString();
     if (!builder_->selectedId() && object > 0 && plotsRobot_ != label) // the run begins with the robot's plots in front, not the Sequencer
-        if (auto* dock = findChild<QDockWidget*>("resultsDock"); dock && dock->isVisible()) dock->raise();
+        raiseDefaultPlots(this);
     plotsRobot_ = builder_->selectedId() ? QString() : label;
     plots_->showObject(label);
 }

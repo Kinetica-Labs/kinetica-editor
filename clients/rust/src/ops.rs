@@ -1516,18 +1516,116 @@ impl Operation for ForceFire {
     }
 }
 
-/// `ops_list`: Every operation of the editor: name, help, arguments, their JSON Schema, and kind - query (reads), edit (the scene, one undo step), window (the selection, the view, play and pause: never the authored scene) or action (files, plugins, the program). families: only the operations whose names begin so - ["scene", "sim"] gives scene_* and sim_*; protocol_version - what a client built for it may call: a client of N works with every program of N and later
+/// `graph_compile`: Export or validate document {nodes,wires} and revision. Ports use names or indices. Only apply:true replaces the graph in Edit. Pass revision to reject stale edits. Code execution requires separate authorization. The editor also accepts a literal ed.graph_compile(document={...}, apply=True) as source, returns python and mechanics, and supports undo.
+#[derive(Clone, Debug, Default)]
+pub struct GraphCompile {
+    pub apply: Option<bool>,
+    /// {}
+    pub document: Option<String>,
+    pub revision: Option<String>,
+    pub source: Option<String>,
+}
+
+impl GraphCompile {
+    pub fn new() -> Self {
+        GraphCompile { apply: None, document: None, revision: None, source: None }
+    }
+    pub fn apply(mut self, v: bool) -> Self {
+        self.apply = Some(v);
+        self
+    }
+    pub fn document(mut self, v: impl Into<String>) -> Self {
+        self.document = Some(v.into());
+        self
+    }
+    pub fn revision(mut self, v: impl Into<String>) -> Self {
+        self.revision = Some(v.into());
+        self
+    }
+    pub fn source(mut self, v: impl Into<String>) -> Self {
+        self.source = Some(v.into());
+        self
+    }
+}
+
+impl Operation for GraphCompile {
+    const NAME: &'static str = "graph_compile";
+    fn args_json(&self) -> String {
+        let mut o = json::Object::default();
+        if let Some(v) = &self.apply { o.bool("apply", *v); }
+        if let Some(v) = &self.document { o.json("document", v); }
+        if let Some(v) = &self.revision { o.str("revision", v); }
+        if let Some(v) = &self.source { o.str("source", v); }
+        o.end()
+    }
+}
+
+/// `graph_get`: Read nodes, typed ports, sampled wires and errors. The editor also returns physical mounts, overlays, selection, focus and compact view. In the editor use id, side and index to query compatible ports, or python for assembly commands. Use graph_compile for a reversible document.
+#[derive(Clone, Debug, Default)]
+pub struct GraphGet {
+    pub id: Option<i64>,
+    pub index: Option<i64>,
+    pub python: Option<bool>,
+    /// one of: in, out
+    pub side: Option<String>,
+}
+
+impl GraphGet {
+    pub fn new() -> Self {
+        GraphGet { id: None, index: None, python: None, side: None }
+    }
+    pub fn id(mut self, v: i64) -> Self {
+        self.id = Some(v);
+        self
+    }
+    pub fn index(mut self, v: i64) -> Self {
+        self.index = Some(v);
+        self
+    }
+    pub fn python(mut self, v: bool) -> Self {
+        self.python = Some(v);
+        self
+    }
+    pub fn side(mut self, v: impl Into<String>) -> Self {
+        self.side = Some(v.into());
+        self
+    }
+}
+
+impl Operation for GraphGet {
+    const NAME: &'static str = "graph_get";
+    fn args_json(&self) -> String {
+        let mut o = json::Object::default();
+        if let Some(v) = &self.id { o.int("id", *v); }
+        if let Some(v) = &self.index { o.int("index", *v); }
+        if let Some(v) = &self.python { o.bool("python", *v); }
+        if let Some(v) = &self.side { o.str("side", v); }
+        o.end()
+    }
+}
+
+/// `ops_list`: Look up operations by exact names or families (first word, e.g. assembly). Filters intersect. brief:true returns name, args and kind only. Omit brief for help and JSON Schema. Without filters returns the entire catalog.
 #[derive(Clone, Debug, Default)]
 pub struct OpsList {
+    pub brief: Option<bool>,
     pub families: Option<String>,
+    pub names: Option<String>,
 }
 
 impl OpsList {
     pub fn new() -> Self {
-        OpsList { families: None }
+        OpsList { brief: None, families: None, names: None }
+    }
+    pub fn brief(mut self, v: bool) -> Self {
+        self.brief = Some(v);
+        self
     }
     pub fn families(mut self, v: impl Into<String>) -> Self {
         self.families = Some(v.into());
+        self
+    }
+    pub fn names(mut self, v: impl Into<String>) -> Self {
+        self.names = Some(v.into());
         self
     }
 }
@@ -1536,7 +1634,9 @@ impl Operation for OpsList {
     const NAME: &'static str = "ops_list";
     fn args_json(&self) -> String {
         let mut o = json::Object::default();
+        if let Some(v) = &self.brief { o.bool("brief", *v); }
         if let Some(v) = &self.families { o.json("families", v); }
+        if let Some(v) = &self.names { o.json("names", v); }
         o.end()
     }
 }

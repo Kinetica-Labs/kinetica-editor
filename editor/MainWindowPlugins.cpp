@@ -13,6 +13,8 @@
 #include "ScriptRunner.h"
 #include "Viewport.h"
 #include "PluginPanel.h"
+#include "NodeGraphPanel.h"
+#include "NetworkView.h"
 #include "PlotPanel.h"
 #include "RunHooks.h"
 #include "sim/WorldOps.h"
@@ -160,6 +162,7 @@ void MainWindow::placePluginPanel(PluginPanel* panel, bool add) {
         restoreTabOrder();
     }
     pluginPages_->addWidget(scrolled(panel));
+    if (auto* network = panel->findChild<graphui::NetworkView*>()) bindNetworkPanel(this, network);
     pluginList_->addItem(panel->title());
     int widest = 0;
     for (int i = 0; i < pluginList_->count(); ++i) widest = std::max(widest, pluginList_->fontMetrics().horizontalAdvance(pluginList_->item(i)->text()));

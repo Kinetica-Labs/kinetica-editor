@@ -59,9 +59,9 @@ class SceneCore(unittest.TestCase):
             self.assertAlmostEqual(height(scene, falling(scene)), 0.10, delta=0.02)  # a 0.2 m cube on the floor, whose top is y = 0
 
     def test_the_agent_guides_batches_run_as_written(self):
-        """The scene_batch examples a model is given (docs/agent-guide.md, docs/agent/arm.md) build what they say, verbatim;
+        """The scene_batch examples a model is given (docs/agent/graph.md, docs/agent/arm.md) build what they say, verbatim;
         the arm's panel moves its effector."""
-        for path in ("agent-guide.md", "agent/arm.md"):
+        for path in ("agent/graph.md", "agent/arm.md"):
             with open(os.path.join(ROOT, "docs", path), encoding="utf-8") as f:
                 text = f.read()
             batch = json.loads(text.split("```json", 1)[1].split("```", 1)[0])

@@ -164,7 +164,7 @@ the usual one back.
 
 > The lesson is over. What follows is a reference by task: no need to read it in order, open what you need.
 
-The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **PHYSICS** (collider, rigid body) · **CONNECT** (joint, force) — and at the right **BEHAVIOUR** (sensor, script) · **RUN** (▶ play, ● record, ■ stop) · **FRAME** (render):
+The top bar — the steps of the work left to right, each group under its name: **CREATE** (shape, light, camera) · **PLACE** (on a face, mirror) · **PHYSICS** (collider, rigid body) · **CONNECT** (joint, force) — and at the right **RUN** (▶ play, ● record, ■ stop) · **DEVICES** (sense, act, composition) · **LOGIC** (graph, script) · **FRAME** (render):
 
 ![The toolbar](images/ui/en/map-toolbar.png)
 
@@ -324,6 +324,10 @@ The Body field of the <img src="images/ui/icons/rigid.png" height="22" alt=""> R
 
 The Opacity field of a shape's card: `1` is solid, less is see-through. That is how glass, a screen or a safety guard
 is made. It is the look only: physics takes such a shape as any other.
+
+Use **Object → Geometry → Camera ghost** for a guide you want to move in the editor. Camera sensors and both
+stereo eyes see the background behind it. It casts no shadow. Any collider stays active.
+Leave this unchecked if the robot needs to detect the guide by sight.
 
 ### A zone: it notices and does not push
 
@@ -665,6 +669,14 @@ into the scene.
 ![A cube made Solid, Play - it falls, the frame green; Stop - the cube in the air again](images/gif/en/play.gif)
 
 *A cube in the air → Rigid Body and Collider on the toolbar → Play: it falls, the view's frame and the toolbar green → Stop: the cube where it stood.*
+
+### Node editor
+
+Press **Ctrl+Alt+G** to open the graph. Scroll to zoom around the pointer. Select a node and press **F** to frame it. Use **Show all** to return to the full graph.
+
+Under **Scene → Graph scripts**, click a file to frame its node. Double-click or press Enter to open it. Both icons reflect your selected code editor.
+
+**Assembly code** shows the API calls for the graph. Choose **Code · Python** and double-click the node to edit its calculation. Review the file before allowing Python to run.
 
 ### Plots
 

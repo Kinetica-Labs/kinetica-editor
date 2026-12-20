@@ -1,0 +1,176 @@
+{
+  "nodes": [
+    {
+      "hidden": [],
+      "id": 1,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Левый шарнир",
+      "object": 5,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": -75,
+      "y": -109
+    },
+    {
+      "hidden": [],
+      "id": 2,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Правый шарнир",
+      "object": 6,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": -75,
+      "y": 25
+    },
+    {
+      "generator": {
+        "amplitude": 1.4,
+        "axis": "y",
+        "bias": 0,
+        "delay_s": 1.5,
+        "frequency_hz": 0.2,
+        "phase_deg": 0,
+        "signal": "angularSpeed",
+        "wave": "sine"
+      },
+      "hidden": [],
+      "id": 3,
+      "inputs": [],
+      "name": "Скорость колёс",
+      "object": 0,
+      "outputs": [
+        "angularSpeed"
+      ],
+      "properties": {},
+      "type": "generator",
+      "x": -456,
+      "y": -34
+    },
+    {
+      "hidden": [],
+      "id": 4,
+      "inputs": [],
+      "name": "Энкодер Л",
+      "object": 7,
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 280,
+      "y": -109
+    },
+    {
+      "hidden": [],
+      "id": 5,
+      "inputs": [],
+      "name": "Энкодер П",
+      "object": 8,
+      "outputs": [
+        "count",
+        "angle"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 280,
+      "y": 25
+    },
+    {
+      "hidden": [],
+      "id": 6,
+      "inputs": [
+        "Сигнал"
+      ],
+      "name": "Левое колесо",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": 667,
+      "y": -109
+    },
+    {
+      "hidden": [],
+      "id": 7,
+      "inputs": [
+        "Сигнал"
+      ],
+      "name": "Правое колесо",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": 667,
+      "y": 25
+    },
+    {
+      "hidden": [],
+      "id": 8,
+      "inputs": [],
+      "name": "IMU корпуса",
+      "object": 9,
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro"
+      ],
+      "properties": {},
+      "type": "imu",
+      "x": -75,
+      "y": 176
+    },
+    {
+      "hidden": [],
+      "id": 9,
+      "inputs": [
+        "Сигнал"
+      ],
+      "name": "Поворот корпуса",
+      "object": 0,
+      "outputs": [],
+      "properties": {},
+      "type": "scope",
+      "x": 667,
+      "y": 176
+    }
+  ],
+  "wires": [
+    {
+      "from": 3,
+      "in": 0,
+      "out": 0,
+      "to": 1
+    },
+    {
+      "from": 3,
+      "in": 0,
+      "out": 0,
+      "to": 2
+    },
+    {
+      "from": 4,
+      "in": 0,
+      "out": 0,
+      "to": 6
+    },
+    {
+      "from": 5,
+      "in": 0,
+      "out": 0,
+      "to": 7
+    },
+    {
+      "from": 8,
+      "in": 0,
+      "out": 0,
+      "to": 9
+    }
+  ]
+}
