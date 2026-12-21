@@ -791,16 +791,62 @@ public static class Ops
         }
     }
 
-    /// <summary><c>ops_list</c>: Every operation of the editor: name, help, arguments, their JSON Schema, and kind - query (reads), edit (the scene, one undo step), window (the selection, the view, play and pause: never the authored scene) or action (files, plugins, the program). families: only the operations whose names begin so - ["scene", "sim"] gives scene_* and sim_*; protocol_version - what a client built for it may call: a client of N works with every program of N and later</summary>
+    /// <summary><c>graph_compile</c>: Export or validate document {nodes,wires} and revision. Ports use names or indices. Only apply:true replaces the graph in Edit. Pass revision to reject stale edits. Code execution requires separate authorization. The editor also accepts a literal ed.graph_compile(document={...}, apply=True) as source, returns python and mechanics, and supports undo.</summary>
+    public sealed class GraphCompile : Operation
+    {
+        public bool? Apply { get; set; }
+        /// <summary>{}</summary>
+        public string? Document { get; set; }
+        public string? Revision { get; set; }
+        public string? Source { get; set; }
+        public GraphCompile() { }
+        public override string OpName => "graph_compile";
+        public override string ArgsJson()
+        {
+            var o = new Json();
+            o.Put("apply", Apply);
+            o.PutJson("document", Document);
+            o.Put("revision", Revision);
+            o.Put("source", Source);
+            return o.End();
+        }
+    }
+
+    /// <summary><c>graph_get</c>: Read nodes, typed ports, sampled wires and errors. The editor also returns physical mounts, overlays, selection, focus and compact view. In the editor use id, side and index to query compatible ports, or python for assembly commands. Use graph_compile for a reversible document.</summary>
+    public sealed class GraphGet : Operation
+    {
+        public long? Id { get; set; }
+        public long? Index { get; set; }
+        public bool? Python { get; set; }
+        /// <summary>one of: in, out</summary>
+        public string? Side { get; set; }
+        public GraphGet() { }
+        public override string OpName => "graph_get";
+        public override string ArgsJson()
+        {
+            var o = new Json();
+            o.Put("id", Id);
+            o.Put("index", Index);
+            o.Put("python", Python);
+            o.Put("side", Side);
+            return o.End();
+        }
+    }
+
+    /// <summary><c>ops_list</c>: Look up operations by exact names or families (first word, e.g. assembly). Filters intersect. brief:true returns name, args and kind only. Omit brief for help and JSON Schema. Without filters returns the entire catalog.</summary>
     public sealed class OpsList : Operation
     {
+        public bool? Brief { get; set; }
         public string? Families { get; set; }
+        public string? Names { get; set; }
         public OpsList() { }
         public override string OpName => "ops_list";
         public override string ArgsJson()
         {
             var o = new Json();
+            o.Put("brief", Brief);
             o.PutJson("families", Families);
+            o.PutJson("names", Names);
             return o.End();
         }
     }

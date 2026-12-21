@@ -1,0 +1,8 @@
+# Потолочная съёмка. Начало координат на оси колёс при старте.
+image: arena.pgm
+mode: trinary
+resolution: 0.05
+origin: [-2.0, -2.6, 0.0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

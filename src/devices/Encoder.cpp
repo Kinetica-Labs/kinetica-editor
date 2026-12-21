@@ -7,6 +7,17 @@
 
 namespace ke {
 
+void QuadratureCounter::accept(const PinEdge& edge) {
+    // A leads B in the positive direction. Index Z is independent of travel.
+    if (edge.pin == 'A' && edge.level != a_) {
+        a_ = edge.level;
+        count_ += a_ != b_ ? 1 : -1;
+    } else if (edge.pin == 'B' && edge.level != b_) {
+        b_ = edge.level;
+        count_ += a_ == b_ ? 1 : -1;
+    }
+}
+
 Encoder::Encoder(int lines, double stepsPerMetre) : lines_(lines) {
     perUnit_ = lines > 0 ? 4.0 * double(lines) / (2.0 * 3.14159265358979323846) : stepsPerMetre;
 }

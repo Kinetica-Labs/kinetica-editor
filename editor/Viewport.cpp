@@ -11,6 +11,7 @@
 
 #include <QLocale>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <QOpenGLFramebufferObject>
 
 #include "JointGlyphs.h"
@@ -187,12 +188,14 @@ void Viewport::resizeGL(int, int) {}
 // ---------------------------------------------------------------------------
 bool Viewport::pickAnyBody(const Ray& ray, int& body, Vector3& hit) const {
     body = -1;
-    if (!snap_) return false;
+    const auto& frame = displayFrame();
+    if (!frame) return false;
     float best = ke::kInf;
-    for (int i = 0; i < int(snap_->bodies.size()); ++i) {
-        const ke::Frame::Body& b = snap_->bodies[size_t(i)];
+    for (int i = 0; i < int(frame->bodies.size()); ++i) {
+        const ke::Frame::Body& b = frame->bodies[size_t(i)];
+        if (layout_.frame && b.opacity <= 0) continue;
         float t;
-        if (!b.marker && !unpickable(i) && rayBody(b, ray, t) && t < best) best = t, body = i;
+        if (!b.marker && (editMode_ || b.opacity > 0) && !unpickable(i) && rayBody(b, ray, t) && t < best) best = t, body = i;
     }
     if (body >= 0) hit = ray.at(best);
     return body >= 0;
@@ -212,20 +215,30 @@ uint32_t Viewport::pickHandle(const Ray& ray, float& distance) const {
 // The nearest body hides those behind it: a static one in front leaves nothing to grab. Small or
 // distant bodies are only a few pixels wide, so when the ray misses every mesh the body whose centre
 // passes closest to it within ~15 pixels on screen is taken, the anchor inside it towards the cursor.
-bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit) const {
+bool Viewport::pickBody(const Ray& ray, int& body, Vector3& hit, bool allowNear) const {
     const auto grabbable = [](const ke::Frame::Body& b) { return b.movable && b.body >= 0 && !b.marker && b.mesh; };
     int index;
     if (pickAnyBody(ray, index, hit)) {
         const ke::Frame::Body& b = snap_->bodies[size_t(index)];
         body = grabbable(b) ? b.body : -1;
+        // Keep the contact on the visible surface even when the joint pulls an invisible parent.
+        if (b.grabOwner) {
+            for (int i = 0; i < int(snap_->bodies.size()); ++i) {
+                const auto& owner = snap_->bodies[size_t(i)];
+                if (owner.object != b.grabOwner) continue;
+                if (!unpickable(i) && grabbable(owner)) body = owner.body;
+                break;
+            }
+        }
         return body >= 0;
     }
     body = -1;
-    if (!snap_) return false;
+    if (!snap_ || !allowNear) return false;
     const float pixel = 2.0f * std::tan(qDegreesToRadians(camera_.fovDeg() * 0.5f)) / float(std::max(1, height()));
     float bestRatio = 1.0f;
-    for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!grabbable(b)) continue;
+    for (int i = 0; i < int(snap_->bodies.size()); ++i) {
+        const auto& b = snap_->bodies[size_t(i)];
+        if (!grabbable(b) || unpickable(i) || b.opacity <= 0) continue;
         const float t = ke::dot(b.pos - ray.origin, ray.dir);
         if (t <= 0) continue;
         thread_local const ke::TriMesh* extentOf = nullptr; // the bounds of one mesh, read once for a run of its bodies
@@ -544,7 +557,7 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
         const bool hits = shown.hits, ray = shown.rays;
         if (s.kind != int(ke::SensorKind::Lidar) || (!hits && !ray)) continue;
         SensorGlyphLines l;
-        appendSensorGlyph(l, s, false);
+        appendSensorGlyph(l, s, false, rawLidars_.count(s.id) != 0);
         if (ray) rays.insert(rays.end(), l.ray.begin(), l.ray.end()), signalRays_ += l.ray.size() / 8;
         if (!hits) continue;
         for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
@@ -624,7 +637,8 @@ void Viewport::drawDebugProbe(const QMatrix4x4& vp) {
     glDisable(GL_BLEND);
 }
 
-void Viewport::drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels) {
+void Viewport::drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels,
+                         bool vertexOpacity) {
     if (segments.empty()) return;
     const GizmoView view = gizmoView();
     const Vector3 eye = view.eye();
@@ -638,12 +652,16 @@ void Viewport::drawThick(const std::vector<float>& segments, const QMatrix4x4& v
         across = ke::length(across) > 1e-9f ? ke::normalize(across) : right; // seen end on: a dot
         const Vector3 wa = across * (0.5f * pixels * view.worldPerPixel(a)), wb = across * (0.5f * pixels * view.worldPerPixel(b));
         const Vector3 c[4] = {a - wa, b - wb, b + wb, a + wa};
-        for (int k : {0, 1, 2, 0, 2, 3}) bands.insert(bands.end(), {c[k].x, c[k].y, c[k].z, 0.0f});
+        for (int k : {0, 1, 2, 0, 2, 3}) {
+            const float alpha = vertexOpacity ? segments[i + (k == 0 || k == 3 ? 3 : 7)] : 1.f;
+            bands.insert(bands.end(), {c[k].x, c[k].y, c[k].z, alpha});
+        }
     }
-    drawLines(bands, GL_TRIANGLES, vp, color);
+    drawLines(bands, GL_TRIANGLES, vp, color, vertexOpacity);
 }
 
-void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color) {
+void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color,
+                         bool vertexOpacity) {
     if (data.empty()) return;
     lineProg_.bind();
     lineProg_.setUniformValue("uVP", vp);
@@ -651,7 +669,10 @@ void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMat
     lines_.vao.bind();
     lines_.vbo.bind();
     lines_.vbo.allocate(data.data(), int(data.size() * sizeof(float)));
+    // Three-component attributes supply w=1 regardless of the glyph's padding.
+    if (vertexOpacity) glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
     glDrawArrays(mode, 0, GLsizei(data.size() / 4));
+    if (vertexOpacity) glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
     lines_.vao.release();
 }
 
@@ -659,6 +680,7 @@ void Viewport::drawLines(const std::vector<float>& data, GLenum mode, const QMat
 // The snapshot
 // ---------------------------------------------------------------------------
 void Viewport::setSnapshot(std::shared_ptr<const ke::Frame> s) {
+    if (layout_.frame) setLayoutOffsets({}, 0, false); // an edit, another document or Play invalidates this presentation
     snap_ = std::move(s);
     ++snapSerial_;
     if (snap_ && (!framedOnce_ || snap_->sceneName != lastSceneName_)) { // another scene: framed anew
@@ -778,18 +800,30 @@ void Viewport::drawBackground() {
     glEnable(GL_DEPTH_TEST);
 }
 
+static QVector4D emissionOf(const ke::Frame::Body& body) {
+    const auto& e = body.emission;
+    return e.enabled ? QVector4D(qv(e.color), float(e.intensity)) : QVector4D();
+}
+
+// Both eyes, the live sensor view and the wire renderer must agree before any depth is written.
+bool Viewport::showBody(const ke::Frame::Body& b, bool sensor) const {
+    if (!b.mesh || (sensor && b.cameraGhost)) return false;
+    return !b.marker || b.goal || marksDrawn();
+}
+
 // Every opaque body from its mesh at its pose, in its colour (a model's own colours where it has
 // them) and with its surface; the see-through ones wait for drawSeeThrough. In the frame's order, and what a body
 // shares with the one before it - its surface, its mesh - is not set again: ten thousand cubes of one kind set a
 // surface's seven uniforms and bind a mesh once, not ten thousand times (it was 14 ms of a 20 ms paint).
-void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
-    if (quality_ == RenderQuality::Wire) return drawWire(proj * view);
+void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj, bool sensor) {
+    if (quality_ == RenderQuality::Wire) return drawWire(proj * view, sensor);
     meshProg_.bind();
     meshProg_.setUniformValue("uView", view);
     meshProg_.setUniformValue("uProj", proj);
     meshProg_.setUniformValue("uAlpha", 1.0f);
     const int uModel = meshProg_.uniformLocation("uModel"), uColor = meshProg_.uniformLocation("uColor"), uVertexColor = meshProg_.uniformLocation("uVertexColor"),
-              uUvMap = meshProg_.uniformLocation("uUvMap");
+              uUvMap = meshProg_.uniformLocation("uUvMap"), uEmission = meshProg_.uniformLocation("uEmission");
+    QVector4D emission; // each pass leaves the uniform at zero
     const ke::SurfaceTexture* surface = nullptr;
     const GpuMesh* bound = nullptr;
     int coloured = -1, uvMapped = -1;
@@ -800,7 +834,8 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         glDrawArrays(GL_TRIANGLES, first, count);
     };
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1 || (b.marker && !b.goal && !marksDrawn())) continue; // a mark of the editor - an IK goal, a camera's target - is not filmed
+        if (b.opacity < 1 || !showBody(b, sensor)) continue;
+        if (const auto next = emissionOf(b); next != emission) meshProg_.setUniformValue(uEmission, emission = next);
         meshProg_.setUniformValue(uModel, modelMatrix(b));
         meshProg_.setUniformValue(uColor, qv(b.color) * sleepDim(b));
         if (const int c = b.mesh->coloured() ? 1 : 0; c != coloured) meshProg_.setUniformValue(uVertexColor, coloured = c);
@@ -813,17 +848,18 @@ void Viewport::drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj) {
         for (const GpuMesh::Part& part : g.parts) draw(*b.mesh, part.surface, part.first, part.count); // the model's materials, a run each
     }
     if (bound) bound->vao->release();
+    if (!emission.isNull()) meshProg_.setUniformValue(uEmission, QVector4D());
     meshProg_.setUniformValue("uVertexColor", 0);
     meshProg_.setUniformValue("uUvMap", 0);
 }
 
 // «Каркас»: every body - see-through ones too - its outline and folds (featureEdges) in its own colour lifted toward
 // white, no fill: nothing writes depth, so an edge behind a body shows and only the floor hides what is under it.
-void Viewport::drawWire(const QMatrix4x4& vp) {
+void Viewport::drawWire(const QMatrix4x4& vp, bool sensor) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const ke::Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || (b.marker && !b.goal && !marksDrawn())) continue;
+        if (!showBody(b, sensor)) continue;
         auto& [held, edges] = wireCache_[b.mesh.get()];
         if (held != b.mesh) held = b.mesh, edges = featureEdges(*b.mesh);
         const QVector3D c = (qv(b.color) * 0.6f + QVector3D(0.4f, 0.4f, 0.4f)) * sleepDim(b);
@@ -834,11 +870,11 @@ void Viewport::drawWire(const QMatrix4x4& vp) {
 
 // See-through bodies (an IK goal around the hand it drives): after everything opaque, blended with no
 // depth write, inner walls first so the far side shows through the near one.
-void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
+void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj, bool sensor) {
     seeThrough_.clear();
     if (quality_ == RenderQuality::Wire) return; // drawWire drew them with the rest
     for (const ke::Frame::Body& b : snap_->bodies)
-        if (b.opacity > 0 && b.opacity < 1 && b.mesh && (marksDrawn() || !b.marker || b.goal)) seeThrough_.push_back(&b); // 0: not drawn - glass's rim would outline it
+        if (b.opacity > 0 && b.opacity < 1 && showBody(b, sensor)) seeThrough_.push_back(&b);
     if (seeThrough_.empty()) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -854,12 +890,16 @@ void Viewport::drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj) {
         meshProg_.setUniformValue("uModel", modelMatrix(*b));
         meshProg_.setUniformValue("uColor", qv(b->color));
         meshProg_.setUniformValue("uAlpha", float(b->opacity));
+        meshProg_.setUniformValue("uEmission", emissionOf(*b));
+        meshProg_.setUniformValue("uUvMap", b->texture.uv && b->mesh->textured() ? 1 : 0);
         GpuMesh& g = gpuMesh(b->mesh, b->smooth || b->rounded);
         g.vao->bind();
         for (GLenum face : {GL_FRONT, GL_BACK}) glCullFace(face), glDrawArrays(GL_TRIANGLES, 0, g.count);
         g.vao->release();
     }
     meshProg_.setUniformValue("uAlpha", 1.0f);
+    meshProg_.setUniformValue("uEmission", QVector4D());
+    meshProg_.setUniformValue("uUvMap", 0);
     setSurfaceTexture({});
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
@@ -881,7 +921,12 @@ void Viewport::paintGL() {
     painting.start();
     syncLookThrough();
     beginGpuFrame();
-    if (snap_) prepareScene(), stepLivePair(); // the live stereo panel's pair rides on this frame: drawn with its shadow maps, or collected
+    // Sensor passes always see the authored frame, even while the window shows separated parts.
+    if (snap_ && layout_.frame && (livePair_.requested || livePair_.waiting)) prepareScene(), stepLivePair();
+    stepLayout();
+    QScopedValueRollback<std::shared_ptr<const ke::Frame>> restore(snap_, displayFrame());
+    if (snap_) prepareScene();
+    if (snap_ && !layout_.frame) stepLivePair();
     const int pixelsWide = int(width() * devicePixelRatioF()), pixelsHigh = int(height() * devicePixelRatioF());
     // The beautiful frame draws the scene into the chain's own target and lets the chain write the window's framebuffer; the quick one draws straight into it.
     const bool bent = snap_ && lookThrough_ && lens_.on && lensBegin(pixelsWide, pixelsHigh); // a bending lens looked through: drawn wider, bent after
@@ -892,14 +937,19 @@ void Viewport::paintGL() {
     const QMatrix4x4 view = viewMatrix(), proj = projMatrix(), vp = proj * view;
     applySceneLights(view);
     drawFloor(vp);
-    drawBodies(view, proj);
-    drawSeeThrough(view, proj);
+    const bool sensor = lookThrough_ && throughSensor_;
+    drawBodies(view, proj, sensor);
+    drawSeeThrough(view, proj, sensor);
     if (beautiful) {
         post_.finish(proj, frameTarget());
         setFrameState(pixelsWide, pixelsHigh); // the marks and the gizmo are drawn over the picture as they are over the quick one
     }
-    drawSensorSignals(vp); // a lidar's rays and echoes: the robot's sight, drawn with the marks off too
-    if (marksDrawn()) drawOverlays3D(vp);
+    if (layout_.frame) {
+        drawLayoutGuides(vp);
+        if (marksVisible_) drawHighlight(vp);
+    } else drawSensorSignals(vp);
+    if (layout_.frame) drawOverlayLines(vp);
+    else if (marksDrawn()) drawOverlays3D(vp);
     else {
         if (marksVisible_) drawColliderGuides(vp); // through a camera too: «Коллайдеры всех тел» is asked for by name
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
@@ -912,7 +962,7 @@ void Viewport::paintGL() {
     if (overlayVisible_) drawOverlay();
     else { // the view's own words are off: a plugin's or an agent's pictures are the scene's and stay
         QPainter p(this);
-        if (marksDrawn()) drawJointTies(p);
+        if (marksDrawn() && !layout_.frame) drawJointTies(p);
         drawOverlayFills(p);
         drawOverlayMarks(p);
     }
@@ -955,8 +1005,8 @@ void Viewport::paintEye(const ke::Vector3& eye, const ke::Vector3& forward, cons
         meshProg_.setUniformValue("uDotsFrame", QMatrix3x3(rows));
         meshProg_.setUniformValue("uDotsTan", float(1.2 * std::tan(double(dots_->fovDeg) * M_PI / 360.0))); // a little wider than the lenses, as a projector's field is
     }
-    drawBodies(view, proj); // the editor's floor grid is a mark of the editor, not of the world: a camera does not film it
-    drawSeeThrough(view, proj);
+    drawBodies(view, proj, true);
+    drawSeeThrough(view, proj, true);
     if (dots_) meshProg_.bind(), meshProg_.setUniformValue("uDots", 0); // the window's own frames: no dots
     glBindVertexArray(0);
     glUseProgram(0);
@@ -1044,6 +1094,25 @@ void Viewport::drawOverlays3D(const QMatrix4x4& vp) {
     drawHighlight(vp);
     drawColliderGuides(vp);
     drawPaths(vp);
+    if (!graphLayers_.empty()) {
+        if (snap_) for (auto& layer : graphLayers_) if (layer.liveLidar) layer.followLidar(*snap_);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        // A faint silhouette keeps the estimate readable inside an opaque chassis.
+        for (bool hidden : {true,false}) {
+            glDepthFunc(hidden ? GL_GREATER : GL_LEQUAL);
+            for (const auto& layer : graphLayers_) {
+                auto colour = layer.colour;
+                if (hidden) colour.setW(colour.w() * .22f);
+                if (layer.pixels > 1) drawThick(layer.lines,vp,colour,layer.pixels,layer.vertexOpacity);
+                else drawLines(layer.lines,GL_LINES,vp,colour,layer.vertexOpacity);
+            }
+        }
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+    }
     drawOverlayLines(vp);
     drawGoalDrops(vp);
     drawSceneMarkers(vp);
@@ -1081,9 +1150,9 @@ void Viewport::drawOverlay() {
     f.setPointSizeF(10.5);
     f.setBold(true);
     p.setFont(f);
-    if (marksDrawn()) drawJointTies(p);
+    if (marksDrawn() && !layout_.frame) drawJointTies(p);
     drawOverlayFills(p); // under the view's own words
-    if (marksDrawn() && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
+    if (marksDrawn() && !layout_.frame && !lookThrough_ && !sensorWords_.empty()) { // the selected sensor's numbers (not while looking through a camera: they pile up on its axis)
         const QMatrix4x4 view = camera_.view(), projection = camera_.projection(float(width()) / std::max(1, height()));
         QFont small = p.font();
         small.setPointSizeF(8.5);
@@ -1108,6 +1177,10 @@ void Viewport::drawOverlay() {
     p.setFont(f);
     p.setPen(QColor(170, 176, 188));
     const double time = double(snap_->time);
+    if (layout_.frame) {
+        p.setPen(QColor(255, 204, 120));
+        p.drawText(14, 44, uiText("Kinetica", "Разнесённый вид · Esc — собрать"));
+    }
     if (!editMode_) p.drawText(14, 42, QString(uiText("Kinetica", "t = %1 с")).arg(QLocale().toString(double(time), 'f', 2))); // the window's separator, as its fields
     if (lookThrough_ && throughSensor_ && !throughNumbers_.isEmpty()) p.drawText(14, editMode_ ? 42 : 60, throughNumbers_); // the eye looked through, in numbers
     if (lookThrough_ && throughSensor_ && lens_.frameX > 0) { // the camera's own picture, outlined: beyond it the camera sees nothing
@@ -1124,7 +1197,9 @@ void Viewport::drawOverlay() {
         using S = ke::Frame::GripState;
         const ke::Frame::GripInfo& g = snap_->grips.front();
         const QString text = g.state == S::Holding ? uiText("Kinetica", "Схват: держит ✓") : g.state == S::Empty ? uiText("Kinetica", "Схват: сомкнут — пусто, промах")
-                           : g.state == S::Closing ? uiText("Kinetica", "Схват: смыкается…") : uiText("Kinetica", "Схват: открыт (пробел — сомкнуть)");
+                           : g.state == S::Closing ? uiText("Kinetica", "Схват: смыкается…")
+                           : property("hideControlHints").toBool() ? uiText("Kinetica", "Схват открыт")
+                           : uiText("Kinetica", "Схват: открыт (пробел — сомкнуть)");
         const QColor colour = g.state == S::Holding ? QColor(110, 220, 120) : g.state == S::Empty ? QColor(255, 160, 80) : QColor(170, 176, 188);
         f.setBold(g.state == S::Holding || g.state == S::Empty);
         p.setFont(f);
@@ -1149,7 +1224,7 @@ void Viewport::drawOverlay() {
 void Viewport::drawAxesAndHints(QPainter& p) {
     drawOverlayMarks(p);
     navCube_.draw(p, viewMatrix(), size(), navPressed_ ? navPressHit_ : navHover_);
-    if (editMode_) {
+    if (editMode_ && !layout_.frame) {
         drawSelectionBox(p);
         drawShapeHandles(p);
         drawToolDrag(p);

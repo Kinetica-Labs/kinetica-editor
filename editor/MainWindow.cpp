@@ -9,6 +9,7 @@
 #include "SettingsDialog.h"
 #include "KeySheet.h"
 #include "CodeEditor.h"
+#include "ControllerKeys.h"
 #include <utility>
 #include "Icons.h"
 
@@ -23,6 +24,7 @@
 #include "SequencerPanel.h"
 #include "Viewport.h"
 #include "StereoPanel.h"
+#include "SignalPanel.h"
 
 #include "core/Probe.h"
 #include "LabPanel.h"
@@ -82,6 +84,8 @@ MainWindow::MainWindow() {
     buildSceneBuilderDock();
     connectSceneBuilder();
     buildOperators();
+    controllerKeys_ = new ControllerKeys(ops_, builder_, this);
+    connect(controllerKeys_, &ControllerKeys::changed, this, &MainWindow::updateSimulationBar);
     showStartCard(); // the empty scene's card, made now: hidden until the scene is empty
     showPlayCard();  // and the opened scene's next step
     buildConsoleDock();
@@ -126,6 +130,13 @@ void MainWindow::connectViewport() {
         args << "--software-gl";
         QProcess::startDetached(QCoreApplication::applicationFilePath(), args);
         qApp->quit();
+    });
+    connect(view_, &Viewport::impulseRequested, this, [this](uint32_t id, Vector3 point, Vector3 impulse) {
+        const auto vec = [](const Vector3& v) { return QJsonArray{double(v.x), double(v.y), double(v.z)}; };
+        ops_->run("sim_impulse", {{"body", double(id)}, {"point", vec(point)}, {"impulse", vec(impulse)}},
+                  [this](const QJsonObject& r) {
+                      if (!r.value("ok").toBool()) statusBar()->showMessage(r.value("error").toString(), 4000);
+                  }, "ui");
     });
     connect(view_, &Viewport::grabStarted, this, [this](int body, Vector3 p) {
         ctrl_->post([body, p](Simulation& s) {
@@ -709,7 +720,10 @@ void MainWindow::buildSceneBuilderDock() {
     connect(builder_, &SceneBuilder::sceneFileChanged, split, [fit] { fit(0); }); // a scene opened: nothing selected in it
     // Another scene opened: the last run's plots were another robot's (a run's own stay after ■, to be studied)
     connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { if (plots_) plots_->clear(); });
-    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] { sceneFresh_ = true, showPlayCard(); });
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this](const QString& file) {
+        sceneFresh_ = !file.isEmpty();
+        showPlayCard();
+    });
     connect(builder_, &SceneBuilder::selectionChanged, this, [this](uint32_t id) { if (id) sceneFresh_ = false, showPlayCard(); });
     connect(builder_, &SceneBuilder::modeChanged, this, [this] { if (!builder_->editing()) sceneFresh_ = false; showPlayCard(); });
     connect(builder_, &SceneBuilder::editSnapshot, this, &MainWindow::showStartCard);
@@ -723,6 +737,11 @@ void MainWindow::buildSceneBuilderDock() {
         if (QWidget* shown = inspectorTabs_->widget(tab); shown == sceneTab_ || shown == objectTab_) (shown == sceneTab_ ? under : alone)->layout()->addWidget(card);
     });
     inspectorTabs_->addTab(worldTab_, panelIcon(PanelIcon::World), uiText("Kinetica", "Мир"));
+    auto* outputs = new SignalPanel(builder_);
+    inspectorTabs_->addTab(outputs, panelIcon(PanelIcon::Signals), uiText("Kinetica", "Сигналы"));
+    connect(outputs, &SignalPanel::requested, this, [this](const QJsonObject& args) {
+        ops_->runNow("ui_show_signals", args);
+    });
     // The tabs are dragged to the order the person wants (a plugin's panel first, say) and keep it the next time.
     inspectorTabs_->setMovable(true);
     connect(inspectorTabs_->tabBar(), &QTabBar::tabMoved, this, [this] {
@@ -731,21 +750,36 @@ void MainWindow::buildSceneBuilderDock() {
         for (int i = 0; i < inspectorTabs_->count(); ++i) keys << inspectorTabs_->widget(i)->property("tabKey").toString();
         QSettings().setValue("ui/inspectorTabs", keys);
     });
-    restoreTabOrder();
     inspectorTabs_->setTabToolTip(0, uiText("Kinetica", "Все объекты сцены"));
     inspectorTabs_->setTabToolTip(2, uiText("Kinetica", "Физика всей сцены: гравитация, шаг, контакты, суставы"));
     inspectorTabs_->setTabToolTip(1, uiText("Kinetica", "Выбранный объект: где стоит, как выглядит и что умеет"));
+    inspectorTabs_->setTabToolTip(3, uiText("Kinetica", "Стереокамеры и выходы графа"));
+    restoreTabOrder();
     auto* dock = new QDockWidget(uiText("Kinetica", "Инспектор"), this);
     dock->setObjectName("inspectorDock");
     dock->setWidget(inspectorTabs_);
     addDockWidget(Qt::RightDockWidgetArea, dock);
     menuBar()->findChild<QMenu*>("viewMenu")->addAction(dock->toggleViewAction());
     buildStereoDock(dock);
+    outputs->setStereo(stereo_);
 }
 
 // «Стерео»: what a stereo camera of the scene sees and the depth found from it (StereoPanel.h), a tab beside the inspector, closed until asked for.
 void MainWindow::buildStereoDock(QDockWidget* inspector) {
     stereo_ = new StereoPanel(view_, builder_, this);
+    connect(stereo_, &StereoPanel::grayscaleRequested, this, [this](bool on) {
+        ops_->runNow("sensor_watch", {{"grayscale", on}});
+    });
+    connect(stereo_, &StereoPanel::depthRequested, this, [this](const QString& source, const QString& engine) {
+        const auto result = ops_->runNow("sensor_watch", {{"model", source}, {"engine", engine}});
+        if (!result.value("ok").toBool()) {
+            statusBar()->showMessage(result.value("error").toString(), 6000);
+            return;
+        }
+        QSettings settings;
+        settings.setValue("stereo/matcher", stereo_->matcherWord());
+        settings.setValue("stereo/model", stereo_->modelFile());
+    });
     connect(stereo_, &StereoPanel::saveRequested, this, &MainWindow::saveStereoFrame);
     auto* dock = new QDockWidget(uiText("Kinetica", "Стерео"), this);
     dock->setObjectName("stereoDock");
@@ -869,7 +903,8 @@ void MainWindow::connectSceneBuilder() {
         view_->setSelectedSensor(sensor);
         // selecting shows the object - unless it was picked in the scene list: the list stays, Ctrl+click adds the next row
         // («Сцена» shows the card under the tree: it stays)
-        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_) inspectorTabs_->setCurrentWidget(objectTab_);
+        if (id != 0 && !builder_->pickingInList() && inspectorTabs_->currentWidget() != sceneTab_ &&
+            inspectorTabs_->currentWidget()->property("tabKey") != "signals") inspectorTabs_->setCurrentWidget(objectTab_);
         updateToolShelf();
     });
     connect(builder_, &SceneBuilder::colliderGuides, view_, &Viewport::setColliderGuides);

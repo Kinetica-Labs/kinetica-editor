@@ -1,0 +1,276 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "name": "IMU корпуса",
+      "type": "imu",
+      "x": 373,
+      "y": -77,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro"
+      ],
+      "object": 9,
+      "hidden": [
+        "out0"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "name": "Энкодер Л",
+      "type": "encoder",
+      "x": 0,
+      "y": 104,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 7,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "name": "Энкодер П",
+      "type": "encoder",
+      "x": 0,
+      "y": 249,
+      "inputs": [],
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "object": 8,
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "name": "Контроллер баланса",
+      "type": "code",
+      "x": 750,
+      "y": 70,
+      "inputs": [
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "outputs": [
+        "angularSpeed"
+      ],
+      "object": 0,
+      "hidden": [],
+      "properties": {},
+      "channels": [
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "file": "balance.py"
+    },
+    {
+      "id": 5,
+      "name": "Привод Л",
+      "type": "joint",
+      "x": 1120,
+      "y": 12,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 5,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 6,
+      "name": "Привод П",
+      "type": "joint",
+      "x": 1120,
+      "y": 208,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "outputs": [],
+      "object": 6,
+      "hidden": [],
+      "properties": {}
+    },
+    {
+      "id": 7,
+      "type": "counter",
+      "name": "Счётчик Л",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 373,
+      "y": 104
+    },
+    {
+      "id": 8,
+      "type": "counter",
+      "name": "Счётчик П",
+      "inputs": [
+        "abz"
+      ],
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "object": 0,
+      "hidden": [],
+      "x": 373,
+      "y": 249
+    },
+    {
+      "id": 9,
+      "x": 760,
+      "y": -209,
+      "name": "Геймпад",
+      "type": "gamepad",
+      "object": 0,
+      "inputs": [],
+      "outputs": [
+        "left_x",
+        "left_y",
+        "right_x",
+        "right_y",
+        "left_trigger",
+        "right_trigger",
+        "a",
+        "b",
+        "x",
+        "y",
+        "left_bumper",
+        "right_bumper",
+        "start",
+        "back",
+        "connected"
+      ],
+      "properties": {},
+      "hidden": [
+        "out10",
+        "out11",
+        "out12",
+        "out13",
+        "out14",
+        "out4",
+        "out5",
+        "out6",
+        "out7",
+        "out8",
+        "out9"
+      ]
+    },
+    {
+      "id": 10,
+      "x": 1136,
+      "y": -222,
+      "name": "Левый стик · Y",
+      "type": "scope",
+      "object": 0,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [],
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 11,
+      "x": 1136,
+      "y": -122,
+      "name": "Правый стик · X",
+      "type": "scope",
+      "object": 0,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [],
+      "properties": {},
+      "hidden": []
+    }
+  ],
+  "wires": [
+    {
+      "from": 1,
+      "out": 1,
+      "to": 4,
+      "in": 0
+    },
+    {
+      "from": 1,
+      "out": 2,
+      "to": 4,
+      "in": 1
+    },
+    {
+      "from": 2,
+      "out": 2,
+      "to": 7,
+      "in": 0
+    },
+    {
+      "from": 3,
+      "out": 2,
+      "to": 8,
+      "in": 0
+    },
+    {
+      "from": 7,
+      "out": 0,
+      "to": 4,
+      "in": 2
+    },
+    {
+      "from": 8,
+      "out": 0,
+      "to": 4,
+      "in": 3
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 5,
+      "in": 0
+    },
+    {
+      "from": 4,
+      "out": 0,
+      "to": 6,
+      "in": 0
+    },
+    {
+      "from": 9,
+      "out": 1,
+      "to": 10,
+      "in": 0
+    },
+    {
+      "from": 9,
+      "out": 2,
+      "to": 11,
+      "in": 0
+    }
+  ]
+}

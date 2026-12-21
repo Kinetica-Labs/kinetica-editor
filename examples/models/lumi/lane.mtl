@@ -1,0 +1,9 @@
+newmtl rail
+Kd 0.14 0.235 0.31
+Ns 40
+newmtl paint
+Kd 0.035 0.745 0.76
+Ns 20
+newmtl arrow
+Kd 0.95 0.995 1.0
+Ns 5

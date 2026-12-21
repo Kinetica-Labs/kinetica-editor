@@ -17,6 +17,10 @@
 #include <QFileDialog>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardItemModel>
+#include <QAbstractItemView>
+#include <QSignalBlocker>
+#include <functional>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
@@ -47,6 +51,38 @@ int disparitiesFor(double focal, double baseline) { // down to 0.3 m, in the mat
     return std::clamp(int(std::ceil(focal * baseline / 0.3 / 16.0)) * 16, 64, 256);
 }
 
+// Re-read the directory only when the list opens. Never load a model just to list it.
+class DepthChoices final : public QComboBox {
+public:
+    explicit DepthChoices(QWidget* parent) : QComboBox(parent) {}
+    std::function<void()> refresh;
+    void showPopup() override {
+        refresh();
+        QComboBox::showPopup();
+    }
+};
+
+QString modelDirectory() { return QDir::home().filePath("DATA-MODELS_NN"); }
+
+QStringList enginesFor(const QString& path) {
+    const auto ext = ("." + QFileInfo(path).suffix().toLower()).toStdString();
+    QStringList result;
+    for (const auto& name : ke::inferenceEngines()) {
+        if (!ke::inferenceEngineListed(name)) continue;
+        const auto formats = ke::makeInferenceEngine(name)->extensions();
+        if (std::find(formats.begin(), formats.end(), ext) != formats.end()) result << QString::fromStdString(name);
+    }
+    return result;
+}
+
+bool stereoFile(const QFileInfo& file) {
+    if (!file.isFile() || !file.isReadable() || enginesFor(file.filePath()).isEmpty()) return false;
+    const auto path = ke::ModelRecipe::find(file.absoluteFilePath().toStdString(), resourceDir("data").toStdString() + "/models");
+    ke::ModelRecipe recipe;
+    std::string error;
+    return !path.empty() && ke::ModelRecipe::read(path, recipe, error) && recipe.task == "stereo";
+}
+
 } // namespace
 
 // What the panel shows: for every stereo camera of the scene its name, its two pictures (when asked for, side by side) and the depth as a heat map on the «turbo»
@@ -69,8 +105,23 @@ public:
     using Scale = DepthScale;
     Scale scaleOf(uint32_t id) const {
         const auto it = std::find_if(items_.begin(), items_.end(), [id](const Item& c) { return c.id == id; });
-        if (it == items_.end()) return {fit_, false, near_, far_};
-        return {fit_, it->fitted, it->near, it->far};
+        if (it == items_.end()) return {fit_, false, near_, far_, gray_};
+        return {fit_, it->fitted, it->near, it->far, gray_};
+    }
+    void setGrayscale(bool on) {
+        if (gray_ == on) return;
+        gray_ = on;
+        for (auto& c : items_) {
+            c.truthDepth = {};
+            auto scale = scaleOf(c.id);
+            scale.fit = false;
+            c.depth = colourDepth(c.disparity, c.fb, scale);
+        }
+        update();
+    }
+    static QRgb grayColor(int index) {
+        const int g = 255 - index * 223 / 255; // Zero is reserved for unknown depth.
+        return qRgb(g, g, g);
     }
     // The depth picture of a disparity on a scale (fitted to the picture first when the scale says so): the worker's job, a pass done off the window's thread.
     static QImage colourDepth(const ke::DisparityMap& d, float fb, Scale& scale) {
@@ -91,7 +142,12 @@ public:
             QRgb* row = reinterpret_cast<QRgb*>(depth.scanLine(y));
             for (int x = 0; x < w; ++x) {
                 const float z = metres(size_t(y) * size_t(w) + size_t(x));
-                row[x] = z <= 0 ? qRgb(15, 15, 18) : table[size_t(std::clamp(int((z - scale.near) / span * 255.0f + 0.5f), 0, 255))];
+                if (!(z > 0) || !std::isfinite(z)) {
+                    row[x] = scale.grayscale ? qRgb(0, 0, 0) : qRgb(15, 15, 18);
+                    continue;
+                }
+                const int index = int(std::clamp((z - scale.near) / span, 0.f, 1.f) * 255 + .5f);
+                row[x] = scale.grayscale ? grayColor(index) : table[size_t(index)];
             }
         }
         return depth;
@@ -141,6 +197,41 @@ public:
         if (items_.size() != before) update();
     }
     void clearAll() { items_.clear(), update(); }
+    bool drawInspector(QPainter& p, uint32_t id, const QRect& rect) const {
+        const auto it = std::find_if(items_.begin(),items_.end(),[id](const Item& c){return c.id == id;});
+        if (it == items_.end() || it->depth.isNull() || !failure_.isEmpty()) return false;
+        const int height = (rect.height()-26)/3;
+        p.save();
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        for (int i = 0; i < 2; ++i) {
+            const QImage& eye = i ? it->right : it->left;
+            if (eye.isNull()) continue;
+            const int w = (rect.width()-4)/2;
+            QRect area(rect.x()+i*(w+4),rect.y(),w,height);
+            QRect image(QPoint(),QSize(1000,int(1000*it->aspect)).scaled(area.size(), Qt::KeepAspectRatio));
+            image.moveCenter(area.center());
+            p.drawImage(image,eye);
+            p.fillRect(QRect(image.x(),image.y(),18,18),QColor(0,0,0,180));
+            p.setPen(Qt::white);
+            p.drawText(image.x()+5,image.y()+14,i ? "R" : "L");
+        }
+        p.restore();
+        return drawPreview(p,id,rect.adjusted(0,height+4,0,0));
+    }
+    bool drawPreview(QPainter& p, uint32_t id, const QRect& rect) const {
+        const auto it = std::find_if(items_.begin(),items_.end(),[id](const Item& c){return c.id == id;});
+        if (it == items_.end() || it->depth.isNull() || !failure_.isEmpty()) return false;
+        const QRect area = rect.adjusted(0,0,0,-23);
+        QRect image(QPoint(),it->depth.size().scaled(area.size(),Qt::KeepAspectRatio));
+        image.moveCenter(area.center());
+        p.save();
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(image,it->depth);
+        p.setPen(QColor("#c4d5e5"));
+        drawBar(p,QRect(rect.left(),area.bottom()+4,rect.width(),5),it->near,it->far);
+        p.restore();
+        return true;
+    }
     size_t count() const { return items_.size(); } // the rows on the panel
     void setShowEyes(bool on) { showEyes_ = on, update(); } // the two pictures are the network's input; showing them is for a person who wants to see them
     // A failed pass says so where the depth would be - never a depth of an older pass under a new setting.
@@ -221,13 +312,18 @@ protected:
 
 private:
     // A camera's scale under its depth: the colours, and the metres at the ends and in the middle.
-    static void drawBar(QPainter& p, const QRect& bar, float nearMetres, float farMetres) {
+    void drawBar(QPainter& p, const QRect& bar, float nearMetres, float farMetres) const {
         static const QImage strip = [] { // the turbo scale, one pixel a colour: stretched under a depth, not painted column by column
             QImage s(256, 1, QImage::Format_RGB32);
             for (int i = 0; i < 256; ++i) s.setPixel(i, 0, turboColor(i / 255.0));
             return s;
         }();
-        p.drawImage(bar, strip);
+        static const QImage grayStrip = [] {
+            QImage s(256, 1, QImage::Format_RGB32);
+            for (int i = 0; i < 256; ++i) s.setPixel(i, 0, grayColor(i));
+            return s;
+        }();
+        p.drawImage(bar, gray_ ? grayStrip : strip);
         const int decimals = farMetres - nearMetres < 2.0f ? 2 : 1;
         constexpr int kLabel = 60;
         for (int i = 0; i <= 2; ++i) {
@@ -288,14 +384,14 @@ private:
     }
     // A camera's depth again, from its disparity, when the scale was changed by the hand (the range, the fit): the window's thread, rarely.
     void recolour(Item& c) {
-        Scale scale{fit_, c.fitted, c.near, c.far};
+        Scale scale{fit_, c.fitted, c.near, c.far, gray_};
         if (!fit_) scale.near = near_, scale.far = far_;
         c.depth = colourDepth(c.disparity, c.fb, scale);
         c.near = scale.near, c.far = scale.far, c.fitted = scale.fitted;
     }
     std::vector<Item> items_;
     QSize cell_;
-    bool showEyes_ = false, showTruth_ = false;
+    bool showEyes_ = false, showTruth_ = false, gray_ = false;
     bool fit_ = true; // every camera on a scale of its own; off: the one fixed scale (near_, far_)
     QString failure_;
     float near_ = 0.5f, far_ = 6.0f;
@@ -309,18 +405,23 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     gl_->setObjectName("stereoGl");
     box->addWidget(gl_, 1);
     auto* who = new QHBoxLayout;
-    who_ = new QComboBox(this);
+    auto* choices = new DepthChoices(this);
+    who_ = choices;
+    choices->refresh = [this] { refreshSources(); };
     who_->setObjectName("stereoWho");
-    who_->setToolTip(uiText("Kinetica", "Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра"));
-    for (const std::string& word : ke::stereoMatchers()) who_->addItem(QString::fromStdString(ke::stereoMatcherTitle(word)), QString::fromStdString(word));
-    modelButton_ = new QPushButton(uiText("Kinetica", "Модель…"), this);
-    modelButton_->setObjectName("stereoModel");
-    modelButton_->setToolTip(uiText("Kinetica", "Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению"));
+    who_->setAccessibleName(uiText("Kinetica", "Глубина"));
+    who_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    who_->setMinimumContentsLength(15);
+    who_->setMaxVisibleItems(16);
+    auto* browse = new QPushButton(uiText("Kinetica", "Модель…"), this);
+    browse->setObjectName("stereoModel");
+    browse->setToolTip(uiText("Kinetica", "Открыть файл стереосети из другой папки"));
     auto* add = new QPushButton(uiText("Kinetica", "＋ Камера"), this);
     add->setObjectName("stereoAdd");
     add->setToolTip(uiText("Kinetica", "Поставить стереокамеру: на выбранное тело (гранью к виду) или, если ничего не выбрано, туда, где стоит вид"));
     connect(add, &QPushButton::clicked, this, [this] { builder_->addStereoCameraHere(), lastFrame_ = nullptr; }); // the next tick draws it
     who->addWidget(add);
+    who->addWidget(new QLabel(uiText("Kinetica", "Глубина"), this));
     who->addWidget(who_, 1);
     engine_ = new QComboBox(this);
     engine_->setObjectName("stereoEngine");
@@ -329,36 +430,31 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     for (const std::string& word : ke::inferenceEngines())
         if (ke::inferenceEngineListed(word)) engine_->addItem(QString::fromStdString(ke::inferenceEngineTitle(word)), QString::fromStdString(word));
     who->addWidget(engine_);
-    connect(engine_, &QComboBox::currentIndexChanged, this, [this] { matcher_.reset(), lastFrame_ = nullptr; });
-    who->addWidget(modelButton_);
+    who->addWidget(browse);
     box->addLayout(who);
-    model_ = QSettings().value("stereo/model").toString();
-    if (model_.isEmpty()) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
-    if (model_.isEmpty()) { // the folder people keep their depth networks in, when it is there
-        const QDir dir(QDir::home().filePath("DATA-MODELS_NN"));
-        for (const char* pattern : {"lightstereo_opt_256x512_fp16.engine", "lightstereo*256x512*.engine", "lightstereo*.engine"}) { // the fast one first (a pair in about 4 ms): in this order, not the folder's
-            const QStringList found = dir.entryList({pattern}, QDir::Files);
-            if (!found.isEmpty()) {
-                model_ = dir.filePath(found.first());
-                break;
-            }
-        }
-    }
-    const auto sync = [this] {
-        const bool network = ke::stereoMatcherNeedsModel(matcherWord().toStdString());
-        modelButton_->setVisible(network);
-        engine_->setVisible(network);
-        modelButton_->setText(model_.isEmpty() ? uiText("Kinetica", "Модель…") : QFileInfo(model_).fileName());
-    };
-    connect(who_, &QComboBox::currentIndexChanged, this, [this, sync] { matcher_.reset(), lastFrame_ = nullptr, sync(); });
-    // The method a person picked comes back at the next start (`activated` is a person's click, a test's setCurrentIndex does not send it).
-    connect(who_, qOverload<int>(&QComboBox::activated), this, [this] { QSettings().setValue("stereo/matcher", matcherWord()); });
-    if (const int saved = who_->findData(QSettings().value("stereo/matcher").toString()); saved >= 0) who_->setCurrentIndex(saved);
-    connect(modelButton_, &QPushButton::clicked, this, [this, sync] {
-        const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_, uiText("Kinetica", "Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)"));
-        if (!file.isEmpty()) chooseModel(file), QSettings().setValue("stereo/model", file), sync(); // a person's choice is remembered; a test's is not
+    const QSettings settings;
+    model_ = settings.value("stereo/model").toString();
+    if (!stereoFile(QFileInfo(model_))) model_ = qEnvironmentVariable("KE_STEREO_MODEL");
+    if (!model_.isEmpty() && !stereoFile(QFileInfo(model_))) model_.clear();
+    if (!model_.isEmpty()) model_ = QFileInfo(model_).absoluteFilePath();
+    const auto& matchers = ke::stereoMatchers();
+    matcherKey_ = settings.value("stereo/matcher").toString();
+    if (std::find(matchers.begin(), matchers.end(), matcherKey_.toStdString()) == matchers.end() ||
+        (model_.isEmpty() && ke::stereoMatcherNeedsModel(matcherKey_.toStdString())))
+        matcherKey_ = QString::fromStdString(matchers.front());
+    if (model_.isEmpty() && ke::stereoMatcherNeedsModel(matcherKey_.toStdString()))
+        model_ = stereoFiles(modelDirectory()).value(0);
+    refreshSources();
+    connect(who_, &QComboBox::activated, this, [this](int index) {
+        emit depthRequested(who_->itemData(index).toString(), "auto");
+        who_->setCurrentIndex(who_->findData(depthSource()));
     });
-    sync();
+    connect(engine_, &QComboBox::activated, this, [this](int) { emit depthRequested(depthSource(), engineWord()); });
+    connect(browse, &QPushButton::clicked, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, uiText("Kinetica", "Файл нейросети"), model_.isEmpty() ? modelDirectory() : model_,
+            uiText("Kinetica", "Модели (*.engine *.plan *.trt *.onnx *.xml);;Все файлы (*)"));
+        if (!file.isEmpty()) emit depthRequested(file, "auto");
+    });
     auto* row = new QHBoxLayout;
     live_ = new QCheckBox(uiText("Kinetica", "Считать"), this);
     live_->setObjectName("stereoLive");
@@ -387,6 +483,11 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     connect(eyes_, &QCheckBox::toggled, this, [this](bool on) { gl_->setShowEyes(on), lastFrame_ = nullptr; });
     gl_->setShowEyes(true);
     row->addWidget(eyes_);
+    gray_ = new QCheckBox(uiText("Kinetica", "Ч/Б"), this);
+    gray_->setObjectName("stereoGrayscale");
+    gray_->setToolTip(uiText("Kinetica", "Ближе — светлее. Чёрный — нет измерения."));
+    connect(gray_, &QCheckBox::clicked, this, &StereoPanel::grayscaleRequested);
+    row->addWidget(gray_);
     truth_ = new QCheckBox(uiText("Kinetica", "Истина"), this);
     truth_->setObjectName("stereoTruth");
     truth_->setToolTip(uiText("Kinetica", "Истинная глубина рендера и где оценка ошибается больше чем на 2 %: для проверки, роботу её не видно"));
@@ -415,6 +516,15 @@ StereoPanel::StereoPanel(Viewport* view, SceneBuilder* builder, QWidget* parent)
     timer_->setInterval(4); // polled fast: a pass starts as soon as the last is done and the scene has a new frame; nothing runs while nothing changes
     connect(timer_, &QTimer::timeout, this, &StereoPanel::tick);
     connect(view_, &Viewport::stereoPair, this, &StereoPanel::pairArrived, Qt::QueuedConnection);
+    connect(builder_, &SceneBuilder::sceneFileChanged, this, [this] {
+        if (pairing_) view_->dropStereoRequest();
+        pairing_ = false;
+        next_.reset();
+        resetMatcher();
+        gl_->clearAll();
+        served_.clear();
+        lastCamera_ = 0;
+    });
     timer_->start();
 }
 
@@ -435,6 +545,25 @@ void StereoPanel::setRange(double nearMeters, double farMeters) {
 }
 
 QImage StereoPanel::grabPicture() { return gl_->grab().toImage(); }
+
+bool StereoPanel::drawGraphDepth(QPainter& painter, uint32_t sensor, const QRect& rect) const {
+    return live_->isChecked() && serves(sensor) && gl_->drawPreview(painter,sensor,rect);
+}
+
+bool StereoPanel::drawInspector(QPainter& painter, uint32_t sensor, const QRect& rect) const {
+    return live_->isChecked() && inspectorCameras_.count(sensor) && gl_->drawInspector(painter,sensor,rect);
+}
+
+void StereoPanel::setInspectorCameras(std::set<uint32_t> ids) {
+    if (ids == inspectorCameras_) return;
+    inspectorCameras_ = std::move(ids);
+    lastFrame_ = nullptr;
+    if (!isVisible()) {
+        std::vector<uint32_t> keep(graphCameras_.begin(), graphCameras_.end());
+        keep.insert(keep.end(), inspectorCameras_.begin(), inspectorCameras_.end());
+        gl_->forgetExcept(keep);
+    }
+}
 
 // The GPU-resident pass: the pair drawn at the network's size, made its input by a shader, the network run on those textures and its answer a texture the
 // panel draws as it is - nothing read back, nothing uploaded, the window's thread only issues the commands. False when this matcher or this engine has no such
@@ -483,6 +612,7 @@ bool StereoPanel::gpuPass(int sensorId, QString* why) {
     DepthScale scale = gl_->scaleOf(found->id);
     QImage depth = StereoView::colourDepth(map, float(focal_ * baseline_), scale);
     gl_->setDisparity(found->id, titleOf(found->id), map, focal_ * baseline_, std::move(depth), scale);
+    if (graphCameras_.count(found->id)) emit graphDepthChanged();
     if (!fpsClock_.isValid()) fpsClock_.start();
     ++fpsPasses_;
     if (fpsClock_.elapsed() >= 500) fps_ = 1000.0 * fpsPasses_ / double(fpsClock_.restart()), fpsPasses_ = 0;
@@ -541,7 +671,7 @@ bool StereoPanel::beginPair(int sensorId, QString* why) {
     pair_.baseline = double(found->baseline);
     took(frame.get(), found->id);
     pairing_ = true;
-    pairTicket_ = view_->requestStereo(pair_.sensor, truth_->isChecked());
+    pairTicket_ = view_->requestStereo(pair_.sensor, isVisible() && truth_->isChecked());
     return true;
 }
 
@@ -577,13 +707,17 @@ bool StereoPanel::serves(uint32_t sensor) const {
 
 std::vector<uint32_t> StereoPanel::servedCameras(const ke::Frame& frame) const {
     std::vector<uint32_t> out;
+    std::set<uint32_t> enabled;
+    for (const auto& s : builder_->graph().sensors)
+        if (s.kind == ke::SensorKind::Stereo && s.depth) enabled.insert(s.id);
     for (const ke::SensorVis& s : frame.sensors)
-        if (s.kind == 6 && serves(s.id)) out.push_back(s.id);
+        if (s.kind == 6 && enabled.count(s.id)) out.push_back(s.id);
     std::sort(out.begin(), out.end());
     return out;
 }
 
 void StereoPanel::took(const ke::Frame* frame, uint32_t sensor) {
+    lastCamera_ = sensor;
     if (frame != lastFrame_) lastFrame_ = frame, served_.clear();
     served_.insert(sensor);
 }
@@ -597,28 +731,118 @@ void StereoPanel::saveClicked() {
 void StereoPanel::showEyes(bool on) { eyes_->setChecked(on); }
 
 void StereoPanel::showTruth(bool on) { truth_->setChecked(on); }
+bool StereoPanel::grayscale() const { return gray_->isChecked(); }
+void StereoPanel::setGrayscale(bool on) {
+    gray_->setChecked(on);
+    gl_->setGrayscale(on);
+    lastFrame_ = nullptr;
+    emit graphDepthChanged();
+}
 
 bool StereoPanel::truthShown() const { return truth_->isChecked(); }
+
+QStringList StereoPanel::stereoFiles(const QString& directory) {
+    QStringList paths;
+    for (const auto& file : QDir(directory).entryInfoList(QDir::Files | QDir::Readable, QDir::Name | QDir::IgnoreCase))
+        if (stereoFile(file)) paths << file.absoluteFilePath();
+    return paths;
+}
+
+QStringList StereoPanel::depthSources() const {
+    QStringList sources;
+    for (const auto& word : ke::stereoMatchers())
+        if (!ke::stereoMatcherNeedsModel(word)) sources << QString::fromStdString(word);
+    sources << stereoFiles(modelDirectory());
+    if (!model_.isEmpty() && !sources.contains(model_) && stereoFile(QFileInfo(model_))) sources << model_;
+    return sources;
+}
+
+QString StereoPanel::depthSource() const {
+    return ke::stereoMatcherNeedsModel(matcherKey_.toStdString()) ? model_ : matcherKey_;
+}
+
+QString StereoPanel::engineWord() const {
+    return engine_->currentIndex() > 0 ? engine_->currentData().toString() : QStringLiteral("auto");
+}
+
+void StereoPanel::refreshSources() {
+    const QSignalBlocker block(who_);
+    who_->clear();
+    for (const QString& source : depthSources()) {
+        const bool file = QDir::isAbsolutePath(source);
+        who_->addItem(file ? QFileInfo(source).fileName() : QString::fromStdString(ke::stereoMatcherTitle(source.toStdString())), source);
+        if (file) who_->setItemData(who_->count() - 1, source, Qt::ToolTipRole);
+    }
+    who_->setPlaceholderText(uiText("Kinetica", "Выберите модель…"));
+    who_->setCurrentIndex(who_->findData(depthSource()));
+    who_->setToolTip(depthSource() + "\n" + modelDirectory());
+    who_->view()->setMinimumWidth(who_->view()->sizeHintForColumn(0) + 40);
+    const bool network = ke::stereoMatcherNeedsModel(matcherKey_.toStdString());
+    engine_->setVisible(network);
+    const auto supported = enginesFor(model_);
+    auto* items = static_cast<QStandardItemModel*>(engine_->model());
+    for (int i = 1; i < engine_->count(); ++i)
+        items->item(i)->setEnabled(supported.contains(engine_->itemData(i).toString()));
+}
+
+void StereoPanel::resetMatcher() {
+    matcher_.reset();
+    lastFrame_ = nullptr;
+    within_ = -1;
+    fps_ = fpsPasses_ = 0;
+    fpsClock_.invalidate();
+    gpuWhyShown_ = false;
+    status_->setToolTip({});
+}
+
+bool StereoPanel::selectDepthSource(const QString& source, const QString& engine, QString& error) {
+    const bool file = QDir::isAbsolutePath(source);
+    const QString word = file ? QStringLiteral("neural-stereo") : source;
+    const auto& matchers = ke::stereoMatchers();
+    if (file && !stereoFile(QFileInfo(source))) {
+        error = uiText("Kinetica", "Проверьте файл модели, рецепт stereo и поддержку формата движком.");
+        return false;
+    }
+    if (!file && (std::find(matchers.begin(), matchers.end(), word.toStdString()) == matchers.end() ||
+                  ke::stereoMatcherNeedsModel(word.toStdString()))) {
+        error = "Choose a depth source from sensor_watch {models: true}";
+        return false;
+    }
+    if (engine != "auto" && (!file || !enginesFor(source).contains(engine))) {
+        error = "Incompatible inference engine: " + engine;
+        return false;
+    }
+    matcherKey_ = word;
+    if (file) model_ = source;
+    engine_->setCurrentIndex(engine == "auto" ? 0 : engine_->findData(engine));
+    resetMatcher();
+    refreshSources();
+    return true;
+}
 
 bool StereoPanel::chooseEngine(const QString& word) {
     const int i = engine_->findData(word);
     if (i < 0) return false;
     engine_->setCurrentIndex(i);
+    resetMatcher();
     return true;
 }
 
-QString StereoPanel::matcherWord() const { return who_->currentData().toString(); }
+QString StereoPanel::matcherWord() const { return matcherKey_; }
 
 bool StereoPanel::chooseMatcher(const QString& word) {
-    const int i = who_->findData(word);
-    if (i < 0) return false;
-    who_->setCurrentIndex(i);
+    const auto& matchers = ke::stereoMatchers();
+    if (std::find(matchers.begin(), matchers.end(), word.toStdString()) == matchers.end()) return false;
+    matcherKey_ = word;
+    resetMatcher();
+    refreshSources();
     return true;
 }
 
 void StereoPanel::chooseModel(const QString& file) {
     model_ = file;
-    matcher_.reset(), lastFrame_ = nullptr;
+    resetMatcher();
+    refreshSources();
 }
 
 std::shared_ptr<ke::StereoMatcher> StereoPanel::matcherFor(int disparities) {
@@ -689,10 +913,12 @@ void StereoPanel::matchAsync(Job job) {
         }
         const QString name = QString::fromStdString(matcher->name());
         if (!self) return;
-        QMetaObject::invokeMethod(self.data(), [self, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
+        QMetaObject::invokeMethod(self.data(), [self, matcher, job = std::move(job), disparity = std::move(disparity), ms, name, ok, error]() mutable {
             if (!self) return;
-            if (ok) self->shown(job, std::move(disparity), ms, name);
-            else self->failed(QString::fromStdString(error));
+            if (self->matcher_ == matcher) { // a late answer of the previous choice must not replace the new depth
+                if (ok) self->shown(job, std::move(disparity), ms, name);
+                else self->failed(QString::fromStdString(error));
+            }
             self->busy_ = false;
             if (self->next_) { // the pair drawn meanwhile goes straight on
                 Job waiting = std::move(*self->next_);
@@ -705,6 +931,7 @@ void StereoPanel::matchAsync(Job job) {
 
 void StereoPanel::failed(const QString& why) {
     gl_->setFailure(why);
+    if (!graphCameras_.empty()) emit graphDepthChanged();
     status_->setStyleSheet("color: #f07a6e");
     status_->setText(why);
 }
@@ -722,9 +949,16 @@ void StereoPanel::shown(Job& job, ke::DisparityMap disparity, double matchMs, co
     focal_ = job.focal, baseline_ = job.baseline, matchMs_ = matchMs;
     ++passes_;
     stages_.draw = renderMs_, stages_.grey = job.greyMs, stages_.match = matchMs;
-    if (eyes_->isChecked()) gl_->setPair(job.sensor.id, titleOf(job.sensor.id), job.left, job.right); // the pictures go to the screen only when they are shown
+    if (eyes_->isChecked() || inspectorCameras_.count(job.sensor.id))
+        gl_->setPair(job.sensor.id, titleOf(job.sensor.id), job.left, job.right);
+    if (!job.depth.isNull() && job.scale.grayscale != grayscale()) {
+        job.depth = {};
+        job.error = {};
+        lastFrame_ = nullptr;
+    }
     if (job.depth.isNull()) job.scale = gl_->scaleOf(job.sensor.id), job.depth = StereoView::colourDepth(disparity_, float(job.focal * job.baseline), job.scale); // a pass done whole here
     gl_->setDisparity(job.sensor.id, titleOf(job.sensor.id), disparity_, job.focal * job.baseline, std::move(job.depth), job.scale);
+    if (graphCameras_.count(job.sensor.id)) emit graphDepthChanged();
     if (!job.error.isNull()) gl_->setTruth(job.sensor.id, titleOf(job.sensor.id), std::move(job.truthDepth), std::move(job.error)), within_ = job.within;
     status_->setText(QString(uiText("Kinetica", "Датчик №%1, %2×%3, f = %4 px, база %5 см. Отрисовка пары %6 мс, сопоставление %7 мс (%8)%9"))
                          .arg(job.sensor.id).arg(job.sensor.width).arg(job.sensor.height).arg(job.focal, 0, 'f', 0).arg(job.baseline * 100, 0, 'f', 1)
@@ -734,14 +968,26 @@ void StereoPanel::shown(Job& job, ke::DisparityMap disparity, double matchMs, co
 }
 
 void StereoPanel::tick() {
-    if (!live_->isChecked() || !isVisible()) {
+    const bool graphOnly = !isVisible();
+    if (!live_->isChecked() || (graphOnly && graphCameras_.empty() && inspectorCameras_.empty())) {
         if (pairing_) pairing_ = false, view_->dropStereoRequest(); // the panel is off: a pair asked for is let go, not taken from a stale scene later
         return;
     }
     if (pairing_ || (busy_ && next_)) return;
     const std::shared_ptr<const ke::Frame>& frame = view_->snapshot();
     if (!frame) return;
-    const std::vector<uint32_t> cameras = servedCameras(*frame);
+    // When the dock is hidden, render only the cameras requested by visible cards or list rows.
+    // One pass serves all cards bound to that camera, even while the dock is open.
+    if (graphOnly && gpuClock_.isValid() && gpuClock_.elapsed() < 66) return;
+    auto cameras = servedCameras(*frame);
+    if (graphOnly) {
+        cameras.erase(std::remove_if(cameras.begin(),cameras.end(),
+            [&](uint32_t id){ return !graphCameras_.count(id) && !inspectorCameras_.count(id); }),cameras.end());
+        if (cameras.empty()) return;
+    }
+    // Continue round-robin across frames. A moving world used to starve all but camera one.
+    const auto nextCamera = std::upper_bound(cameras.begin(), cameras.end(), lastCamera_);
+    std::rotate(cameras.begin(), nextCamera, cameras.end());
     const bool sameFrame = frame.get() == lastFrame_;
     const auto waiting = std::find_if(cameras.begin(), cameras.end(), [&](uint32_t id) { return !sameFrame || !served_.count(id); });
     if (sameFrame && (cameras.empty() || waiting == cameras.end())) return; // nothing new to look at: every camera has had this frame
@@ -752,7 +998,7 @@ void StereoPanel::tick() {
     // The GPU-resident way is experimental: it shares OpenGL's textures with CUDA on the window's thread, and measured live (PRIME, a display on another card) it
     // stalls the window for a second at a time and once brought it down; the self-tests, with no display, run it clean. Off until it has a context and a thread of its own.
     static const bool gpuWay = qEnvironmentVariableIntValue("KE_GPU_STEREO") != 0;
-    if (gpuWay && !eyes_->isChecked() && !busy_) { // the pictures of the eyes are asked for: the processor's way, they are read back; else the card does it all
+    if (gpuWay && !graphOnly && inspectorCameras_.empty() && !eyes_->isChecked() && !busy_) { // the pictures of the eyes are asked for: the processor's way, they are read back; else the card does it all
         QString reason;
         if (gpuPass(0, &reason)) return;
         if (gpu_ == 2 && !reason.isEmpty() && !gpuWhyShown_) gpuWhyShown_ = true, status_->setToolTip(reason); // why this matcher is not on the GPU, for the curious

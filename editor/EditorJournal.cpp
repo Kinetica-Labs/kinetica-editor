@@ -31,7 +31,7 @@ namespace {
 const std::set<QString>& queries() {
     static const std::set<QString> q = {"journal_lines", "scene_list", "scene_get", "assembly_snap", "assembly_suggest", "assembly_presets",
                                         "assembly_preview", "view_project", "ui_actions", "ui_pointer", "view_screenshot", "journal_sessions",
-                                        "assistant_list"};
+                                        "assistant_list", "view_get_layout", "graph_get"};
     return q;
 }
 
@@ -42,7 +42,7 @@ constexpr size_t kRecent = 500;
 // The window's own state and time: no change of the scene (selection_set, gizmo_set, view_look, ui_trigger,
 // play, pause, a step - the scene played is not the scene authored; a stop is: it ends a play).
 bool EditorOps::windowOnly(const QString& name) {
-    for (const char* prefix : {"selection_", "gizmo_", "view_", "ui_", "ops_", "journal_", "runtime_"})
+    for (const char* prefix : {"selection_", "gizmo_", "view_", "graph_", "ui_", "ops_", "journal_", "runtime_"})
         if (name.startsWith(prefix)) return true;
     if (wiring(name)) return true;
     return name == "sim_play" || name == "sim_record" || name == "controller_input" || name == "robot_command" || name == "sim_pause" || name == "sim_step" || name == "sim_impulse" || name == "force_fire" || name == "scene_save" || name == "session_start" ||

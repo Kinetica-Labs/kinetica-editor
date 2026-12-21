@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QToolBar>
+#include <QToolButton>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -286,7 +287,19 @@ void MainWindow::showStartCard() {
         auto* title = new QLabel(uiText("Kinetica", "С чего начать?"));
         title->setStyleSheet("font-size: 15pt; font-weight: 600;");
         title->setAlignment(Qt::AlignCenter);
-        column->addWidget(title);
+        auto* header = new QGridLayout;
+        header->addWidget(title, 0, 0, Qt::AlignCenter);
+        auto* dismiss = new QToolButton;
+        dismiss->setObjectName("startDismiss");
+        dismiss->setText(QString::fromUtf8("×"));
+        dismiss->setToolTip(uiText("Kinetica", "Закрыть подсказку (Esc)"));
+        dismiss->setAccessibleName(dismiss->toolTip());
+        dismiss->setFixedSize(28, 28);
+        dismiss->setStyleSheet("QToolButton { background: transparent; border: none; border-radius: 5px; color: #cdd6e3; font-size: 20px; }"
+                               "QToolButton:hover, QToolButton:focus { background: #34405a; color: white; }");
+        connect(dismiss, &QToolButton::clicked, this, &MainWindow::dismissStartCard);
+        header->addWidget(dismiss, 0, 0, Qt::AlignRight);
+        column->addLayout(header);
         auto* robots = new QHBoxLayout;
         const struct { const char* name; const char* word; const char* file; } kinds[] = {
             {"startArm", QT_TRANSLATE_NOOP("Kinetica", "Рука UR5e"), "ur5e.kscene"},
@@ -316,8 +329,15 @@ void MainWindow::showStartCard() {
     }
     const ke::SceneGraph& g = builder_->graph();
     const bool empty = builder_->editing() && g.entities.size() <= 1 && g.joints.empty() && g.sensors.empty() && g.lights.size() <= 2;
-    startCard_->setVisible(empty);
-    if (empty) startCard_->raise();
+    startCard_->setVisible(empty && !startDismissed_);
+    if (empty && !startDismissed_) startCard_->raise();
+}
+
+void MainWindow::dismissStartCard() {
+    startDismissed_ = true;
+    sceneFresh_ = false;
+    startCard_->hide();
+    view_->setFocus();
 }
 
 // A scene just opened says its next step in the view, big: «▶ Пуск». A tester found only «Press Play» in grey in the

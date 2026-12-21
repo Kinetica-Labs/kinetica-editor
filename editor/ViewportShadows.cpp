@@ -126,7 +126,7 @@ bool Viewport::renderDepthMap(int slot, const LightInfo& light) {
     // What casts a shadow: the box of the bodies that matter (a floor or a wall casts nothing that matters), the world's when there are none.
     AABB casters;
     for (const Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1) continue;
+        if (!b.mesh || b.opacity < 1 || b.cameraGhost) continue;
         const GpuMesh& g = gpuMesh(b.mesh, b.smooth);
         if (g.slab) continue;
         const Vector3 reach(g.radius, g.radius, g.radius);
@@ -240,7 +240,7 @@ void Viewport::drawShadowCasters(QOpenGLShaderProgram& program) {
     const int uModel = program.uniformLocation("uModel");
     const GpuMesh* bound = nullptr; // a run of bodies of one mesh binds it once (drawBodies)
     for (const Frame::Body& b : snap_->bodies) {
-        if (!b.mesh || b.opacity < 1) continue;
+        if (!b.mesh || b.opacity < 1 || b.cameraGhost) continue;
         const GpuMesh& g = gpuMesh(b.mesh, b.smooth);
         program.setUniformValue(uModel, modelMatrix(b));
         if (&g != bound) g.vao->bind(), bound = &g;

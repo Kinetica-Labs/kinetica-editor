@@ -572,6 +572,11 @@ class ui:
         return {"kind": "chart", "title": title, "lines": [{"name": n, "label": l} for n, l in lines.items()], **({"unit": unit} if unit else {}), **axis}
 
     @staticmethod
+    def network():
+        """A live, read-only map of dense layers published by graph nodes."""
+        return {"kind": "network"}
+
+    @staticmethod
     def svg(name, height=None):
         """A picture in the panel: an SVG the plugin sends as the value `name`, drawn as wide as the panel (aspect kept),
         at most `height` px high. It changes with every show(), from a hook or any thread::

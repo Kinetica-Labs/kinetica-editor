@@ -92,7 +92,7 @@ public:
     Vector3 trace(const Vector3& origin, const Vector3& direction, int depth, const Vector3& behind) {
         Hit hit;
         if (!world_.intersect(origin, direction, kInf, hit)) return behind;
-        Vector3 colour = direct(hit, -direction) + ambient(hit);
+        Vector3 colour = direct(hit, -direction) + ambient(hit) + hit.emission;
         if (hit.gloss > 0 && depth < bounces_) colour += mirror(hit, -direction, depth);
         if (hit.opacity < 1 && ++layers_ < 8) // see-through: the rest of the scene, by what the body lets pass
             colour = colour * hit.opacity + trace(hit.point + direction * kSkin, direction, depth, behind) * (1 - hit.opacity);
@@ -164,7 +164,8 @@ RayTracer::RayTracer(const Frame& frame, const PictureSource& pictures) : lights
     for (const Frame::Body& b : frame.bodies) {
         if (b.marker || !b.mesh || b.mesh->triangles.empty()) continue;
         const uint32_t part = uint32_t(parts_.size()), first = uint32_t(world_.positions.size());
-        parts_.push_back({b.mesh, b.pos, b.rot, b.color, b.texture, b.opacity, b.smooth, pictureOf(b.texture.file), {}});
+        const Vector3 emitted = b.emission.enabled ? linearFromSrgb(b.emission.color) * b.emission.intensity : Vector3{};
+        parts_.push_back({b.mesh, b.pos, b.rot, b.color, emitted, b.texture, b.opacity, b.smooth, pictureOf(b.texture.file), {}});
         for (const MeshMaterial& m : b.mesh->materials) parts_.back().materialPictures.push_back(pictureOf(m.picture));
         for (const Vector3& p : b.mesh->positions) world_.positions.push_back(b.pos + b.rot.rotate(p));
         for (size_t t = 0; t < b.mesh->triangles.size(); ++t) {
@@ -219,6 +220,7 @@ bool RayTracer::intersect(const Vector3& origin, const Vector3& direction, Real 
         shown = surfaceColour(part.texture, base, toLocal.rotate(hit.point - part.position), toLocal.rotate(n), part.picture.get());
     }
     hit.albedo = linearFromSrgb(shown);
+    hit.emission = byUv || (part.texture.kind == TextureKind::Image && part.picture) ? part.emission * hit.albedo : part.emission;
     hit.gloss = mesh.hasMaterials() ? mesh.materials[mesh.triangleMaterials[local]].gloss : 0.0_r;
     return true;
 }

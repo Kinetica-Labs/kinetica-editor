@@ -1,0 +1,7 @@
+newmtl face
+Kd 0.125 0.173 0.224
+Ns 115
+
+newmtl bevel
+Kd 0.26 0.32 0.39
+Ns 385

@@ -65,7 +65,17 @@ void GrabTool::press(Viewport& v, QMouseEvent* e) {
         Ray ray = v.camera().screenRay(e->position(), v.size());
         int body;
         ke::Vector3 hit;
-        if (v.pickBody(ray, body, hit)) {
+        const bool push = e->modifiers() == Qt::ShiftModifier;
+        if (v.pickBody(ray, body, hit, !push)) {
+            if (push) {
+                // A single tap along the exact ray. sim_impulse addresses the scene object, not a physics index.
+                for (const auto& link : v.snapshot()->bodies)
+                    if (link.body == body) {
+                        emit v.impulseRequested(link.object, hit, ray.dir * ke::Real(0.3));
+                        break;
+                    }
+                return;
+            }
             const QVector3D f = v.camera().forward();
             planeNormal_ = ke::Vector3(f.x(), f.y(), f.z());
             planePoint_ = hit;

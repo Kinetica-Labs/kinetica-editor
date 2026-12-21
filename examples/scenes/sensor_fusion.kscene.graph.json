@@ -1,0 +1,148 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "type": "gnss",
+      "name": "GNSS",
+      "x": 0,
+      "y": 0,
+      "inputs": [],
+      "outputs": [
+        "position"
+      ],
+      "object": 17,
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 2,
+      "type": "imu",
+      "name": "IMU корпуса",
+      "x": 0,
+      "y": 140,
+      "inputs": [],
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "object": 9,
+      "properties": {},
+      "hidden": [
+        "out0",
+        "out2"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "sensorFusion",
+      "name": "Sensor Fusion",
+      "x": 404,
+      "y": 75,
+      "inputs": [
+        "position",
+        "accel",
+        "bodyOrientation"
+      ],
+      "outputs": [
+        "position",
+        "velocity"
+      ],
+      "object": 0,
+      "properties": {},
+      "hidden": [],
+      "algorithm": "kalman"
+    },
+    {
+      "id": 4,
+      "type": "cube",
+      "name": "Оценка положения",
+      "x": 838,
+      "y": 22,
+      "inputs": [
+        "orientation",
+        "position"
+      ],
+      "outputs": [
+        "position"
+      ],
+      "object": 18,
+      "properties": {},
+      "hidden": [
+        "in0",
+        "out0"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "scope",
+      "name": "Скорость",
+      "x": 820,
+      "y": 196,
+      "inputs": [
+        "Сигнал"
+      ],
+      "outputs": [
+        "signal"
+      ],
+      "object": 0,
+      "properties": {},
+      "hidden": []
+    },
+    {
+      "id": 6,
+      "type": "group",
+      "name": "Датчики",
+      "x": 0,
+      "y": -56,
+      "inputs": [],
+      "outputs": [],
+      "object": 0,
+      "properties": {},
+      "hidden": [],
+      "members": [
+        1,
+        2
+      ],
+      "collapsed": false
+    }
+  ],
+  "wires": [
+    {
+      "from": 1,
+      "out": 0,
+      "to": 3,
+      "in": 0
+    },
+    {
+      "from": 2,
+      "out": 1,
+      "to": 3,
+      "in": 1
+    },
+    {
+      "from": 2,
+      "out": 3,
+      "to": 3,
+      "in": 2
+    },
+    {
+      "from": 3,
+      "out": 0,
+      "to": 4,
+      "in": 1,
+      "offset": [
+        0,
+        0.46,
+        0
+      ]
+    },
+    {
+      "from": 3,
+      "out": 1,
+      "to": 5,
+      "in": 0
+    }
+  ]
+}

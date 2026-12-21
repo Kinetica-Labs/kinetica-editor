@@ -91,6 +91,10 @@ add_library(kecore STATIC
   src/devices/Signal.h     src/devices/Signal.cpp
   src/devices/Imu.h        src/devices/Imu.cpp
   src/devices/Attitude.h   src/devices/Attitude.cpp
+  src/devices/HeadingControl.h src/devices/HeadingControl.cpp
+  src/devices/BalanceControl.h src/devices/BalanceControl.cpp
+  src/devices/StereoPilot.h src/devices/StereoPilot.cpp
+  src/devices/GroundFilter.h src/devices/GroundFilter.cpp src/devices/PositionFusion.h
   src/devices/Sonar.h      src/devices/Sonar.cpp
   src/devices/OpticalFlow.h src/devices/OpticalFlow.cpp
   src/devices/Barometer.h src/devices/Barometer.cpp
@@ -102,6 +106,12 @@ add_library(kecore STATIC
   src/electro/Battery.h    src/electro/Battery.cpp
   src/scene/JointModel.h   src/scene/JointModel.cpp src/scene/Visuals.h
   src/scene/SceneGraph.h   src/scene/SceneGraph.cpp src/scene/SceneHierarchy.cpp src/scene/SceneFiles.h src/scene/SceneFiles.cpp src/scene/EntityShapes.cpp
+  src/scene/EntityChannels.h src/scene/EntityChannels.cpp
+  src/scene/GraphSignal.h   src/scene/GraphSignal.cpp
+  src/scene/GraphOrder.h    src/scene/GraphOrder.cpp
+  src/scene/GraphPlan.h     src/scene/GraphPlan.cpp src/scene/GraphPorts.h
+  src/api/GraphSession.h    src/api/GraphSession.cpp
+  src/sim/GraphRuntime.h    src/sim/GraphRuntime.cpp
   src/scene/SceneEdits.h   src/scene/SceneEdits.cpp
   src/scene/Document.h     src/scene/Document.cpp
   src/scene/LiveEdit.h     src/scene/LiveEdit.cpp
@@ -133,7 +143,7 @@ add_library(kecore STATIC
   src/sim/Preview.h        src/sim/Preview.cpp
   src/api/Scene.h          src/api/Scene.cpp
   src/api/Wire.h           src/api/Wire.cpp
-  src/api/kinetica.h       src/api/CApi.cpp
+  src/api/kinetica.h       src/api/CApi.cpp src/api/SprintApi.cpp
 )
 # ke/Config.h: the options that change the core's types, one header for the library and its programs.
 configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
@@ -233,9 +243,9 @@ target_link_libraries(kinetica-core PRIVATE kecore)
 target_compile_definitions(kinetica-core PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" KE_VERSION="${PROJECT_VERSION}")
 add_executable(ke-hello examples/cpp/hello.cpp)
 target_link_libraries(ke-hello PRIVATE kecore)
-# kinetica_c: the core as a shared library behind four C functions (src/api/kinetica.h) - what Rust, C#, Julia, Go or
+# kinetica_c: the core as a shared library behind the C interface (src/api/kinetica.h) - what Rust, C#, Julia, Go or
 # ctypes load; ke-hello-c is the same first rung in plain C, built every time so that the header stays C.
-add_library(kinetica_c SHARED src/api/CApi.cpp)
+add_library(kinetica_c SHARED src/api/CApi.cpp src/api/SprintApi.cpp)
 target_link_libraries(kinetica_c PRIVATE kecore)
 target_include_directories(kinetica_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/api)
 set_target_properties(kinetica_c PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
@@ -274,15 +284,36 @@ find_package(Qt6 COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets Network Svg)
 if(Qt6_FOUND)
   find_package(Qt6 REQUIRED COMPONENTS LinguistTools)
   qt_standard_project_setup()
+  set_property(SOURCE editor/NodeCode.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    KE_C_LIBRARY_NAME="$<TARGET_FILE_NAME:kinetica_c>")
+  # Optional, display-free fitness evaluation using the editor's actual graph runtime.
+  add_executable(ke_slalom_eval EXCLUDE_FROM_ALL
+    tools/SlalomEval.cpp editor/CoreJson.cpp editor/NodeGraph.cpp editor/NodeGraphPreview.cpp
+    editor/NodeCode.cpp editor/UiLanguage.cpp)
+  target_include_directories(ke_slalom_eval PRIVATE editor)
+  target_compile_definitions(ke_slalom_eval PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(ke_slalom_eval PRIVATE kecore Qt6::Core Qt6::Gui Qt6::Network)
+  add_dependencies(ke_slalom_eval kinetica_c)
+  if(MSVC)
+    target_compile_options(ke_slalom_eval PRIVATE /utf-8)
+  endif()
   qt_add_executable(kinetica WIN32
     editor/main.cpp
     editor/UiLanguage.h editor/UiLanguage.cpp
     editor/MainWindow.h      editor/MainWindow.cpp editor/MainWindowStart.cpp editor/MainWindowControls.cpp
     editor/MainWindowToolbar.cpp editor/MainWindowLayout.cpp editor/MainWindowPlay.cpp editor/MainWindowApi.cpp editor/MainWindowShots.cpp
+    editor/GraphScriptRows.cpp editor/GraphScriptRows.h
+    editor/NodeGraphPanel.cpp editor/NodeGraphPanel.h editor/GraphOverlay.cpp editor/GraphOverlay.h editor/NodeGraph.cpp editor/NodeGraph.h
+    editor/GraphCanvas.cpp editor/GraphCanvas.h editor/GraphCommands.cpp
+    editor/GraphAssembly.cpp editor/GraphAssembly.h
+    editor/GraphCodeView.cpp editor/GraphCodeView.h
+    editor/NetworkView.cpp editor/NetworkView.h
+    editor/NodeGraphPreview.cpp editor/NodeGraphPreview.h editor/NodeCode.cpp editor/NodeCode.h
     editor/MainWindowPlots.cpp editor/MainWindowLab.cpp
     editor/UiWindowSpace.h   editor/KeyPlace.h editor/RuPlural.h
     editor/EditorRuntime.h   editor/EditorRuntime.cpp editor/EditorOpsRuntime.cpp editor/EditorOpsAssistants.cpp
     editor/AgentInstanceGuard.h editor/AgentInstanceGuard.cpp
+    editor/CoreJson.cpp editor/CoreJson.h
     editor/EditorOps.h       editor/EditorOps.cpp editor/EditorOpsCore.cpp editor/EditorOpsAssembly.cpp
     editor/EditorOpsState.cpp editor/EditorOpsInput.cpp editor/EditorOpsSim.cpp editor/EditorOpsRender.cpp
     editor/EditorJournal.cpp editor/EditorJournalRestore.cpp
@@ -311,6 +342,7 @@ if(Qt6_FOUND)
     editor/ColliderGuides.h  editor/ColliderGuides.cpp
     editor/WorldPanel.h      editor/WorldPanel.cpp
     editor/StereoPanel.h     editor/StereoPanel.cpp
+    editor/SignalPanel.h     editor/SignalPanel.cpp
     editor/PostChain.h        editor/PostChain.cpp
     editor/TexturePanel.h    editor/TexturePanel.cpp editor/TextureBumpPanel.cpp
     editor/MagnetController.h editor/MagnetController.cpp editor/SurfaceMagnet.h editor/SurfaceMagnet.cpp editor/NextHint.h editor/NextHint.cpp editor/EditTrace.h editor/EditTrace.cpp editor/JointTool.h editor/JointTool.cpp editor/AssemblyGhost.h editor/AssemblyGhost.cpp
@@ -334,6 +366,7 @@ if(Qt6_FOUND)
     editor/SimController.h   editor/SimController.cpp
     editor/EditView.h        editor/EditView.cpp
     editor/Viewport.h        editor/Viewport.cpp editor/ViewportInput.cpp editor/ViewportLights.cpp editor/ViewportFills.cpp editor/ViewportJoints.cpp editor/ViewportShadows.cpp
+    editor/ViewportLayout.cpp
     editor/ViewportPlay.cpp  editor/ViewportStereo.cpp editor/ViewportLens.cpp editor/TracedFrame.h editor/TracedFrame.cpp editor/AnimationRender.h editor/AnimationRender.cpp  editor/ViewportHud.cpp editor/ViewportLab.cpp editor/ViewportTextures.cpp editor/ViewportTextureDrop.cpp
     editor/ViewportTools.h   editor/ViewportTools.cpp
     editor/OrbitCamera.h     editor/OrbitCamera.cpp
@@ -349,7 +382,7 @@ if(Qt6_FOUND)
     editor/SelfTestControls.cpp editor/SelfTestComponents.cpp editor/SelfTestMany.cpp editor/SelfTestLights.cpp editor/SelfTestForces.cpp
     editor/SelfTestSequencer.cpp editor/SelfTestPlugins.cpp editor/SelfTestPluginPanels.cpp editor/SelfTestScripts.cpp
     editor/SelfTestShadows.cpp editor/SelfTestTextures.cpp editor/SelfTestBump.cpp editor/SelfTestPlay.cpp
-    editor/SelfTestLayout.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
+    editor/SelfTestLayout.cpp editor/SelfTestGraph.cpp editor/SelfTestLab.cpp editor/SelfTestPlots.cpp editor/SelfTestJournal.cpp
     editor/SelfTestGoal.cpp editor/SelfTestTerminal.cpp editor/SelfTestStereo.cpp editor/SelfTestAnimation.cpp editor/SelfTestWorld.cpp editor/SelfTestHosts.cpp
     editor/SelfTestShaders.cpp editor/SelfTestCreate.cpp
   )
@@ -432,6 +465,7 @@ if(Qt6_FOUND)
     target_sources(kinetica PRIVATE editor/ProcessGroup_posix.cpp)
   endif()
   target_link_libraries(kinetica PRIVATE kecore vterm Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Svg)
+  add_dependencies(kinetica kinetica_c)
   # examples/, data/ and clients/python/ of the source tree when the program runs from the build (resourceDir).
   target_compile_definitions(kinetica PRIVATE KE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)
@@ -472,4 +506,19 @@ if(KE_TESTS)
     target_compile_options(ke_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
   endif()
   add_test(NAME ke_tests COMMAND ke_tests)
+  # Keep the transcript's assembly_save out of the user's assembly library.
+  set_tests_properties(ke_tests PROPERTIES ENVIRONMENT "APPDATA=${CMAKE_CURRENT_BINARY_DIR}/Testing/user-data")
+  # Optional: normal editor and test builds do not require Lean or download tools.
+  set(KE_LAKE_EXECUTABLE "lake" CACHE STRING "Lake command for the optional graph proof")
+  add_custom_target(ke_graph_proof
+    COMMAND "${CMAKE_COMMAND}" -E env MATHLIB_NO_CACHE_ON_UPDATE=1 "${KE_LAKE_EXECUTABLE}" --log-level=error build GraphOrder
+    COMMAND "${CMAKE_COMMAND}" -E env "KE_TEST=orders and cycle witnesses"
+            "KE_GRAPH_WITNESSES=${CMAKE_CURRENT_BINARY_DIR}/graph-witnesses.txt" "$<TARGET_FILE:ke_tests>"
+    COMMAND "${KE_LAKE_EXECUTABLE}" env lean -DwarningAsError=true --run CheckGraphOrder.lean "${CMAKE_CURRENT_BINARY_DIR}/graph-witnesses.txt"
+    COMMAND "${KE_LAKE_EXECUTABLE}" env lean -DwarningAsError=true --run DepthGuard.lean
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/scenes/depz/depz_depth_guard.kscene.graph.json"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/formal"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/graph-witnesses.txt"
+    DEPENDS ke_tests
+    VERBATIM)
 endif()

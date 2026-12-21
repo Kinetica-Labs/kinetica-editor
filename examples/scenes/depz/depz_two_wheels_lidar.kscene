@@ -1,0 +1,87 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 40 3 40 duration 15
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 40 0.02 40 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
+  texture kind image repeats 0.25 file "../../models/ur5e/studio-floor.png"
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Корпус"
+  object id 2 visible 1 locked 0
+  shape box size 0.38 0.38 0.38 position 0 0.46 0 rotation 0 0 0 color 0.09 0.62 0.65
+  rigid density 65 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Левое колесо"
+  object id 3 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0 0.3 -0.25 rotation 90 0 0 color 0.12 0.165 0.23
+  rigid density 38 friction 1.05 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Правое колесо"
+  object id 4 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0 0.3 0.25 rotation 90 0 0 color 0.12 0.165 0.23
+  rigid density 38 friction 1.05 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стойка 1"
+  object id 11 visible 1 locked 0
+  shape box size 0.38 0.96 0.34 position 1.55 0.48 -1.4 rotation 0 0 0 color 0.96 0.51 0.16
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стойка 2"
+  object id 12 visible 1 locked 0
+  shape box size 0.38 0.96 0.34 position 0.15 0.48 1.4 rotation 0 0 0 color 0.2 0.57 0.78
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стойка 3"
+  object id 13 visible 1 locked 0
+  shape box size 0.38 0.96 0.34 position -1.7 0.48 -1.4 rotation 0 0 0 color 0.96 0.51 0.16
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стойка 4"
+  object id 14 visible 1 locked 0
+  shape box size 0.38 0.96 0.34 position -2.85 0.48 1.4 rotation 0 0 0 color 0.2 0.57 0.78
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Стойка 5"
+  object id 15 visible 1 locked 0
+  shape box size 0.38 0.96 0.34 position 3.05 0.48 1.4 rotation 0 0 0 color 0.2 0.57 0.78
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+joint "Левый шарнир"
+  object id 5
+  link a 3 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.16 -0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+joint "Правый шарнир"
+  object id 6
+  link a 4 b 2 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.16 0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+sensor "Энкодер Л"
+  object id 7 visible 1 locked 0 parent 5
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер П"
+  object id 8 visible 1 locked 0 parent 6
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU корпуса"
+  object id 9 visible 1 locked 0 parent 2
+  pose position 0 -0.16 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "Лидар RPLIDAR A1"
+  object id 10 visible 1 locked 0 parent 2
+  pose position 0 0.235 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 0
+  model "RPLIDAR A1"
+  spec rays_h 360 fov_h_deg 360 rays_v 1 fov_v_deg 0 min_m 0.15 max_m 12 accuracy_mm 0 accuracy_pct 2 rate_hz 5.5 mass_kg 0.17
+end

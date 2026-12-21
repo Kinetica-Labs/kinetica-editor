@@ -4,6 +4,7 @@
 
     scene = ke.connect()                          # the editor started with --api (port 47801, KE_EDITOR_PORT)
     scene = ke.Scene()                            # or no window at all: the program kinetica-core (KE_CORE names it)
+    scene = ke.Scene.native("build/libkinetica_c.so", "data")  # or the C library in this Python process (Linux)
     car = scene.objects["Шасси"]                  # a body, by name or id
     sonar = car.add_sonar(face="+x")              # an ultrasonic range finder looking out of the front face
     wheel = car.attach("motor_wheel", face="+z")[0]
@@ -22,10 +23,11 @@ Underneath, every call is one of the server's operations (EditorOps), journaled,
 the editor's API console as the line above that made it. Only the Python standard library is used.
 """
 from .client import PROTOCOL_VERSION, Client, OperationError
+from .graph import Graph
 from .objects import (Barometer, Battery, Body, Controller, Current, Driver, Effort, Encoder, Force, Gnss, Group, Imu, Joint, Lidar, Light, Link, OpticalFlow, PointWheel, Roles, SceneObject, Sensor,
                       Sonar, Touch, WheelModule, Wrench)
 from .scene import Editor, Gizmo, Scene, View, World, connect
 
 __all__ = ["connect", "Scene", "World", "Client", "OperationError", "PROTOCOL_VERSION", "SceneObject", "Body", "Link", "Joint", "Sensor", "Encoder", "Imu",
            "Sonar", "Lidar", "OpticalFlow", "Barometer", "Gnss", "Touch", "Wrench", "Effort", "Current", "Battery", "Driver", "Controller", "Group", "Force", "Light", "Roles", "Editor", "Gizmo", "View",
-           "WheelModule", "PointWheel"]
+           "WheelModule", "PointWheel", "Graph"]

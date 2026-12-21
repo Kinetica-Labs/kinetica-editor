@@ -1,0 +1,7 @@
+# Kinetica scene
+world gravity 0 -9.81 0 size 4 3 4
+entity "Индикатор"
+  object id 2 visible 1 locked 0
+  shape box size 0.016 0.02 0.003 position 0 0.1 0 rotation 0 0 0 color 0.2 0.2 0.2
+  emission color 1 0.45 0.08 intensity 2
+end

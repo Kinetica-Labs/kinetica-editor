@@ -1,9 +1,20 @@
 # Карта операций
 
 Операция отвечает `{"ok": true, ...}` или `{"ok": false, "error": "причина"}`; лишнее поле отвергается, причина
-называет нужные. Правка — один шаг отмены; правка в идущей сцене живёт до `sim_stop`. Сведения о семействе —
-`ops_list {families: [...]}`, без `families` — сто тысяч знаков.
+называет нужные. Правка — один шаг отмены. Изменения сцены в игре живут до `sim_stop`.
 
+| Действие | Вызов |
+|---|---|
+| Найти операцию по задаче | `ops_list {"families":["assembly"],"brief":true}` |
+| Получить полные схемы | `ops_list {"names":["assembly_joint","assembly_drive"]}` |
+| Прочесть объект через MCP | `editor_call {"op":"scene_get","args":{"id":2}}` |
+| То же в консоли или Python SDK | `ed.scene_get(id=2)` или `scene.ed.scene_get(id=2)` |
+| То же в терминале из корня проекта | `python3 tools/ke_editor.py scene_get '{"id":2}'` |
+
+ID берите из ответа сборки или `scene_list`. В старом окне без `brief` используйте только `families`.
+В автономном SDK `kinetica.Scene()` время идёт по `sim_step`, команды окна доступны через подключение к редактору.
+
+- **graph** — `graph_compile {}` возвращает `document`, `python`, `revision`. Передайте изменённый `document` или `source` для проверки и прочитайте `mechanics.problems`. Для замены всей схемы передайте также `apply:true` и исходную `revision`. В `graph_get.wires` смотрите `from_port`, `to_port`, `state`, `value`. Отмена через `graph_edit {action:"undo"}`.
 - **scene** — граф: `scene_add {shape, position, size, role, fixed, density, name}`, `scene_batch {ops: [{as, op,
   args}]}` (в пакете только правки), `scene_get {id}` (без id — вся сцена),
   `scene_set {id, line, key, values}`, `scene_list {kind | tag}`, `scene_describe` (сцена словами), `scene_delete {ids}`,
@@ -29,7 +40,7 @@
 - **world** — `world_get`, `world_set {line, key, values}` (тяжесть, длительность).
 - **view** — вид: `view_screenshot` (картинка в ответе), `view_look {eye, target, glide, orbit}`, `view_draw`,
   `view_follow {body, chase}`, `view_show {cards, labels}`.
-- **Плагины** — `<плагин>_<команда>`, каждая — инструмент: `narration_say {title, text, target}`, `narration_stage`,
+- **Плагины** — `<плагин>_<команда>` через `editor_call`. Например, `narration_say {title, text, target}`, `narration_stage`,
   `formula_callout {latex, target}` (формула в стороне, выноска к детали; цель — фигура или сустав; простые слова —
   `view_draw {key, text, object, leader: {point}}`), `terrain_make`, `textures_apply`, `chess_board`,
   `chess_move {move}`; какие работают — `plugin_list`.

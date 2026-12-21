@@ -46,17 +46,21 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
 
 class QTimer;
 
-// Lines of one colour over the view: pairs x y z 0 in the world. A tool's picture is a few of them, the main thing first.
+// World-space line pairs, xyz and optional opacity in the fourth slot.
 struct LineLayer {
     std::vector<float> lines;
     QVector4D colour;
     float pixels = 1.0f; // wide as a joint's glyph: 2
+    uint32_t liveLidar = 0; // Move ray starts with this sensor between graph updates.
+    bool vertexOpacity = false;
+    void followLidar(const ke::Frame& frame);
 };
 // The joints' one colour (JointGlyphs.h): their glyphs, their ties, a joint about to be made.
 inline const QVector4D kMirrorPreviewColour{0.45f, 0.78f, 1.0f, 0.95f};
@@ -73,6 +77,11 @@ public:
 
     void setSnapshot(std::shared_ptr<const ke::Frame> s);
     const std::shared_ptr<const ke::Frame>& snapshot() const { return snap_; }
+    // An edit-only presentation. Only the window and its picking use the displaced copy.
+    using Offsets = std::map<uint32_t, ke::Vector3>;
+    void setLayoutOffsets(Offsets offsets, double seconds, bool guides, bool fit = false);
+    const Offsets& layoutOffsets() const { return layout_.current; }
+    const std::shared_ptr<const ke::Frame>& displayFrame() const { return layout_.frame ? layout_.frame : snap_; }
     // A stereo camera's pair (its glyph's axes: x ahead, y to the left lens, z up): the left picture, then the right; the depths as drawEye's. A camera (kind 11): its one picture as left, right untouched.
     // samples (odd, 1..7): each picture drawn samples x samples times finer and every pixel the mean of its block in linear light - a pixel
     // gathers the light of its whole area, as a sensor's does; the depths are the blocks' centre samples, the pixels' own centres.
@@ -158,7 +167,7 @@ public:
     Qt::KeyboardModifiers mouseKeys() const { return mouseKeys_ | QGuiApplication::keyboardModifiers(); }
     // Play: the nearest body of the physics engine the mouse may grab hit by the ray (its mesh's
     // triangles; a body only a few pixels wide is taken when the ray passes near it).
-    bool pickBody(const Ray& ray, int& body, ke::Vector3& hit) const;
+    bool pickBody(const Ray& ray, int& body, ke::Vector3& hit, bool allowNear = true) const;
     // Any body under the cursor, static ones and drawn-only geometry too (not the marks): index into the frame's bodies.
     bool pickAnyBody(const Ray& ray, int& body, ke::Vector3& hit) const;
     // The scene builder's feedback (indices into the frame's bodies): the bodies of the selected thing
@@ -199,6 +208,17 @@ public:
     QPointF pixelOf(const ke::Vector3& world, bool* inFront = nullptr) const;
     void setHoveredHandle(int i);
     // The IK goals' paths (Entity::path): segments, x y z 0 per point - drawn over the scene, faint where hidden.
+    void setGraphLayers(std::vector<LineLayer> layers) {
+        if (graphLayers_.empty() && layers.empty()) return;
+        graphLayers_ = std::move(layers);
+        update();
+    }
+    const std::vector<LineLayer>& graphLayers() const { return graphLayers_; }
+    void setRawLidars(std::set<uint32_t> ids) {
+        if (ids == rawLidars_) return;
+        rawLidars_ = std::move(ids);
+        update();
+    }
     void setPathLines(std::vector<float> lines) { pathLines_ = std::move(lines), update(); }
     void setOpensFile(std::function<bool(const QString&)> opens) { opensFile_ = std::move(opens); } // which dropped files are fileDropped
     // A picture over the view (view_draw): a plugin's or an agent's lines, points and words, in world metres, by key - the
@@ -397,6 +417,7 @@ signals:
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
     void grabMoved(ke::Vector3 target);
     void grabReleased();
+    void impulseRequested(uint32_t object, ke::Vector3 point, ke::Vector3 impulse);
     void goalDragged(uint32_t goal, ke::Vector3 position, ke::Quaternion turn, bool end); // play: the mouse drags an IK goal (GoalTool)
     void bodyClicked(int body);                       // play: left click on a body (index into the frame's bodies)
     void followChanged(uint32_t body);                // setFollow: the body the camera follows when the world plays (0: none)
@@ -526,17 +547,20 @@ private:
     GLsync gpuFence_ = nullptr; // the last GPU-resident pass's end: the next is not started before it (`busy`)
     void drawBackground();
     void drawFloor(const QMatrix4x4& vp);
-    void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color);
+    void drawLines(const std::vector<float>& data, GLenum mode, const QMatrix4x4& vp, const QVector4D& color,
+                   bool vertexOpacity = false);
     // Line pairs `pixels` wide: each a band of two triangles facing the eye (a GL line is one pixel), smoothed by multisampling.
-    void drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels);
+    void drawThick(const std::vector<float>& segments, const QMatrix4x4& vp, const QVector4D& color, float pixels,
+                   bool vertexOpacity = false);
     GpuMesh& gpuMesh(const std::shared_ptr<const ke::TriMesh>& m, bool smooth);
     void pruneMeshCache(); // needs the GL context current (paintGL)
     void setSurfaceTexture(const ke::SurfaceTexture& texture);
     GLuint imageTexture(const QString& file);
     void releaseImageTextures();
-    void drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj);
-    void drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj);
-    void drawWire(const QMatrix4x4& vp);
+    bool showBody(const ke::Frame::Body& body, bool sensor) const;
+    void drawBodies(const QMatrix4x4& view, const QMatrix4x4& proj, bool sensor);
+    void drawSeeThrough(const QMatrix4x4& view, const QMatrix4x4& proj, bool sensor);
+    void drawWire(const QMatrix4x4& vp, bool sensor);
     void drawOverlays3D(const QMatrix4x4& vp);
     void drawDebugProbe(const QMatrix4x4& vp); // the probe's lines and points
     // Silhouette outlines: selection (orange), hover (faint white), geometry without a role (fainter).
@@ -615,6 +639,16 @@ private:
     QMatrix4x4 projMatrix() const { return camera_.projection(float(width()) / std::max(1, height())); }
 
     std::shared_ptr<const ke::Frame> snap_;
+    struct Layout {
+        Offsets from, to, current;
+        std::shared_ptr<const ke::Frame> frame;
+        std::optional<OrbitCamera> home;
+        QElapsedTimer clock;
+        double seconds = 0;
+        bool guides = false;
+    } layout_;
+    void stepLayout();
+    void drawLayoutGuides(const QMatrix4x4& vp);
     uint64_t snapSerial_ = 0; // every snapshot gets a new serial: the outline mask is rebuilt once per snapshot
 
     QOpenGLShaderProgram meshProg_, lineProg_, bgProg_, outlineProg_, shadowProg_, distanceProg_;
@@ -690,6 +724,8 @@ private:
     int hoveredHandle_ = -1;
     std::vector<float> guidesByState_[3];   // the same lines sorted by state: one colour per draw
     std::vector<float> pathLines_;
+    std::vector<LineLayer> graphLayers_;
+    std::set<uint32_t> rawLidars_;
     std::map<QString, Drawing> drawings_;
     PluginTool pluginTool_;
     QString toolOp_, toolLabel_;

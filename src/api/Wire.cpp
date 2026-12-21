@@ -19,7 +19,7 @@ Value notJson(const std::string& why) {
     return reply;
 }
 
-Value reply(const std::string& line, Scene& scene) {
+Value reply(const std::string& line, Scene& scene, std::istream& input, std::ostream& output) {
     Value request;
     std::string why;
     if (!parseJson(line, request, why)) return notJson(why);
@@ -27,9 +27,26 @@ Value reply(const std::string& line, Scene& scene) {
     if (!list && request.type() != Value::Type::Map) return notJson("не JSON: ожидался объект или список (знак 1)");
     Value args = request["args"];
     if (args.type() != Value::Type::Map) args = Value::map();
+    // Only the requesting host may opt into nested Code calls. No filesystem authority here.
+    if (request["graph_callbacks"].truth()) {
+        scene.setGraphEvaluator([&input,&output](int id, const Value& inputs, int64_t ns) {
+            Value call, result;
+            call.set("node",id);
+            call.set("inputs",inputs);
+            call.set("ns",ns);
+            output << toJson(call) << '\n' << std::flush;
+            std::string line, why;
+            if (!std::getline(input,line) || !parseJson(line,result,why) || result.type() != Value::Type::Map) {
+                result = Value::map();
+                result.set("error","Invalid graph callback reply");
+            }
+            return result;
+        });
+    } else scene.setGraphEvaluator({});
     Value out = Value::map();
     if (request.contains("id")) out.set("id", request["id"]);
     out.set("result", scene.call(list ? "" : request["op"].text(""), args));
+    scene.setGraphEvaluator({});
     return out;
 }
 
@@ -40,7 +57,7 @@ void serve(std::istream& in, std::ostream& out, Scene& scene) {
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty()) continue;
-        out << toJson(reply(line, scene)) << '\n' << std::flush;
+        out << toJson(reply(line, scene, in, out)) << '\n' << std::flush;
     }
 }
 

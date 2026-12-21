@@ -1,0 +1,15 @@
+{
+    "Разнести детали": "Explode assembly",
+    "Собрать обратно": "Reassemble",
+    "Настроить разнесение…": "Adjust exploded view…",
+    "Разнос": "Separation",
+    "Длительность": "Duration",
+    "с": "s",
+    "Линии крепления": "Attachment lines",
+    "Раздвинуть детали выбранной сборки или единственного механизма сцены.": "Separate the selected assembly or the only mechanism in the scene.",
+    "Вернуть детали на место в окне редактора.": "Restore the parts in the editor view.",
+    "Показать сборку с заданными расстояниями и временем перехода.": "Set the spacing and transition time for the exploded view.",
+    "Выберите группу или несколько деталей.": "Select a group or multiple parts.",
+    "В сцене несколько механизмов. Выберите звено нужного робота.": "Multiple mechanisms found. Select one link of the robot.",
+    "Нужны хотя бы две видимые детали. Выберите группу или звено робота.": "At least two visible parts are needed. Select a group or a robot link."
+}

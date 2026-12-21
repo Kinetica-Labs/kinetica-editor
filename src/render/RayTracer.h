@@ -54,6 +54,7 @@ private:
         Vector3 position{0.0_r};
         Quaternion rotation;
         Vector3 colour{0.8_r}; // sRGB
+        Vector3 emission{0.0_r}; // linear
         SurfaceTexture texture;
         Real opacity = 1;
         bool smooth = false;
@@ -62,7 +63,7 @@ private:
     };
     struct Hit {
         Vector3 point{0.0_r}, normal{0.0_r};
-        Vector3 albedo{0.0_r}; // linear
+        Vector3 albedo{0.0_r}, emission{0.0_r}; // linear
         Real distance = 0, gloss = 0, opacity = 1;
     };
     class Pixel; // one pixel's rays: its random sequence and the recursion

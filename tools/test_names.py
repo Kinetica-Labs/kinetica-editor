@@ -22,7 +22,7 @@ OPS = os.path.join(ROOT, "tests", "data", "ops-list.json")
 TRANSCRIPT = os.path.join(ROOT, "tests", "data", "window-transcript.jsonl")
 READER = os.path.join(ROOT, "src", "scene", "SceneGraph.cpp")
 CONTROLS = os.path.join(ROOT, "src", "scene", "SceneOpsControllers.cpp")
-PACKAGE = ("scene", "objects", "plugin", "client", "core")  # the modules of clients/python/kinetica whose names are its API
+PACKAGE = ("scene", "objects", "plugin", "client", "core", "steering", "graph")  # public SDK modules
 NAME = re.compile(r"[a-z][a-z0-9_]*\Z")
 TIERS = ("stable", "testing", "obsolete", "reserved")
 

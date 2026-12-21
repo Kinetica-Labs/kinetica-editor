@@ -53,7 +53,11 @@ LiveEdit liveEdit(const SceneGraph& running, const SceneGraph& edited) {
     else if (entitiesText(running, false) != entitiesText(edited, false)) {
         SceneGraph uncoloured = edited; // a colour is a look: a script paints a body at its first touch, the run goes on
         for (Entity& e : uncoloured.entities)
-            if (const Entity* was = findEntity(running, e.id)) e.color = was->color;
+            if (const Entity* was = findEntity(running, e.id)) {
+                e.color = was->color;
+                e.emission = was->emission;
+                e.cameraGhost = was->cameraGhost;
+            }
         if (entitiesText(running, false) != entitiesText(uncoloured, false)) r.reload = LiveEdit::Reload::Bodies;
         else r.colours = true;
     }

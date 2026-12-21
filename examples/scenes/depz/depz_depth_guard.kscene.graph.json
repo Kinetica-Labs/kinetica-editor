@@ -1,0 +1,468 @@
+{
+  "nodes": [
+    {
+      "hidden": [
+        "out0"
+      ],
+      "id": 1,
+      "inputs": [],
+      "name": "IMU корпуса",
+      "object": 9,
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "properties": {},
+      "type": "imu",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "id": 2,
+      "inputs": [],
+      "name": "Энкодер Л",
+      "object": 7,
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 0,
+      "y": 220
+    },
+    {
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "id": 3,
+      "inputs": [],
+      "name": "Энкодер П",
+      "object": 8,
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 0,
+      "y": 380
+    },
+    {
+      "channels": [
+        "value",
+        "value",
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "bodyOrientation"
+      ],
+      "file": "balance.py",
+      "hidden": [],
+      "id": 4,
+      "inputs": [
+        "throttle",
+        "turn",
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "attitude"
+      ],
+      "name": "Курс и баланс · LQR",
+      "object": 0,
+      "outputs": [
+        "left_speed",
+        "right_speed"
+      ],
+      "properties": {},
+      "returns": [
+        "angularSpeed",
+        "angularSpeed"
+      ],
+      "roles": {
+        "in.throttle": "drive.throttle",
+        "in.turn": "drive.turn"
+      },
+      "type": "code",
+      "x": 1470,
+      "y": 0
+    },
+    {
+      "hidden": [],
+      "id": 5,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Привод Л",
+      "object": 5,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 1960,
+      "y": 0
+    },
+    {
+      "hidden": [],
+      "id": 6,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Привод П",
+      "object": 6,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 1960,
+      "y": 160
+    },
+    {
+      "hidden": [],
+      "id": 7,
+      "inputs": [
+        "abz"
+      ],
+      "name": "Счётчик Л",
+      "object": 0,
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "type": "counter",
+      "x": 405,
+      "y": 220
+    },
+    {
+      "hidden": [],
+      "id": 8,
+      "inputs": [
+        "abz"
+      ],
+      "name": "Счётчик П",
+      "object": 0,
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "type": "counter",
+      "x": 405,
+      "y": 380
+    },
+    {
+      "channels": [
+        "camera"
+      ],
+      "file": "pilot.py",
+      "hidden": [],
+      "id": 17,
+      "inputs": [
+        "camera"
+      ],
+      "name": "Глубина · CNN",
+      "object": 0,
+      "outputs": [
+        "forward",
+        "steer",
+        "age_ms",
+        "valid_pct",
+        "ahead_mm"
+      ],
+      "properties": {
+        "purpose": "Предложить ход и поворот по глубине и маске одного кадра."
+      },
+      "returns": [
+        "value",
+        "value",
+        "value",
+        "value",
+        "value"
+      ],
+      "roles": {
+        "out.age_ms": "depth.age_ms",
+        "out.ahead_mm": "depth.ahead_mm",
+        "out.forward": "intent.forward",
+        "out.steer": "intent.steer",
+        "out.valid_pct": "depth.valid_pct"
+      },
+      "type": "code",
+      "x": 405,
+      "y": -360
+    },
+    {
+      "hidden": [
+        "out1",
+        "out2",
+        "out3",
+        "out4",
+        "out5",
+        "out6",
+        "out7",
+        "out8",
+        "out9"
+      ],
+      "id": 18,
+      "inputs": [],
+      "name": "След · наблюдение",
+      "object": 2,
+      "outputs": [
+        "position",
+        "orientation",
+        "color",
+        "texture",
+        "opacity",
+        "size",
+        "density",
+        "friction",
+        "restitution",
+        "colliderOffset"
+      ],
+      "pinned": true,
+      "properties": {},
+      "type": "body",
+      "x": 1960,
+      "y": -250
+    },
+    {
+      "channels": [
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "file": "fusion.py",
+      "hidden": [],
+      "id": 22,
+      "inputs": [
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "name": "Оценка · EKF",
+      "object": 0,
+      "outputs": [
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "speed_mps"
+      ],
+      "properties": {},
+      "returns": [
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "value"
+      ],
+      "type": "code",
+      "x": 920,
+      "y": 140
+    },
+    {
+      "depth_preview": true,
+      "hidden": [],
+      "id": 24,
+      "inputs": [],
+      "name": "DEPZ · передняя",
+      "object": 24,
+      "outputs": [
+        "camera"
+      ],
+      "properties": {},
+      "type": "stereo",
+      "x": 0,
+      "y": -360
+    },
+    {
+      "channels": [
+        "value",
+        "value",
+        "value",
+        "value",
+        "value"
+      ],
+      "file": "guard.py",
+      "hidden": [],
+      "id": 25,
+      "inputs": [
+        "forward",
+        "steer",
+        "age_ms",
+        "valid_pct",
+        "ahead_mm"
+      ],
+      "name": "Проверка глубины",
+      "object": 0,
+      "outputs": [
+        "throttle",
+        "turn",
+        "no_frame",
+        "stale",
+        "poor_depth",
+        "blocked"
+      ],
+      "properties": {
+        "purpose": "При потере глубины или близкой преграде вернуть обе команды к нулю."
+      },
+      "returns": [
+        "value",
+        "value",
+        "value",
+        "value",
+        "value",
+        "value"
+      ],
+      "roles": {
+        "in.age_ms": "depth.age_ms",
+        "in.ahead_mm": "depth.ahead_mm",
+        "in.forward": "intent.forward",
+        "in.steer": "intent.steer",
+        "in.valid_pct": "depth.valid_pct",
+        "out.throttle": "drive.throttle",
+        "out.turn": "drive.turn"
+      },
+      "type": "code",
+      "x": 920,
+      "y": -360
+    }
+  ],
+  "wires": [
+    {
+      "from": 24,
+      "in": 0,
+      "out": 0,
+      "to": 17
+    },
+    {
+      "from": 17,
+      "in": 0,
+      "out": 0,
+      "to": 25
+    },
+    {
+      "from": 17,
+      "in": 1,
+      "out": 1,
+      "to": 25
+    },
+    {
+      "from": 17,
+      "in": 2,
+      "out": 2,
+      "to": 25
+    },
+    {
+      "from": 17,
+      "in": 3,
+      "out": 3,
+      "to": 25
+    },
+    {
+      "from": 17,
+      "in": 4,
+      "out": 4,
+      "to": 25
+    },
+    {
+      "from": 2,
+      "in": 0,
+      "out": 2,
+      "to": 7
+    },
+    {
+      "from": 3,
+      "in": 0,
+      "out": 2,
+      "to": 8
+    },
+    {
+      "from": 1,
+      "in": 0,
+      "out": 1,
+      "to": 22
+    },
+    {
+      "from": 1,
+      "in": 1,
+      "out": 2,
+      "to": 22
+    },
+    {
+      "from": 7,
+      "in": 2,
+      "out": 0,
+      "to": 22
+    },
+    {
+      "from": 8,
+      "in": 3,
+      "out": 0,
+      "to": 22
+    },
+    {
+      "from": 25,
+      "in": 0,
+      "out": 0,
+      "to": 4
+    },
+    {
+      "from": 25,
+      "in": 1,
+      "out": 1,
+      "to": 4
+    },
+    {
+      "from": 22,
+      "in": 2,
+      "out": 0,
+      "to": 4
+    },
+    {
+      "from": 22,
+      "in": 3,
+      "out": 1,
+      "to": 4
+    },
+    {
+      "from": 22,
+      "in": 4,
+      "out": 2,
+      "to": 4
+    },
+    {
+      "from": 22,
+      "in": 5,
+      "out": 3,
+      "to": 4
+    },
+    {
+      "from": 1,
+      "in": 6,
+      "out": 3,
+      "to": 4
+    },
+    {
+      "from": 4,
+      "in": 0,
+      "out": 0,
+      "to": 5
+    },
+    {
+      "from": 4,
+      "in": 0,
+      "out": 1,
+      "to": 6
+    }
+  ]
+}

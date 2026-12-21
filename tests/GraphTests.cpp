@@ -3,6 +3,9 @@
 #include "TestRunner.h"
 
 #include "scene/Assembly.h"
+#include "scene/EntityChannels.h"
+#include "scene/GraphSignal.h"
+#include "scene/GraphOrder.h"
 #include "scene/LiveEdit.h"
 #include "scene/SceneActions.h"
 #include "scene/SceneEdits.h"
@@ -13,6 +16,7 @@
 #include <clocale>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -118,6 +122,13 @@ void testSceneOpacity() {
     CHECK(back.load(text, error) && back.save() == text && back.entities[0].opacity == 0.3_r && back.entities[1].opacity == 1,
           "the opacity comes back from the file: %s", error.c_str());
     CHECK(text.find("opacity 0.3") != std::string::npos && text.find("opacity 1") == std::string::npos, "the word is written for a see-through shape only");
+    CHECK(!back.entities[0].cameraGhost && !back.entities[1].cameraGhost, "legacy geometry stays visible to cameras");
+    CHECK(setField(back, 2, "shape", "camera_ghost", {"1"}, error) == 2 && back.entities[0].cameraGhost &&
+          back.entities[0].visible && back.entities[0].opacity == 0.3_r, "the camera flag is independent of opacity and visibility");
+    SceneGraph ghost;
+    CHECK(ghost.load(back.save(), error) && ghost.entities[0].cameraGhost &&
+          setField(ghost, 2, "shape", "camera_ghost", {"0"}, error) == 2 && ghost.save() == text,
+          "camera ghost survives a round trip and setting zero restores the original file");
     const std::string head = "entity \"X\"\n  object id 9\n  shape box size 1 1 1 ";
     CHECK(!back.load(head + "opacity 1.5\nend\n", error) && !back.load(head + "opacity -0.1\nend\n", error) && back.load(head + "opacity 0\nend\n", error),
           "an opacity outside 0 .. 1 is refused");
@@ -178,11 +189,11 @@ void testSceneFormatOnlyGrows() {
     // 5: a shape's opacity; 6: a body's own gravity and damping; 7: what a collider touches - trigger, ignores; 8: the force block;
     // 9: the world line's play range end, duration; 10: a texture's normal map; 11: the take's start, record_from; 12: a lidar; 13: a mesh collider; 14: a picture laid by the mesh's own UV, uv; 15: a stereo camera's output turned off, depth 0;
     // 16: a rocket - a body's propellant, a force's isp and feed; 17: a lidar's drawings turned off, hits 0 rays 0;
-    // 18: a sonar's beam and a pad's force turned off, beam 0, force 0
+    // 18: a sonar's beam and a pad's force turned off, beam 0, force 0; 19: emission on a shape; 20: a camera ghost
     for (const char* name : {"scene-format-1.kscene", "scene-format-2.kscene", "scene-format-3.kscene", "scene-format-4.kscene",
                              "scene-format-5.kscene", "scene-format-6.kscene", "scene-format-7.kscene", "scene-format-8.kscene",
                              "scene-format-9.kscene", "scene-format-10.kscene", "scene-format-11.kscene", "scene-format-12.kscene", "scene-format-13.kscene", "scene-format-14.kscene", "scene-format-15.kscene",
-                             "scene-format-16.kscene", "scene-format-17.kscene", "scene-format-18.kscene"}) {
+                             "scene-format-16.kscene", "scene-format-17.kscene", "scene-format-18.kscene", "scene-format-19.kscene", "scene-format-20.kscene"}) {
         std::ifstream file(std::string(KE_TEST_DATA) + "/" + name, std::ios::binary);
         std::stringstream sample;
         sample << file.rdbuf();
@@ -237,6 +248,95 @@ void testSceneFormatOnlyGrows() {
     const std::string written = panel.save();
     CHECK(written.find("action \"7\"") != std::string::npos && written.find("bind \"7\"") != std::string::npos && again.load(written, error) &&
           again.save() == written, "an action named as a number is not written as a name on both its lines:\n%s", written.c_str());
+}
+
+void testGraphOrder() {
+    const std::vector<int> nodes{22, 4, 17, 8, 7};
+    const std::vector<GraphDependency> edges{{1,22}, {7,22}, {8,22}, {22,4}, {22,4}, {17,4}, {4,5}};
+    const std::vector<int> expected{7,8,17,22,4};
+    CHECK(graphOrder(nodes, edges) == expected, "ignore devices, count all ports, execute each node once");
+    const std::vector<int> fork{0,2,1,3};
+    CHECK(graphOrder({0,1,2,3}, {{0,1},{0,2},{1,3},{2,3}}) == fork, "preserve sibling order");
+    CHECK(graphOrder(nodes, {{4,22},{22,4}}).empty(), "no partial schedule for a cycle");
+    CHECK(graphOrder({7}, {{7,7}}).empty(), "no instantaneous self-loop");
+    std::vector<int> cycle;
+    CHECK(graphOrder(nodes, {{7,22},{22,4},{22,4},{4,22},{4,8},{8,1}}, &cycle).empty() &&
+          cycle.size() == 3 && cycle.front() == cycle.back() &&
+          ((cycle[0] == 4 && cycle[1] == 22) || (cycle[0] == 22 && cycle[1] == 4)),
+          "a blocked downstream consumer is not part of the cycle");
+    CHECK(graphOrder({}, {}, &cycle).empty() && cycle.empty(), "empty graph is valid and clears the prior witness");
+}
+
+void testGraphOrderExhaustive() {
+    // Independent oracle: a graph admits a given permutation exactly when every
+    // edge is among the forward pairs of that permutation. Include self-loops.
+    const char* path = std::getenv("KE_GRAPH_WITNESSES");
+    std::ofstream witnesses;
+    if (path) witnesses.open(path);
+    for (int n = 1; n <= 4; ++n) {
+        std::vector<int> nodes;
+        for (int i = 0; i < n; ++i) nodes.push_back(i);
+        const auto bit = [n](int from, int to) { return 1u << (from * n + to); };
+        std::vector<std::pair<std::vector<int>, unsigned>> permutations;
+        auto candidate = nodes;
+        do {
+            unsigned forward = 0;
+            for (int i = 0; i < n; ++i)
+                for (int j = i + 1; j < n; ++j) forward |= bit(candidate[i], candidate[j]);
+            permutations.emplace_back(candidate, forward);
+        } while (std::next_permutation(candidate.begin(), candidate.end()));
+
+        std::vector<GraphDependency> edges;
+        std::vector<int> cycle;
+        for (unsigned mask = 0; mask < (1u << (n * n)); ++mask) {
+            edges.clear();
+            for (int a : nodes)
+                for (int b : nodes) if (mask & bit(a,b)) edges.push_back({a,b});
+            const auto actual = graphOrder(nodes, edges, &cycle);
+            bool exists = false, matches = false;
+            for (const auto& [permutation, forward] : permutations) {
+                if (mask & ~forward) continue;
+                exists = true;
+                if (actual == permutation) matches = true;
+            }
+            bool closed = cycle.size() >= 2 && cycle.size() <= nodes.size() + 1 && cycle.front() == cycle.back();
+            for (int v : cycle) if (v < 0 || v >= n) closed = false;
+            for (std::size_t i = 1; closed && i < cycle.size(); ++i)
+                closed = (mask & bit(cycle[i-1], cycle[i])) != 0;
+            if (exists ? (!matches || !cycle.empty()) : (!actual.empty() || !closed)) {
+                CHECK(false, "invalid order or cycle for n=%d, edge mask=%x", n, mask);
+                return;
+            }
+            if (path) {
+                witnesses << n << ' ' << mask << (cycle.empty() ? " order" : " cycle");
+                for (int v : cycle.empty() ? actual : cycle) witnesses << ' ' << v;
+                witnesses << '\n';
+            }
+        }
+    }
+    if (path) {
+        witnesses.close();
+        CHECK(witnesses.good(), "cannot write graph witnesses to %s", path);
+    }
+}
+
+void testGraphSignals() {
+    for (const auto& channel : entityChannels()) {
+        const auto resolved = graphSignal(channel.name);
+        CHECK(resolved.type == channel.type && resolved.unit == channel.unit, "channel %s", channel.name);
+    }
+    const auto& pad = gamepadSignals();
+    CHECK(pad.size() == 15 && pad.front() == "left_x" && pad.back() == "connected", "saved gamepad slots");
+    const auto scalar = graphSignal("value");
+    for (const auto& key : pad) CHECK(scalar.matches(graphSignal(key)), "gamepad %s", key.c_str());
+    CHECK(scalar.matches(scalar, "drive.turn", "drive.turn"), "same role");
+    CHECK(!scalar.matches(scalar, "drive.throttle", "drive.turn"), "different roles");
+    CHECK(scalar.matches(scalar, {}, "drive.turn") && scalar.matches(scalar, "drive.turn", {}), "unmarked ports");
+    CHECK(!graphSignal("angle").matches(graphSignal("angularSpeed"), "x", "x"), "roles cannot override units");
+    CHECK(!graphSignal("position").matches(graphSignal("size")), "same units with different types");
+    CHECK(graphSignal("angle").matches(graphSignal("angleB")), "same signal under different names");
+    CHECK(graphSignal("accel").unit == "m/s²" && graphSignal("gyro").unit == "rad/s", "IMU units");
+    CHECK(!graphSignal("unknown").matches(graphSignal("unknown")), "two unknowns are not a contract");
 }
 
 void testSceneGraphRoundTrip() {

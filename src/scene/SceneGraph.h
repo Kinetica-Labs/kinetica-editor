@@ -213,6 +213,7 @@ struct Entity : SceneObject {
     Vector3 size{0.2_r};
     std::string meshFile;       // ShapeKind::Mesh: the OBJ/STL file as written in the scene file
     Real opacity = 1;           // 1: solid; below: see-through - glass, a screen, a guard. Its look only: physics does not know
+    bool cameraGhost = false;   // visible to the author, omitted from imaging sensors and shadow maps
     uint32_t goalOf = 0;        // an inverse kinematics goal: this effector's frame is driven to this entity's (Kinematics.h)
     uint32_t targetOf = 0;      // a target camera's own target: this camera looks at it
     // A goal's trajectory (Kinematics.h, pathPoint): from the goal's own place through these points, world metres,
@@ -227,6 +228,7 @@ struct Entity : SceneObject {
     Real pathTurnLength = 0;    // m of the path's length a radian of turn counts (0: the travel alone) - so a hand turned
                                 // on the spot, as a way planned in the joints asks, takes time and is not snapped round
     SurfaceTexture texture;
+    SurfaceEmission emission;
     RigidRole rigid;
     ColliderRole collider;
 };

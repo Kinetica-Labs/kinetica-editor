@@ -178,6 +178,7 @@ public:
     bool drawnSelected(uint32_t drawnId) const; // the thing, or a group or array it belongs to, is selected
     void onEntityClicked(uint32_t id);
     void onEntityHovered(uint32_t id);
+    void setGraphFocus(uint32_t id); // temporary outline only; keeps selection and gizmo intact
     void onGizmoStarted();
     void onGizmoMoved(const GizmoPose& pose);
     // A controller of the scene by id (SceneBuilderControllers.cpp; null: none).
@@ -363,6 +364,8 @@ signals:
     // The scene's file: opened (its path) or a new scene (""); saved as `file` - the scripts beside it (PluginHost).
     void sceneFileChanged(const QString& file);
     void sceneSaved(const QString& file);
+    // A single outliner row dragged outside the tree. ID zero clears the drop preview.
+    void sceneRowDrag(uint32_t id, QPoint global, bool released);
     void componentButtonPressed(const QString& op, uint32_t object); // a script's @button on its card: the window calls op
     void statusMessage(const QString& text);               // "Коллайдер добавлен: без него тело провалится"
     void pathClicksToggled(bool on);                       // «Точки кликом»: the view's click tool on or off
@@ -640,6 +643,7 @@ private:
     EditView editView_;
     uint32_t selectedId_ = 0;      // 0: nothing selected
     uint32_t hoverId_ = 0;         // the object under the mouse (edit mode)
+    uint32_t graphFocus_ = 0;
     QString fileName_;
     bool filling_ = false;         // widgets are being filled from the graph: not an edit
     std::vector<uint32_t> bodyEntity_; // drawn body -> id of its entity (edit view, or the simulation)
@@ -765,7 +769,11 @@ private:
     QLabel* modelFile_ = nullptr;
     TexturePanel* texture_ = nullptr;
     Vec3Row* size_ = nullptr;
+    class QWidget* emissionRow_ = nullptr;
+    class QPushButton* emissionColor_ = nullptr;
+    class QDoubleSpinBox* emissionIntensity_ = nullptr;
     class QDoubleSpinBox* opacity_ = nullptr; // how solid the shape looks, 1 .. 0.05
+    QCheckBox* cameraGhost_ = nullptr;
     ComponentCard* cards_[int(RoleIcon::Count)] = {};
     QWidget* shapePart_ = nullptr;   // "Геометрия", the components and "+ Добавить компонент"
     InlineBanner* instanceLink_ = nullptr; // "Экземпляр: связан с «Куб 1»" [Отвязать]

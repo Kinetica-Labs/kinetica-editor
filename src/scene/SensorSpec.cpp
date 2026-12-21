@@ -257,9 +257,13 @@ const SensorModel* SensorCatalog::find(SensorKind kind, const std::string& name)
     return nullptr;
 }
 
+static thread_local SensorCatalog* activeCatalog = nullptr;
+SensorCatalogScope::SensorCatalogScope(SensorCatalog& next) : previous_(activeCatalog) { activeCatalog = &next; }
+SensorCatalogScope::~SensorCatalogScope() { activeCatalog = previous_; }
+
 SensorCatalog& sensorCatalog() {
     static SensorCatalog catalog;
-    return catalog;
+    return activeCatalog ? *activeCatalog : catalog;
 }
 
 void applyModel(SensorObject& s, const SensorModel& m) {

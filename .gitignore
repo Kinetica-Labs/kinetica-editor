@@ -3,6 +3,7 @@
 # Builds (CMake, Ninja, Qt Creator, CLion)
 /build/
 /build-*/
+/formal/.lake/
 /out/
 cmake-build-*/
 CMakeFiles/
@@ -35,6 +36,7 @@ Testing/
 # simplified first (the X500 frame: 179k triangles, 19 MB -> 21k, 1.2 MB in Blender's Decimate) - the history keeps all
 !examples/models/*.obj
 !examples/models/*/*.obj
+!examples/models/ur5e/cell/simple/*.obj
 
 # IDEs and editors
 CMakeLists.txt.user*
@@ -58,6 +60,7 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
 
 # The editor's runs: journals, screenshots, captures, profiles
 *.jsonl

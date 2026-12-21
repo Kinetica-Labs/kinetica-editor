@@ -14,6 +14,7 @@
 #include "scene/Assembly.h"
 #include "scene/SensorSpec.h"
 #include "sim/RobotWorld.h"
+#include "sim/Simulation.h"
 
 #include "ColliderGuides.h"
 #include "InspectorWidgets.h"
@@ -174,25 +175,23 @@ void testWheelMenus(Checker& c, QMainWindow& w, SceneBuilder& b, const QString& 
     const auto* forces = w.findChild<QToolButton*>("forcesButton");
     const auto* sensors = w.findChild<QToolButton*>("sensorsButton");
     const auto* script = w.findChild<QToolButton*>("scriptButton");
-    // The bar as the user placed it (2026-12-11, as Fusion's application bar): the history (Undo, Redo) at the left edge;
-    // Joint, Force; a gap; the run (2026-12-12: before the behaviour - ▶ is pressed most, Fitts), then the behaviour by the
-    // robot's roles (Приём, Действие, Композиция - constitution, articles 17-19) and Script.
+    const auto* graph = w.findChild<QToolButton*>("actionGraphButton");
     const auto* undo = w.findChild<QAction*>("actionUndo");
     const auto* acts = w.findChild<QToolButton*>("actionsButton");
     const auto* composition = w.findChild<QToolButton*>("compositionButton");
     const auto* redo = w.findChild<QAction*>("actionRedo");
-    c.check(at >= 0 && at + 13 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
+    c.check(at >= 0 && at + 15 < actions.size() && forces && sensors && script && magnet && mirror && undo && redo && script->text() == "Скрипт ▾" && script->menu() && script->menu()->actions().size() == 2 &&
             !script->menu()->actions()[0]->icon().isNull() && !script->menu()->actions()[1]->icon().isNull() &&
             actions[0] == undo && actions[1] == redo && actions[2]->isSeparator() &&
-            at + 13 < actions.size() && acts && composition &&
+            acts && composition && graph && graph->defaultAction() && graph->defaultAction()->objectName() == "actionGraph" &&
             bar->widgetForAction(actions[at + 1]) == forces && actions[at + 3]->isSeparator() &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4])) &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction() &&
             qobject_cast<QToolButton*>(bar->widgetForAction(actions[at + 4]))->defaultAction()->objectName() == "actionPlay" &&
             actions[at + 8]->isSeparator() && bar->widgetForAction(actions[at + 9]) == sensors && bar->widgetForAction(actions[at + 10]) == acts &&
-            bar->widgetForAction(actions[at + 11]) == composition && bar->widgetForAction(actions[at + 12]) == script && actions[at + 13]->isSeparator(),
-            "the history - Undo, Redo - at the left edge; the bond: Joint, Force; then the run (▶ nearer the view: pressed most) and the behaviour - "
-            "Приём, Действие, Композиция, Script");
+            bar->widgetForAction(actions[at + 11]) == composition && actions[at + 12]->isSeparator() &&
+            bar->widgetForAction(actions[at + 13]) == graph && bar->widgetForAction(actions[at + 14]) == script && actions[at + 15]->isSeparator(),
+            "Undo and Redo first, Joint and Force, run controls, devices, then Graph and Script together");
     EditorOps* ops = static_cast<MainWindow&>(w).operators();
     // Nothing selected, every sensor that needs a body grey (a camera stands free): the menu says why at its top, no hover needed; a body selected, the line goes.
     const auto* why = sensors ? sensors->menu()->findChild<QAction*>("sensorsWhy") : nullptr;
@@ -380,6 +379,65 @@ void testAddComponentMenu(Checker& c, QMainWindow& w, SceneBuilder& b, const QSt
     c.check(put, "choosing «IMU» puts the sensor on the cube");
     b.undoAction()->trigger();
     c.check(b.graph().sensors.size() == sensors, "one undo takes the sensor away");
+}
+
+// The robot's visible skin can be smaller than its transparent physical proxy.
+void testGrabShell(Checker& c) {
+    SceneGraph g;
+    Entity body;
+    body.id = 1;
+    body.rigid.enabled = true;
+    body.size = Vector3(0.6_r);
+    body.position = {0, 1, 0};
+    body.opacity = 0;
+    Entity cover;
+    cover.id = 2;
+    cover.parent = 1;
+    cover.size = Vector3(0.1_r);
+    Entity button = cover;
+    button.id = 3;
+    button.parent = 2;
+    button.position = {0, 0, 0.15_r};
+    g.entities = {body, cover, button};
+    Simulation sim;
+    sim.load(g);
+    auto frame = std::make_shared<Frame>();
+    sim.fill(*frame);
+    Viewport view;
+    view.setSnapshot(frame);
+    const Ray ray{{0, 1, 2}, {0, 0, -1}};
+    int held = -1;
+    Vector3 hit;
+    c.check(view.pickBody(ray, held, hit) && held == sim.robot()->bodyOf(1) && std::abs(hit.z - 0.2_r) < 1e-5_r,
+            "a nested button pulls its invisible body at the visible surface");
+    view.camera().lookAt({0, 1, 2}, {0, 1, 0});
+    int pushes = 0, grabs = 0;
+    QObject::connect(&view, &Viewport::impulseRequested, &view, [&](uint32_t id, Vector3 point, Vector3 impulse) {
+        ++pushes;
+        c.check(id == 1 && std::abs(point.z - 0.2_r) < 1e-5_r && std::abs(impulse.z + 0.3_r) < 1e-5_r,
+                "the push addresses the owner and uses the surface point and cursor direction");
+    });
+    QObject::connect(&view, &Viewport::grabStarted, &view, [&](int, Vector3) { ++grabs; });
+    const QPoint at(view.width() / 2, view.height() / 2);
+    GrabTool tool;
+    QMouseEvent down(QEvent::MouseButtonPress, at, at, Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+    tool.press(view, &down);
+    tool.move(view, &down);
+    c.check(pushes == 1 && grabs == 0, "Shift pushes once without starting a drag");
+    view.setUnpickableBodies({1, 0, 0});
+    c.check(!view.pickBody(ray, held, hit), "a visual child cannot pull a locked body");
+    view.setUnpickableBodies({});
+    Entity wall = cover;
+    wall.id = 4;
+    wall.parent = 0;
+    wall.position = {0, 1, 0.5_r};
+    wall.collider.enabled = true;
+    g.entities.push_back(wall);
+    sim.load(g);
+    frame = std::make_shared<Frame>();
+    sim.fill(*frame);
+    view.setSnapshot(frame);
+    c.check(!view.pickBody(ray, held, hit), "a static obstacle in front blocks the grab");
 }
 
 // A cube with a collider only hangs in the air as a fixed obstacle; a rigid ball dropped on it
@@ -1102,6 +1160,16 @@ void testRoleLists(Checker& c, QMainWindow& w, SceneBuilder& b) {
     const auto drive = [&] { return ke::findJoint(b.graph(), joint)->dof[ke::DofRx].drive; };
     b.select(arm);
     pump(30);
+    trigger(w, "addEmission");
+    pump(30);
+    const auto lit = [&] { return ke::findEntity(b.graph(), arm)->emission; };
+    auto* intensity = b.inspectorPanel()->findChild<QDoubleSpinBox*>("emissionIntensity");
+    auto* remove = b.inspectorPanel()->findChild<QPushButton*>("removeEmission");
+    c.check(lit().enabled && intensity && remove, "Act adds an emitting surface and opens its controls");
+    if (intensity) intensity->setValue(0);
+    c.check(lit().enabled && lit().intensity == 0, "zero keeps the emitter");
+    if (remove) remove->click();
+    c.check(!lit().enabled, "remove emission from the inspector");
     trigger(w, "addMotorLinear");
     pump(30);
     const bool refused = !(drive().constant > 0);
@@ -1240,6 +1308,7 @@ int runComponentTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QStrin
     testBareObject(c, w, b, shotsDir);
     testIndependentRoles(c, w, b);
     testAddComponentMenu(c, w, b, shotsDir);
+    testGrabShell(c);
     testStaticCollider(c, b, v);
     testSphereCapsule(c, w, b, v, shotsDir);
     testColliderMode(c, w, b, v, shotsDir);

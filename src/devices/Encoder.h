@@ -19,6 +19,26 @@
 
 namespace ke {
 
+// One frame of pin transitions. The initial levels make every batch independently
+// decodable even when a frame spans several complete quadrature cycles.
+struct EncoderFrame {
+    bool a = false, b = false, z = false;
+    std::vector<PinEdge> edges;
+};
+
+// A signed x4 peripheral. Its only inputs are electrical levels, never shaft state.
+class QuadratureCounter {
+public:
+    void start(bool a, bool b) { a_ = a; b_ = b; count_ = 0; }
+    void accept(const PinEdge& edge);
+    int64_t count() const { return count_; }
+    bool a() const { return a_; }
+    bool b() const { return b_; }
+private:
+    bool a_ = false, b_ = false;
+    int64_t count_ = 0;
+};
+
 class Encoder {
 public:
     // `lines` per turn (4 lines = 16 steps); for a linear encoder `stepsPerMetre` instead (lines 0).

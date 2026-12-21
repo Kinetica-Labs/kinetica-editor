@@ -1,0 +1,39 @@
+newmtl enamel
+Kd 0.690 0.710 0.700
+Ns 68
+map_Kd enamel.png
+
+newmtl slate
+Kd 0.170 0.205 0.230
+Ns 65
+
+newmtl aluminium
+Kd 0.500 0.540 0.560
+Ns 220
+
+newmtl satin
+Kd 0.630 0.650 0.680
+Ns 410
+map_Kd ../satin-steel.png
+
+newmtl rubber
+Kd 0.075 0.085 0.090
+Ns 14
+map_Kd ../rubber-grain.png
+
+newmtl button
+Kd 0.680 0.084 0.058
+Ns 120
+
+newmtl amber
+Kd 0.850 0.590 0.180
+Ns 85
+
+newmtl status
+Kd 0.140 0.610 0.370
+Ns 100
+
+newmtl glass
+Kd 0.060 0.105 0.119
+Ns 320
+map_Kd display.png

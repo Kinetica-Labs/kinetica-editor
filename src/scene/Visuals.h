@@ -55,6 +55,10 @@ struct SensorVis {
     bool projector = false;           // a stereo camera: its projector lays its pattern of dots on what both eyes film
     LidarSpec lidar;            // a lidar: its pattern of rays and range
     std::vector<Real> ranges;   // ... what its rays read in a running world, in their order (-1: nothing; none: not yet)
+    // The housing follows the current pose. Each scan stays fixed where it was acquired.
+    bool hasScanPose = false;
+    Vector3 scanPosition{0};
+    Quaternion scanRotation{};
 };
 
 // An IK goal that walks a path (Entity::path), where the world has taken it now.

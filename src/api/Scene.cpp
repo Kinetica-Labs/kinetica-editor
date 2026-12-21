@@ -37,6 +37,10 @@ std::string unknown(const std::string& name) {
 
 const std::vector<HostOp>& hostOps() {
     static const std::vector<HostOp> ops = {
+        {"graph_compile", "Export or validate document {nodes,wires} and revision. Ports use names or indices. Only apply:true replaces the graph in Edit. Pass revision to reject stale edits. Code execution requires separate authorization. The editor also accepts a literal ed.graph_compile(document={...}, apply=True) as source, returns python and mechanics, and supports undo.",
+         "{source?: str, document?: {}, apply?: bool, revision?: str}", "window"},
+        {"graph_get", "Read nodes, typed ports, sampled wires and errors. The editor also returns physical mounts, overlays, selection, focus and compact view. In the editor use id, side and index to query compatible ports, or python for assembly commands. Use graph_compile for a reversible document.",
+         "{id?: int, side?: 'in'|'out', index?: int, python?: bool}", "query"},
         {"scene_new", "A new scene: the floor and nothing else, the play range 0..10 s (the world's duration)", "{}", "edit"},
         {"scene_open", "A scene file opened (one undo step back to the scene before)", "{file: str}", "edit"},
         {"scene_save", "The scene saved to a file", "{file: str}", "action"},
@@ -86,11 +90,9 @@ const std::vector<HostOp>& hostOps() {
          "frames a second, one frame's ms and the renderer, a GPU or llvmpipe (the scene runs slower than "
          "the wall clock when they pass frame_dt_ms). ids: only those bodies' poses and velocities (shapes) - no joints, sensors or "
          "contacts, a cheap read each frame. The physics engine's truth, for checks - not a robot's sensors", "{ids?: [int]}", "query"},
-        {"ops_list", "Every operation of the editor: name, help, arguments, their JSON Schema, and kind - query (reads), edit (the "
-                     "scene, one undo step), window (the selection, the view, play and pause: never the authored scene) or "
-                     "action (files, plugins, the program). families: only the operations whose names begin so - "
-                     "[\"scene\", \"sim\"] gives scene_* and sim_*; protocol_version - what a client built for it may call: a "
-                     "client of N works with every program of N and later", "{families?: [str]}", "query"},
+        {"ops_list", "Look up operations by exact names or families (first word, e.g. assembly). Filters intersect. "
+                     "brief:true returns name, args and kind only. Omit brief for help and JSON Schema. "
+                     "Without filters returns the entire catalog.", "{families?: [str], names?: [str], brief?: bool}", "query"},
     };
     return ops;
 }
@@ -101,13 +103,14 @@ const HostOp* hostOp(const std::string& name) {
     return nullptr;
 }
 
-Value opsListEntry(const std::string& name, const std::string& help, const std::string& args, const std::string& kind, const Value& schema) {
+Value opsListEntry(const std::string& name, const std::string& help, const std::string& args,
+                   const std::string& kind, const Value& schema, bool brief) {
     Value entry = Value::map();
     entry.set("name", name);
-    entry.set("help", help);
+    if (!brief) entry.set("help", help);
     entry.set("args", args);
     entry.set("kind", kind);
-    entry.set("schema", schema);
+    if (!brief) entry.set("schema", schema);
     return entry;
 }
 
@@ -119,6 +122,14 @@ bool inFamilies(const std::string& name, const Value& families) {
     return false;
 }
 
+bool matchesOperation(const std::string& name, const Value& filters) {
+    if (!inFamilies(name, filters["families"])) return false;
+    if (!filters.has("names")) return true;
+    for (const Value& key : filters["names"].items())
+        if (key.type() == Value::Type::Text && key.text() == name) return true;
+    return false;
+}
+
 bool editsGraph(const std::string& name) {
     const SceneOp* core = findSceneOp(name);
     return (core && core->edit) || name == "edit_undo" || name == "edit_redo";
@@ -127,7 +138,8 @@ bool editsGraph(const std::string& name) {
 const char* untilStopNote() { return "сцена играет: правка действует до ■ Стоп - sim_stop вернёт сцену, какой она была до ▶"; }
 
 Scene::Scene(const std::string& dataDir) : dataDir_(dataDir) {
-    sensorCatalog().clear();
+    SensorCatalogScope tables(catalog_);
+    ProbeScope channels(*probe_);
     if (!dataDir.empty()) {
         const fs::path dir = fs::u8path(dataDir) / "sensors";
         std::error_code ec;
@@ -168,6 +180,8 @@ const Value& Scene::schemaOf(Op& op) {
 }
 
 Value Scene::call(const std::string& name, const Value& given) {
+    SensorCatalogScope tables(catalog_);
+    ProbeScope channels(*probe_);
     try {
         return run(name, given.type() == Value::Type::Map ? given : Value::map());
     } catch (const std::exception& e) {
@@ -219,10 +233,17 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
     if (name == "ops_list") {
         Value list = Value::list();
         for (auto& [opName, op] : ops_)
-            if (inFamilies(opName, args["families"])) list.push(opsListEntry(opName, op.help, op.args, op.kind, schemaOf(op)));
+            if (matchesOperation(opName, args))
+                list.push(opsListEntry(opName, op.help, op.args, op.kind, schemaOf(op), args["brief"].truth()));
         answer.set("ops", list);
         answer.set("protocol_version", int64_t(kProtocolVersion));
+    } else if (name == "graph_compile") {
+        return signals_.compile(args,doc_.graph,doc_.mode != PlayMode::Edit,answer,error);
+    } else if (name == "graph_get") {
+        if (args.size()) return error = "graph_get: selection and Python export require the editor", false;
+        answer = signals_.snapshot();
     } else if (name == "scene_new") {
+        signals_.clear();
         if (doc_.mode != PlayMode::Edit) stopWorld(false);
         doc_.newScene();
     } else if (name == "scene_open") {
@@ -230,6 +251,7 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         if (!readSceneFile(args["file"].text(), g, error)) return false; // parsed first: a failed open leaves a built world alone
         if (doc_.mode != PlayMode::Edit) stopWorld(false);
         doc_.load(std::move(g));
+        signals_.clear();
     } else if (name == "scene_save") {
         std::string file;
         if (!writeSceneFile(doc_.graph, args["file"].text(), file, error)) return false;
@@ -243,14 +265,26 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
         const bool did = undo ? doc_.undo() : doc_.redo();
         answer = historyAnswer(before, doc_.graph, undo, did, doc_.history.steps());
     } else if (name == "sim_step") {
+        if (const std::string why = untilError(args["until"]); !why.empty()) return error = why, false;
+        if (!signals_.ready(error)) return false;
         if (doc_.mode == PlayMode::Edit) {
-            if (!sim_) sim_ = std::make_unique<Simulation>();
-            startWorld(*sim_, doc_.beginPlay());
+            if (!signals_.validateBindings(doc_.graph,error)) return false;
+            try {
+                sim_ = std::make_unique<Simulation>();
+                startWorld(*sim_, doc_.beginPlay());
+            } catch (const std::exception& e) {
+                if (doc_.mode != PlayMode::Edit) doc_.endPlay(false);
+                sim_.reset();
+                error = e.what();
+                return false;
+            }
         }
         const int frames = framesArg(args);
-        if (const std::string why = untilError(args["until"]); !why.empty()) return error = why, false;
         int k = 0;
-        for (; k < frames && !untilMet(*sim_, args["until"]); ++k) sim_->stepFrame(); // until: the wait ends when it is met
+        for (; k < frames && !untilMet(*sim_, args["until"]); ++k) {
+            sim_->stepFrame();
+            if (!signals_.step(*sim_,error)) return false;
+        }
         answer = stepAnswer(*sim_, frames, k, args["state"].truth(true));
         if (args.has("until")) answer.set("reached", untilMet(*sim_, args["until"]));
     } else if (name == "sim_preview") {
@@ -266,8 +300,9 @@ bool Scene::hostCall(const std::string& name, const Value& args, Value& answer, 
 }
 
 void Scene::stopWorld(bool keepEdits) {
-    sim_->load(SceneGraph()); // the meta-objects go: bodies, joints, drives
+    sim_.reset(); // return the backend's world slot, even when the scene stays open
     doc_.endPlay(keepEdits);
+    signals_.reset();
 }
 
 // What the world can take of the edit goes to it and is kept in `running`; what it cannot stops it with the edit kept.

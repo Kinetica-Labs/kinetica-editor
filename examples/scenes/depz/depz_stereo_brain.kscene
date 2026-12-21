@@ -1,0 +1,352 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 40 3 40
+entity "Пол"
+  object id 1 visible 1 locked 1
+  shape plane size 40 0.02 40 position 0 -0.011 0 rotation 0 0 0 color 0.36 0.38 0.42
+  texture kind image repeats 0.25 file "../../models/ur5e/studio-floor.png"
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Корпус"
+  object id 73 visible 1 locked 0
+  shape box size 0.38 0.38 0.38 position 0 0.66 0 rotation 0 0 0 color 0.09 0.62 0.65
+  rigid density 65 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Левое колесо"
+  object id 74 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0 0.3 -0.25 rotation 90 0 0 color 0.12 0.165 0.23
+  rigid density 38 friction 1.05 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Правое колесо"
+  object id 75 visible 1 locked 0
+  shape cylinder size 0.6 0.092 0.6 position 0 0.3 0.25 rotation 90 0 0 color 0.12 0.165 0.23
+  rigid density 38 friction 1.05 restitution 0.01 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Нос · полоса"
+  object id 19 visible 1 locked 1 parent 73
+  shape box size 0.088 0.005 0.034 position 0.083 0.192 0 rotation 0 0 0 color 1 0.77 0.2
+end
+entity "Нос · левая риска"
+  object id 20 visible 1 locked 1 parent 73
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 -0.038 rotation 0 -42 0 color 1 0.77 0.2
+end
+entity "Нос · правая риска"
+  object id 21 visible 1 locked 1 parent 73
+  shape box size 0.12 0.005 0.032 position 0.096 0.192 0.038 rotation 0 42 0 color 1 0.77 0.2
+end
+entity "Старт · 0°"
+  object id 22 visible 1 locked 1
+  shape box size 0.44 0.003 0.036 position 0.62 0.001 0 rotation 0 0 0 color 1 0.77 0.2
+end
+entity "Поворот · 90°"
+  object id 23 visible 1 locked 1
+  shape box size 0.036 0.003 0.44 position 0 0.001 0.62 rotation 0 0 0 color 0.25 0.9 1
+end
+entity "Стена Л1"
+  object id 25 visible 1 locked 0
+  tags slalom
+  shape box size 5 1.36 0.16 position -0.7 0.68 -2.35 rotation 0 0 0 color 0.34 0.43 0.52
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Плинтус Л1"
+  object id 26 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.172 0.022 position -0.7 0.086 -2.264 rotation 0 0 0 color 0.1 0.14 0.2
+end
+entity "Кант Л1"
+  object id 27 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.074 0.016 position -0.7 1.18 -2.265 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Парапет Л1"
+  object id 28 visible 1 locked 0
+  tags slalom
+  shape box size 5.01 0.046 0.18 position -0.7 1.343 -2.35 rotation 0 0 0 color 0.15 0.21 0.29
+end
+entity "Разметка Л1"
+  object id 29 visible 1 locked 0
+  tags slalom
+  shape box size 4.98 0.003 0.036 position -0.7 0.001 -2.04 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Стена Л2"
+  object id 30 visible 1 locked 0
+  tags slalom
+  shape box size 5 1.36 0.16 position 6.6 0.68 -2.35 rotation 0 0 0 color 0.34 0.43 0.52
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Плинтус Л2"
+  object id 31 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.172 0.022 position 6.6 0.086 -2.264 rotation 0 0 0 color 0.1 0.14 0.2
+end
+entity "Кант Л2"
+  object id 32 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.074 0.016 position 6.6 1.18 -2.265 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Парапет Л2"
+  object id 33 visible 1 locked 0
+  tags slalom
+  shape box size 5.01 0.046 0.18 position 6.6 1.343 -2.35 rotation 0 0 0 color 0.15 0.21 0.29
+end
+entity "Разметка Л2"
+  object id 34 visible 1 locked 0
+  tags slalom
+  shape box size 4.98 0.003 0.036 position 6.6 0.001 -2.04 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Столб Л1"
+  object id 35 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position -5 0.79 -1.95 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка Л1"
+  object id 36 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position -5 1.34 -1.95 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Основание Л1"
+  object id 37 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position -5 0.12 -1.95 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Столб Л2"
+  object id 38 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position 2.95 0.79 -3 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка Л2"
+  object id 39 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position 2.95 1.34 -3 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Основание Л2"
+  object id 40 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position 2.95 0.12 -3 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Столб Л3"
+  object id 41 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position 10.9 0.79 -1.95 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка Л3"
+  object id 42 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position 10.9 1.34 -1.95 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Основание Л3"
+  object id 43 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position 10.9 0.12 -1.95 rotation 0 0 0 color 0.13 0.78 0.85
+end
+entity "Стена П1"
+  object id 44 visible 1 locked 0
+  tags slalom
+  shape box size 5 1.36 0.16 position -0.7 0.68 2.35 rotation 0 0 0 color 0.34 0.43 0.52
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Плинтус П1"
+  object id 45 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.172 0.022 position -0.7 0.086 2.264 rotation 0 0 0 color 0.1 0.14 0.2
+end
+entity "Кант П1"
+  object id 46 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.074 0.016 position -0.7 1.18 2.265 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Парапет П1"
+  object id 47 visible 1 locked 0
+  tags slalom
+  shape box size 5.01 0.046 0.18 position -0.7 1.343 2.35 rotation 0 0 0 color 0.15 0.21 0.29
+end
+entity "Разметка П1"
+  object id 48 visible 1 locked 0
+  tags slalom
+  shape box size 4.98 0.003 0.036 position -0.7 0.001 2.04 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Стена П2"
+  object id 49 visible 1 locked 0
+  tags slalom
+  shape box size 5 1.36 0.16 position 6.6 0.68 2.35 rotation 0 0 0 color 0.34 0.43 0.52
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Плинтус П2"
+  object id 50 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.172 0.022 position 6.6 0.086 2.264 rotation 0 0 0 color 0.1 0.14 0.2
+end
+entity "Кант П2"
+  object id 51 visible 1 locked 0
+  tags slalom
+  shape box size 5 0.074 0.016 position 6.6 1.18 2.265 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Парапет П2"
+  object id 52 visible 1 locked 0
+  tags slalom
+  shape box size 5.01 0.046 0.18 position 6.6 1.343 2.35 rotation 0 0 0 color 0.15 0.21 0.29
+end
+entity "Разметка П2"
+  object id 53 visible 1 locked 0
+  tags slalom
+  shape box size 4.98 0.003 0.036 position 6.6 0.001 2.04 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Столб П1"
+  object id 54 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position -5 0.79 1.95 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка П1"
+  object id 55 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position -5 1.34 1.95 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Основание П1"
+  object id 56 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position -5 0.12 1.95 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Столб П2"
+  object id 57 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position 2.95 0.79 3 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка П2"
+  object id 58 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position 2.95 1.34 3 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Основание П2"
+  object id 59 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position 2.95 0.12 3 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Столб П3"
+  object id 60 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.39 1.58 0.39 position 10.9 0.79 1.95 rotation 0 0 0 color 0.18 0.24 0.31
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Метка П3"
+  object id 61 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.398 0.22 0.398 position 10.9 1.34 1.95 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Основание П3"
+  object id 62 visible 1 locked 0
+  tags slalom
+  shape cylinder size 0.4 0.24 0.4 position 10.9 0.12 1.95 rotation 0 0 0 color 1 0.54 0.13
+end
+entity "Перегородка · 1"
+  object id 63 visible 1 locked 1
+  tags slalom
+  shape box size 0.24 1.3 2.52 position 1.4 0.65 -1.01 rotation 0 0 0 color 0.21 0.31 0.41
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Кант · 1"
+  object id 64 visible 1 locked 1
+  tags slalom
+  shape box size 0.245 0.04 2.52 position 1.4 1.31 -1.01 rotation 0 0 0 color 0.96 0.45 0.14
+end
+entity "Торец · 1"
+  object id 65 visible 1 locked 1
+  tags slalom
+  shape box size 0.25 1.34 0.12 position 1.4 0.67 0.19 rotation 0 0 0 color 1 0.7 0.21
+end
+entity "Перегородка · 2"
+  object id 66 visible 1 locked 1
+  tags slalom
+  shape box size 0.24 1.3 2.52 position 4.4 0.65 1.01 rotation 0 0 0 color 0.21 0.31 0.41
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Кант · 2"
+  object id 67 visible 1 locked 1
+  tags slalom
+  shape box size 0.245 0.04 2.52 position 4.4 1.31 1.01 rotation 0 0 0 color 0.96 0.45 0.14
+end
+entity "Торец · 2"
+  object id 68 visible 1 locked 1
+  tags slalom
+  shape box size 0.25 1.34 0.12 position 4.4 0.67 -0.19 rotation 0 0 0 color 1 0.7 0.21
+end
+entity "Перегородка · 3"
+  object id 69 visible 1 locked 1
+  tags slalom
+  shape box size 0.24 1.3 2.52 position 7.4 0.65 -1.01 rotation 0 0 0 color 0.21 0.31 0.41
+  texture kind stone repeats 1.35 file ""
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Кант · 3"
+  object id 70 visible 1 locked 1
+  tags slalom
+  shape box size 0.245 0.04 2.52 position 7.4 1.31 -1.01 rotation 0 0 0 color 0.96 0.45 0.14
+end
+entity "Торец · 3"
+  object id 71 visible 1 locked 1
+  tags slalom
+  shape box size 0.25 1.34 0.12 position 7.4 0.67 0.19 rotation 0 0 0 color 1 0.7 0.21
+end
+entity "Цель · только показ"
+  object id 16 visible 1 locked 0
+  shape box size 0.24 0.24 0.24 position 0.25048316 1.06 0.5980635 rotation 0 0 0 color 0.18 1 0.48 opacity 0.5 camera_ghost 1
+end
+entity "Преграда · стереотест"
+  object id 952 visible 1 locked 0
+  shape box size 0.6 1.18 0.72 position 2.92 0.59 0 rotation 0 50 0 color 0.96 0.28 0.065
+  texture kind stone repeats 1.35 file ""
+  rigid density 500 friction 0.5 restitution 0.2 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+joint "Левый шарнир"
+  object id 76
+  link a 74 b 73 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 -0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+joint "Правый шарнир"
+  object id 77
+  link a 75 b 73 anchor_a 0 0 0 frame_a 0 -90 90 anchor_b 0 -0.36 0.25 frame_b 0 -90.00001 0
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 4
+end
+sensor "Энкодер Л"
+  object id 78 visible 1 locked 0 parent 76
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер П"
+  object id 79 visible 1 locked 0 parent 77
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU корпуса"
+  object id 80 visible 1 locked 0 parent 73
+  pose position 0 0.19 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 9
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "DEPZ · Передняя"
+  object id 83 visible 1 locked 0 parent 73
+  pose position 0.217 0.12 0 rotation -90 0 0 color 0.18 0.84 0.77
+  stereo width 512 height 256 fov 75 baseline 0.1 projector 0 noise 0 seed 0
+end

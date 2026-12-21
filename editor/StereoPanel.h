@@ -24,7 +24,6 @@ class Viewport;
 class SceneBuilder;
 class QCheckBox;
 class QComboBox;
-class QPushButton;
 class QDoubleSpinBox;
 class QLabel;
 class QTimer;
@@ -32,7 +31,7 @@ class QTimer;
 class StereoView; // the widget that paints the pictures (StereoPanel.cpp)
 
 // The scale a camera's depth is coloured on: the fixed one, or (fit) the one fitted to what the camera saw last, moving a quarter of the way to each new picture's.
-struct DepthScale { bool fit = true, fitted = false; float near = 0.5f, far = 6.0f; };
+struct DepthScale { bool fit = true, fitted = false; float near = 0.5f, far = 6.0f; bool grayscale = false; };
 
 class StereoPanel : public QWidget {
     Q_OBJECT
@@ -63,16 +62,32 @@ public:
     void showEyes(bool on); // the two pictures above the depth (off by default)
     void showTruth(bool on); // the true depth and the estimate's error beside the depth (off by default)
     bool truthShown() const;
+    void setGrayscale(bool on); // View and graph thumbnails only. Depth stays in metres.
+    bool grayscale() const;
     double fps() const { return fps_; }       // passes shown a second
     double within() const { return within_; } // of the last pass with the truth: the share of estimated pixels within 2 % of the true depth; -1 none yet
     bool chooseEngine(const QString& word); // the inference engine that runs the model: its word (inferenceEngines()), "" - by the file's extension
     QString matcherWord() const;
     QString modelFile() const { return model_; }
+    // sensor_watch: a plain matcher word or an absolute path. Listing reads recipes, never network weights.
+    static QStringList stereoFiles(const QString& directory);
+    QStringList depthSources() const;
+    QString depthSource() const;
+    QString engineWord() const;
+    bool selectDepthSource(const QString& source, const QString& engine, QString& error);
     size_t rows() const; // the cameras on the panel now, a row each
     bool serves(uint32_t sensor) const; // the one rule of what the panel shows: a stereo camera of the scene whose output is on (SensorObject::depth)
     int pickedSensor() const; // the camera the panel serves first: the selected one, else the first; 0 when it serves none
+    // The graph shares the viewport's stereo renderer and the panel's matched depth and scale.
+    void setGraphCameras(std::set<uint32_t> ids) { graphCameras_ = std::move(ids); }
+    bool drawGraphDepth(QPainter& painter, uint32_t sensor, const QRect& rect) const;
+    void setInspectorCameras(std::set<uint32_t> ids);
+    bool drawInspector(QPainter& painter, uint32_t sensor, const QRect& rect) const;
 
 signals:
+    void graphDepthChanged();
+    void grayscaleRequested(bool on);
+    void depthRequested(const QString& source, const QString& engine);
     void saveRequested(int sensor); // «Сохранить кадр…»: the window asks where to put the pair (sensor_frame) of this camera
 
 private:
@@ -101,6 +116,9 @@ private:
     ke::StereoMatcher::GpuInput gpuInput_;
     // Each frame of the scene is taken once by every camera served, in turn; a scene that stands still is shown whole, then the panel waits for a newer frame.
     std::set<uint32_t> served_;
+    std::set<uint32_t> graphCameras_;
+    std::set<uint32_t> inspectorCameras_;
+    uint32_t lastCamera_ = 0;
     std::vector<uint32_t> servedCameras(const ke::Frame& frame) const; // the cameras in the frame that the panel serves, by id
     void took(const ke::Frame* frame, uint32_t sensor);               // `sensor` has had `frame`
     void saveClicked();                                                // «Сохранить…»: asks the window to save the camera in turn, or says why there is none
@@ -119,9 +137,11 @@ private:
     QCheckBox *live_ = nullptr, *eyes_ = nullptr, *truth_ = nullptr;
     QDoubleSpinBox *near_ = nullptr, *far_ = nullptr;
     QCheckBox* fit_ = nullptr; // each camera on a scale of its own, fitted to what it sees
+    QCheckBox* gray_ = nullptr;
     QTimer* timer_ = nullptr;
     QComboBox *who_ = nullptr, *engine_ = nullptr;
-    QPushButton* modelButton_ = nullptr;
+    void refreshSources();
+    void resetMatcher();
     QString model_; // the network's file, remembered between runs
     QString matcherKey_;
     std::shared_ptr<ke::StereoMatcher> matcher_; // one for the passes: a worker uses it alone, one pass at a time

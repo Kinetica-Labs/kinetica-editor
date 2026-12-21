@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ke_editor  # noqa: E402
@@ -27,7 +28,9 @@ class FakeEditor:
     def ops_list(self, **args):
         self.asked.append(args)
         families = args.get("families")
-        return {"ok": True, "ops": [op for op in OPS if not families or op["name"].split("_")[0] in families]}
+        return {"ok": True, "ops": [op for op in OPS
+                if (not families or op["name"].split("_")[0] in families)
+                and ("names" not in args or op["name"] in args["names"])]}
 
     def call(self, op, **args):
         if op == "scene_add" and "shape" not in args:
@@ -38,11 +41,11 @@ class FakeEditor:
 class EditorMcp(unittest.TestCase):
     def setUp(self):
         self.editor = FakeEditor()
-        self.saved = (mcp._editor, mcp.FAMILIES, ke_editor.reachable)
+        self.saved = (mcp._editor, mcp.FAMILIES, ke_editor.reachable, mcp._names)
         mcp._editor, mcp.FAMILIES, ke_editor.reachable = self.editor, [], lambda *a, **k: True
 
     def tearDown(self):
-        mcp._editor, mcp.FAMILIES, ke_editor.reachable = self.saved
+        mcp._editor, mcp.FAMILIES, ke_editor.reachable, mcp._names = self.saved
 
     def tools(self):
         return {t["name"]: t for t in mcp.handle({"method": "tools/list"})["tools"]}
@@ -67,6 +70,40 @@ class EditorMcp(unittest.TestCase):
         parts, failed = mcp.call_tool("editor_call", {"op": "sim_play"})  # the rest: one call away
         self.assertFalse(failed)
 
+    def test_compact_keeps_calls_and_live_schemas(self):
+        mcp.FAMILIES = ["compact"]
+        tools = self.tools()
+        self.assertEqual(self.editor.asked[-1], {"names": sorted(mcp.COMPACT)})
+        self.assertEqual(set(tools), {"scene_list", "editor_launch", "editor_call", "guide"})
+        self.assertEqual(tools["scene_list"]["inputSchema"], OPS[0]["schema"])
+        self.assertTrue(tools["scene_list"]["annotations"]["readOnlyHint"])
+        parts, failed = mcp.call_tool("editor_call", {"op": "scene_add", "args": {"shape": "box"}})
+        self.assertFalse(failed)
+        self.assertEqual(json.loads(parts[0]["text"])["op"], "scene_add")
+
+    def test_compact_cold_start(self):
+        mcp.FAMILIES = ["compact"]
+        with patch.object(ke_editor, "reachable", return_value=False):
+            self.assertEqual(set(self.tools()), {"editor_launch", "editor_call", "guide"})
+        self.assertTrue(mcp.tools_changed())
+        self.assertIn("scene_list", self.tools())
+        self.assertFalse(mcp.tools_changed())
+
+    def test_compact_context_budget(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "tests", "data", "ops-list.json"), encoding="utf-8") as f:
+            catalog = json.load(f)["ops"]
+        self.assertLessEqual(set(mcp.COMPACT), {op["name"] for op in catalog})
+        mcp.FAMILIES = ["compact"]
+        with patch.object(self.editor, "ops_list", side_effect=lambda names: {
+                "ops": [op for op in catalog if op["name"] in names]}):
+            tools = self.tools()
+        with patch.object(self.editor, "ops_list", side_effect=AssertionError("unnecessary catalog refresh")):
+            self.assertFalse(mcp.tools_changed())
+        self.assertLessEqual(len(tools), 15)
+        self.assertLess(len(json.dumps(list(tools.values()), ensure_ascii=False, separators=(",", ":"))), 8000)
+        self.assertLess(len(mcp.INSTRUCTIONS), 1000)
+
     def test_what_the_guide_names_is_a_tool(self):
         """Every operation the instructions and the build topics name is a tool of the agent's profile: a model told to call
         one it does not see takes it for one that does not exist (api.md, the map, and film, plots reach theirs by editor_call)."""
@@ -74,7 +111,7 @@ class EditorMcp(unittest.TestCase):
         with open(os.path.join(root, "tests", "data", "ops-list.json"), encoding="utf-8") as f:
             listed = json.load(f)
         ops = {o["name"] for o in (listed["ops"] if isinstance(listed, dict) else listed)}
-        for page in ["agent-guide.md"] + [os.path.join("agent", t + ".md") for t in ("engineer", "car", "arm", "power")]:
+        for page in ["agent-guide.md"] + [os.path.join("agent", t + ".md") for t in ("engineer", "car", "arm", "power", "graph")]:
             with open(os.path.join(root, "docs", page), encoding="utf-8") as f:
                 named = set(re.findall(r"\b[a-z]+_[a-z_]+\b", f.read())) & ops
             self.assertEqual(named - mcp.AGENT, set(), page)
@@ -125,7 +162,10 @@ class ClaudePlugin(unittest.TestCase):
         same name, version and words as Claude's; one stdio server, a bare command (Codex refuses a path), run in the
         plugin's folder on the door Claude runs; the logo and icon its face names are there."""
         root = os.path.dirname(os.path.dirname(self.DOOR))
-        read = lambda *path: json.load(open(os.path.join(root, *path), encoding="utf-8"))
+        def read(*path):
+            with open(os.path.join(root, *path), encoding="utf-8") as source:
+                return json.load(source)
+
         claude, codex, mcp = read(".claude-plugin", "plugin.json"), read("plugin.json"), read("mcp.json")
         for key in ("name", "version", "author", "homepage", "repository", "license", "keywords"):
             self.assertEqual(codex[key], claude[key], key)

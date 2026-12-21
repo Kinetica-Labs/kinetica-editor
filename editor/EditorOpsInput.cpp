@@ -360,13 +360,14 @@ void EditorOps::addInputOps() {
             "unless cursor: true",
             "{action: 'move'|'drag'|'click'|'double'|'press'|'release'|'wheel', x: number, y: number, notches?: int, space?: 'view'|'window', "
             "button?: 'left'|'right'|'middle', modifiers?: ['shift'|'ctrl'|'alt'], cursor?: bool}",
-            [this](const QJsonObject& a) {
+            [this, pressed = QPointer<QWidget>()](const QJsonObject& a) mutable {
         static const QStringList known{"action", "x", "y", "notches", "space", "button", "modifiers", "cursor"};
         for (const QString& key : a.keys()) // a guessed name (dy, delta) was silently ignored: the wheel turned up
             if (!key.startsWith('_') && !known.contains(key))
                 return error("ui_pointer has no '" + key + "'; it takes " + known.join(", "));
         QPointF at(a.value("x").toDouble(), a.value("y").toDouble());
         QWidget* to = view_;
+        const QString action = a.value("action").toString("move");
         const bool inWindow = a.value("space").toString() == "window";
         if (inWindow) { // the widget under that pixel of the window, as a hand finds it - an open menu's first
             const QPoint global = window_->mapToGlobal(at.toPoint());
@@ -374,11 +375,16 @@ void EditorOps::addInputOps() {
             const QPoint local = uiWindowLocal(top, global);
             QWidget* child = top->childAt(local);
             to = child ? child : top;
-            at = to == top ? QPointF(local) : QPointF(to->mapFrom(top, local));
+            // Mirror Qt's implicit grab across panes, e.g. an outliner row dropped on the graph.
+            if (action == "press") pressed = to;
+            if (pressed && (action == "drag" || action == "release")) {
+                to = pressed.data();
+                at = to->mapFromGlobal(global);
+            } else at = to == top ? QPointF(local) : QPointF(to->mapFrom(top, local));
+            if (action == "release" || action == "click" || action == "double") pressed.clear();
             if (a.value("cursor").toBool()) QCursor::setPos(global); // the real cursor only when asked: it is the user's
         }
         pointer_ = inWindow ? QPoint(int(a.value("x").toDouble()), int(a.value("y").toDouble())) : view_->mapTo(window_, at.toPoint()); // for the screen picture
-        const QString action = a.value("action").toString("move");
         const Qt::MouseButton b = button(a.value("button").toString());
         const Qt::KeyboardModifiers m = modifiers(a.value("modifiers").toArray());
         send(to, QEvent::MouseMove, at, Qt::NoButton, action == "drag" ? Qt::MouseButtons(b) : Qt::NoButton, m);

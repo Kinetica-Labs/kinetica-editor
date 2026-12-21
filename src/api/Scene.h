@@ -6,8 +6,7 @@
 // mouse; this host is single-threaded and answers in place. A C++ program links kecore and calls it; kinetica-core and
 // Python's ke.Scene() put the same calls on a pipe.
 //
-// One thread per Scene. The sensor catalog and the probe's channels are the process's, so one Scene per process is the
-// supported use (two share them).
+// One caller at a time per Scene. Separate scenes own separate sensor catalogs, probe channels and worlds.
 //
 // How it differs from the window, each with its reason (docs/contracts/operations.md, «Хозяева операций»):
 //  - no sim_play and no sim_pause: there is no clock, time moves by sim_step;
@@ -20,7 +19,10 @@
 //    "joints"; the window answers until_stop and stops a frame later;
 //  - files are read and written here with the Russian texts of errors below; the window's are Qt's;
 //  - there is no journal: a script is its own record (docs/constitution.md, Art. II.6).
+#include "core/Probe.h"
+#include "api/GraphSession.h"
 #include "core/Value.h"
+#include "scene/SensorSpec.h"
 #include "scene/Document.h"
 #include "scene/LiveEdit.h"
 #include "scene/SceneOps.h"
@@ -49,10 +51,12 @@ const std::vector<HostOp>& hostOps();
 const HostOp* hostOp(const std::string& name); // null: not one of them
 bool editsGraph(const std::string& name); // an operation that changes the graph (the world built from it must classify the change)
 
-// What ops_list answers for one operation, and whether a name is in the `families` asked for (a list of words, each the
-// text before the first '_' of the names wanted; none: every name).
-Value opsListEntry(const std::string& name, const std::string& help, const std::string& args, const std::string& kind, const Value& schema);
+// Both hosts intersect family prefixes and exact names. Brief entries keep the argument
+// declaration and kind, leaving out help and JSON Schema. An absent filter accepts all.
+Value opsListEntry(const std::string& name, const std::string& help, const std::string& args,
+                   const std::string& kind, const Value& schema, bool brief = false);
 bool inFamilies(const std::string& name, const Value& families);
+bool matchesOperation(const std::string& name, const Value& filters);
 
 // What an edit that the world still running took only until Stop says in words.
 const char* untilStopNote();
@@ -67,6 +71,8 @@ public:
     // inside an operation is an answer, and the graph is as it was.
     Value call(const std::string& op, const Value& args = Value::map());
 
+    // Execution permission belongs to the embedding host, never to a scene or graph file.
+    void setGraphEvaluator(GraphRuntime::Evaluate fn) { signals_.setEvaluator(std::move(fn)); }
     PlayMode mode() const { return doc_.mode; }
     const SceneGraph& graph() const { return doc_.graph; }
     const Simulation* simulation() const { return doc_.mode == PlayMode::Edit ? nullptr : sim_.get(); } // null unless built
@@ -85,6 +91,9 @@ private:
     const Value& schemaOf(Op& op);
 
     std::string dataDir_; // the program's data: sensors' tables, assemblies
+    SensorCatalog catalog_;
+    std::shared_ptr<ProbeStore> probe_ = ProbeScope::create();
+    GraphSession signals_;
     Document doc_;
     std::unique_ptr<Simulation> sim_;
     std::map<std::string, Op> ops_;

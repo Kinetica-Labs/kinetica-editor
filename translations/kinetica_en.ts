@@ -3,6 +3,686 @@
 <TS version="2.1" language="en" sourcelanguage="ru">
 <context>
     <name>Kinetica</name>
+    <message><source>Свойства</source><translation>Properties</translation></message>
+    <message><source>Код узла</source><translation>Node code</translation></message>
+    <message><source>Скрипт Python или описание узла и его связей</source><translation>Python script or node definition and connections</translation></message>
+    <message><source>Код сборки с подсветкой выбранного узла и его связей</source><translation>Assembly code with the selected node and its connections highlighted</translation></message>
+    <message><source>← К списку</source><translation>← Back to list</translation></message>
+    <message><source>Выходы ноды</source><translation>Node outputs</translation></message>
+    <message><source>Выходной сигнал</source><translation>Output signal</translation></message>
+    <message><source>Выход недоступен. Проверьте привязку и настройки датчика.</source><translation>Output unavailable. Check the sensor binding and settings.</translation></message>
+    <message><source>Показать камеру в «Сигналах»</source><translation>Show camera in Signals</translation></message>
+    <message><source>Показать «%1» в «Сигналах»</source><translation>Show “%1” in Signals</translation></message>
+    <message><source>Показать все выходы в «Сигналах»</source><translation>Show all outputs in Signals</translation></message>
+    <message><source>Открыть код</source><translation>Open code</translation></message>
+    <message><source>Двойной щелчок — открыть в «Сигналах»</source><translation>Double-click to open in Signals</translation></message>
+    <message><source>Сигналы</source><translation>Signals</translation></message>
+    <message><source>Стереокамеры и выходы графа</source><translation>Stereo cameras and graph outputs</translation></message>
+    <message><source>★ Избранное</source><translation>★ Favorites</translation></message>
+    <message><source>Имя, порт или номер</source><translation>Name, port or ID</translation></message>
+    <message><source>Нажмите ☆ у нужной камеры или выхода.</source><translation>Click ☆ on a camera or output to add it here.</translation></message>
+    <message><source>Нет подходящих камер или выходов графа.</source><translation>No matching cameras or graph outputs.</translation></message>
+    <message><source>Нет кадра</source><translation>No frame</translation></message>
+    <message><source>%1 лучей · мин. %2</source><translation>%1 rays · min. %2</translation></message>
+    <message><source>%1 %2–%3 → фильтр %4 · столбец %5 → %6</source><translation>%1 %2–%3 → filter %4 · column %5 → %6</translation></message>
+    <message><source>Нажмите клетку Conv1D. Золотая рамка показывает её входы. Бирюзовый +  ·  Оранжевый −</source><translation>Click a Conv1D cell. Gold outlines show its inputs. Teal +  ·  Orange −</translation></message>
+    <message><source>Вписать</source><translation>Fit</translation></message>
+    <message><source>Колесо — масштаб под курсором. Перетащите карту мышью. Щелчок — значение, двойной щелчок — вписать.</source><translation>Wheel to zoom at pointer. Drag to pan. Click to inspect a value, double-click to fit.</translation></message>
+    <message><source>Нейроны</source><translation>Neurons</translation></message>
+    <message><source>Входы</source><translation>Inputs</translation></message>
+    <message><source>Выходы</source><translation>Outputs</translation></message>
+    <message><source>Скрытый %1</source><translation>Hidden %1</translation></message>
+    <message><source>Пауза вида</source><translation>Freeze view</translation></message>
+    <message><source>Веса</source><translation>Weights</translation></message>
+    <message><source>Обученные</source><translation>Trained</translation></message>
+    <message><source>Случайные · 42</source><translation>Random · 42</translation></message>
+    <message><source>Нулевые</source><translation>Zero</translation></message>
+    <message><source>Загрузить обученные</source><translation>Load trained weights</translation></message>
+    <message><source>Меняет веса и смещения в памяти. Для сравнения с одной позиции нажмите Стоп перед сменой весов.</source><translation>Changes weights and biases in memory. Press Stop before changing weights to compare runs from the same position.</translation></message>
+    <message><source>Все связи</source><translation>All links</translation></message>
+    <message><source>Снимите флажок, чтобы выделить связи одного нейрона.</source><translation>Uncheck to isolate one neuron's connections.</translation></message>
+    <message><source>Ход сигнала</source><translation>Signal flow</translation></message>
+    <message><source>Замедленный показ одного кадра по слоям. Пауза вида повторяет тот же кадр. Симуляция продолжается.</source><translation>Slow replay by layer. Freeze view repeats the same sample. Simulation continues.</translation></message>
+    <message><source>Внимание</source><translation>Attention</translation></message>
+    <message><source>Бирюзовый +   ·   Оранжевый −   ·   Серые связи без данных о весах</source><translation>Teal +   ·   Orange −   ·   Grey links have no weight data</translation></message>
+    <message><source>Выберите сеть</source><translation>Choose a network</translation></message>
+    <message><source>Внимание  %1 × %1   ·   строка %2</source><translation>Attention  %1 × %1   ·   row %2</translation></message>
+    <message><source>Щёлкните сектор или ячейку. Строка получает, столбец передаёт. 0° — вперёд.</source><translation>Click a sector or cell. Rows receive, columns contribute. 0° is forward.</translation></message>
+    <message><source>Бирюзовый +   ·   Оранжевый −   ·   Точка — сигнал   ·   Линия — сигнал × вес</source><translation>Teal +   ·   Orange −   ·   Dot = signal   ·   Link = signal × weight</translation></message>
+    <message><source>Слой %1   ·   Нейрон %2   ·   Значение %3</source><translation>Layer %1   ·   Neuron %2   ·   Value %3</translation></message>
+    <message><source>Закрепить в 3D при смене выделения</source><translation>Keep in 3D when selection changes</translation></message>
+    <message><source>Скрыть в 3D</source><translation>Hide in 3D</translation></message>
+    <message><source>Положение GNSS, ускорение и поворот от одной IMU на том же теле. Начните без движения, оси корпуса совпадают с мировыми.</source><translation>Connect GNSS position, acceleration and body orientation from one IMU on the same body. Start still and aligned with the world axes.</translation></message>
+    <message><source>Ctrl+G — сгруппировать. Двойной щелчок — раскрыть. Ctrl+Shift+G — разгруппировать.</source><translation>Ctrl+G to group. Double-click to expand. Ctrl+Shift+G to ungroup.</translation></message>
+    <message><source>Алгоритм</source><translation>Algorithm</translation></message>
+    <message><source>Комплементарный фильтр</source><translation>Complementary filter</translation></message>
+    <message><source>Фильтр Калмана</source><translation>Kalman filter</translation></message>
+    <message><source>Группа %1</source><translation>Group %1</translation></message>
+    <message><source>Корпус</source><translation>Body</translation></message>
+    <message><source>Скан</source><translation>Scan</translation></message>
+    <message><source>Пол</source><translation>Floor</translation></message>
+    <message><source>Объекты</source><translation>Objects</translation></message>
+    <message><source>Фильтр пола</source><translation>Ground Filter</translation></message>
+    <message><source>Высота IMU</source><translation>IMU height</translation></message>
+    <message><source>Допуск пола</source><translation>Floor tolerance</translation></message>
+    <message><source>Скан и поворот корпуса от одного робота. IMU на оси колёс. Высота и допуск задаются в метрах.</source><translation>Use a scan and body rotation from the same robot. Mount the IMU on the axle. Height and tolerance are in metres.</translation></message>
+    <message><source>Скан без фильтрации. Осциллограф показывает ближайшее отражение.</source><translation>Unfiltered scan. A scope shows the closest return.</translation></message>
+    <message><source>Лучи · %1</source><translation>Rays · %1</translation></message>
+    <message><source>Live · от датчика</source><translation>Live · from sensor</translation></message>
+    <message><source>Raw · при сканировании</source><translation>Raw · at scan time</translation></message>
+    <message><source>Начало лучей лидара</source><translation>Lidar ray origin</translation></message>
+    <message><source>Несовместимые порты</source><translation>Incompatible ports</translation></message>
+    <message><source>Левый X</source><translation>Left X</translation></message>
+    <message><source>Левый Y</source><translation>Left Y</translation></message>
+    <message><source>Правый X</source><translation>Right X</translation></message>
+    <message><source>Правый Y</source><translation>Right Y</translation></message>
+    <message><source>Левый курок</source><translation>Left trigger</translation></message>
+    <message><source>Правый курок</source><translation>Right trigger</translation></message>
+    <message><source>Левый бампер</source><translation>Left bumper</translation></message>
+    <message><source>Правый бампер</source><translation>Right bumper</translation></message>
+    <message><source>Подключён</source><translation>Connected</translation></message>
+    <message><source>Геймпад</source><translation>Gamepad</translation></message>
+    <message><source>Отключён</source><translation>Disconnected</translation></message>
+    <message><source>Стики от −1 до +1, вверх и вправо положительные. Курки от 0 до 1. При отключении все выходы равны нулю.</source><translation>Sticks range from −1 to +1, up and right positive. Triggers range from 0 to 1. All outputs are zero when disconnected.</translation></message>
+    <message>
+        <source>Счётчик A/B ×4</source>
+        <translation>A/B counter ×4</translation>
+    </message>
+    <message>
+        <source>Считает оба фронта A и B со знаком. Индекс Z не сбрасывает счёт.</source>
+        <translation>Counts both edges of A and B with direction. Index Z does not reset the counter.</translation>
+    </message>
+    <message>
+        <source>Соедините A/B/Z со счётчиком. Отсчёты и угол — вычисленные выходы для совместимости.</source>
+        <translation>Connect A/B/Z to a counter. Count and angle are derived outputs retained for compatibility.</translation>
+    </message>
+    <message>
+        <source>orientation — поворот датчика. Корпус — поворот тела, Y вверх. Для калибровки держите корпус ровно 1,25 с.</source>
+        <translation>orientation gives sensor rotation. Body gives body rotation with Y up. Keep the body still and level for 1.25 s.</translation>
+    </message>
+    <message>
+        <source>Вход задаёт скорость в рад/с. Привод ограничен моментом из настроек шарнира.</source>
+        <translation>The input sets speed in rad/s. The joint limits the drive torque.</translation>
+    </message>
+    <message>
+        <source>Скрипты графа</source>
+        <translation>Graph scripts</translation>
+    </message>
+    <message>
+        <source>Щелчок — показать узел. Двойной щелчок — открыть в %1.</source>
+        <translation>Click to frame the node. Double-click to open in %1.</translation>
+    </message>
+    <message>
+        <source>К узлу · F</source>
+        <translation>Focus · F</translation>
+    </message>
+    <message>
+        <source>Код сборки</source>
+        <translation>Assembly code</translation>
+    </message>
+    <message>
+        <source>Нужны два списка nodes и wires.</source>
+        <translation>Expected two lists, nodes and wires.</translation>
+    </message>
+    <message>
+        <source>Узел #%1 · %2</source>
+        <translation>Node #%1 · %2</translation>
+    </message>
+    <message>
+        <source>Проверьте параметры и состав группы.</source>
+        <translation>Check the parameters and group members.</translation>
+    </message>
+    <message>
+        <source>Провод %1 · </source>
+        <translation>Wire %1 · </translation>
+    </message>
+    <message>
+        <source>Повторное соединение.</source>
+        <translation>Duplicate connection.</translation>
+    </message>
+    <message>
+        <source>Граф изменился. Откройте код сборки заново.</source>
+        <translation>Graph changed. Reopen the assembly code.</translation>
+    </message>
+    <message>
+        <source>Остановите симуляцию перед заменой графа.</source>
+        <translation>Stop the simulation before replacing the graph.</translation>
+    </message>
+    <message>
+        <source>Объект #%1 отсутствует или не подходит.</source>
+        <translation>Object #%1 is missing or incompatible.</translation>
+    </message>
+    <message>
+        <source>Измените узлы и провода. Проверка читает сигнатуры файлов без запуска скриптов.</source>
+        <translation>Edit the nodes and wires. Validation reads signatures without running the scripts.</translation>
+    </message>
+    <message>
+        <source>Связь без вычисления</source>
+        <translation>Structural link only</translation>
+    </message>
+    <message>
+        <source>Выполнение Python выключено</source>
+        <translation>Python execution disabled</translation>
+    </message>
+    <message>
+        <source>Лучей %1</source>
+        <translation>Rays %1</translation>
+    </message>
+    <message>
+        <source>Проверить сборку</source>
+        <translation>Validate assembly</translation>
+    </message>
+    <message>
+        <source>Применить граф</source>
+        <translation>Apply graph</translation>
+    </message>
+    <message>
+        <source>Узлов %1 · проводов %2 · замечаний к механике %3</source>
+        <translation>Nodes %1 · wires %2 · mechanical issues %3</translation>
+    </message>
+    <message>
+        <source>Код сборки графа · Python</source>
+        <translation>Graph assembly code · Python</translation>
+    </message>
+    <message>
+        <source>Скопировать всё</source>
+        <translation>Copy all</translation>
+    </message>
+    <message>
+        <source>Разрешить Python на этот сеанс</source>
+        <translation>Allow Python for this session</translation>
+    </message>
+    <message>
+        <source>Выполняйте только проверенный код. У Python есть доступ к файлам пользователя.</source>
+        <translation>Only run trusted code. Python has access to your files.</translation>
+    </message>
+    <message>
+        <source>Перечитать файл</source>
+        <translation>Reload file</translation>
+    </message>
+    <message>
+        <source>Не удалось создать файл Python.</source>
+        <translation>Could not create the Python file.</translation>
+    </message>
+    <message>
+        <source>Нужен обычный файл Python до 64 КиБ.</source>
+        <translation>Choose a regular Python file up to 64 KiB.</translation>
+    </message>
+    <message>
+        <source>Двойной щелчок открывает файл. Аргументы compute задают входы. Для нескольких выходов верните NamedTuple.</source>
+        <translation>Double-click to open the file. The arguments of compute define inputs. Return a NamedTuple for multiple outputs.</translation>
+    </message>
+    <message>
+        <source>Python выключен</source>
+        <translation>Python disabled</translation>
+    </message>
+    <message>
+        <source>Недопустимое значение выхода</source>
+        <translation>Invalid output value</translation>
+    </message>
+    <message>
+        <source>Python не ответил вовремя</source>
+        <translation>Python timed out</translation>
+    </message>
+    <message>
+        <source>A и B — углы от начала наблюдения. K умножает угол, D — скорость его изменения. Чем меньше α, тем сильнее сглаживание.</source>
+        <translation>A and B are angles relative to the first reading. K weights the angle, D its rate. Smaller α smooths the rate more.</translation>
+    </message>
+    <message>
+        <source>Среднее двух углов в радианах. Для колёс используйте непрерывные углы энкодеров.</source>
+        <translation>Mean of two angles in radians. For wheels, use unwrapped encoder angles.</translation>
+    </message>
+    <message>
+        <source>Наклон вокруг оси X датчика. При установке направьте X вдоль оси колёс, Z вверх.</source>
+        <translation>Tilt around sensor X. Mount X parallel to the wheel axle, Z pointing up.</translation>
+    </message>
+    <message>
+        <source>Обратная связь</source>
+        <translation>Feedback</translation>
+    </message>
+    <message>
+        <source>Средний угол</source>
+        <translation>Mean angle</translation>
+    </message>
+    <message>
+        <source>Наклон X</source>
+        <translation>Tilt X</translation>
+    </message>
+    <message>
+        <source>Скорость равна углу, умноженному на усиление. Отрицательный коэффициент меняет направление. Без сигнала скорость равна нулю.</source>
+        <translation>Speed is angle times gain. Negative gain reverses direction. Missing input commands zero speed.</translation>
+    </message>
+    <message>
+        <source>Текущий и целевой повороты в системе IMU (Z вверх). Выход — кратчайший угол до цели в радианах.</source>
+        <translation>Measured and target orientations in the IMU frame (Z up). The output is the shortest signed turn in radians.</translation>
+    </message>
+    <message>
+        <source>Курс</source>
+        <translation>Heading</translation>
+    </message>
+    <message>
+        <source>Ошибка</source>
+        <translation>Error</translation>
+    </message>
+    <message>
+        <source>Усиление</source>
+        <translation>Gain</translation>
+    </message>
+    <message>
+        <source>Угол → скорость</source>
+        <translation>Angle → speed</translation>
+    </message>
+    <message>
+        <source>Ошибка курса</source>
+        <translation>Heading error</translation>
+    </message>
+    <message>
+        <source>Этим объектом уже управляет другой узел.</source>
+        <translation>Another node already controls this object.</translation>
+    </message>
+    <message>
+        <source>Шарнир · мотор скорости</source>
+        <translation>Hinge · velocity motor</translation>
+    </message>
+    <message>
+        <source>Отсчёты</source>
+        <translation>Counts</translation>
+    </message>
+    <message>
+        <source>Угол</source>
+        <translation>Angle</translation>
+    </message>
+    <message>
+        <source>Выберите шарнир с мотором по скорости.</source>
+        <translation>Choose a hinge with a velocity motor.</translation>
+    </message>
+    <message>
+        <source>Объект не подходит этому узлу.</source>
+        <translation>This object is incompatible with the node.</translation>
+    </message>
+    <message>
+        <source>Снятие галочки удалит провода этого порта. «Отменить» восстановит их.</source>
+        <translation>Unchecking removes the wires on this port. Undo restores them.</translation>
+    </message>
+    <message>
+        <source>Положение</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Размер</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Цвет свечения</source>
+        <translation>Emission color</translation>
+    </message>
+    <message>
+        <source>Плотность</source>
+        <translation>Density</translation>
+    </message>
+    <message>
+        <source>Смещение коллайдера</source>
+        <translation>Collider offset</translation>
+    </message>
+    <message>
+        <source>Свойство недоступно у объекта.</source>
+        <translation>Property unavailable on this object.</translation>
+    </message>
+    <message>
+        <source>Несовместимые порты: %1 → %2.</source>
+        <translation>Incompatible ports: %1 → %2.</translation>
+    </message>
+    <message>
+        <source>Замкнутая цепь %1. Выберите независимый источник.</source>
+        <translation>Cycle %1. Choose an independent source.</translation>
+    </message>
+    <message>
+        <source>Вход задаёт свойство. Выход читает его. Для соединения потяните от точки к точке или на заголовок узла.</source>
+        <translation>Inputs set properties. Outputs read them. Drag between ports or onto a node header.</translation>
+    </message>
+    <message>
+        <source>Нет однозначной пары. Укажите совместимый порт.</source>
+        <translation>No unique match. Choose a compatible port.</translation>
+    </message>
+    <message>
+        <source>Амплитуда</source>
+        <translation>Amplitude</translation>
+    </message>
+    <message>
+        <source>Генератор</source>
+        <translation>Generator</translation>
+    </message>
+    <message>
+        <source>Заметка</source>
+        <translation>Note</translation>
+    </message>
+    <message>
+        <source>Значение</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <source>Константа</source>
+        <translation>Constant</translation>
+    </message>
+    <message>
+        <source>Меандр</source>
+        <translation>Square</translation>
+    </message>
+    <message>
+        <source>Пила</source>
+        <translation>Sawtooth</translation>
+    </message>
+    <message>
+        <source>Подайте сигнал на осциллограф или совместимый вход. Каждый генератор задаёт один сигнал.</source>
+        <translation>Connect the signal to a scope or a compatible input. Each generator emits one signal.</translation>
+    </message>
+    <message>
+        <source>Подключите выход генератора, IMU или объекта сцены.</source>
+        <translation>Connect a generator, IMU or scene object output.</translation>
+    </message>
+    <message>
+        <source>Синус</source>
+        <translation>Sine</translation>
+    </message>
+    <message>
+        <source>Смещение</source>
+        <translation>Bias</translation>
+    </message>
+    <message>
+        <source>Текст для человека. На вычисления не влияет.</source>
+        <translation>A text note. Does not affect calculations.</translation>
+    </message>
+    <message>
+        <source>Треугольник</source>
+        <translation>Triangle</translation>
+    </message>
+    <message>
+        <source>Фаза</source>
+        <translation>Phase</translation>
+    </message>
+    <message>
+        <source>Форма волны</source>
+        <translation>Waveform</translation>
+    </message>
+    <message>
+        <source>Без привязки</source>
+        <translation>Unbound</translation>
+    </message>
+    <message>
+        <source>Координаты и поворот тела в мире. Галочки управляют видимостью портов.</source>
+        <translation>World position and orientation. Check a port to show it.</translation>
+    </message>
+    <message>
+        <source>Кубу нужен поворот. Подключите выход orientation.</source>
+        <translation>The cube needs a rotation. Connect an orientation output.</translation>
+    </message>
+    <message>
+        <source>Объект #%1 недоступен</source>
+        <translation>Object #%1 unavailable</translation>
+    </message>
+    <message>
+        <source>Объект не подходит этому узлу. Выберите свободный узел, IMU или тело.</source>
+        <translation>This node cannot use that object. Choose a free node, an IMU or a body.</translation>
+    </message>
+    <message>
+        <source>Объект сцены</source>
+        <translation>Scene object</translation>
+    </message>
+    <message>
+        <source>Осциллограф</source>
+        <translation>Oscilloscope</translation>
+    </message>
+    <message>
+        <source>Отпустите строку на узле, чтобы привязать объект.</source>
+        <translation>Drop the row onto the node to bind this object.</translation>
+    </message>
+    <message>
+        <source>Перетащите объект из «Сцены» на узел. Двойной щелчок по фону — новый узел.</source>
+        <translation>Drag a Scene object onto a node. Double-click the canvas to add a node.</translation>
+    </message>
+    <message>
+        <source>Петля позиций. Один из кубов должен задавать положение.</source>
+        <translation>Position cycle. One cube must supply the position.</translation>
+    </message>
+    <message>
+        <source>Поворот этого объекта уже задаёт другой узел.</source>
+        <translation>Another node already drives this object.</translation>
+    </message>
+    <message>
+        <source>Подключите выход position.</source>
+        <translation>Connect a position output.</translation>
+    </message>
+    <message>
+        <source>Подключите к осциллографу сигнал IMU или позицию.</source>
+        <translation>Connect an IMU signal or position to the scope.</translation>
+    </message>
+    <message>
+        <source>Входной сигнал сразу доступен на выходе. Видимость графика (F9) не влияет на сигнал.</source>
+        <translation>The output passes the input through immediately. Plot visibility (F9) does not affect the signal.</translation>
+    </message>
+    <message>
+        <source>Показать все</source>
+        <translation>Show all</translation>
+    </message>
+    <message>
+        <source>Осциллографу нужен числовой сигнал.</source>
+        <translation>A scope needs a numeric signal.</translation>
+    </message>
+    <message>
+        <source>Двойной щелчок по проводу — осциллограф. ПКМ — разрыв. Графики — F9.</source>
+        <translation>Double-click a wire to insert a scope. Right-click to disconnect. F9 opens Plots.</translation>
+    </message>
+    <message>
+        <source>Сигнал</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Сначала отсоедините провод.</source>
+        <translation>Disconnect the wire first.</translation>
+    </message>
+    <message>
+        <source>Сохранить смещение</source>
+        <translation>Keep offset</translation>
+    </message>
+    <message>
+        <source>Сцена #%1</source>
+        <translation>Scene #%1</translation>
+    </message>
+    <message>
+        <source>Тело · чтение</source>
+        <translation>Body · read</translation>
+    </message>
+    <message>
+        <source>Свободный узел</source>
+        <translation>Free-form node</translation>
+    </message>
+    <message>
+        <source>IMU · демо</source>
+        <translation>IMU · demo</translation>
+    </message>
+    <message>
+        <source>Куб · поворот</source>
+        <translation>Cube · orientation</translation>
+    </message>
+    <message>
+        <source>Нет сигнала</source>
+        <translation>No signal</translation>
+    </message>
+    <message>
+        <source>Кубу нужен поворот. Подключите orientation с выхода IMU.</source>
+        <translation>The cube needs a rotation. Connect the IMU orientation output.</translation>
+    </message>
+    <message>
+        <source>Сначала отсоедините несовместимые провода правой кнопкой.</source>
+        <translation>Right-click incompatible wires to disconnect them first.</translation>
+    </message>
+    <message>
+        <source>Порты задаёт тип узла.</source>
+        <translation>The node type defines these ports.</translation>
+    </message>
+    <message>
+        <source>Закрыть подсказку (Esc)</source>
+        <translation>Dismiss tip (Esc)</translation>
+    </message>
+    <message>
+        <source>Вход</source>
+        <translation>Input</translation>
+    </message>
+    <message>
+        <source>Свойство</source>
+        <translation>Property</translation>
+    </message>
+    <message>
+        <source>Редактор узлов</source>
+        <translation>Node Editor</translation>
+    </message>
+    <message>
+        <source>Редактор узлов (Ctrl+Alt+G)</source>
+        <translation>Node Editor (Ctrl+Alt+G)</translation>
+    </message>
+    <message>
+        <source>Выберите узел</source>
+        <translation>Select a node</translation>
+    </message>
+    <message>
+        <source>Узел %1</source>
+        <translation>Node %1</translation>
+    </message>
+    <message>
+        <source>Вход занят. Добавьте ещё один вход или отсоедините провод правой кнопкой.</source>
+        <translation>Input already connected. Add another input or right-click the old wire to disconnect it.</translation>
+    </message>
+    <message>
+        <source>Укажите уникальное имя порта.</source>
+        <translation>Use a unique port name.</translation>
+    </message>
+    <message>
+        <source>Имя свойства уже занято.</source>
+        <translation>This property name is already in use.</translation>
+    </message>
+    <message>
+        <source>Двойной щелчок по фону — узел. Тяните за заголовок. Из одного выхода можно вести несколько проводов. ПКМ по проводу — разрыв.</source>
+        <translation>Double-click to add a node. Drag its header to move. One output can feed several inputs. Right-click a wire to disconnect.</translation>
+    </message>
+    <message>
+        <source>Дважды щёлкните здесь, чтобы создать первый узел</source>
+        <translation>Double-click here to create your first node</translation>
+    </message>
+    <message>
+        <source>Схват открыт</source>
+        <translation>Gripper open</translation>
+    </message>
+    <message>
+        <source>Подсказка клавиш поверх сцены</source>
+        <translation>Show control hints over the scene</translation>
+    </message>
+    <message>
+        <source>+ Узел</source>
+        <translation>+ Node</translation>
+    </message>
+    <message>
+        <source>Удалить узел</source>
+        <translation>Delete node</translation>
+    </message>
+    <message>
+        <source>Показать всё</source>
+        <translation>Frame all</translation>
+    </message>
+    <message>
+        <source>Скрыть свободные порты</source>
+        <translation>Hide unused ports</translation>
+    </message>
+    <message>
+        <source>Скрыть свойства узла</source>
+        <translation>Hide node properties</translation>
+    </message>
+    <message>
+        <source>Показать свойства узла</source>
+        <translation>Show node properties</translation>
+    </message>
+    <message>
+        <source>Перетащите энкодер за заголовок на шарнир. Пунктир показывает крепление, сплошная линия передаёт сигнал.</source>
+        <translation>Drag the encoder by its title onto a hinge. Dashes show a mount. Solid wires carry signals.</translation>
+    </message>
+    <message>
+        <source>Перетащите IMU за заголовок на узел тела. Смещение и поворот относительно тела сохранятся.</source>
+        <translation>Drag the IMU by its title onto a body node. Its local offset and rotation will be preserved.</translation>
+    </message>
+    <message>
+        <source>Остановите симуляцию, чтобы изменить крепление.</source>
+        <translation>Stop the simulation to change the mount.</translation>
+    </message>
+    <message>
+        <source>Для энкодера нужен шарнир с подходящей осью, для IMU и лидара — тело.</source>
+        <translation>An encoder needs a hinge with a matching axis. An IMU or lidar needs a body.</translation>
+    </message>
+    <message>
+        <source>Датчик закреплён. Для отмены используйте «Отменить» на верхней панели сцены.</source>
+        <translation>Sensor mounted. Use Undo on the main scene toolbar to undo the change.</translation>
+    </message>
+    <message>
+        <source>Отпустите, чтобы закрепить датчик на «%1». Esc — отменить.</source>
+        <translation>Drop to mount the sensor on “%1”. Press Esc to cancel.</translation>
+    </message>
+    <message>
+        <source>Задержка старта</source>
+        <translation>Start delay</translation>
+    </message>
+    <message>
+        <source>Старт через %1 с</source>
+        <translation>Starts in %1 s</translation>
+    </message>
+    <message>
+        <source>Калибровка IMU…</source>
+        <translation>Calibrating IMU…</translation>
+    </message>
+    <message>
+        <source>Свободные порты скрыты. Снимите фильтр, чтобы провести новый провод.</source>
+        <translation>Unused ports are hidden. Turn off the filter to connect a new wire.</translation>
+    </message>
+    <message>
+        <source>Граф</source>
+        <translation>Graph</translation>
+    </message>
+    <message>
+        <source>Разнесённый вид · Esc — собрать</source>
+        <translation>Exploded view · Esc to reassemble</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Излучение</source>
+        <translation>Emission</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Светится сама поверхность. Цвет и интенсивность задаются в инспекторе.</source>
+        <translation>Make the surface glow. Set its color and intensity in the inspector.</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Выберите геометрию</source>
+        <translation>Select a shape</translation>
+    </message>
+    <message>
+        <location filename="../editor/MainWindowToolbar.cpp"/>
+        <source>Излучение уже добавлено</source>
+        <translation>Emission already added</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Цвет излучения</source>
+        <translation>Emission color</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Интенсивность. Ноль гасит поверхность, сохраняя цвет.</source>
+        <translation>Intensity. Zero turns off emission and keeps its color.</translation>
+    </message>
+    <message>
+        <location filename="../editor/SceneBuilderPanels.cpp"/>
+        <source>Убрать излучение</source>
+        <translation>Remove emission</translation>
+    </message>
     <message>
         <location filename="../editor/SettingsDialog.cpp" line="1"/>
         <source>Перезапустить сейчас</source>
@@ -1864,6 +2544,14 @@ orientation: the still start, %1 s</translation>
         <translation>Depth</translation>
     </message>
     <message>
+        <source>Ч/Б</source>
+        <translation>B/W</translation>
+    </message>
+    <message>
+        <source>Ближе — светлее. Чёрный — нет измерения.</source>
+        <translation>Nearer is brighter. Black means no measurement.</translation>
+    </message>
+    <message>
         <location filename="../editor/MainWindowLab.cpp" line="167"/>
         <location filename="../src/sim/Channels.cpp" line="268"/>
         <source>мм</source>
@@ -2717,8 +3405,8 @@ orientation: the still start, %1 s</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
-        <source>Действие — исполнители: берут команду и действуют на мир (статья 18). На сочленение выбранного тела</source>
-        <translation>Act - actuators: they take a command and act on the world (article 18). On the selected body's joint</translation>
+        <source>Приводы сочленений, питание и излучение поверхности</source>
+        <translation>Joint drives, power and surface emission</translation>
     </message>
     <message>
         <location filename="../editor/MainWindowToolbar.cpp"/>
@@ -3403,7 +4091,8 @@ orientation: the still start, %1 s</translation>
     <message><source>РАЗМЕСТИТЬ</source><translation>PLACE</translation></message>
     <message><source>ФИЗИКА</source><translation>PHYSICS</translation></message>
     <message><source>СОЕДИНИТЬ</source><translation>CONNECT</translation></message>
-    <message><source>ПОВЕДЕНИЕ</source><translation>BEHAVIOUR</translation></message>
+    <message><source>УСТРОЙСТВА</source><translation>DEVICES</translation></message>
+    <message><source>ЛОГИКА</source><translation>LOGIC</translation></message>
     <message><source>ЗАПУСК</source><translation>RUN</translation></message>
     <message><source>ИСТОРИЯ</source><translation>HISTORY</translation></message>
     <message><source>КАДР</source><translation>FRAME</translation></message>
@@ -5233,6 +5922,14 @@ or create one from the toolbar.</translation>
         <translation>Opacity</translation>
     </message>
     <message>
+        <source>Призрак для камер</source>
+        <translation>Camera ghost</translation>
+    </message>
+    <message>
+        <source>Объект виден в редакторе. Камеры и стереопары видят фон за ним. Тень отключается, физика не меняется.</source>
+        <translation>The object stays visible in the editor. Cameras and stereo pairs see the background behind it. Shadows turn off, physics stays unchanged.</translation>
+    </message>
+    <message>
         <location filename="../editor/SceneBuilderPanels.cpp" line="462"/>
         <source>зона: ничего не толкает, замечает, что внутри</source>
         <translation>Zone: pushes nothing, notices what is inside</translation>
@@ -5543,6 +6240,10 @@ or create one from the toolbar.</translation>
         <location filename="../editor/SceneBuilderSensors.cpp" line="41"/>
         <source>Стереокамера</source>
         <translation>Stereo Camera</translation>
+    </message>
+    <message>
+        <source>Подключите выход camera ко входу StereoCamera узла Python. Кадры видны на панели «Стерео».</source>
+        <translation>Connect camera to a StereoCamera input on a Python node. View the frames in the Stereo panel.</translation>
     </message>
     <message>
         <location filename="../editor/SceneBuilderSensors.cpp" line="41"/>
@@ -6619,8 +7320,8 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="613"/>
-        <source>ЛКМ по телу: схватить и тащить · </source>
-        <translation>LMB on a body: grab and drag · </translation>
+        <source>ЛКМ: схватить и тащить · Shift+ЛКМ: толкнуть · </source>
+        <translation>LMB: grab and drag · Shift+LMB: push · </translation>
     </message>
     <message>
         <location filename="../editor/ViewportInput.cpp" line="615"/>
@@ -8983,8 +9684,13 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Кто считает глубину по паре: алгоритм или нейросеть; список - таблица матчеров ядра</source>
-        <translation>Who computes the depth from the pair: an algorithm or a neural network; the list is the core's table of matchers</translation>
+        <source>Выберите модель…</source>
+        <translation>Choose a model…</translation>
+    </message>
+    <message>
+        <location filename="../editor/StereoPanel.cpp" line="1"/>
+        <source>Проверьте файл модели, рецепт stereo и поддержку формата движком.</source>
+        <translation>Check the model file, its stereo recipe and engine support for the format.</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -8993,8 +9699,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Файл нейросети (.engine для TensorRT): движок под него выбирается по расширению</source>
-        <translation>The network's file (.engine for TensorRT): the engine for it is chosen by the extension</translation>
+        <source>Открыть файл стереосети из другой папки</source>
+        <translation>Open a stereo network file from another folder</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
@@ -9003,8 +9709,8 @@ A - another axis · Tab - flip · Ctrl - no snap</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>
-        <source>Модели (*.engine *.plan *.onnx *.xml);;Все файлы (*)</source>
-        <translation>Models (*.engine *.plan *.onnx *.xml);;All files (*)</translation>
+        <source>Модели (*.engine *.plan *.trt *.onnx *.xml);;Все файлы (*)</source>
+        <translation>Models (*.engine *.plan *.trt *.onnx *.xml);;All files (*)</translation>
     </message>
     <message>
         <location filename="../editor/StereoPanel.cpp" line="1"/>

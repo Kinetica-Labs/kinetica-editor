@@ -13,6 +13,8 @@
 
 namespace ke {
 
+// An envelope with graph_callbacks:true accepts intermediate {node,inputs,ns} lines and must
+// reply with {value}, {values}, or {error} for each before receiving the ordinary result.
 // Reads `in` to its end, answering each line on `out` and flushing after each answer.
 void serve(std::istream& in, std::ostream& out, Scene& scene);
 

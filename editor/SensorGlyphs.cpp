@@ -61,7 +61,7 @@ void sonarLines(SensorGlyphLines& out, const Vector3& o, const Vector3& x, const
 
 // A lidar: its housing as a real one's is seen - a drum about z (two rings, eight staves) under a dome (two arches
 // across) - so a person finds it on the robot; and the rays that met something (below).
-void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool) { // selected or not: the same hits
+void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], float s, const SensorVis& v, bool raw) {
     const float r = 0.8f * s, h = 0.7f * s;
     const Vector3 low = o - axes[2] * (0.35f * h), high = o + axes[2] * (0.65f * h);
     circle(out.chip, low, axes[0], axes[1], r, 24);
@@ -89,12 +89,14 @@ void lidarLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3], 
     // rays a ring; a hit on the floor near a walking robot is real: the ring tilts with the body it is fixed to.
     const size_t stride = std::max<size_t>(rays.size() / 256, 1);
     const float far = float(v.lidar.maxM);
+    const auto& origin = v.hasScanPose ? v.scanPosition : o;
+    const auto rotation = (v.hasScanPose ? v.scanRotation : v.rotation).toMatrix3x3();
     for (size_t k = 0; k < rays.size(); k += stride) {
         const float d = float(v.ranges[k]);
         if (d <= 0 || d >= far) continue;
-        const Vector3 hit = o + (axes[0] * rays[k].x + axes[1] * rays[k].y + axes[2] * rays[k].z) * d;
-        if (hit.y < 0.02f) continue; // the floor, met as the ring tilts with a pitching body: not drawn (it is in the data)
-        segment(out.ray, o, hit);
+        const Vector3 hit = origin + (rotation * rays[k]) * Real(d);
+        // Ground classification belongs to the graph at scan time, not the current drawing pose.
+        segment(out.ray, raw ? origin : o, hit);
         out.hits.insert(out.hits.end(), {hit.x, hit.y, hit.z, 0.0f}); // the echo: a dot where the ray met the surface
     }
 }
@@ -344,7 +346,7 @@ void cameraLines(SensorGlyphLines& out, const Vector3& o, const Vector3 axes[3],
 
 } // namespace
 
-void appendSensorGlyph(SensorGlyphLines& out, const SensorVis& v, bool detailed) {
+void appendSensorGlyph(SensorGlyphLines& out, const SensorVis& v, bool detailed, bool rawLidar) {
     const Quaternion q = v.rotation;
     const Vector3 axes[3] = {q.rotate(Vector3(1, 0, 0)), q.rotate(Vector3(0, 1, 0)), q.rotate(Vector3(0, 0, 1))};
     const float s = float(v.size), reading = float(v.reading);
@@ -353,7 +355,7 @@ void appendSensorGlyph(SensorGlyphLines& out, const SensorVis& v, bool detailed)
     else if (v.kind == 3) touchLines(out, v.position, axes, s, reading);
     else if (v.kind == 6) stereoLines(out, v.position, axes, s, v, detailed);
     else if (v.kind == 11) cameraLines(out, v.position, axes, s, v, detailed);
-    else if (v.kind == 7) lidarLines(out, v.position, axes, s, v, detailed);
+    else if (v.kind == 7) lidarLines(out, v.position, axes, s, v, rawLidar);
     else encoderLines(out, v.position, axes[1], axes[2], s, v.kind == 5 ? 0.0f : reading); // an effort: the ring of its freedom
 }
 

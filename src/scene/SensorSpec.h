@@ -60,7 +60,16 @@ private:
     std::vector<SensorModel> models_;
     std::vector<std::string> files_;
 };
-SensorCatalog& sensorCatalog(); // the process's: the host loads it (the editor at start and when a table changes)
+SensorCatalog& sensorCatalog(); // shared editor tables unless a standalone scene is active
+class SensorCatalogScope {
+public:
+    explicit SensorCatalogScope(SensorCatalog& catalog);
+    ~SensorCatalogScope();
+    SensorCatalogScope(const SensorCatalogScope&) = delete;
+    SensorCatalogScope& operator=(const SensorCatalogScope&) = delete;
+private:
+    SensorCatalog* previous_;
+};
 
 // The model's numbers into the sensor, the fields it does not state at their values; its name kept as where they
 // came from. The default: the first model of the kind's table, else the fields' values and no name.

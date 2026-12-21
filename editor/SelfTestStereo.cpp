@@ -12,6 +12,13 @@
 #include "devices/StereoMatcher.h"
 #include <QAction>
 #include <QCheckBox>
+#include <QGraphicsView>
+#include <QMouseEvent>
+#include <QListWidget>
+#include <QScrollBar>
+#include <QTabWidget>
+#include <QComboBox>
+#include <QTemporaryDir>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QPushButton>
@@ -57,6 +64,50 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
         waitUntil([&] { return !answer.isEmpty(); }, 5000);
         return answer;
     };
+    // A catalogue query must neither open the dock nor run untrusted weights. Use empty stand-ins.
+    {
+        auto* dock = w.findChild<QDockWidget*>("stereoDock");
+        auto* choices = w.findChild<QComboBox*>("stereoWho");
+        const bool wasVisible = dock->isVisible();
+        const auto state = call("sensor_watch", {{"models", true}});
+        c.check(state["ok"].toBool() && state["models"].isArray() && dock->isVisible() == wasVisible,
+                "listing the stereo models preserves the dock");
+        const auto gray = call("sensor_watch", {{"grayscale", true}});
+        auto* toggle = w.findChild<QCheckBox*>("stereoGrayscale");
+        c.check(gray["grayscale"].toBool() && toggle && toggle->isChecked() && dock->isVisible() == wasVisible,
+                "switching depth palettes preserves the dock");
+        if (toggle) toggle->click();
+        c.check(!call("sensor_watch", {{"models",true}})["grayscale"].toBool(), "the depth palette button and API agree");
+        const QString ext = makeInferenceEngine("openvino") ? ".onnx" : makeInferenceEngine("tensorrt") ? ".engine" : "";
+        QTemporaryDir dir;
+        if (!ext.isEmpty() && dir.isValid()) {
+            const auto put = [&](const QString& name, const QByteArray& data) {
+                QFile file(dir.filePath(name));
+                return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+            };
+            put("custom" + ext, "test");
+            put("custom.json", R"({"task":"stereo"})");
+            put("other" + ext, "test");
+            put("other.json", R"({"task":"detector"})");
+            put("unknown" + ext, "test");
+            put("lightstereo_sample" + ext, "test");
+            put("lightstereo_sample.bin", "test");
+            const QString custom = dir.filePath("custom" + ext);
+            c.check(StereoPanel::stereoFiles(dir.path()) == QStringList{custom, dir.filePath("lightstereo_sample" + ext)},
+                    "only stereo recipes of supported formats, by sidecar or family");
+            const auto chosen = call("sensor_watch", {{"on", false}, {"model", custom}});
+            c.check(chosen["model"] == custom && choices && choices->currentData() == custom,
+                    "a custom model is the same selection in the panel and the API");
+            c.check(!call("sensor_watch", {{"model", dir.filePath("other" + ext)}})["ok"].toBool() &&
+                    !call("sensor_watch", {{"model", custom}, {"engine", "unknown"}})["ok"].toBool() &&
+                    call("sensor_watch", {{"models", true}})["model"] == custom,
+                    "invalid recipe or engine leaves the model intact");
+            QFile::remove(custom);
+            c.check(!StereoPanel::stereoFiles(dir.path()).contains(custom), "reopening the list drops a removed model");
+            if (!state["model"].toString().isEmpty())
+                call("sensor_watch", {{"on", wasVisible}, {"model", state["model"]}, {"engine", state["engine"]}});
+        }
+    }
     b.newScene();
     pump(100);
     const auto box = [&](const char* name, double x, double y, double z, double sx, double sy, double sz, const char* kind, int repeats) {
@@ -542,8 +593,8 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
     w.findChild<QDockWidget*>("stereoDock")->hide(); // the panels that follow start from a closed one
     pump(50);
     QFile::remove(base + "_left.png"), QFile::remove(base + "_right.png"), QFile::remove(base + "_depth.f32");
-    // The lens is a camera's K, not a field of view about the centre: a rectified eye of 640 x 360, fx 700 px (49.1 degrees),
-    // the principal point off the centre at 324.6, 178.4, looks at a floor and a wall turned 40 degrees, and the true depth of every pixel is the
+    // The lens is a camera's K, not a field of view about the centre: DEPZ Minima's rectified eye (640 x 360, fx 705.2459 px - 48.81 degrees -,
+    // the principal point off the centre at 322.95, 182.03) looks at a floor and a wall turned 40 degrees, and the true depth of every pixel is the
     // one its ray through K meets: u = fx X / Z + cx, the top left pixel's centre 0, 0. A principal point 0.1 px off moves the wall's depth 0.4 mm.
     b.newScene();
     pump(50);
@@ -551,11 +602,11 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
     const double turn = 40 * M_PI / 180;
     call("scene_put", {{"block", QString("entity \"wall\"\n  object id 0 visible 1 locked 0\n  shape box size 0.1 4 6 position 3 2 0 rotation 0 40 0 color 0.8 0.8 0.8\n"
                                           "  texture kind speckle repeats 8 file \"\"\nend\n")}});
-    const double fx = 700, cx = 324.6, cy = 178.4, B = 0.06, height = 0.5;
+    const double fx = 705.2459, cx = 322.95, cy = 182.03, B = 0.060676, height = 0.5;
     const int lens = call("assembly_camera", {{"position", QJsonArray{0.0, height, 0.0}}, {"look_at", QJsonArray{4.0, height, 0.0}}, {"housed", false}, {"width", 640}, {"height", 360},
                                               {"fov", 2 * std::atan(320 / fx) * 180 / M_PI}, {"baseline", B}}).value("sensor").toInt();
     const QString text = call("scene_get", {{"id", lens}}).value("text").toString();
-    call("scene_put", {{"block", QString(text).replace("projector 1", "projector 0 cx 324.6 cy 178.4")}});
+    call("scene_put", {{"block", QString(text).replace("projector 1", "projector 0 cx 322.95 cy 182.03")}});
     call("sim_step", {{"frames", 1}, {"state", false}});
     const QString pin = QDir::temp().filePath("kinetica-selftest-pinhole");
     const QJsonObject shot = call("sensor_frame", {{"sensor", lens}, {"truth", true}, {"file", pin}});
@@ -601,7 +652,156 @@ int runStereoTests(QMainWindow& w, SceneBuilder& b, Viewport* view, const QStrin
     std::printf("  3 x 3 samples a pixel: the truth moved at most %.3g mm, the picture %.2f grey levels a pixel on average\n", depthGap * 1000, levels ? between / double(levels) : 0.0);
     c.check(fine.value("ok").toBool() && fine.value("samples").toInt() == 3 && soft.size() == sharp.size() && depthGap < 3e-4 && between > 0.2,
             "samples 3: the picture is the pixels' areas gathered, the size and the true depth at the pixels' centres the same as one sample's");
+    // The ROS bridge reads packed RGB and axial depth from this very exposure.
+    const auto raw = call("sensor_frame", {{"sensor", lens}, {"truth", true}, {"raw", true}, {"file", pin + "-raw"}});
+    const auto sameEye = [&](const QString& key) {
+        QFile file(raw.value(key).toString());
+        const QImage rgb = QImage(shot.value(key).toString()).convertToFormat(QImage::Format_RGB888);
+        return !rgb.isNull() && file.open(QIODevice::ReadOnly) &&
+               file.readAll() == QByteArray::fromRawData(reinterpret_cast<const char*>(rgb.constBits()), 640 * 360 * 3);
+    };
+    c.check(raw.value("time").toDouble(-1) > 0 && raw.value("time") == shot.value("time") && sameEye("left") && sameEye("right") &&
+                !raw.contains("seen") && !raw.contains("disparity") && floats(raw.value("depth").toString()) == Z,
+            "raw stereo gives the PNG pixels in RGB order and the same left Z and simulation time");
+    const QJsonObject profile{{"width", 321}, {"height", 181}, {"baseline_m", 0.08}, {"focal_px", 350.0}};
+    const auto packed = call("sensor_frame", {{"sensor", lens}, {"stereo", profile}, {"raw", true}, {"file", pin + "-raw"}});
+    c.check(QFileInfo(packed.value("left").toString()).size() == 321 * 181 * 3 && packed.value("cx").toDouble() == 160 &&
+                std::fabs(packed.value("fx").toDouble() - 350) < 1e-3 && std::fabs(packed.value("baseline_m").toDouble() - 0.08) < 1e-6 &&
+                call("scene_get", {{"id", lens}}).value("text").toString().contains("cx 322.95"),
+            "a one-shot stereo profile keeps the scene lens intact and unpads odd-width rows");
+    // A helper in front of the wall must leave exactly the original pair and depth, not a hole.
+    {
+        call("sim_stop", {});
+        const int id = call("scene_put", {{"block", "entity \"marker\"\n  object id 0\n"
+            "  shape box size 0.25 0.25 0.25 position 1 0.5 0 color 0 1 0 opacity 0.42\nend\n"}})["id"].toInt();
+        call("selection_set", {{"ids", QJsonArray{id}}});
+        auto* ghost = b.inspectorPanel()->findChild<QCheckBox*>("cameraGhost");
+        if (ghost) ghost->click();
+        const Entity* marker = findEntity(b.graph(), id);
+        c.check(ghost && marker && marker->cameraGhost && marker->visible && marker->opacity == Real(0.42),
+                "the inspector hides the marker from cameras without editing its visibility or opacity");
+        const auto capture = [&] {
+            call("sim_step", {{"frames", 1}, {"state", false}});
+            return call("sensor_frame", {{"sensor", lens}, {"truth", true}, {"raw", true}, {"file", pin + "-raw"}});
+        };
+        const auto hidden = capture();
+        c.check(hidden["ok"].toBool() && sameEye("left") && sameEye("right") && floats(hidden["depth"].toString()) == Z,
+                "a ghost leaves both eyes and the depth of the background unchanged");
+        const auto toggle = call("scene_set", {{"id", id}, {"line", "shape"}, {"key", "camera_ghost"}, {"values", QJsonArray{0}}});
+        const auto visible = capture();
+        c.check(toggle["ok"].toBool() && visible["ok"].toBool() && visible["time"].toDouble() > hidden["time"].toDouble() &&
+                !sameEye("left") && !sameEye("right"), "turning the ghost off restores both silhouettes during Play");
+        call("sim_stop", {});
+        call("scene_set", {{"id", id}, {"line", "shape"}, {"key", "opacity"}, {"values", QJsonArray{1}}});
+        call("scene_set", {{"id", id}, {"line", "shape"}, {"key", "camera_ghost"}, {"values", QJsonArray{0}}});
+        const auto solid = capture();
+        const auto front = floats(solid["depth"].toString());
+        c.check(front.size() == 640 * 360 && front[180 * 640 + 320] < 1, "an opaque control box writes near depth");
+        call("scene_set", {{"id", id}, {"line", "shape"}, {"key", "camera_ghost"}, {"values", QJsonArray{1}}});
+        const auto background = capture();
+        c.check(background["ok"].toBool() && floats(background["depth"].toString()) == Z && sameEye("left") && sameEye("right"),
+                "an opaque ghost also reveals the original background in both cameras and truth");
+    }
+    for (const char* end : {"_left.rgb", "_right.rgb", "_depth.f32", "_camera.json"}) QFile::remove(pin + "-raw" + end);
     for (const QString& prefix : {pin, pin + "-fine"})
         for (const char* end : {"_left.png", "_right.png", "_depth.f32", "_disparity.f32", "_seen.png", "_camera.json"}) QFile::remove(prefix + end);
+    // A long inspector is one viewport. Exercise a real scene and actual typed outputs.
+    call("sim_stop",{});
+    {
+        QTemporaryDir tmp;
+        QFile file(tmp.filePath("outputs.kscene"));
+        if (!file.open(QIODevice::WriteOnly)) return c.failures+1;
+        file.write("world gravity 0 -9.81 0 size 40 3 40\n");
+        for (int i = 0; i < 100; ++i)
+            file.write(QString("sensor \"Stereo %1\"\n  object id %1 visible 1 locked 0\n"
+                               "  pose position 0 1 0 rotation -90 0 0 color 0.2 0.8 0.7\n"
+                               "  stereo width 320 height 192 fov 75 baseline 0.1 projector 0 noise 0 seed 0\nend\n")
+                       .arg(1000+i).toUtf8());
+        file.close();
+        QString why;
+        c.check(b.openFile(file.fileName(),why), "open 100 stereo cameras for the signal inspector");
+        QJsonArray nodes;
+        for (int i = 1; i <= 200; ++i)
+            nodes.append(QJsonObject{{"id",i},{"name",QString("Source %1").arg(i)},{"type","generator"},
+                                     {"x",0},{"y",i*160},{"generator",QJsonObject{{"signal","value"},{"wave","sine"}}}});
+        nodes.append(QJsonObject{{"id",201},{"name","Stereo"},{"type","stereo"},{"object",1002},
+                                 {"x",500},{"y",0},{"depth_preview",true}});
+        const auto graph = call("graph_compile",{{"apply",true},{"document",QJsonObject{{"nodes",nodes},{"wires",QJsonArray{}}}}});
+        const auto open = call("ui_show_signals",{{"mode","all"}});
+        auto* list = w.findChild<QListWidget*>("signalList");
+        pump(150);
+        c.check(graph["ok"].toBool() && list && list->isVisible() && list->count()==300 && open["count"].toInt()==300,
+                "100 stereo cameras and 200 graph signals share a scrolling list");
+        if (list && list->count() == 300) {
+            auto* bar = list->verticalScrollBar();
+            bar->setValue(bar->maximum());
+            pump(250);
+            c.check(bar->maximum()>0 && bar->value()==bar->maximum() &&
+                    list->visualItemRect(list->item(299)).intersects(list->viewport()->rect()) &&
+                    list->item(299)->toolTip().contains("node/200/value"),
+                    "live updates preserve scrolling to the last output");
+            auto* canvas = w.findChild<QGraphicsView*>("graphCanvas");
+            auto* back = w.findChild<QPushButton*>("signalBack");
+            auto* tabs = w.findChild<QTabWidget*>("inspectorTabs");
+            if (canvas && tabs && back) {
+                auto* plots = w.findChild<QDockWidget*>("resultsDock");
+                const auto glyph = tabs->tabIcon(tabs->currentIndex()).pixmap(16,16).toImage();
+                c.check(plots && !glyph.isNull() && glyph != plots->windowIcon().pixmap(16,16).toImage(),
+                        "Signals and Plots are visually distinct at tab size");
+                auto mouse = [&](QEvent::Type type, QPoint position, Qt::MouseButton button) {
+                    auto* area = canvas->viewport();
+                    const auto at = canvas->mapFromScene(position);
+                    QMouseEvent event(type, at, area->mapToGlobal(at), button, button, Qt::NoModifier);
+                    QApplication::sendEvent(area, &event);
+                };
+                tabs->setCurrentIndex(0);
+                call("graph_edit",{{"action","frame"},{"id",201}});
+                mouse(QEvent::MouseButtonDblClick,{650,150},Qt::LeftButton);
+                c.check(list->isVisible() && back->isVisible() && list->count()==1 &&
+                        list->item(0)->data(Qt::UserRole)=="camera/1002",
+                        "double-click stereo image opens its bound camera in Signals");
+                back->click();
+                pump(100);
+                c.check(list->count()==300 && bar->maximum()>0 && bar->value()==bar->maximum(),
+                        "back restores the long list at the previous scroll position");
+                call("graph_edit",{{"action","frame"},{"id",1}});
+                mouse(QEvent::MouseButtonDblClick,{255,207},Qt::LeftButton);
+                c.check(list->count()==1 && list->item(0)->data(Qt::UserRole)=="node/1/value",
+                        "double-click port focuses its exact signal, excluding similar IDs");
+                mouse(QEvent::MouseButtonPress,{30,175},Qt::RightButton);
+                auto* menu = canvas->findChild<QMenu*>("graphOutputMenu");
+                if (menu && !menu->actions().isEmpty()) menu->actions().first()->trigger();
+                if (menu) menu->close();
+                c.check(menu && call("ui_show_signals",{})["key"]=="node/1" && list->count()==1 &&
+                        call("graph_compile",{})["revision"]==graph["revision"],
+                        "node menu opens its outputs without changing graph revision");
+                back->click();
+            } else c.check(false,"signal navigation widgets exist");
+            const auto clickCard = [&](int x) {
+                auto* area = list->viewport();
+                const QPoint at(x,list->visualItemRect(list->item(list->count()-1)).top()+13);
+                for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                    QMouseEvent event(type,at,area->mapToGlobal(at),Qt::LeftButton,
+                                      type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+                    QApplication::sendEvent(area,&event);
+                }
+            };
+            bar->setValue(bar->maximum());
+            clickCard(26);
+            c.check(call("ui_show_signals",{})["key"]=="node/200/value" && list->count()==1,
+                    "click a card to expand it without changing favourites");
+            clickCard(list->viewport()->width()-16);
+            call("ui_show_signals",{{"key",""}});
+            call("ui_show_signals",{{"key","camera/1099"},{"on",true}});
+            const auto favorites = call("ui_show_signals",{{"mode","favorites"}});
+            c.check(favorites["count"].toInt()==2 && call("ui_show_signals",{{"text","Source"}})["count"].toInt()==1 &&
+                    call("ui_show_signals",{{"mode","cameras"},{"text",""},{"index",99}})["count"].toInt()==100,
+                    "filter, star and scroll both kinds without replacing the graph");
+            c.check(!call("ui_show_signals",{{"key","node/201/value"},{"on",true}})["ok"].toBool() &&
+                    !call("ui_show_signals",{{"index",100}})["ok"].toBool(), "reject unknown signals and missing rows");
+        }
+        if (auto* tabs = w.findChild<QTabWidget*>("inspectorTabs")) tabs->setCurrentIndex(0);
+        b.newScene();
+    }
     return c.failures;
 }

@@ -83,6 +83,7 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
         b.pos = e.position;
         b.rot = entityRotation(e);
         b.color = displayColor(e);
+        b.emission = e.emission;
         b.mesh = s.mesh;
         b.texture = e.texture;
         for (std::string* file : {&b.texture.file, &b.texture.heightFile, &b.texture.normalFile}) // a relative picture: from the scene file's folder
@@ -90,7 +91,8 @@ std::shared_ptr<Frame> EditView::snapshot(const SceneGraph& g, const std::string
         b.movable = false;
         b.opacity = e.goalOf ? (e.opacity < 1 ? float(e.opacity) : 0.1f) : e.targetOf ? 0.35f : float(e.opacity); // an IK goal: see-through, the hand it drives shows inside (0.3:
                                             // drawn on both faces it hid what the fingers did to a cube); a camera's target: a ghost cube
-        b.marker = isHandle(e);             // intent, not matter: the robot's cameras never draw it
+        b.marker = isHandle(e);
+        b.cameraGhost = e.cameraGhost;
         b.goal = e.goalOf != 0;             // where the robot goes: shown with the marks hidden too
         snap->bodies.push_back(b);
         bodyEntity.push_back(e.id);

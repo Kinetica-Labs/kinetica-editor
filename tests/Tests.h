@@ -79,6 +79,10 @@ void testImuMagnetometer();
 void testBarometer();
 void testGnss();
 void testImuAttitude();
+void testHeadingControl();
+void testSprintControl();
+void testSprintPilot();
+void testGroundScan();
 void testSensorDatasheet();
 void testSonarNoise();
 void testLidarPattern();
@@ -158,6 +162,9 @@ void testSimMeshCollider();
 void testConvexParts();
 
 // GraphTests.cpp
+void testGraphSignals();
+void testGraphOrder();
+void testGraphOrderExhaustive();
 void testSceneGraphRoundTrip();
 void testSceneFormatOnlyGrows();
 void testSceneOpacity();

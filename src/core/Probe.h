@@ -21,6 +21,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,19 @@ enum class DrawLayer : uint32_t {
     JointFrames,        // joint anchors, the link between them and the joint axis
     Setpoints,          // where a controller leads its robot: a drone's held place (a ball), a line to it
     Count
+};
+
+// Editor threads share the default probe. A windowless scene has its own channel store.
+struct ProbeStore;
+class ProbeScope {
+public:
+    explicit ProbeScope(ProbeStore& store);
+    ~ProbeScope();
+    ProbeScope(const ProbeScope&) = delete;
+    ProbeScope& operator=(const ProbeScope&) = delete;
+    static std::shared_ptr<ProbeStore> create();
+private:
+    ProbeStore* previous_;
 };
 
 class Probe {

@@ -19,6 +19,7 @@
 namespace ke {
 
 class RobotWorld;
+struct EncoderFrame;
 
 // The quantities of a kind. An IMU: the specific force (a) and the angular rate (b) in its axes, m/s^2, rad/s. A wrench:
 // the force (a) and torque (b) its joint passes to the link, in the joint's frame on the link, N, N m. A sonar's
@@ -47,6 +48,8 @@ struct SensorReading : SensorValues {
 class SensorProbe {
 public:
     virtual ~SensorProbe() = default;
+    // Rendering only. Do not expose the physics pose in SensorReading.
+    virtual bool scanPose(Vector3&, Quaternion&) const { return false; }
     virtual bool sense(const PhysicsWorld& physics, const RobotWorld& robot, Real h, int64_t untilNs, SensorValues& truth, std::string& problem) = 0;
 };
 
@@ -54,6 +57,8 @@ public:
 class SensorDevice {
 public:
     virtual ~SensorDevice() = default;
+    virtual void beginFrame() {}
+    virtual const EncoderFrame* encoderFrame() const { return nullptr; }
     virtual void run(int64_t untilNs, const SensorValues& truth, SensorReading& out) = 0;
 };
 
@@ -62,9 +67,13 @@ public:
     LiveSensor(const SensorObject& spec, std::unique_ptr<SensorProbe> probe, std::unique_ptr<SensorDevice> device)
         : spec_(spec), probe_(std::move(probe)), device_(std::move(device)) {}
     void step(const PhysicsWorld& physics, const RobotWorld& robot, Real h, int64_t untilNs);
+    // All substeps since beginFrame. The view expires on the next physics frame.
+    void beginFrame() { device_->beginFrame(); }
+    const EncoderFrame* encoderFrame() const { return device_->encoderFrame(); }
     const SensorObject& spec() const { return spec_; }
     const SensorReading& reading() const { return reading_; }
     const SensorValues& truth() const { return truth_; }
+    bool scanPose(Vector3& position, Quaternion& rotation) const { return probe_->scanPose(position, rotation); }
 
 private:
     SensorObject spec_;

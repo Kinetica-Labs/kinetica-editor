@@ -1,0 +1,18 @@
+newmtl o
+Kd 0.98 0.375 0.105
+Ns 50
+newmtl w
+Kd 0.95 0.95 0.86
+Ns 50
+newmtl d
+Kd 0.086 0.14 0.19
+Ns 50
+newmtl c
+Kd 0.09 0.49 0.52
+Ns 50
+newmtl m
+Kd 0.61 0.7 0.72
+Ns 50
+newmtl g
+Kd 0.93 0.68 0.26
+Ns 50

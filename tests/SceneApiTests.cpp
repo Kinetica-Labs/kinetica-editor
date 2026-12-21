@@ -219,6 +219,15 @@ void testSceneApiOperationsList() {
     for (const Value& op : sim["ops"].items()) names.push_back(op["name"].text());
     CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_preview", "sim_state", "sim_step", "sim_stop"}), "the sim family is six operations (%zu)", names.size());
     CHECK(call(scene, "ops_list", R"({"families": ["edit", "scene_x"]})")["ops"].items().size() == 2, "a family is the text before the first underscore: edit_undo, edit_redo");
+    const auto brief = call(scene, "ops_list", R"({"families":["sim"],"names":["sim_step","sim_step","scene_add","sim_"],"brief":true})");
+    const auto& hits = brief["ops"].items();
+    CHECK(hits.size() == 1 && hits.front()["name"].text() == "sim_step" && hits.front().size() == 3 &&
+          hits.front()["args"].text() == window["sim_step"]["args"].text() &&
+          hits.front()["kind"].text() == "window" && brief["protocol_version"].integer() == kProtocolVersion,
+          "brief exact search intersects families without duplicates or schema");
+    CHECK(toJson(call(scene,"ops_list",R"({"names":["scene_add"]})")["ops"]) == "[" + toJson(window["scene_add"]) + "]",
+          "exact lookup preserves the full entry by default");
+    CHECK(call(scene,"ops_list",R"({"names":[]})")["ops"].items().empty(), "an empty selection cannot dump the catalog");
 }
 
 void testSceneApiBuiltWorld() {
@@ -466,10 +475,10 @@ void testSceneApiHyperOperations() {
               rectified.sensors.back().rectify == 0.5_r,
           "a camera's picture made straight: rectify 0.5 written and read back: %s", rectifiedError.c_str());
     const LensDistortion wide{{-0.28_r, 0.07_r, 0.001_r, -0.0005_r, 0, 0, 0, 0}};
-    const LensDistortion rational{{0.12_r, -0.35_r, 0.0004_r, -0.0006_r, 0.4_r, 0.05_r, -0.1_r, 0.3_r}}; // eight numbers: OpenCV's rational model
+    const LensDistortion minima{{0.3603_r, -1.6285_r, -0.00067_r, -0.00109_r, 3.1132_r, 0.0861_r, 0.0828_r, -0.1237_r}}; // a factory's 8, rational
     Real mx, my, ux, uy;
-    rational.distort(0.4_r, -0.3_r, mx, my);
-    rational.undistort(mx, my, ux, uy);
+    minima.distort(0.4_r, -0.3_r, mx, my);
+    minima.undistort(mx, my, ux, uy);
     Real xd, yd, x, y;
     wide.distort(0.6_r, 0.45_r, xd, yd);
     wide.undistort(xd, yd, x, y);

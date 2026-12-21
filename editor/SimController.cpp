@@ -27,6 +27,13 @@ void SimController::post(Command cmd, const char* label) {
     cv_.notify_all();
 }
 
+void SimController::setGraphStep(Command step, GraphDisplay display) {
+    post([this, step = std::move(step), display = std::move(display)](ke::Simulation&) mutable {
+        graphStep_ = std::move(step);
+        graphDisplay_ = std::move(display);
+    }, "graph");
+}
+
 void SimController::setSceneName(std::string name) {
     std::lock_guard<std::mutex> lk(snapMtx_);
     sceneName_ = std::move(name);
@@ -121,6 +128,7 @@ std::shared_ptr<const ke::Frame> SimController::snapshot() const {
 void SimController::publish(bool stepped) {
     auto s = std::make_shared<ke::Frame>();
     sim_->fill(*s);
+    if (graphDisplay_) graphDisplay_(*sim_, *s);
     std::lock_guard<std::mutex> lk(snapMtx_);
     s->sceneName = sceneName_;
     if (stepped) readings_.push_back({sim_->frame(), double(sim_->time()), s->sceneName, s->probe.channels, s->measurements});
@@ -178,7 +186,10 @@ void SimController::loop() {
         if (doStep) awaitControllers(); // the last frame answered (or given up on) before the next is stepped
 
         auto t0 = clock::now();
-        if (doStep) sim_->stepFrame();
+        if (doStep) {
+            sim_->stepFrame();
+            if (graphStep_) graphStep_(*sim_);
+        }
         const auto t1 = clock::now();
         publish(doStep);
         if (doStep) handOver();

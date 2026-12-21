@@ -39,7 +39,7 @@ EditorOps::EditorOps(SceneBuilder* builder, Viewport* view, SimController* ctrl,
     addAssistantOps();
     addSettingsOps();
     addHostSync("ops_list", [this](const QJsonObject& a) {
-        return ok({{"ops", list(coreValue(a.value("families")))}, {"protocol_version", ke::kProtocolVersion}});
+        return ok({{"ops", list(coreValue(a))}, {"protocol_version", ke::kProtocolVersion}});
     });
 }
 
@@ -94,7 +94,7 @@ void EditorOps::run(const QString& name, const QJsonObject& args, const Reply& r
     // An edit's changes are its own line: the window does not say them again. A hand's input (ui_pointer,
     // ui_key, ui_trigger) is no edit: what the window does with it is said by the window, as for a hand.
     // A query changes nothing: it leaves the window's lines alone (a drag in progress stays one line).
-    const bool query = isQuery(name);
+    const bool query = isQuery(name) || (name == "graph_compile" && !args.value("apply").toBool());
     if (runtime_ && runtime_->stopping() && !query && name != "runtime_stop") return reply(error("runtime is stopping"));
     if (runtime_ && (!query || name == "view_screenshot" || name == "ui_pointer")) runtime_->request(name, args, source);
     const bool guarded = !name.startsWith("ui_") && !query;
@@ -126,13 +126,14 @@ QJsonObject EditorOps::runNow(const QString& name, const QJsonObject& args) {
     return answer;
 }
 
-QJsonArray EditorOps::list(const Value& families) const {
+QJsonArray EditorOps::list(const Value& filters) const {
     QJsonArray out;
     for (const auto& [name, op] : ops_) {
         if (wiring(name)) continue; // a plugin process's own, not an operation anyone calls
         const std::string word = name.toStdString();
-        if (!ke::inFamilies(word, families)) continue;
-        out.append(coreJson(ke::opsListEntry(word, op.help.toStdString(), op.args.toStdString(), kind(name).toStdString(), op.schema))); // JSON Schema: a plugin's fields, or the core's line of arguments read (scene/ArgsSchema.h)
+        if (!ke::matchesOperation(word, filters)) continue;
+        out.append(coreJson(ke::opsListEntry(word, op.help.toStdString(), op.args.toStdString(),
+                                           kind(name).toStdString(), op.schema, filters["brief"].truth())));
     }
     return out;
 }

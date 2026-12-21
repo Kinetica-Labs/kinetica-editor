@@ -62,6 +62,9 @@ int main() {
     run("electro: a pack of cells scales in series and in parallel", testBatteryPack);
     run("devices: a quadrature encoder counts floor(theta 4N / 2 pi), its edges timed to the nanosecond", testEncoderQuadrature);
     run("devices: an IMU's rate, full scale, counts and filter from its datasheet", testImuSpec);
+    run("devices: heading control wraps, holds and resets with independent state", testHeadingControl);
+    run("devices: Sprint pitch estimation and LQR control", testSprintControl);
+    run("devices: Sprint stereo pilot buffer contract and clipping", testSprintPilot);
     run("devices: an IMU's noise and offsets against the statistics they are drawn from", testImuNoise);
     run("devices: the signal chain to the bit - an IMU and a force-torque sensor with their errors, as the one-class chain gave", testSignalChainBits);
     run("devices: the chain's latency and drift against their laws", testSignalChainStages);
@@ -70,6 +73,7 @@ int main() {
     run("devices: a 9-axis IMU's magnetometer - its own clock, range and word; a 6-axis one has none", testImuMagnetometer);
     run("devices: a barometer - the standard atmosphere's pressure of its height, its datasheet's noise and offset", testBarometer);
     run("devices: a GNSS receiver - its time to first fix, its accuracy's CEP, its error's correlation time, the patch's degrees", testGnss);
+    run("devices: ground scan with mounted IMU and interpolation", testGroundScan);
     run("devices: an IMU's orientation from its own samples - a still start, a 20 degree tilt", testImuAttitude);
     run("devices: a sonar's jitter against the normal it is drawn from", testSonarNoise);
     run("stereo: the distance of a point is f B / d, the colour scale runs from blue to red", testStereoDepthAndColours);
@@ -176,6 +180,9 @@ int main() {
     run("sim: a take records a robot's link its joint moves, and replays it kinematic", testSimRecordingArm);
     run("sim: a keyed camera is in the frame where its keys have it, and its track comes along in the take", testSimKeyedCamera);
     run("sim: the UR5e's panel - move takes the goal and the hand after it, grip closes the fingers", testSimController);
+    run("graph signals: port types, units and roles", testGraphSignals);
+    run("graph signals: execution order and combinational cycles", testGraphOrder);
+    run("graph signals: orders and cycle witnesses on all 66066 graphs up to four vertices", testGraphOrderExhaustive);
     run("scene graph: a robot's file comes back to the bit", testSceneGraphRoundTrip);
     run("scene format: the sample of every line and key still loads, nothing lost", testSceneFormatOnlyGrows);
     run("scene format: a shape's opacity is kept when it is see-through", testSceneOpacity);

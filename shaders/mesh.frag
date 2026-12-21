@@ -9,6 +9,7 @@ in float vGloss;
 uniform int uUvMap; // 1: a picture (uTextureKind 2) is laid by the mesh's own UV, not by the world
 in vec3 vMaterialPos, vMaterialNormal;
 uniform int uTextureKind;
+uniform vec4 uEmission; // sRGB and relative intensity, independent of reflected light
 uniform float uTextureRepeats;
 uniform sampler2D uAlbedo, uHeightMap;
 uniform int uHeightMapEnabled;
@@ -325,5 +326,9 @@ void main() {
     }
     // Glass: the rim (grazing view) is brighter, the face almost clear (Schlick's Fresnel).
     float alpha = uAlpha < 1.0 ? uAlpha + (1.0 - uAlpha) * pow(1.0 - max(dot(n, v), 0.0), 4.0) : 1.0;
+    if (uEmission.a > 0.0) {
+        vec3 mask = uTextureKind == 2 ? pattern : vec3(1.0);
+        c += linearFromSrgb(uEmission.rgb * mask) * uEmission.a;
+    }
     o = vec4(srgbFromLinear(toneMapped(c)), alpha);
 }

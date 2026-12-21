@@ -106,7 +106,7 @@ static QString windowStyle() {
            "QToolBar#createBar QToolButton::menu-button:hover { background: #4b5566; }"
            "QToolBar#createBar QToolButton::menu-arrow { image: url(:/app/icons/menu-arrow.png); width: 8px; height: 5px; }"
            "QTabWidget#inspectorTabs::pane { border: none; border-top: 1px solid #3a3f48; }"
-           "QTabWidget#inspectorTabs QTabBar::tab { padding: 6px 18px; margin-right: 2px; border-top-left-radius: 6px;"
+           "QTabWidget#inspectorTabs QTabBar::tab { padding: 6px 6px; margin-right: 2px; border-top-left-radius: 6px;"
            " border-top-right-radius: 6px; background: #2c3038; color: #aab1bd; }"
            "QTabWidget#inspectorTabs QTabBar::tab:selected { background: #24466f; color: white; }"
            "QListWidget#galleryList { background: #1f2227; border: none; }"

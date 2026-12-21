@@ -31,6 +31,7 @@ struct SensorGlyphLines {
 };
 
 // detailed: the selected sensor's - a stereo camera adds its numbers and its depth's precision.
-void appendSensorGlyph(SensorGlyphLines& out, const ke::SensorVis& v, bool detailed = false);
+// Raw lidar rays start at the acquisition pose. Both modes keep the measured endpoints.
+void appendSensorGlyph(SensorGlyphLines& out, const ke::SensorVis& v, bool detailed = false, bool rawLidar = false);
 // Where the ray meets the ball round the sensor's glyph (t along the ray).
 bool sensorHit(const ke::SensorVis& v, const Ray& ray, float& t);

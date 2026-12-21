@@ -7,6 +7,11 @@
 #include "TestRunner.h"
 
 #include "devices/Attitude.h"
+#include "devices/HeadingControl.h"
+#include "devices/BalanceControl.h"
+#include "devices/StereoPilot.h"
+#include "api/kinetica.h"
+#include "devices/GroundFilter.h"
 #include "devices/Barometer.h"
 #include "devices/Gnss.h"
 #include "devices/Encoder.h"
@@ -18,6 +23,7 @@
 #include <cstring>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 namespace {
 
@@ -53,6 +59,20 @@ void testEncoderQuadrature() {
     std::printf("  encoder %d lines at %.0f rad/s for 1 s: count %lld (floor(theta 4N / 2 pi) = %lld), %d A/B edges, %d index pulses; "
                 "every edge within %.2f ns of the moment it crosses its line; forward first edge %c, backward first edge %c, backward count %lld\n", N, omega,
                 (long long)e.count(), (long long)expected, ab, z, worstGap, edges.front().pin, reverse.front().pin, (long long)back.count());
+    QuadratureCounter counter;
+    counter.start(false,false);
+    for (const auto& edge : edges) counter.accept(edge);
+    CHECK(counter.count() == expected && counter.a() == e.a() && counter.b() == e.b(), "x4 decodes all forward edges");
+    counter.start(false,false);
+    for (const auto& edge : reverse) counter.accept(edge);
+    CHECK(counter.count() == back.count(), "B first decrements the counter");
+    counter.start(true,true);
+    for (const auto& edge : std::vector<PinEdge>{{0,'Z',true},{1,'A',false},{2,'A',false},{3,'B',false},{4,'Z',false}})
+        counter.accept(edge);
+    CHECK(counter.count() == 2, "nonzero initial levels, duplicate levels and index pulses");
+    counter.accept({5,'B',true});
+    counter.accept({6,'A',true});
+    CHECK(counter.count() == 0, "reversing the last two transitions returns to zero");
     CHECK(e.count() == expected && ab == expected, "the count %lld or the edges %d are not floor(theta 4N / 2 pi) = %lld", (long long)e.count(), ab,
           (long long)expected);
     CHECK(worstGap <= 1.0, "an edge is %g ns off the moment its line is crossed (whole nanoseconds: at most 1)", worstGap);
@@ -85,6 +105,69 @@ void testImuSpec() {
     CHECK(ay == 16384 && ay4 == 8192 && ay12 == 1024 && gz == 13107 && clean, "the counts %ld %ld %ld %ld are not the full scale's", ay, ay4, ay12, gz);
     CHECK(held == 32767 && imu.saturated(), "3 g at +-2 g holds at %ld", held);
     CHECK(std::fabs(stepped - expected) <= slow.gyroStep() / deg, "the 5 Hz filter's step %f is not %f", stepped, expected);
+}
+
+void testSprintControl() {
+    AxleObserver observer;
+    const auto zero = std::numeric_limits<std::int64_t>::max() - 2;
+    for (int i = 0; i < 25; ++i) {
+        const auto rest = observer.step(PitchFilter::Ekf, {0.,0.,9.81}, .02, zero, .05);
+        CHECK(rest.pitch == 0 && rest.speedMps == 0, "stand still for calibration");
+    }
+    const auto one = observer.step(PitchFilter::Ekf, {0.,0.,9.81}, .02, zero+2, .01);
+    CHECK(std::abs(one.wheel - 6.283185307179586/4096) < 1e-14 && one.speedMps < 0, "one tick per wheel");
+    observer.step(PitchFilter::Ekf, {}, 0, 0, .101);
+    CHECK(observer.elapsed == 0 && observer.bias == 0 && observer.zero == 0, "reset after missing sample");
+
+    BalanceControl lqr;
+    const auto turn = lqr.step(1.28, 3.3, 0, 1, 0, 0, 0, 0, .02);
+    CHECK(turn[0] < 0 && turn[0] == -turn[1], "spin in place");
+    const auto full = lqr.step(1.28, 3.3, 1, 1, .85, 0, 0, 0, .02);
+    CHECK(full[0] == 6 && full[1] == 6, "balance takes priority at saturation");
+    const auto fall = lqr.step(1.28, 3.3, 1, 1, .851, 0, 2, 0, .01);
+    CHECK(fall[0] == 0 && fall[1] == 0 && lqr.target == 2 && lqr.steer == 0, "fall rebases travel");
+}
+
+void testSprintPilot() {
+    std::vector<int16_t> disparity(KE_SPRINT_PIXELS);
+    std::vector<float> image(KE_SPRINT_FEATURES), weights(KE_SPRINT_PARAMETERS), out(KE_SPRINT_ACTIVATIONS);
+    disparity[0] = 16;
+    disparity[1] = 8;
+    disparity[2] = 46*16;
+    CHECK(!ke_sprint_pool(disparity.data(), disparity.size()-1, 100., .01, image.data(), image.size()),
+          "refuse short frame");
+    CHECK(ke_sprint_pool(disparity.data(), disparity.size(), 100., .01, image.data(), image.size()),
+          "C stereo pool");
+    CHECK(std::abs(image[0] - 1./(64*3.5)) < 1e-9 && image[ke::sprint::features/2] == 1.f/64, "Q4 support");
+    const auto infer = [&](size_t count) {
+        return ke_sprint_infer(image.data(), image.size(), weights.data(), weights.size(), out.data(), count);
+    };
+    CHECK(!infer(out.size()-1) && infer(out.size()) && out.back() == 0, "check buffer length and zero model");
+    weights[weights.size()-2] = 3.f;
+    weights.back() = -3.f;
+    CHECK(infer(out.size()) && out[out.size()-2] == .9375f && out.back() == -1.f, "stick clipping and order");
+    weights.back() = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!infer(out.size()), "reject invalid model");
+}
+
+void testHeadingControl() {
+    HeadingControl s;
+    const auto sample = [&](double yaw, double turn, double pitch, double dt) {
+        return s.step(HeadingMode::Course, 1.08, .5, turn, {std::cos(yaw/2), 0., -std::sin(yaw/2), 0.}, pitch, dt);
+    };
+    const double start = 3.141592653589793 - .02;
+    sample(start, .6, 0, .05);
+    sample(start + .05*.6*1.08, 0, 0, .05);
+    CHECK(s.target < 0 && std::abs(s.error) < 1e-12 && s.rate > 0, "previous request across pi");
+    for (int i = 0; i < 360; ++i) sample(0, 1, 0, 1./60);
+    CHECK(s.error == .18, "bounded at stall");
+    CHECK(sample(0, 1, .851, .01) == 0 && !s.ready && s.rate == 0, "reset on fall");
+    CHECK(sample(.4, 0, .85, .1) == 0 && s.ready, "reacquire heading at limits");
+    CHECK(sample(0, 1, 0, std::numeric_limits<double>::quiet_NaN()) == 0 && !s.ready, "invalid clock");
+    HeadingControl other;
+    sample(.6, .5, 0, .05);
+    CHECK(other.step(HeadingMode::Direct, 1, 1, -3, {}, 0, .05) == -1 && !other.ready, "open loop");
+    CHECK(other.step(HeadingMode::Rate, 1, 1, .5, {}, 0, .05) == 0 && !other.ready && s.ready, "independent IMU loss");
 }
 
 // The IMU's imperfections against the statistics they are drawn from. At rest, 9 s of samples at 1 kHz with the filter
@@ -434,4 +517,67 @@ void testSonarNoise() {
                 "the same: %s\n", mean, sd * 1e3, worst, same ? "yes" : "no");
     CHECK(std::fabs(mean - 1) < 1e-4 && std::fabs(sd / 1e-3 - 1) < 0.05, "the jitter: mean %f, sd %f", mean, sd);
     CHECK(worst < 2e-7 && same, "the exact sonar is off by %g, or a seed is not its own", worst);
+}
+
+// A known mount turns the sensor Z axis up. The estimator sees only local readings.
+void testGroundScan() {
+    using namespace ke;
+    BodyAttitude attitude;
+    Quaternion q;
+    const auto mount = Quaternion::fromAxisAngle({1,0,0}, -kPi/2);
+    for (int i = 0; i <= 125; ++i)
+        attitude.update(i*10000000LL,{0,0,Real(9.81)},{0,0,0},mount);
+    CHECK(attitude.at(1250000000,q) && q.angle() < 1e-5, "upright calibrated body");
+    attitude.update(1270000000,{0,0,0},{0,-1,0},mount);
+    CHECK(attitude.at(1260000000,q) && std::abs(q.rotate({1,0,0}).y-.01) < .0001, "mounted gyro and scan-time SLERP");
+    CHECK(!attitude.at(1240000000,q) && !attitude.at(1280000000,q), "no extrapolation");
+    const std::vector<Vector3> directions{{1,0,0},{1,0,0},{1,0,0},{-1,0,0},{1,0,0}};
+    auto turn = Quaternion::fromAxisAngle({0,0,1},-kPi/6);
+    auto scan = splitGround(17,{2,1,-1,2,Real(1.9)},directions,turn,{},Vector3(0),1,Real(.03));
+    CHECK(scan.sampleNs == 17 && scan.groundHits == 1 && scan.obstacleHits == 3 &&
+          scan.ground[0] == 2 && scan.obstacles[0] < 0 && scan.obstacles[1] == 1 &&
+          scan.ground[2] < 0 && scan.obstacles[2] < 0 && scan.obstacles[3] == 2 &&
+          scan.obstacles[4] > 0, "preserve misses, upward rays and a 5 cm obstacle");
+    CHECK(splitGround(17,{2},directions,turn,{},Vector3(0),1,Real(.03)).sampleNs < 0, "reject mismatched pattern");
+    // A 2D scan at ten degrees with a four-degree IMU error. Test both
+    // halves of the ring, including an arc crossing the azimuth seam.
+    LidarSpec pattern;
+    pattern.raysH = 360;
+    pattern.fovHDeg = 360;
+    const auto ring = Lidar::directions(pattern);
+    for (int sign : {-1,1}) {
+        const auto estimate = Quaternion::fromAxisAngle({0,0,1}, Real(sign*kPi/30));
+        std::vector<Real> ranges(360,-1);
+        int floor = 0, raised = 0;
+        for (size_t i = 0; i < ring.size(); ++i) {
+            const double down = -sign*ring[i].x*std::sin(kPiD/18);
+            if (down < 1./12) continue;
+            const bool obstacle = std::abs(ring[i].y) < .09;
+            if (obstacle) ++raised;
+            else ++floor;
+            ranges[i] = Real((obstacle ? .94 : 1.) / down);
+        }
+        const auto result = splitGround(19,ranges,ring,estimate,mount,Vector3(0),1,Real(.03),12);
+        bool exact = result.groundHits == floor && result.obstacleHits == raised;
+        for (size_t i = 0; i < ring.size(); ++i) {
+            const bool obstacle = std::abs(ring[i].y) < .09;
+            exact &= result.obstacles[i] == (obstacle ? ranges[i] : -1) &&
+                     result.ground[i] == (obstacle ? -1 : ranges[i]);
+        }
+        CHECK(exact && raised > 0 && floor > 90, "a biased IMU retains the 6 cm step and separates the floor");
+    }
+    // A short vertical panel at the apparent floor distance cannot, by
+    // itself, establish a horizontal floor across the rest of the ring.
+    std::vector<Real> panel(360,-1);
+    for (size_t i = 0; i < ring.size(); ++i)
+        if (ring[i].x > .98) panel[i] = Real(8) / ring[i].x;
+    turn = Quaternion::fromAxisAngle({0,0,1},Real(-std::asin(.125)));
+    const auto wall = splitGround(20,panel,ring,turn,mount,Vector3(0),1,Real(.03),12);
+    CHECK(wall.obstacles == panel && wall.groundHits == 0, "an isolated wall cannot establish the floor");
+    for (size_t i = 0; i < ring.size(); ++i)
+        if (ring[i].x > .8) panel[i] = Real(9.6) / ring[i].x;
+    CHECK(splitGround(21,panel,ring,{},mount,Vector3(0),1,Real(.03),12).groundHits == 0,
+          "a level ring does not remove a wide wall");
+    attitude.update(0,{0,0,0},{0,0,0},mount);
+    CHECK(!attitude.ready(), "reset on rewind");
 }

@@ -12,6 +12,8 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 import threading
 import weakref
 
@@ -52,10 +54,16 @@ atexit.register(lambda: [core.close() for core in list(_open)])
 
 class Core:
     def __init__(self, executable=None):
-        self._proc = subprocess.Popen([find_core(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        binary = Path(find_core(executable)).resolve()
+        self._proc = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self._tail = collections.deque(maxlen=20)
         self._lock = threading.Lock()
+        self._graph = None
+        # Keep the inference backend identical to the editor when its sibling library was built.
+        library = binary.with_name("kinetica_c.dll" if os.name == "nt" else
+                                   "libkinetica_c.dylib" if sys.platform == "darwin" else "libkinetica_c.so")
+        self._library_path = str(library) if library.is_file() else None
         self._next = 0
         self._owed = 0
         self._closed = False
@@ -76,7 +84,10 @@ class Core:
                 self._read()
                 self._owed -= 1
             self._next += 1
-            line = json.dumps({"id": self._next, "op": op, "args": args}, ensure_ascii=False) + "\n"
+            request = {"id": self._next, "op": op, "args": args}
+            if self._graph and op in ("sim_step", "graph_get"):
+                request["graph_callbacks"] = True
+            line = json.dumps(request, ensure_ascii=False) + "\n"
             try:
                 self._proc.stdin.write(line.encode("utf-8"))
                 self._proc.stdin.flush()
@@ -84,11 +95,19 @@ class Core:
                 raise self._gone() from None
             self._owed = 1
             envelope = self._read()
+            while "node" in envelope and request.get("graph_callbacks") and op == "sim_step":
+                data = self._graph.evaluate(envelope["node"], envelope["inputs"], envelope["ns"])
+                self._proc.stdin.write(data + b"\n")
+                self._proc.stdin.flush()
+                envelope = self._read()
             self._owed = 0
             # a line the program could not parse is answered without an id: it is this request's answer
             if envelope.get("id", self._next) != self._next:
                 raise ConnectionError("kinetica-core answered out of order")
-            return check(op, envelope.get("result", {}))
+            answer = check(op, envelope.get("result", {}))
+            if self._graph:
+                self._graph = self._graph.after(op, args, answer)
+            return answer
 
     def _read(self):
         reply = self._proc.stdout.readline()
@@ -105,6 +124,7 @@ class Core:
             if self._closed:
                 return
             self._closed = True
+            self._graph = None
             try:
                 self._proc.stdin.close()
             except OSError:

@@ -1,0 +1,528 @@
+{
+  "nodes": [
+    {
+      "hidden": [
+        "out0"
+      ],
+      "id": 1,
+      "inputs": [],
+      "name": "IMU корпуса",
+      "object": 80,
+      "outputs": [
+        "orientation",
+        "accel",
+        "gyro",
+        "bodyOrientation"
+      ],
+      "pinned": true,
+      "properties": {},
+      "type": "imu",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "id": 2,
+      "inputs": [],
+      "name": "Энкодер Л",
+      "object": 78,
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 0,
+      "y": 220
+    },
+    {
+      "hidden": [],
+      "id": 3,
+      "inputs": [
+        "abz"
+      ],
+      "name": "Счётчик Л",
+      "object": 0,
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "type": "counter",
+      "x": 350,
+      "y": 220
+    },
+    {
+      "hidden": [
+        "out0",
+        "out1"
+      ],
+      "id": 4,
+      "inputs": [],
+      "name": "Энкодер П",
+      "object": 79,
+      "outputs": [
+        "count",
+        "angle",
+        "abz"
+      ],
+      "properties": {},
+      "type": "encoder",
+      "x": 0,
+      "y": 355
+    },
+    {
+      "hidden": [],
+      "id": 5,
+      "inputs": [
+        "abz"
+      ],
+      "name": "Счётчик П",
+      "object": 0,
+      "outputs": [
+        "count"
+      ],
+      "properties": {},
+      "type": "counter",
+      "x": 350,
+      "y": 355
+    },
+    {
+      "channels": [
+        "accel",
+        "gyro",
+        "count",
+        "count"
+      ],
+      "file": "fusion.py",
+      "hidden": [],
+      "id": 6,
+      "inputs": [
+        "accel",
+        "gyro",
+        "left",
+        "right"
+      ],
+      "name": "Оценка состояния",
+      "object": 0,
+      "outputs": [
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate",
+        "speed_mps"
+      ],
+      "properties": {},
+      "returns": [
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed",
+        "value"
+      ],
+      "type": "code",
+      "x": 745,
+      "y": 52
+    },
+    {
+      "channels": [
+        "value",
+        "value",
+        "angle",
+        "angularSpeed",
+        "angle",
+        "angularSpeed"
+      ],
+      "file": "balance.py",
+      "hidden": [],
+      "id": 7,
+      "inputs": [
+        "throttle",
+        "turn",
+        "pitch",
+        "pitch_rate",
+        "wheel",
+        "wheel_rate"
+      ],
+      "name": "Контроллер баланса",
+      "object": 0,
+      "outputs": [
+        "left_speed",
+        "right_speed"
+      ],
+      "properties": {},
+      "returns": [
+        "angularSpeed",
+        "angularSpeed"
+      ],
+      "type": "code",
+      "x": 1560,
+      "y": 5
+    },
+    {
+      "hidden": [],
+      "id": 8,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Привод Л",
+      "object": 76,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 1950,
+      "y": -5
+    },
+    {
+      "hidden": [],
+      "id": 9,
+      "inputs": [
+        "angularSpeed"
+      ],
+      "name": "Привод П",
+      "object": 77,
+      "outputs": [],
+      "properties": {},
+      "type": "joint",
+      "x": 1950,
+      "y": 160
+    },
+    {
+      "hidden": [
+        "in2",
+        "in3",
+        "in4",
+        "in5",
+        "out1",
+        "out2",
+        "out3",
+        "out4",
+        "out5"
+      ],
+      "id": 16,
+      "inputs": [
+        "orientation",
+        "position",
+        "color",
+        "texture",
+        "opacity",
+        "size"
+      ],
+      "name": "Виртуальная цель",
+      "object": 16,
+      "outputs": [
+        "position",
+        "orientation",
+        "color",
+        "texture",
+        "opacity",
+        "size"
+      ],
+      "properties": {},
+      "type": "cube",
+      "x": 1160,
+      "y": -670
+    },
+    {
+      "channels": [
+        "angle",
+        "value",
+        "value",
+        "value"
+      ],
+      "file": "pilot.py",
+      "hidden": [],
+      "id": 17,
+      "inputs": [
+        "bearing",
+        "range_m",
+        "age_s",
+        "clearance_m"
+      ],
+      "name": "Ход и поворот",
+      "object": 0,
+      "outputs": [
+        "throttle",
+        "turn"
+      ],
+      "properties": {},
+      "returns": [
+        "value",
+        "value"
+      ],
+      "type": "code",
+      "x": 1160,
+      "y": -350
+    },
+    {
+      "hidden": [
+        "out0",
+        "out1",
+        "out2",
+        "out3",
+        "out4",
+        "out5",
+        "out6",
+        "out7",
+        "out8",
+        "out9"
+      ],
+      "id": 18,
+      "inputs": [],
+      "name": "Факт · только след",
+      "object": 73,
+      "outputs": [
+        "position",
+        "orientation",
+        "color",
+        "texture",
+        "opacity",
+        "size",
+        "density",
+        "friction",
+        "restitution",
+        "colliderOffset"
+      ],
+      "pinned": true,
+      "properties": {},
+      "type": "body",
+      "x": -120,
+      "y": -735
+    },
+    {
+      "depth_preview": true,
+      "hidden": [],
+      "id": 23,
+      "inputs": [],
+      "name": "DEPZ · Передняя",
+      "object": 83,
+      "outputs": [
+        "camera"
+      ],
+      "properties": {},
+      "type": "stereo",
+      "x": -100,
+      "y": -475
+    },
+    {
+      "channels": [
+        "camera"
+      ],
+      "file": "pose.py",
+      "hidden": [],
+      "id": 25,
+      "inputs": [
+        "front"
+      ],
+      "name": "Поза по стерео",
+      "object": 0,
+      "outputs": [
+        "x_m",
+        "z_m",
+        "yaw",
+        "age_s",
+        "clearance_m",
+        "inliers",
+        "revisits"
+      ],
+      "properties": {},
+      "returns": [
+        "value",
+        "value",
+        "angle",
+        "value",
+        "value",
+        "value",
+        "value"
+      ],
+      "type": "code",
+      "x": 280,
+      "y": -490
+    },
+    {
+      "channels": [
+        "value",
+        "value",
+        "angle"
+      ],
+      "file": "reference.py",
+      "hidden": [],
+      "id": 26,
+      "inputs": [
+        "x_m",
+        "z_m",
+        "yaw"
+      ],
+      "name": "Задание · маршрут",
+      "object": 0,
+      "outputs": [
+        "bearing",
+        "range_m",
+        "marker",
+        "waypoint",
+        "lap"
+      ],
+      "paths": true,
+      "pinned": true,
+      "properties": {},
+      "returns": [
+        "angle",
+        "value",
+        "position",
+        "value",
+        "value"
+      ],
+      "type": "code",
+      "x": 720,
+      "y": -670
+    }
+  ],
+  "wires": [
+    {
+      "from": 2,
+      "in": 0,
+      "out": 2,
+      "to": 3
+    },
+    {
+      "from": 4,
+      "in": 0,
+      "out": 2,
+      "to": 5
+    },
+    {
+      "from": 1,
+      "in": 0,
+      "out": 1,
+      "to": 6
+    },
+    {
+      "from": 1,
+      "in": 1,
+      "out": 2,
+      "to": 6
+    },
+    {
+      "from": 3,
+      "in": 2,
+      "out": 0,
+      "to": 6
+    },
+    {
+      "from": 5,
+      "in": 3,
+      "out": 0,
+      "to": 6
+    },
+    {
+      "from": 6,
+      "in": 2,
+      "out": 0,
+      "to": 7
+    },
+    {
+      "from": 6,
+      "in": 3,
+      "out": 1,
+      "to": 7
+    },
+    {
+      "from": 6,
+      "in": 4,
+      "out": 2,
+      "to": 7
+    },
+    {
+      "from": 6,
+      "in": 5,
+      "out": 3,
+      "to": 7
+    },
+    {
+      "from": 7,
+      "in": 0,
+      "out": 0,
+      "to": 8
+    },
+    {
+      "from": 7,
+      "in": 0,
+      "out": 1,
+      "to": 9
+    },
+    {
+      "from": 23,
+      "in": 0,
+      "out": 0,
+      "to": 25
+    },
+    {
+      "from": 25,
+      "in": 0,
+      "out": 0,
+      "to": 26
+    },
+    {
+      "from": 25,
+      "in": 1,
+      "out": 1,
+      "to": 26
+    },
+    {
+      "from": 25,
+      "in": 2,
+      "out": 2,
+      "to": 26
+    },
+    {
+      "from": 26,
+      "in": 1,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "out": 2,
+      "to": 16
+    },
+    {
+      "from": 26,
+      "in": 0,
+      "out": 0,
+      "to": 17
+    },
+    {
+      "from": 26,
+      "in": 1,
+      "out": 1,
+      "to": 17
+    },
+    {
+      "from": 25,
+      "in": 2,
+      "out": 3,
+      "to": 17
+    },
+    {
+      "from": 25,
+      "in": 3,
+      "out": 4,
+      "to": 17
+    },
+    {
+      "from": 17,
+      "in": 0,
+      "out": 0,
+      "to": 7
+    },
+    {
+      "from": 17,
+      "in": 1,
+      "out": 1,
+      "to": 7
+    }
+  ]
+}

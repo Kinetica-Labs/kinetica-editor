@@ -174,9 +174,19 @@ class Body(SceneObject):
     def ignores(self, tags):
         self.scene._call("scene_collider", f"{self.ref}.ignores = {list(tags)!r}", id=self.id, ignores=list(tags))
 
+    emission = property(lambda self: self._get("emission", "intensity"),
+                        lambda self, v: self._set("emission", "enabled" if v is None else "intensity",
+                                                  0 if v is None else float(v), f"{self.ref}.emission = {v!r}"),
+                        doc="Relative surface intensity, 0 through 100. Zero keeps the tint, None removes emission.")
+    emission_color = property(lambda self: self._get("emission", "color", 3),
+                              lambda self, v: self._set("emission", "color", v, f"{self.ref}.emission_color = {tuple(v)}"),
+                              doc="Emission tint in sRGB, three channels from 0 to 1. White keeps an image's colors.")
     opacity = property(lambda self: (lambda v: 1.0 if v is None else v)(self._get("shape", "opacity")),
                        lambda self, v: self._set("shape", "opacity", float(v), f"{self.ref}.opacity = {float(v)}"),
                        doc="How solid it looks: 1 - solid, less - see-through (glass). Its look only")
+    camera_ghost = property(lambda self: self._get("shape", "camera_ghost") == 1,
+                            lambda self, v: self._set("shape", "camera_ghost", int(bool(v)), f"{self.ref}.camera_ghost = {bool(v)}"),
+                            doc="Omit the shape from imaging sensors and shadow maps. Physics is unchanged.")
     mass = property(lambda self: self._get("rigid", "mass") or 0.0,
                     lambda self, v: self._set("rigid", "mass", float(v), f"{self.ref}.mass = {float(v)}"),
                     doc="Its mass given, kg (0: the shape's volume times the density)")

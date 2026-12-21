@@ -38,6 +38,7 @@ if [ -n "${GAME:-}" ]; then
     rm -rf "$game" && mv "$out" "$game" && tar -czf "$game-linux.tar.gz" -C "$build" "$name"
     echo "$game-linux.tar.gz"; exit 0
 fi
+cp "$build/libkinetica_c.so" "$out/usr/bin/"
 cp -r examples clients data "$out/usr/bin/" # the program looks next to itself for them
 for p in plugins/*/plugin.py; do # the plugins that ship with the editor (plugins/urdf): its host scans the folder next to it
     mkdir -p "$out/usr/bin/plugins" && cp -r "$(dirname "$p")" "$out/usr/bin/plugins/"

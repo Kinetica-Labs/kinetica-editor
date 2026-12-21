@@ -58,6 +58,12 @@ void testRayTracerShadowsAndThreads() {
     // The sun slants towards +x: the sphere's shadow lies on the floor at about x = +0.5 .. 1.0 m; the floor at z = +1.5 m is in the open.
     const float shadow = luminanceAt(one, 28, 13), open = luminanceAt(one, 24, 20);
     CHECK(shadow < 0.6f * open && open > 0.05f, "the floor in the sphere's shadow (%.3f) is darker than the floor in the open (%.3f)", double(shadow), double(open));
+    Frame lit = sunnyScene(0);
+    lit.bodies.back().emission = {true, Vector3(1, 0, 0), 2};
+    const LinearImage red = RayTracer(lit).render(topDown(), settings);
+    const size_t centre = (13 * 48 + 24) * 3;
+    CHECK(std::fabs(red.rgb[centre] - one.rgb[centre] - 2) < 1e-5f && red.rgb[centre + 1] == one.rgb[centre + 1] &&
+          red.rgb[centre + 2] == one.rgb[centre + 2], "only red gains two units of linear emission");
     const float sphereTop = luminanceAt(one, 24, 13);
     CHECK(sphereTop > 0.01f && sphereTop != open, "the sphere is drawn over the floor");
     const std::vector<uint8_t> bytes = toSrgb8(one);

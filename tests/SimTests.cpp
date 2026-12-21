@@ -879,6 +879,8 @@ void testSimSequence() {
     g.entities.push_back(solid(2, "Ящик", Vector3(0.2_r), {0.6_r, 0.1_r, 0}, false));
     SequenceObject q;
     q.id = 10, q.name = "Толчок", q.active = true;
+    g.entities.front().emission.enabled = true;
+    q.fields.push_back({1, "emission", "intensity", {{0, {0}}, {2, {4}}}});
     q.tracks.push_back({1, {{0, {0, 0.1_r, 0}, Vector3(0.0_r)}, {2, {2, 0.1_r, 0}, Vector3(0.0_r)}}});
     g.sequences.push_back(q);
     Simulation s;
@@ -886,11 +888,17 @@ void testSimSequence() {
     const auto x = [&s](uint32_t id) { return s.physics()->state(s.robot()->bodyOf(id)).position.x; };
     while (s.time() < 1 - 1e-6_r) s.stepFrame();
     const Real half = x(1);
+    Frame lit;
+    s.fill(lit);
+    CHECK(!lit.bodies.empty() && std::fabs(lit.bodies.front().emission.intensity - 2) < 0.001_r, "the frame sees the interpolated emission");
     double speed = -1; // the plots' channel: a led body has no mass, it still has a speed
     for (const Measurement& m : measureObject(s, {1, "Толкатель"}))
         if (m.info.id == "Толкатель/speed") speed = m.value;
     while (s.time() < 2 - 1e-6_r) s.stepFrame();
     const Real end = x(1);
+    Frame last;
+    s.fill(last);
+    CHECK(!last.bodies.empty() && std::fabs(last.bodies.front().emission.intensity - 4) < 0.001_r, "emission keeps changing after the first frame");
     while (s.time() < 2.5_r - 1e-6_r) s.stepFrame();
     const Real held = x(1), box = x(2);
     std::printf("  a pusher on the active sequence (0 -> 2 m in 2 s): at 1 s %.4f m, its speed channel %.4f m/s; at 2 s %.4f m, at 2.5 s %.4f m; "

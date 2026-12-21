@@ -28,6 +28,9 @@ public:
 
     // label: what the command is, for timing()'s slowest command (a literal; empty: unnamed)
     void post(Command cmd, const char* label = "");
+    // Run after each simulation step, before publishing. Installed/replaced on the simulation thread.
+    using GraphDisplay = std::function<void(ke::Simulation&, ke::Frame&)>;
+    void setGraphStep(Command step, GraphDisplay display = {});
     // The scene's name every published frame carries (Frame::sceneName): the window names its file.
     void setSceneName(std::string name);
     void setRunning(bool on);
@@ -88,6 +91,8 @@ private:
     void publish(bool stepped);
 
     std::unique_ptr<ke::Simulation> sim_;
+    Command graphStep_;
+    GraphDisplay graphDisplay_;
     std::thread thread_;
     std::mutex mtx_;
     std::condition_variable cv_;

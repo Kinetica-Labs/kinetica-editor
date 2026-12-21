@@ -122,6 +122,7 @@ void Viewport::setLookThrough(bool on, const Vector3& eye, const Vector3& forwar
         updateHint();
         return;
     }
+    if (layout_.frame) setLayoutOffsets({}, 0, false);
     setFollow(0);
     const bool entering = !lookThrough_;
     if (entering) editorCamera_ = camera_;

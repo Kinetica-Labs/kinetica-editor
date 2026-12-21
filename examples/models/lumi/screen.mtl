@@ -1,0 +1,4 @@
+newmtl pixel
+Kd 0.04 0.12 0.19
+Ns 22
+map_Kd display.png

@@ -375,6 +375,7 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
     o << " size " << vec(e.size) << " position " << vec(e.position)
       << " rotation " << vec(e.rotationDeg) << " color " << vec(e.color);
     if (e.opacity < 1) o << " opacity " << num(e.opacity); // written when set, as the words that came after the first sample
+    if (e.cameraGhost) o << " camera_ghost 1";
     o << "\n";
     if (e.goalOf != 0) o << "  goal effector " << e.goalOf << "\n";
     if (e.targetOf != 0) o << "  target camera " << e.targetOf << "\n";
@@ -390,6 +391,8 @@ static void saveEntity(std::ostringstream& o, const Entity& e) {
         o << "\n";
     }
     saveTexture(o, e.texture);
+    if (e.emission.enabled)
+        o << "  emission color " << vec(e.emission.color) << " intensity " << num(e.emission.intensity) << "\n";
     if (e.rigid.enabled) {
         o << "  rigid density " << num(e.rigid.density) << " friction " << num(e.rigid.friction) << " restitution "
           << num(e.rigid.restitution) << " fixed " << (e.rigid.fixed ? 1 : 0) << " velocity " << vec(e.rigid.velocity)
@@ -770,8 +773,16 @@ static const Key<Entity> kShapeKeys[] = {
     {"color", "vector 0..1", "", [](LineReader& r, Entity& e, std::string&) { return r.vector(e.color); }},
     {"file", "text: an OBJ or STL file, from the scene's folder", "", text<Entity, &Entity::meshFile>},
     {"opacity", "number 0..1", "", [](LineReader& r, Entity& e, std::string&) { return within(r, e.opacity, 0, 1); }},
+    {"camera_ghost", "flag: omit from camera and stereo frames and shadow maps", "", flag<Entity, &Entity::cameraGhost>},
 };
 static const char* const kTextureNames[] = {"none", "checker", "image", "speckle", "stone"}; // in the order of TextureKind
+static const Key<SurfaceEmission> kEmissionKeys[] = {
+    {"enabled", "flag; 0 removes the surface emission", "", flag<SurfaceEmission, &SurfaceEmission::enabled>},
+    {"color", "sRGB vector 0..1", "", [](LineReader& r, SurfaceEmission& s, std::string&) {
+         return within(r, s.color.x, 0, 1) && within(r, s.color.y, 0, 1) && within(r, s.color.z, 0, 1);
+     }},
+    {"intensity", "number 0..100; 0 keeps the emitter off", "", [](LineReader& r, SurfaceEmission& s, std::string&) { return within(r, s.intensity, 0, 100); }},
+};
 static const Key<SurfaceTexture> kTextureKeys[] = {
     {"kind", "one of: none checker image speckle stone", "", [](LineReader& r, SurfaceTexture& t, std::string&) {
          std::string word;
@@ -1090,6 +1101,10 @@ static const Part<Entity> kEntityParts[] = {
          if (!oneOf(w[1], kShapeNames, s)) return fail(bad, w[1]);
          e.shape = ShapeKind(s);
          return keysFrom(w, 2, e, kShapeKeys, bad);
+     }},
+    {"emission", "", [] { return described(kEmissionKeys); }, [](const std::vector<std::string>& w, Entity& e, std::string& bad) {
+         e.emission.enabled = true;
+         return keysFrom(w, 1, e.emission, kEmissionKeys, bad);
      }},
     {"texture", "", [] { return described(kTextureKeys); },
      [](const std::vector<std::string>& w, Entity& e, std::string& bad) { return keysFrom(w, 1, e.texture, kTextureKeys, bad); }},

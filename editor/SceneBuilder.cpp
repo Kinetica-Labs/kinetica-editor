@@ -583,7 +583,8 @@ void SceneBuilder::sendViewportFlags() {
         auto info = owners.find(ownerId);
         if (info == owners.end()) info = owners.emplace(ownerId, OwnerInfo{findObject(graph_, ownerId), drawnSelected(id), editing() && isInside(ownerId, hoverId_)}).first;
         if (!info->second.owner) continue;
-        if (info->second.selected) selected.push_back(int(b));
+        if (info->second.selected || (graphFocus_ && (graphFocus_ == id || graphFocus_ == ownerId)))
+            selected.push_back(int(b));
         else if (info->second.hovered) hovered.push_back(int(b));
         const Entity* w = entityOf(id);
         if (editing() && w && (entityIsGeometryOnly(*w) || (colliderEdit_ && id == colliderEdit_))) ghosts.push_back(int(b));
@@ -703,6 +704,12 @@ std::vector<PickHit> SceneBuilder::pickAll(const Ray& ray) {
 }
 
 void SceneBuilder::onEntityClicked(uint32_t id) { setSelected(id); }
+
+void SceneBuilder::setGraphFocus(uint32_t id) {
+    if (graphFocus_ == id) return;
+    graphFocus_ = id;
+    sendViewportFlags();
+}
 
 void SceneBuilder::onEntityHovered(uint32_t id) {
     if (id == hoverId_) return;

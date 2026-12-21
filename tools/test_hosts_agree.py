@@ -286,6 +286,8 @@ class HostsAgree(unittest.TestCase):
         self.both("sim_stop")
 
     def test_the_hosts_own_operation_set(self):
+        self.both("ops_list", names=["assembly_sensor", "graph_compile", "not_an_op"], brief=True)
+        self.both("ops_list", names=["scene_batch", "sim_step"], families=["scene"])
         theirs = {o["name"]: o for o in ask(self.core, "ops_list")["ops"]}
         ours = {o["name"]: o for o in ask(self.window, "ops_list")["ops"]}
         self.assertLess(set(theirs), set(ours))

@@ -1233,7 +1233,8 @@ QIcon layoutIcon(LayoutIcon kind, int size) {
 // The panels' icons are pictures, not code: data/icons/panels/<name>.svg (24 px lines, #DEE2EA and one #60A5FA detail),
 // drawn at the tab's size and at twice it for a sharp screen.
 QIcon panelIcon(PanelIcon kind, int size) {
-    static const char* const names[] = {"plots", "console", "sequencer", "laboratory", "scene", "object", "world"};
+    static const char* const names[] = {"plots", "console", "sequencer", "laboratory", "scene", "object", "world", "signals"};
+    static_assert(sizeof(names) / sizeof(*names) == int(PanelIcon::Count));
     return svgIcon(QString("panels/") + names[int(kind)], size);
 }
 
