@@ -7260,13 +7260,21 @@ Sample </translation>
     </message>
     <message>
         <location filename="../editor/ViewportHud.cpp" line="113"/>
-        <source>процессор %1 мс · физика %2 мс</source>
-        <translation>processor %1 ms · physics%2 ms</translation>
+        <source>процессор %1 мс</source>
+        <translation>CPU %1 ms</translation>
     </message>
     <message>
         <location filename="../editor/ViewportHud.cpp" line="114"/>
-        <source>процессор %1 мс · физика стоит (%2)</source>
-        <translation>processor %1 ms · physics is worth (%2)</translation>
+        <source>Физика %1 Гц · шаг %2 мс · </source>
+        <translation>Physics %1 Hz · step %2 ms · </translation>
+    </message>
+    <message>
+        <source>Физика на паузе · </source>
+        <translation>Physics paused · </translation>
+    </message>
+    <message>
+        <source>Движок %1 мс · приводы %2 мс · датчики %3 мс</source>
+        <translation>Engine %1 ms · drives %2 ms · sensors %3 ms</translation>
     </message>
     <message>
         <location filename="../editor/ViewportHud.cpp" line="115"/>
@@ -7958,6 +7966,30 @@ Sample </translation>
         <location filename="../editor/WorldPanel.cpp" line="89"/>
         <source>Считает физику</source>
         <translation>Physics engine</translation>
+    </message>
+    <message>
+        <source>Решатель</source>
+        <translation>Solver</translation>
+    </message>
+    <message>
+        <source>Мягкий шаг (K)</source>
+        <translation>Soft step (K)</translation>
+    </message>
+    <message>
+        <source>Как Box3D (M)</source>
+        <translation>Box3D style (M)</translation>
+    </message>
+    <message>
+        <source>Массовый</source>
+        <translation>Mass solver</translation>
+    </message>
+    <message>
+        <source>Точный</source>
+        <translation>Exact</translation>
+    </message>
+    <message>
+        <source>K и M работают на процессоре. Точный шаг может занять много времени. Видеокарта включает массовый режим.</source>
+        <translation>K and M run on the CPU. Exact steps can take a long time. Switching on the GPU selects the mass solver.</translation>
     </message>
     <message>
         <location filename="../editor/WorldPanel.cpp" line="96"/>

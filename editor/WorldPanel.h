@@ -18,6 +18,7 @@ public:
     explicit WorldPanel(QWidget* parent = nullptr);
     void setWorld(const ke::WorldSettings& world);
     void setEditable(bool editable);
+    void showRunningEngine(const std::string& engine);
     ke::WorldSettings settings() const;
 signals:
     void settingsEdited(const ke::WorldSettings& world);
@@ -45,6 +46,7 @@ private:
     QWidget* controls_;
     QVBoxLayout* body_;
     QLabel* status_;
+    QLabel* runningEngine_;
     QLabel* empty_;
     std::vector<Read> readers_;
     std::vector<std::pair<QWidget*, Write>> writers_;

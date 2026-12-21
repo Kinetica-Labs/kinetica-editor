@@ -442,6 +442,20 @@ void testSceneApiHyperOperations() {
           "a scene names its engine in the physics line: %s", named["error"].text("").c_str());
     CHECK(!other["ok"].truth() && other["error"].text("").find("box3d") != std::string::npos && scene.graph().world.physics.engine == "box3d",
           "an engine not built in is refused, naming those there are: %s", other["error"].text("").c_str());
+    call(scene, "world_set", R"({"line":"physics","key":"engine","values":["kinetica-physics"]})");
+    SceneGraph selected;
+    std::string problem;
+    CHECK(call(scene, "world_set", R"({"line":"physics","key":"solver","values":["box_step"]})")["ok"].truth() &&
+          selected.load(scene.graph().save(), problem) && selected.world.physics.solver == "box_step",
+          "a Kinetica solver survives a scene round trip");
+    CHECK(!call(scene, "world_set", R"({"line":"physics","key":"solver","values":["bad"]})")["ok"].truth() &&
+          scene.graph().world.physics.solver == "box_step", "unknown solvers leave the scene unchanged");
+    call(scene, "world_set", R"({"line":"physics","key":"gpu","values":[1]})");
+    CHECK(scene.graph().world.physics.solver == "mass" && scene.graph().world.physics.gpu, "GPU selects the mass solver");
+    call(scene, "world_set", R"({"line":"physics","key":"solver","values":["exact"]})");
+    CHECK(!scene.graph().world.physics.gpu && scene.graph().world.physics.solver == "exact", "exact mode is CPU only");
+    call(scene, "world_set", R"({"line":"physics","key":"engine","values":["box3d"]})");
+    CHECK(scene.graph().world.physics.solver.empty(), "selecting Box3D clears the Kinetica solver");
     // The scene's plugins: world_set line plugins names them in the line 'plugins', world_get reads them back, a file keeps them; a
     // name that is no folder's is refused, and none named writes no line.
     const Value named2 = call(scene, "world_set", R"({"line": "plugins", "values": ["chess", "textures", "chess"]})");

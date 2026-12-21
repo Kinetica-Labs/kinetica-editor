@@ -97,6 +97,12 @@ std::vector<ShapeDesc> colliderShapes(const Entity& e, const TriMesh& local) {
         break;
     default: s = hullOf(local.positions); break; // a hull: the geometry's own
     }
+    if (c.kind == ColliderKind::Cylinder || (built.collider.kind == ColliderKind::Auto && e.shape == ShapeKind::Cylinder)) {
+        // Preserve the original primitive even when Auto also supplies a portable convex hull.
+        s.cylinder = true;
+        s.radius = 0.5_r * c.size.x;
+        s.halfHeight = 0.5_r * c.size.y;
+    }
     if (sizedByNumbers(c.kind)) s.position = c.offset, s.rotation = colliderTurn(c);
     s.friction = e.rigid.friction, s.restitution = e.rigid.restitution;
     s.trigger = e.collider.enabled && e.collider.trigger;

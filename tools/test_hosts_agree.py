@@ -282,7 +282,9 @@ class HostsAgree(unittest.TestCase):
         self.both("scene_add", shape="box", role="rigid", position=[0, 1, 0])
         self.both("sim_step", frames=2)
         self.assertNotIn("frame_timing", ask(self.core, "sim_state"))
-        self.assertIn("frame_timing", ask(self.window, "sim_state"))
+        timing = ask(self.window, "sim_state")["frame_timing"]
+        self.assertEqual(timing["physics_hz"], 0)  # stepping on pause is not playback
+        self.assertEqual(ask(self.window, "view_hud")["physics_hz"], 0)
         self.both("sim_stop")
 
     def test_the_hosts_own_operation_set(self):

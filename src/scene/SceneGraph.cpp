@@ -572,7 +572,7 @@ static std::string physicsText(const PhysicsSettings& p) {
     o << "physics " << (p.engine.empty() ? "" : "engine " + p.engine + " ") << "substeps " << p.substeps << " contact_hertz " << num(p.contactHertz) << " contact_damping " << num(p.contactDamping)
       << " joint_hertz " << num(p.jointHertz) << " joint_damping " << num(p.jointDamping) << " sleeping " << (p.sleeping ? 1 : 0)
       << " continuous " << (p.continuous ? 1 : 0) << " linear_damping " << num(p.linearDamping) << " angular_damping "
-      << num(p.angularDamping) << (p.gpu ? " gpu 1" : "") << "\n"; // written only when on: older files read the same
+      << num(p.angularDamping) << (p.solver.empty() ? "" : " solver " + p.solver) << (p.gpu ? " gpu 1" : "") << "\n";
     return o.str();
 }
 
@@ -729,6 +729,14 @@ static const Key<WorldSettings> kWorldKeys[] = {
     {"record_from", "number 0..86400; before duration", "s", [](LineReader& r, WorldSettings& w, std::string&) { return within(r, w.recordFrom, 0, 86400); }},
 };
 static const Key<PhysicsSettings> kPhysicsKeys[] = {
+    {"solver", "Kinetica: soft (K), box_step (M), exact or mass", "", [](LineReader& r, PhysicsSettings& p, std::string& why) {
+        std::string mode;
+        if (!r.text(mode)) return false;
+        if (mode != "soft" && mode != "box_step" && mode != "exact" && mode != "mass")
+            return why = "solver must be soft, box_step, exact or mass", false;
+        p.solver = mode == "soft" ? "" : mode;
+        return true;
+    }},
     {"engine", "word: one of world_get's engines", "", [](LineReader& r, PhysicsSettings& p, std::string& why) {
         const std::vector<std::string>& built = physicsEngines();
         if (!r.text(p.engine)) return false;
@@ -1401,7 +1409,13 @@ static bool readLine(const std::vector<std::string>& w, SceneGraph& g, Block& bl
         const std::string name = w.size() > 1 ? w[1] : std::string();
         if (w[0] == "physics") {
             LineReader r(w, 1);
-            return readKeys(r, g.world.physics, kPhysicsKeys, bad);
+            auto& p = g.world.physics;
+            if (!readKeys(r, p, kPhysicsKeys, bad)) return false;
+            if (!p.solver.empty() && p.engine != "kinetica-physics")
+                return bad = "solver requires engine kinetica-physics", false;
+            if (p.gpu && !p.solver.empty() && p.solver != "mass")
+                return bad = "only mass supports gpu", false;
+            return true;
         }
         if (w[0] == "plugins") { // the plugins' names, as their folders are named: letters, digits, '_'
             g.world.plugins.clear();

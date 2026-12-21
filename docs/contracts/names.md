@@ -489,6 +489,7 @@
 | `force` | сила, Н | stable |  |
 | `found` | ассистент установлен на этом компьютере (`assistant_list`) | testing |  |
 | `fps` | кадров в секунду вида; у `sensor_watch` - проходов панели «Стерео» в секунду | stable |  |
+| `physics_hz` | завершённых кадров симуляции за реальную секунду в окне (`view_hud`, `sim_state.frame_timing`) | testing | |
 | `grayscale` | включена чёрно-белая шкала глубины | testing | |
 | `frame_a` | рамка сустава на первом теле, кватернион [w, x, y, z] | stable |  |
 | `frame_b` | рамка сустава на втором теле, кватернион [w, x, y, z] | stable |  |
@@ -903,6 +904,7 @@ by Kinetica X, newer than this program (Y)…».
 | `stone` | texture | камень | stable |  |
 | `stop` | bridge | как мост стоит при нуле: coast или brake | stable |  |
 | `strength` | effect | сила поля: м/с у толчка, м/с² у постоянной | stable |  |
+| `solver` | physics | режим Kinetica Physics — soft (K), box_step (M), exact или mass | testing | |
 | `substeps` | physics | подшагов решателя на кадр | stable |  |
 | `sun` | kind | солнце - свет издалека | stable |  |
 | `switches` | bridge | сопротивление ключей моста, Ом | stable |  |

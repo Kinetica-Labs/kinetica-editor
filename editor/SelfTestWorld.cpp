@@ -53,6 +53,17 @@ int runWorldTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& d
     c.check(engine && engine->isVisible() && offered == built && engine->currentIndex() == 0,
             "«Движок» offers the engines built in, the default first and chosen");
     auto* gpu = panel->findChild<QCheckBox*>("physicsGpu");
+    auto* solver = panel->findChild<QComboBox*>("physicsSolver");
+    c.check(solver && !solver->isVisible(), "Box3D hides the Kinetica solver choices");
+    if (solver && engine->findText("kinetica-physics") >= 0) {
+        engine->setCurrentText("kinetica-physics"); pump(50);
+        solver->setCurrentIndex(solver->findData("box_step")); pump(50);
+        c.check(solver->isVisible() && b.graph().world.physics.solver == "box_step",
+                "Kinetica offers BoxStep in the world settings");
+        engine->setCurrentIndex(0); pump(50);
+        c.check(!solver->isVisible() && b.graph().world.physics.solver.empty(),
+                "switching engines clears the Kinetica solver");
+    }
     c.check(gpu && !gpu->isEnabled() && !gpu->isChecked(), "«На видеокарте» is closed for the default engine, which runs on the processor only");
     if (gpu && !physicsGpuEngines().empty()) { // a build whose engine runs on the card: the box opens for it and is saved with the scene
         engine->setCurrentText(QString::fromStdString(physicsGpuEngines()[0])); pump(50);
@@ -62,7 +73,9 @@ int runWorldTests(QMainWindow& w, SceneBuilder& b, Viewport* v, const QString& d
         c.check(gpu->isEnabled() && saved.load(builder->graph().save(), why) && saved.world.physics.gpu &&
                     saved.world.physics.engine == physicsGpuEngines()[0],
                 "«На видеокарте» opens for an engine that can, and the scene keeps it (gpu 1)");
-        gpu->click(); engine->setCurrentIndex(0); pump(100);
+        engine->setCurrentIndex(0); pump(100);
+        c.check(!gpu->isChecked() && !gpu->isEnabled() && !b.graph().world.physics.gpu,
+                "switching to the CPU-only engine clears the GPU request in the panel and scene");
     }
     panel->findChild<QPushButton*>("gravityPreset1")->click(); pump(100);
     c.check(b.graph().world.physics.engine.empty(), "an edit of the world writes no engine word: the default is named by none");

@@ -1123,18 +1123,29 @@ void Viewport::drawOverlays3D(const QMatrix4x4& vp) {
 // The frames painted over the last second and what one took on the window's thread, on average (with a software
 // renderer the drawing itself; with a GPU what it took to hand the frame over).
 void Viewport::countFrame(qint64 paintNs) {
+    const double scene = snap_ && !editMode_ ? double(snap_->time) : -1;
+    const uint64_t frame = snap_ ? snap_->frame : 0;
+    if (!rateClock_.isValid() || (scene >= 0 && (sceneAtSecond_ < 0 || frame < physicsFrame_))) {
+        rateClock_.start();
+        physicsFrame_ = frame;
+        sceneAtSecond_ = scene;
+        physicsHz_ = realtime_ = 0;
+        fpsFrames_ = 0, paintNs_ = 0;
+    }
     ++fpsFrames_;
     paintNs_ += paintNs;
     recordFrameInterval();
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - fpsLast_ > 1000) {
-        fps_ = float(fpsFrames_) * 1000.0f / float(now - fpsLast_);
+    const double seconds = double(rateClock_.nsecsElapsed()) * 1e-9;
+    if (seconds >= 1) {
+        fps_ = float(fpsFrames_ / seconds);
         paintMs_ = float(double(paintNs_) * 1e-6 / std::max(fpsFrames_, 1));
-        const double scene = snap_ && !editMode_ ? double(snap_->time) : -1;
-        realtime_ = scene >= 0 && sceneAtSecond_ >= 0 && fpsLast_ > 0 ? (scene - sceneAtSecond_) * 1000.0 / double(now - fpsLast_) : 0;
+        // The window may skip snapshots or repaint the same one several times.
+        physicsHz_ = scene >= 0 ? double(frame - physicsFrame_) / seconds : 0;
+        realtime_ = scene >= 0 ? (scene - sceneAtSecond_) / seconds : 0;
+        physicsFrame_ = frame;
         sceneAtSecond_ = scene;
         fpsFrames_ = 0, paintNs_ = 0;
-        fpsLast_ = now;
+        rateClock_.restart();
     }
 }
 

@@ -12,17 +12,96 @@
 #include <body/PrincipalAxes.h>
 #include <collision/PairFinder.h>
 
+#include <algorithm>
 #include <cmath>
+#ifdef KE_KP_GPU
+#include "CubeBodies.h"
+#include <condition_variable>
+#include <future>
+#include <mutex>
+#include <thread>
+#endif
 
 namespace kpf {
 
 namespace {
+
+// SoftStep divides the budget evenly between contact searches and rounds down.
+// Use the largest divisor up to its usual four searches, including split frames.
+constexpr int contactUpdatesFor(int substeps) {
+    for (int n = 4; n > 1; --n)
+        if (substeps % n == 0) return n;
+    return 1;
+}
+
+static_assert([] {
+    for (int n = 1; n <= 64; ++n) {
+        const int updates = contactUpdatesFor(n);
+        if (updates < 1 || updates > 4 || n / updates * updates != n) return false;
+    }
+    return contactUpdatesFor(8) == 4 && contactUpdatesFor(6) == 3;
+}(), "SoftStep must preserve every allowed substep count");
 
 kp::Vector3 kv(const Vec& v) { return {v.x, v.y, v.z}; }
 Vec fv(const kp::Vector3& v) { return {v.x, v.y, v.z}; }
 kp::Quaternion kq(const Turn& q) { return kp::Quaternion{q.w, q.x, q.y, q.z}.unit(); }
 Turn fq(const kp::Quaternion& q) { return {q.w, q.x, q.y, q.z}; }
 kp::Vector3 times(double k, const kp::Vector3& v) { return {k * v.x, k * v.y, k * v.z}; }
+
+void velocity(kp::Body& b, const kp::Vector3& v, const kp::Vector3& spin) {
+    const kp::MassProperties& m = b.mass;
+    const kp::Vector3 moments{m.inverseInertia.x > 0 ? 1 / m.inverseInertia.x : 0, m.inverseInertia.y > 0 ? 1 / m.inverseInertia.y : 0,
+                              m.inverseInertia.z > 0 ? 1 / m.inverseInertia.z : 0};
+    b.linearMomentum = times(m.inverseMass > 0 ? 1 / m.inverseMass : 0, v);
+    b.angularMomentum = b.orientation.rotate(moments.scaled(b.orientation.rotateInverse(spin)));
+}
+
+#ifdef KE_KP_GPU
+// Keep the CUDA context on a dedicated thread for its entire lifetime, independent
+// of other worlds and stereo inference. The client waits for each step to finish.
+class MassWorker {
+    using Solver = std::unique_ptr<kp::gpu::CubeSystem>;
+    using Request = std::packaged_task<void(Solver&)>;
+    std::mutex mutex_;
+    std::condition_variable ready_;
+    bool stop_ = false;
+    Request next_;
+    std::thread worker_;
+
+    void loop() {
+        Solver solver;
+        for (;;) {
+            std::unique_lock<std::mutex> lock(mutex_);
+            ready_.wait(lock, [this] { return stop_ || next_.valid(); });
+            if (stop_) return;
+            Request request = std::move(next_);
+            lock.unlock();
+            request(solver);
+        }
+    }
+
+public:
+    MassWorker() : worker_([this] { loop(); }) {}
+    ~MassWorker() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stop_ = true;
+        }
+        ready_.notify_one();
+        worker_.join();
+    }
+    template<class F> void run(F step) {
+        Request request(std::move(step));
+        auto done = request.get_future();
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            next_ = std::move(request);
+        }
+        ready_.notify_one();
+        done.get();
+    }
+};
+#endif
 
 // The turn that takes `from` to `to`, as a rotation vector (axis times angle): what a kinematic body spins with.
 kp::Vector3 turnBetween(const kp::Quaternion& from, const kp::Quaternion& to) {
@@ -39,6 +118,7 @@ bool piece(const Shape& s, double density, kp::Body& out, std::string& error) {
     case Shape::Kind::Box: out = kp::Body::box(kv(s.half), density); break;
     case Shape::Kind::Sphere: out = kp::Body::sphere(s.radius, density); break;
     case Shape::Kind::Capsule: out = kp::Body::capsule(s.halfHeight, s.radius, density); break;
+    case Shape::Kind::Cylinder: out = kp::Body::cylinder(s.halfHeight, s.radius, density); break;
     case Shape::Kind::Hull: {
         std::vector<kp::Vector3> points;
         for (const Vec& p : s.points) points.push_back(kv(p));
@@ -97,6 +177,7 @@ struct World::Inside {
         // A body of no shape goes as it is led by the facade, not by the engine: the engine reads the shape of every body
         // it moves (World::quiet) and has none to read. Its velocity and spin, world.
         kp::Vector3 led, ledSpin;
+        bool poseChanged = false, velocityChanged = false, asleep = false;
     };
     std::vector<Entry> bodies; // ours, by our index
     struct Link {
@@ -106,6 +187,13 @@ struct World::Inside {
         kp::BodyId target{-1};     // a hand's: the still body it pulls towards
     };
     std::vector<Link> joints;
+    std::string engine = "kinetica-physics";
+    bool rebuild = true;
+#ifdef KE_KP_GPU
+    std::unique_ptr<MassWorker> worker;
+    kp::gpu::CubeSystem::Settings mass;
+    void massStep(double dt);
+#endif
     int substeps = 4;
     double lastStep = 0; // the last step's length: a contact's impulse is its mean force over it
 
@@ -136,6 +224,7 @@ struct World::Inside {
         kp::Body& b = world.body(e.id);
         if (b.shape) b.drivenVelocity = velocity, b.drivenSpin = spin;
         else e.led = velocity, e.ledSpin = spin;
+        e.velocityChanged = true;
     }
     bool moving(int i) const { return i >= 0 && size_t(i) < bodies.size() && bodies[size_t(i)].alive && bodies[size_t(i)].kind == Body::Kind::Dynamic; }
     // A sleeping body is massless while it sleeps: woken first, it takes what is put on it.
@@ -147,16 +236,56 @@ struct World::Inside {
 
 World::World(const Settings& s, const Vec& gravity) : in_(std::make_unique<Inside>()) {
     in_->world.gravity = kv(gravity);
-    in_->world.realtime = true;
+    in_->world.realtime = s.solver != "exact";
+    in_->world.box3d = s.solver == "box_step";
+    if (in_->world.box3d) in_->engine += " (CPU: BoxStep)";
+    if (!in_->world.realtime) in_->engine += " (CPU: ExactStep)";
     in_->world.soft.contactHertz = s.contactHertz;
     in_->world.soft.contactDamping = s.contactDamping;
     in_->world.sleeping = s.sleeping;
     in_->substeps = s.substeps;
     in_->ground = in_->still({});
+    if (s.gpu || s.solver == "mass") {
+#ifdef KE_KP_GPU
+        auto& m = in_->mass;
+        m.onProcessor = !s.gpu;
+        m.contactHertz = m.staticHertz = float(s.contactHertz);
+        m.dampingRatio = float(s.contactDamping);
+        m.jointHertz = float(s.jointHertz);
+        m.jointDampingRatio = float(s.jointDamping);
+        m.sleepSpeed = s.sleeping ? .01f : 0.f;
+        in_->worker = std::make_unique<MassWorker>();
+        in_->engine += " (pending)";
+#else
+        in_->engine += " (CPU: built without CUDA)";
+#endif
+    }
 }
 World::~World() = default;
 
-std::string World::engine() { return "kinetica-physics"; }
+std::string World::engine() const { return in_->engine; }
+
+bool World::massMode() const {
+#ifdef KE_KP_GPU
+    return bool(in_->worker);
+#else
+    return false;
+#endif
+}
+
+bool World::gpuAvailable() {
+#ifdef KE_KP_GPU
+    try {
+        const auto& driver = kp::gpu::CudaDriver::shared();
+        kp::gpu::DeviceHandle device{};
+        return &driver != &kp::gpu::CudaDriver::host() && driver.deviceGet(&device, 0) == 0;
+    } catch (const std::exception&) {
+        return false;
+    }
+#else
+    return false;
+#endif
+}
 
 int World::addBody(const Body& d, const std::vector<Shape>& shapes, std::string& error) {
     const bool dynamic = d.kind == Body::Kind::Dynamic;
@@ -196,6 +325,7 @@ int World::addBody(const Body& d, const std::vector<Shape>& shapes, std::string&
     body.linearDamping = d.linearDamping, body.angularDamping = d.angularDamping;
     body.filter = {d.marks, d.ignores, d.group}; // the engine's filter, its words
     e.id = in_->world.addBody(body);
+    in_->rebuild = true;
     in_->bodies.push_back(e);
     const int index = int(in_->bodies.size()) - 1;
     in_->owner.resize(size_t(e.id) + 1, -1);
@@ -210,6 +340,7 @@ void World::removeBody(int i) {
     kp::Body& b = in_->world.body(e.id);
     b = kp::Body{}; // shapeless and massless: it touches nothing and nothing moves it
     e.alive = false;
+    in_->rebuild = true;
     for (size_t j = 0; j < in_->joints.size(); ++j) // its joints go with it
         if (in_->joints[j].alive && (in_->joints[j].a == i || in_->joints[j].b == i)) removeJoint(int(j));
 }
@@ -244,6 +375,7 @@ int World::addJoint(const Joint& j, std::string& error) {
     made->anchorA = onA.position, made->frameA = onA.orientation, made->anchorB = onB.position, made->frameB = onB.orientation;
     if (auto* f = dynamic_cast<kp::SingleFreedomJoint*>(made)) drive(*f, j);
     w.wake(A), w.wake(B);
+    in_->rebuild = true;
     in_->joints.push_back({w.joints().size() - 1, j.a, j.b});
     return int(in_->joints.size()) - 1;
 }
@@ -260,6 +392,7 @@ void World::removeJoint(int i) {
     joint.a = joint.b = int(in_->ground);
     in_->world.wake(kp::BodyId(a)), in_->world.wake(kp::BodyId(b));
     l.alive = false;
+    in_->rebuild = true;
 }
 bool World::jointAlive(int i) const { return i >= 0 && size_t(i) < in_->joints.size() && in_->joints[size_t(i)].alive; }
 
@@ -281,6 +414,7 @@ int World::addHand(const Hand& h, std::string& error) {
     const double m = 1 / in_->world.body(held).mass.inverseMass, w = 2 * 3.141592653589793 * h.hertz;
     const kp::BodyId target = in_->still(kv(h.point));
     in_->world.addJoint<kp::TetherJoint>(target, held, kv(h.point), kv(h.point), m * w * w, 2 * h.dampingRatio * m * w);
+    in_->rebuild = true;
     in_->joints.push_back({in_->world.joints().size() - 1, -1, h.body, true, target});
     return int(in_->joints.size()) - 1;
 }
@@ -298,7 +432,7 @@ State World::state(int i) const {
     const kp::Transform frame = in_->ours(e);
     s.position = fv(frame.position), s.rotation = fq(frame.orientation);
     s.centre = fv(b.position);
-    s.awake = !in_->world.asleep(e.id);
+    s.awake = !e.asleep && !in_->world.asleep(e.id);
     if (e.kind != Body::Kind::Dynamic) {
         s.velocity = fv(b.shape ? b.drivenVelocity : e.led), s.spin = fv(b.shape ? b.drivenSpin : e.ledSpin);
         return s;
@@ -324,12 +458,8 @@ void World::setVelocity(int i, const Vec& v, const Vec& w) {
         in_->lead(i, kv(v), kv(w));
         return;
     }
-    kp::Body& b = in_->woken(i);
-    const kp::MassProperties& m = b.mass;
-    const kp::Vector3 moments{m.inverseInertia.x > 0 ? 1 / m.inverseInertia.x : 0, m.inverseInertia.y > 0 ? 1 / m.inverseInertia.y : 0,
-                              m.inverseInertia.z > 0 ? 1 / m.inverseInertia.z : 0};
-    b.linearMomentum = times(m.inverseMass > 0 ? 1 / m.inverseMass : 0, kv(v));
-    b.angularMomentum = b.orientation.rotate(moments.scaled(b.orientation.rotateInverse(kv(w))));
+    velocity(in_->woken(i), kv(v), kv(w));
+    in_->bodies[size_t(i)].velocityChanged = true;
 }
 
 // The momenta scaled with the mass: the velocity and the spin stay.
@@ -340,6 +470,7 @@ void World::setMass(int i, double mass) {
     const double k = mass * m.inverseMass; // the new mass over the old
     if (!(k > 0)) return;
     m.inverseMass = 1 / mass;
+    in_->rebuild = true;
     m.inverseInertia = times(1 / k, m.inverseInertia);
     b.linearMomentum = times(k, b.linearMomentum);
     b.angularMomentum = times(k, b.angularMomentum);
@@ -352,10 +483,14 @@ void World::setPose(int i, const Vec& p, const Turn& q) {
     const kp::Transform at = Inside::engines(e, kv(p), kq(q));
     kp::Body& b = in_->world.body(e.id);
     b.position = at.position, b.orientation = at.orientation;
+    in_->bodies[size_t(i)].poseChanged = true;
 }
 
 void World::wake(int i) {
-    if (alive(i)) in_->world.wake(in_->bodies[size_t(i)].id);
+    if (alive(i)) {
+        in_->world.wake(in_->bodies[size_t(i)].id);
+        in_->bodies[size_t(i)].velocityChanged = true;
+    }
 }
 void World::applyForce(int i, const Vec& f, const Vec& p) {
     if (in_->moving(i)) kp::applyForce(in_->woken(i), kv(f), kv(p));
@@ -364,12 +499,16 @@ void World::applyTorque(int i, const Vec& t) {
     if (in_->moving(i)) kp::applyTorque(in_->woken(i), kv(t));
 }
 void World::applyImpulse(int i, const Vec& j, const Vec& p) {
-    if (in_->moving(i)) kp::applyImpulse(in_->woken(i), kv(j), kv(p));
+    if (in_->moving(i)) {
+        kp::applyImpulse(in_->woken(i), kv(j), kv(p));
+        in_->bodies[size_t(i)].velocityChanged = true;
+    }
 }
 void World::applyAngularImpulse(int i, const Vec& j) {
     if (!in_->moving(i)) return;
     kp::Body& b = in_->woken(i);
     b.angularMomentum = b.angularMomentum + kv(j);
+    in_->bodies[size_t(i)].velocityChanged = true;
 }
 
 void World::moveKinematic(int i, const Vec& p, const Turn& q, double dt) {
@@ -411,7 +550,63 @@ std::vector<Contact> World::contacts(int body) const {
     return out;
 }
 
-void World::setGravity(const Vec& g) { in_->world.gravity = kv(g); }
+void World::setGravity(const Vec& g) {
+    in_->world.gravity = kv(g);
+    in_->rebuild = true;
+}
+
+#ifdef KE_KP_GPU
+void World::Inside::massStep(double dt) {
+    worker->run([&](std::unique_ptr<kp::gpu::CubeSystem>& solver) {
+        if (rebuild || !solver || mass.substeps != world.soft.substeps) {
+            solver.reset();
+            mass.substeps = world.soft.substeps;
+            mass.gravity[0] = float(world.gravity.x);
+            mass.gravity[1] = float(world.gravity.y);
+            mass.gravity[2] = float(world.gravity.z);
+            std::vector<int> led;
+            for (const Entry& e : bodies)
+                if (e.alive && e.kind == Body::Kind::Kinematic && world.body(e.id).shape) led.push_back(int(e.id));
+            solver = std::make_unique<kp::gpu::CubeSystem>(world.bodies(), mass, world.joints(), led);
+            const bool host = mass.onProcessor || &kp::gpu::CudaDriver::shared() == &kp::gpu::CudaDriver::host();
+            engine = host ? "kinetica-physics (mass CPU)" : "kinetica-physics (GPU: " + solver->deviceName() + ")";
+            rebuild = false;
+        }
+        auto& moving = solver->bodies();
+        for (const Entry& e : bodies) {
+            if (!e.alive) continue;
+            const kp::Body& b = world.body(e.id);
+            if (e.poseChanged) moving.setPose(int(e.id), b.position, b.orientation);
+            if (e.velocityChanged && (!b.isStatic() || (e.kind == Body::Kind::Kinematic && b.shape)))
+                moving.setVelocity(int(e.id), b.linearVelocity(), b.angularVelocity());
+            if (kp::isForced(b)) moving.applyForce(int(e.id), {b.force, b.torque});
+        }
+        for (const Link& j : joints) {
+            if (!j.alive) continue;
+            if (const auto* motor = world.joints()[j.index].singleFreedom())
+                solver->setDrive(int(j.index), motor->holdSpeed, float(motor->driveSpeed), float(motor->driveStrength));
+        }
+        solver->step(float(dt));
+        // Publish only a completed device step. Sensors, ray casts and the renderer
+        // all consume this same centre-of-mass state. No second World::step.
+        const auto& states = moving.states();
+        for (Entry& e : bodies) {
+            if (!e.alive) continue;
+            e.poseChanged = e.velocityChanged = false;
+            kp::Body& b = world.body(e.id);
+            if (e.kind == Body::Kind::Static || (e.kind == Body::Kind::Kinematic && !b.shape)) continue;
+            const auto& s = states[size_t(e.id)];
+            b.position = {s.position[0], s.position[1], s.position[2]};
+            b.orientation = kp::Quaternion{s.orientation[0], s.orientation[1], s.orientation[2], s.orientation[3]}.unit();
+            if (e.kind == Body::Kind::Dynamic) {
+                velocity(b, {s.velocity[0], s.velocity[1], s.velocity[2]}, {s.spin[0], s.spin[1], s.spin[2]});
+                b.force = b.torque = {};
+                e.asleep = s.asleep;
+            }
+        }
+    });
+}
+#endif
 
 void World::step(double dt, int substeps) {
     // The engine has one gravity for all: a body that takes more or less of it gets the difference as a force.
@@ -427,6 +622,22 @@ void World::step(double dt, int substeps) {
             b.orientation = (kp::Quaternion::fromRotationVector(times(dt, e.ledSpin)) * b.orientation).unit();
         }
     in_->world.soft.substeps = substeps > 0 ? substeps : in_->substeps;
+    in_->world.soft.contactUpdates = contactUpdatesFor(in_->world.soft.substeps);
+#ifdef KE_KP_GPU
+    if (in_->worker) {
+        try {
+            in_->massStep(dt);
+            in_->lastStep = dt;
+            return;
+        } catch (const std::exception& error) {
+            // Unsupported shapes/joints or a driver failure: resume at the last
+            // complete snapshot and surface the reason through sim_state.engine.
+            in_->worker.reset();
+            for (auto& e : in_->bodies) e.asleep = false;
+            in_->engine = std::string("kinetica-physics (CPU: ") + error.what() + ")";
+        }
+    }
+#endif
     in_->world.step(dt);
     in_->lastStep = dt;
 }

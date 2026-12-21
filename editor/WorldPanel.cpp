@@ -27,6 +27,11 @@ WorldPanel::WorldPanel(QWidget* parent) : QWidget(parent) {
     search->setAccessibleName(uiText("Kinetica", "Поиск настроек физики")); layout->addWidget(search);
     connect(search, &QLineEdit::textChanged, this, &WorldPanel::filter);
     status_ = new QLabel; status_->setWordWrap(true); status_->setObjectName("physicsEditStatus"); layout->addWidget(status_);
+    runningEngine_ = new QLabel;
+    runningEngine_->setObjectName("physicsRunningEngine");
+    runningEngine_->setTextFormat(Qt::PlainText);
+    runningEngine_->setWordWrap(true);
+    layout->addWidget(runningEngine_);
     controls_ = new QWidget; body_ = new QVBoxLayout(controls_); body_->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(controls_); buildEngine(); buildGravity(); buildContacts(); buildJoints(); buildAdvanced(); buildEnvironment();
     auto* reset = new QPushButton(uiText("Kinetica", "Сбросить физику")); reset->setObjectName("resetWorldPhysics");
@@ -92,10 +97,16 @@ void WorldPanel::buildEngine() {
     readers_.push_back([engine](const WorldSettings& w) {
         engine->setCurrentIndex(std::max(0, engine->findText(QString::fromStdString(w.physics.engine))));
     });
-    writers_.push_back({engine, [engine](WorldSettings& w) { w.physics.engine = engine->currentIndex() > 0 ? engine->currentText().toStdString() : ""; }});
-    connect(engine, &QComboBox::currentIndexChanged, this, &WorldPanel::changed);
-    // Processor or graphics card: open only for an engine this build runs on the card (physicsGpuEngines); the flag is kept
-    // in the scene either way, and an engine without a card ignores it.
+    auto* solver = new QComboBox;
+    solver->setObjectName("physicsSolver");
+    solver->addItem(uiText("Kinetica", "Мягкий шаг (K)"), "");
+    solver->addItem(uiText("Kinetica", "Как Box3D (M)"), "box_step");
+    solver->addItem(uiText("Kinetica", "Точный"), "exact");
+    solver->addItem(uiText("Kinetica", "Массовый"), "mass");
+    auto* solverRow = row(s, uiText("Kinetica", "Решатель"), solver,
+        uiText("Kinetica", "K и M работают на процессоре. Точный шаг может занять много времени. Видеокарта включает массовый режим."),
+        "solver soft box_step exact mass");
+    const auto isKinetica = [engine] { return engine->currentText() == "kinetica-physics"; };
     auto* gpu = new QCheckBox; gpu->setObjectName("physicsGpu");
     row(s, uiText("Kinetica", "На видеокарте"), gpu,
         uiText("Kinetica", "Считать физику на видеокарте, если движок это умеет. Видеокарта выигрывает на тысячах тел; на десятках "
@@ -105,14 +116,46 @@ void WorldPanel::buildEngine() {
         const auto& gpus = physicsGpuEngines();
         return std::find(gpus.begin(), gpus.end(), engine->currentText().toStdString()) != gpus.end();
     };
-    const auto offer = [gpu, canGpu] {
+    const auto offer = [gpu, canGpu, solverRow, isKinetica] {
+        solverRow->setVisible(isKinetica());
         gpu->setEnabled(canGpu());
         gpu->setToolTip(gpu->isEnabled() ? QString() : uiText("Kinetica", "Этот движок в этой сборке считает только на процессоре."));
     };
-    readers_.push_back([gpu, offer](const WorldSettings& w) { gpu->setChecked(w.physics.gpu); offer(); });
-    writers_.push_back({gpu, [gpu](WorldSettings& w) { w.physics.gpu = gpu->isChecked(); }});
-    connect(engine, &QComboBox::currentIndexChanged, this, offer);
-    connect(gpu, &QCheckBox::toggled, this, &WorldPanel::changed);
+    writers_.push_back({engine, [engine](WorldSettings& w) {
+        w.physics.engine = engine->currentIndex() > 0 ? engine->currentText().toStdString() : "";
+        w.physics.solver.clear();
+        w.physics.gpu = false;
+    }});
+    readers_.push_back([gpu, solver, offer, canGpu, isKinetica](const WorldSettings& w) {
+        solver->setCurrentIndex(solver->findData(w.physics.gpu && isKinetica() ? QString("mass") : QString::fromStdString(w.physics.solver)));
+        gpu->setChecked(w.physics.gpu && canGpu());
+        offer();
+    });
+    writers_.push_back({solver, [solver](WorldSettings& w) {
+        w.physics.solver = solver->currentData().toString().toStdString();
+        if (w.physics.solver != "mass") w.physics.gpu = false;
+    }});
+    writers_.push_back({gpu, [gpu, isKinetica](WorldSettings& w) {
+        w.physics.gpu = gpu->isChecked();
+        if (w.physics.gpu && isKinetica()) w.physics.solver = "mass";
+    }});
+    connect(engine, &QComboBox::currentIndexChanged, this, [this, gpu, solver, offer] {
+        const QSignalBlocker block(gpu), blockSolver(solver);
+        gpu->setChecked(false);
+        solver->setCurrentIndex(0);
+        offer();
+        changed();
+    });
+    connect(solver, &QComboBox::currentIndexChanged, this, [this, solver, gpu] {
+        const QSignalBlocker block(gpu);
+        if (solver->currentData() != "mass") gpu->setChecked(false);
+        changed();
+    });
+    connect(gpu, &QCheckBox::toggled, this, [this, solver, isKinetica](bool on) {
+        const QSignalBlocker block(solver);
+        if (on && isKinetica()) solver->setCurrentIndex(solver->findData("mass"));
+        changed();
+    });
 }
 
 void WorldPanel::buildGravity() {
@@ -199,7 +242,17 @@ void WorldPanel::setWorld(const WorldSettings& w) {
     for (const Field& f : fields_) blockers.push_back(std::make_unique<QSignalBlocker>(f.input));
     for (const auto& read : readers_) read(w);
 }
+void WorldPanel::showRunningEngine(const std::string& engine) {
+    const auto name = QString::fromStdString(engine);
+    if (runningEngine_->text() == name) return;
+    runningEngine_->setText(name);
+    runningEngine_->setVisible(!name.isEmpty());
+}
 void WorldPanel::setEditable(bool editable) {
+    if (editable) {
+        runningEngine_->clear();
+        runningEngine_->hide();
+    }
     controls_->setEnabled(editable);
     status_->setText(editable ? uiText("Kinetica", "Для всей сцены. Сохраняется в файл; Ctrl+Z отменяет изменение.")
                               : uiText("Kinetica", "Настройки сцены. Нажмите Стоп, чтобы изменить их и применить при следующем Пуске."));
@@ -208,7 +261,8 @@ void WorldPanel::filter(const QString& query) {
     const QString q = query.trimmed();
     std::map<CollapsibleSection*, bool> matches;
     for (const auto& f : fields_) {
-        const bool match = q.isEmpty() || f.search.contains(q, Qt::CaseInsensitive);
+        const bool available = f.input->objectName() != "physicsSolver" || world_.physics.engine == "kinetica-physics";
+        const bool match = available && (q.isEmpty() || f.search.contains(q, Qt::CaseInsensitive));
         f.row->setVisible(match); matches[f.section] |= match;
     }
     for (const auto& [s, match] : matches) {

@@ -65,6 +65,10 @@ if(MSVC) # its flags are GCC's and Clang's (MSVC stops at -Wextra); its sources 
 endif()
 add_library(ke_kp_facade STATIC plugins/physics/kinetica/KpFacade.h plugins/physics/kinetica/KpFacade.cpp)
 target_link_libraries(ke_kp_facade PRIVATE kinetica-physics)
+option(KE_KP_GPU "Build the optional kinetica-physics CUDA backend (clang PTX)" OFF)
+if(KE_KP_GPU)
+  include(plugins/physics/kinetica/Gpu.cmake)
+endif()
 
 # ---------------------------------------------------------------------------
 # kecore: standard C++17 and the physics engine only - never Qt (it must build and run headless).

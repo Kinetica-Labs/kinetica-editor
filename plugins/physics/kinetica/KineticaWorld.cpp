@@ -3,6 +3,7 @@
 // What the engine does not do is said, not faked: a joint's force and its motor's are not told (zero), a hand pulls
 // without its ceiling, zones are not there (docs/physics-manifest.md, «Результаты»).
 #include "physics/PhysicsWorld.h"
+#include "spatial/HullPoints.h"
 #include "KpFacade.h"
 
 namespace ke {
@@ -14,13 +15,22 @@ Vector3 kev(const kpf::Vec& v) { return {Real(v.x), Real(v.y), Real(v.z)}; }
 kpf::Turn fq(const Quaternion& q) { return {double(q.w), double(q.x), double(q.y), double(q.z)}; }
 Quaternion keq(const kpf::Turn& q) { return {Real(q.w), Real(q.x), Real(q.y), Real(q.z)}; }
 
-kpf::Shape shapeOf(const ShapeDesc& s) {
+kpf::Shape shapeOf(const ShapeDesc& s, bool massMode, bool& simplified) {
     kpf::Shape out;
     out.kind = s.kind == ShapeDesc::Kind::Box ? kpf::Shape::Kind::Box : s.kind == ShapeDesc::Kind::Sphere ? kpf::Shape::Kind::Sphere
              : s.kind == ShapeDesc::Kind::Capsule ? kpf::Shape::Kind::Capsule : s.kind == ShapeDesc::Kind::Hull ? kpf::Shape::Kind::Hull
              : kpf::Shape::Kind::Mesh;
     out.half = fv(s.halfExtents), out.radius = double(s.radius), out.halfHeight = double(s.halfHeight);
-    for (const Vector3& p : s.points) out.points.push_back(fv(p));
+    // CubeSystem builds its own 16-sided prism. A generic 24-sided hull exceeds its 32-vertex limit.
+    if (massMode && s.cylinder) out.kind = kpf::Shape::Kind::Cylinder;
+    else if (massMode && s.kind == ShapeDesc::Kind::Hull && s.points.size() > 18) {
+        // A convex polyhedron has at most 2V - 4 faces. Keep each piece of
+        // a concave collider separate and within the mass solver's 32 faces.
+        auto points = extremePoints(s.points, 18);
+        if (points.size() < 4) points = s.points; // prefer explicit CPU fallback to dropping a thin part
+        else simplified = true;
+        for (const Vector3& p : points) out.points.push_back(fv(p));
+    } else for (const Vector3& p : s.points) out.points.push_back(fv(p));
     out.triangles = s.triangles;
     out.position = fv(s.position), out.rotation = fq(s.rotation);
     out.friction = double(s.friction), out.restitution = double(s.restitution);
@@ -30,9 +40,10 @@ kpf::Shape shapeOf(const ShapeDesc& s) {
 class KineticaWorld final : public PhysicsWorld {
 public:
     KineticaWorld(const PhysicsSettings& s, const Vector3& gravity)
-        : world_({s.substeps, double(s.contactHertz), double(s.contactDamping), s.sleeping}, fv(gravity)) {}
+        : world_({s.substeps, double(s.contactHertz), double(s.contactDamping), s.sleeping,
+                  s.gpu, double(s.jointHertz), double(s.jointDamping), s.solver}, fv(gravity)) {}
 
-    std::string engine() const override { return kpf::World::engine(); }
+    std::string engine() const override { return world_.engine() + (simplified_ ? " (simplified hulls)" : ""); }
 
     int addBody(const BodyDesc& d, const std::vector<ShapeDesc>& shapes, std::string& error) override {
         kpf::Body b;
@@ -49,7 +60,7 @@ public:
         b.group = d.group, b.marks = d.marks, b.ignores = d.ignores;
         std::vector<kpf::Shape> solid;
         for (const ShapeDesc& s : shapes)
-            if (!s.trigger) solid.push_back(shapeOf(s)); // a zone is not yet: it neither pushes nor tells (triggered)
+            if (!s.trigger) solid.push_back(shapeOf(s, world_.massMode(), simplified_)); // triggers do not push
         return world_.addBody(b, solid, error);
     }
     void removeBody(int body) override { world_.removeBody(body); }
@@ -123,9 +134,12 @@ private:
         return out;
     }
     kpf::World world_;
+    bool simplified_ = false;
 };
 
 } // namespace
+
+bool kineticaGpuAvailable() { return kpf::World::gpuAvailable(); }
 
 std::unique_ptr<PhysicsWorld> makeKineticaWorld(const PhysicsSettings& settings, const Vector3& gravity, int) {
     return std::make_unique<KineticaWorld>(settings, gravity);

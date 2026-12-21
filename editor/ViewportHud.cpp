@@ -66,17 +66,25 @@ void Viewport::drawHud(QPainter& p) {
     small.setBold(false);
     const QString gpu = gpuMs_ >= 0 ? QString(uiText("Kinetica", "видеокарта %1 мс (тени %2) · ")).arg(double(gpuMs_), 0, 'f', 1).arg(double(gpuShadowMs_), 0, 'f', 1)
                                      : QString();
-    const QString row1 = playing ? QString(uiText("Kinetica", "кадр %1 мс · ")).arg(fps > 0 ? 1000.0 / fps : 0.0, 0, 'f', 1) + gpu +
-                                       QString(uiText("Kinetica", "процессор %1 мс · физика %2 мс")).arg(double(paintMs_), 0, 'f', 1).arg(double(snap_->stepMs), 0, 'f', 1)
-                                 : gpu + QString(uiText("Kinetica", "процессор %1 мс · физика стоит (%2)")).arg(double(paintMs_), 0, 'f', 1)
-                                             .arg(snap_->time > 0 ? uiText("Kinetica", "пауза") : uiText("Kinetica", "правка")); // a paused world's frame has its time
+    const QString row1 = (playing ? QString(uiText("Kinetica", "кадр %1 мс · ")).arg(fps > 0 ? 1000.0 / fps : 0.0, 0, 'f', 1) : QString())
+                       + gpu + QString(uiText("Kinetica", "процессор %1 мс")).arg(double(paintMs_), 0, 'f', 1);
     const QString speed = playing && realtime_ > 0 ? QString(uiText("Kinetica", "×%1 реального времени · ")).arg(realtime_, 0, 'f', 2) : QString();
-    const QString row2 = speed + rendererWords(renderer_);
-    const QFontMetrics fm(small); // the plate as wide as its words
-    const double words = std::max(fm.horizontalAdvance(row1), fm.horizontalAdvance(row2));
+    const QString physics = playing ? QString(uiText("Kinetica", "Физика %1 Гц · шаг %2 мс · "))
+                                         .arg(physicsHz(), 0, 'f', 1).arg(double(snap_->stepMs), 0, 'f', 2)
+                                    : uiText("Kinetica", "Физика на паузе · ");
+    const QString row2 = physics + speed + rendererWords(renderer_);
+    const QString stages = playing ? QString(uiText("Kinetica", "Движок %1 мс · приводы %2 мс · датчики %3 мс"))
+                                          .arg(snap_->probe.value("physics/engine ms", 0), 0, 'f', 2)
+                                          .arg(snap_->probe.value("physics/drives ms", 0), 0, 'f', 2)
+                                          .arg(snap_->probe.value("physics/sensors ms", 0), 0, 'f', 2)
+                                   : QString();
+    const QFontMetrics fm(small);
+    const int words = std::max({fm.horizontalAdvance(row1), fm.horizontalAdvance(row2), fm.horizontalAdvance(stages)});
+    const int rowHeight = std::max(14, fm.height());
+    const int plateHeight = 46 + (playing ? 3 : 2) * rowHeight;
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF plate(14, height() - 14 - 74, std::max(300.0, 104 + words + 14), 74);
+    const QRectF plate(14, height() - 14 - plateHeight, std::max(300, 104 + words + 14), plateHeight);
     p.setPen(QPen(QColor(255, 255, 255, 22), 1));
     p.setBrush(QColor(14, 16, 20, kPlateAlpha));
     p.drawRoundedRect(plate, 10, 10);
@@ -110,9 +118,12 @@ void Viewport::drawHud(QPainter& p) {
         p.drawPath(line);
     }
 
+    QRectF row(graph.left(), graph.bottom() + 3, graph.width(), rowHeight);
     p.setPen(QColor(200, 206, 218));
-    p.drawText(QRectF(graph.left(), graph.bottom() + 4, graph.width(), 13), Qt::AlignLeft | Qt::AlignVCenter, row1);
-    p.setPen(renderer_.contains("llvmpipe", Qt::CaseInsensitive) ? QColor(240, 192, 64) : QColor(150, 160, 175));
-    p.drawText(QRectF(graph.left(), graph.bottom() + 18, graph.width(), 13), Qt::AlignLeft | Qt::AlignVCenter, row2);
+    p.drawText(row, Qt::AlignLeft | Qt::AlignVCenter, row1);
+    p.setPen(QColor(130, 214, 255));
+    p.drawText(row.translated(0, rowHeight), Qt::AlignLeft | Qt::AlignVCenter, row2);
+    p.setPen(QColor(178, 190, 204));
+    if (playing) p.drawText(row.translated(0, 2 * rowHeight), Qt::AlignLeft | Qt::AlignVCenter, stages);
     p.restore();
 }

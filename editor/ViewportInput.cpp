@@ -380,6 +380,12 @@ bool Viewport::event(QEvent* e) {
 // Edit mode: picking, the gizmo, keyboard transforms
 // ---------------------------------------------------------------------------
 void Viewport::setEditMode(bool on) {
+    if (editMode_ != on) {
+        rateClock_.invalidate();
+        frameClock_.invalidate();
+        frameCount_ = 0;
+        physicsHz_ = realtime_ = 0;
+    }
     if (!on && layout_.frame) setLayoutOffsets({}, 0, false);
     if (!on) cancelModal(), setCreateMode(false);
     editMode_ = on;

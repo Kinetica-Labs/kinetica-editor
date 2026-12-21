@@ -269,7 +269,19 @@ bool putWorld(SceneGraph& g, const std::string& text, std::string& error) {
 
 bool setWorldField(SceneGraph& g, const std::string& line, const std::string& key, const std::vector<std::string>& values,
                    std::string& error) {
-    std::istringstream in(getWorld(g));
+    WorldSettings world = g.world;
+    if (line == "physics" && values.size() == 1) {
+        if (key == "engine" && values[0] != world.physics.engine) {
+            world.physics.solver.clear();
+            world.physics.gpu = false;
+        } else if (key == "solver") {
+            if (world.physics.engine != "kinetica-physics") return error = "solver requires engine kinetica-physics", false;
+            if (values[0] != "mass") world.physics.gpu = false;
+        } else if (key == "gpu" && values[0] == "1" && world.physics.engine == "kinetica-physics") {
+            world.physics.solver = "mass";
+        }
+    }
+    std::istringstream in(worldText(world));
     std::vector<std::string> lines;
     for (std::string l; std::getline(in, l);) lines.push_back(l);
     if (line == "plugins") { // the whole list, no key: the line written anew, or gone when empty (the reader checks the names)

@@ -19,17 +19,20 @@ std::unique_ptr<PhysicsWorld> makeMujocoWorld(const PhysicsSettings& settings, c
 std::unique_ptr<PhysicsWorld> makePhysxWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads);
 #endif
 
+bool kineticaGpuAvailable();
+
 namespace {
 
 struct Engine {
     const char* word;
     std::unique_ptr<PhysicsWorld> (*make)(const PhysicsSettings&, const Vector3&, int threads);
-    bool gpu = false; // this build can run it on the graphics card (PhysicsSettings::gpu)
+    bool gpu = false; // fixed capability or a runtime probe for an optional driver
+    bool (*probe)() = nullptr;
 };
 
 const Engine kEngines[] = {
     {"box3d", makeBox3dWorld},
-    {"kinetica-physics", makeKineticaWorld},
+    {"kinetica-physics", makeKineticaWorld, false, kineticaGpuAvailable},
 #ifdef KE_HAVE_MUJOCO
     {"mujoco", makeMujocoWorld},
 #endif
@@ -56,7 +59,7 @@ const std::vector<std::string>& physicsEngines() {
 const std::vector<std::string>& physicsGpuEngines() {
     static const std::vector<std::string> words = [] {
         std::vector<std::string> out;
-        for (const Engine& e : kEngines) if (e.gpu) out.push_back(e.word);
+        for (const Engine& e : kEngines) if (e.gpu || (e.probe && e.probe())) out.push_back(e.word);
         return out;
     }();
     return words;

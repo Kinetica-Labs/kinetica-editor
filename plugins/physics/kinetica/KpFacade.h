@@ -19,7 +19,7 @@ struct Turn { double w = 1, x = 0, y = 0, z = 0; }; // a rotation: a unit quater
 
 // A part of a body in the body's frame: a convex shape, or a mesh's triangles (a static body's only).
 struct Shape {
-    enum class Kind { Box, Sphere, Capsule, Hull, Mesh } kind = Kind::Box;
+    enum class Kind { Box, Sphere, Capsule, Cylinder, Hull, Mesh } kind = Kind::Box;
     Vec half{0.5, 0.5, 0.5};                        // a box's half extents
     double radius = 0.5, halfHeight = 0;            // a sphere's; a capsule's, along its own y
     std::vector<Vec> points;                        // a hull's points; a mesh's vertices
@@ -80,13 +80,18 @@ struct Settings {
     int substeps = 4;
     double contactHertz = 30, contactDamping = 10;
     bool sleeping = true;
+    bool gpu = false;
+    double jointHertz = 60, jointDamping = 2;
+    std::string solver;
 };
 
 class World {
 public:
     World(const Settings& settings, const Vec& gravity);
     ~World();
-    static std::string engine();
+    std::string engine() const;
+    static bool gpuAvailable();
+    bool massMode() const;
 
     int addBody(const Body& body, const std::vector<Shape>& shapes, std::string& error); // -1 and why when it cannot be made
     void removeBody(int body); // the engine keeps every body it was given: a removed one stays, shapeless and still

@@ -36,6 +36,7 @@ struct PhysicsSettings {
     bool continuous = true;        // fast bodies do not pass through static ones
     Real linearDamping = 0, angularDamping = 0; // every body's, 1/s
     bool gpu = false;              // on the graphics card, where the engine can (physicsGpuEngines()); else the processor
+    std::string solver;            // Kinetica CPU step: empty = soft, box_step, exact, mass. gpu selects mass.
 };
 
 // The physics engines built in, by the word a scene names one with; the first is the default (plugins/physics/Engines.cpp).

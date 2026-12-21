@@ -115,6 +115,7 @@ public:
     void setShowHud(bool on);
     bool showHud() const { return showHud_; }
     double liveFps() const;                     // over the last 30 painted frames
+    double physicsHz() const { return editMode_ ? 0 : physicsHz_; } // completed simulation frames per wall second
     double realtime() const { return realtime_; } // scene seconds a wall second, over the last second (0: editing)
     // The GPU's time for a frame and for its shadow pass, from timer queries two frames old (-1: none, a GL without
     // timer queries). A view bound by the GPU shows here, not in paintMs: the CPU only hands the frame over.
@@ -815,7 +816,9 @@ private:
     int lastClickIndex_ = -1;
 
     // fps
-    qint64 fpsLast_ = 0;
+    QElapsedTimer rateClock_;
+    uint64_t physicsFrame_ = 0;
+    double physicsHz_ = 0;
     int fpsFrames_ = 0;
     float fps_ = 0, paintMs_ = 0;
     qint64 paintNs_ = 0;

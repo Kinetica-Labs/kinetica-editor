@@ -657,7 +657,7 @@ void EditorOps::addViewOps() {
             "{on?: bool}", [this](const QJsonObject& a) {
         if (a.contains("on")) view_->setShowHud(a.value("on").toBool());
         if (auto* act = window_->findChild<QAction*>("actionHud")) act->setChecked(view_->showHud()); // the menu says what the view shows
-        return ok({{"on", view_->showHud()}, {"fps", view_->liveFps()}, {"paint_ms", double(view_->paintMs())},
+        return ok({{"on", view_->showHud()}, {"fps", view_->liveFps()}, {"physics_hz", view_->physicsHz()}, {"paint_ms", double(view_->paintMs())},
                    {"gpu_ms", double(view_->gpuMs())}, {"gpu_shadow_ms", double(view_->gpuShadowMs())},
                    {"realtime", view_->realtime()}, {"renderer", view_->renderer()}});
     });
@@ -832,7 +832,8 @@ void EditorOps::addStateOp() {
                                                           {"step_ms", t.stepMs}, {"step_max_ms", t.stepMaxMs}, {"publish_ms", t.publishMs},
                                                           {"commands_per_frame", t.commandsPerFrame}, {"slowest_command_ms", t.slowestCommandMs},
                                                           {"slowest_command", QString::fromStdString(t.slowestCommand)},
-                                                          {"render_fps", double(view_->renderFps())}, {"paint_ms", double(view_->paintMs())},
+                                                          {"render_fps", double(view_->renderFps())}, {"physics_hz", view_->physicsHz()},
+                                                          {"paint_ms", double(view_->paintMs())},
                                                           {"renderer", view_->renderer()}});
                 reply(state);
             }, Qt::QueuedConnection);

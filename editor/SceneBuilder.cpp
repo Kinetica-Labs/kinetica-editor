@@ -624,6 +624,7 @@ void SceneBuilder::updateGizmoTarget() {
 // where the selected object's body is now, not where it was put.
 void SceneBuilder::onSimulationSnapshot(const Frame& s) {
     if (editing()) return;
+    worldPanel_->showRunningEngine(s.engine);
     const Camera* through = cameraById(throughId_);
     bool aimed = through && through->kind == CameraKind::Target && through->target;
     if (aimed) {

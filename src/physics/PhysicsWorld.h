@@ -36,6 +36,7 @@ struct ShapeDesc {
     Quaternion rotation;
     Real friction = 0.5_r, restitution = 0;
     bool trigger = false; // a zone: it touches nothing; triggered() tells the bodies whose shapes are inside it
+    bool cylinder = false; // Hull from a Y cylinder: radius and halfHeight retain the analytic source for native solvers
 };
 
 // How far a shape reaches from its own centre, m: half its size, at the most.
