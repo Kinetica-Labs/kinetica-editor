@@ -108,6 +108,116 @@ def plan(costmap, start, goal, limit=40000):
     return None
 
 
+class ScanOdometry:
+    """Correct planar translation against a nearby keyframe. Heading stays with the gyro."""
+
+    CELL_M = 0.25
+    KEYFRAME_M = 0.75
+    MAX_SHIFT_M = 0.09
+    GAIN = 0.38
+
+    def __init__(self, mount, fov, rows, fov_v):
+        self.mount, self.fov, self.rows = mount, fov, rows
+        self.reference = None
+        # Several near-horizontal rings must agree on a surface above the floor.
+        self.beams = []
+        if rows > 1 and fov_v > 0:
+            for j in range(rows):
+                el = fov_v * (j / (rows - 1) - 0.5)
+                if abs(el) < math.radians(5):
+                    self.beams.append((j, math.cos(el), math.sin(el)))
+
+    def points(self, ranges, height, pose):
+        x, z, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        forward, left = self.mount
+        x += forward * c - left * s
+        z -= forward * s + left * c
+        n = len(ranges) // self.rows
+        step = self.fov / (n if self.fov >= 2 * math.pi - 1e-9 else n - 1)
+        points = {}
+        for i in range(n):
+            distances = []
+            for j, co, si in self.beams:
+                d = ranges[j * n + i]
+                if 1 < d < 10 and LOW < height + d * si < HIGH:
+                    distances.append(d * co)
+            if len(distances) >= 2:
+                distances.sort()
+                d = distances[len(distances) // 2]
+                angle = yaw - self.fov / 2 + i * step
+                points[i] = x + d * math.cos(angle), z - d * math.sin(angle)
+        return points
+
+    def cell(self, x, z):
+        return math.floor(x / self.CELL_M), math.floor(z / self.CELL_M)
+
+    def anchor(self, points, position):
+        grid = {}
+        for i, (x, z) in points.items():
+            if i - 1 not in points or i + 1 not in points:
+                continue
+            x1, z1 = points[i - 1]
+            x2, z2 = points[i + 1]
+            span = math.hypot(x1 - x2, z1 - z2)
+            # Reject corners and jumps across an occluding edge.
+            if not 0.05 < span < 0.80 or min(math.hypot(x - x1, z - z1), math.hypot(x - x2, z - z2)) < 0.27 * span:
+                continue
+            u, v = (z1 - z2) / span, (x2 - x1) / span
+            if abs(u * (x - x1) + v * (z - z1)) <= 0.035:
+                grid.setdefault(self.cell(x, z), []).append((x, z, u, v))
+        self.reference = (grid, position) if grid else None
+
+    def match(self, points, grid):
+        # Weighted point-to-line fit for (dx, dz). One wall cannot constrain both axes.
+        xx = zz = xz = bx = bz = 0.0
+        count = 0
+        for x, z in points.values():
+            i, j = self.cell(x, z)
+            best, near = 0.22 ** 2, None
+            for a in (i - 1, i, i + 1):
+                for b in (j - 1, j, j + 1):
+                    for p in grid.get((a, b), ()):
+                        d = (p[0] - x) ** 2 + (p[1] - z) ** 2
+                        if d < best:
+                            best, near = d, p
+            if near is None:
+                continue
+            x0, z0, u, v = near
+            residual = u * (x0 - x) + v * (z0 - z)
+            if abs(residual) > 0.13:
+                continue
+            weight = min(1.0, 0.035 / max(abs(residual), 0.001))
+            xx += weight * u * u
+            xz += weight * u * v
+            zz += weight * v * v
+            bx += weight * u * residual
+            bz += weight * v * residual
+            count += 1
+        det = xx * zz - xz * xz
+        if count < 14 or det < 0.04 * (xx + zz) ** 2:
+            return None
+        return (zz * bx - xz * bz) / det, (xx * bz - xz * bx) / det
+
+    def update(self, ranges, height, pose):
+        if len(self.beams) < 2 or height is None or len(ranges) < self.rows * 3 or len(ranges) % self.rows:
+            return 0.0, 0.0
+        points = self.points(ranges, height, pose)
+        x, z, _ = pose
+        if self.reference is None:
+            self.anchor(points, (x, z))
+            return 0.0, 0.0
+        grid, start = self.reference
+        travel = math.dist((x, z), start)
+        correction = self.match(points, grid) if travel < 2 * self.KEYFRAME_M else None
+        dx = dz = 0.0
+        if correction is not None and math.hypot(*correction) < self.MAX_SHIFT_M:
+            dx, dz = (a * self.GAIN for a in correction)
+        if travel > self.KEYFRAME_M:
+            self.anchor({i: (a + dx, b + dz) for i, (a, b) in points.items()}, (x + dx, z + dz))
+        return dx, dz
+
+
 class Navigator:
     """The costmap, the plan to the goal and the carrot on it, for one car."""
 
@@ -117,14 +227,27 @@ class Navigator:
         self.rows, self.fov_v, self.height = rows, fov_v, None  # height: the lidar's above the ground, measured
         self.costmap = Costmap()
         self.path, self.carrot, self.goal = None, None, None
+        self.holding = False
+        self.odometry = ScanOdometry(mount, fov, rows, fov_v)
+        self.scan_ns = None
         self.replan_in, self.last_scan = 0.0, None
-        self.state = "Нет цели"
+        self.state = self.plan_state = "Нет цели"
 
     def observe(self, car, sensors):
-        ranges = sensors.get(self.lidar, {}).get("ranges")
-        if not ranges or ranges is self.last_scan or ranges == self.last_scan:
+        packet = sensors.get(self.lidar, {})
+        ranges, stamp = packet.get("ranges"), packet.get("sample_ns")
+        if not ranges or packet.get("problem") or len(ranges) % self.rows:
+            return
+        if stamp is not None:
+            if stamp < 0 or (self.scan_ns is not None and stamp <= self.scan_ns):
+                return
+            self.scan_ns = stamp
+        elif ranges == self.last_scan:
             return
         self.last_scan = ranges
+        dx, dz = self.odometry.update(ranges, self.height, (car.x, car.z, car.yaw))
+        car.x += dx
+        car.z += dz
         c, s = math.cos(car.yaw), math.sin(car.yaw)
         forward, left = self.mount
         origin = (car.x + forward * c - left * s, car.z - forward * s - left * c)
@@ -152,12 +275,24 @@ class Navigator:
         """The point the car should chase now, as path_setpoint gives one: {"position": (x, y, z)}."""
         if goal != self.goal:
             self.goal, self.replan_in = goal, 0.0
+            self.carrot = None
+        # Do not chase the heading of a vanishing error vector or centimetre RTK noise.
+        distance = math.hypot(goal[0] - car.x, goal[2] - car.z)
+        if distance <= (.12 if self.holding else .05):
+            self.holding = True
+            self.path, self.carrot, self.replan_in = None, None, 0.0
+            return None
+        self.holding = False
         self.replan_in -= dt
         if self.replan_in <= 0:
             self.replan_in = REPLAN_S
             path = plan(self.costmap, (car.x, car.z), (goal[0], goal[2]))
-            self.path = path or self.path
-            self.state = "Едет по плану" if path else "Пути нет - держит прежний"
+            self.path = path
+            self.plan_state = "Едет по плану" if path else "Пути нет"
+        if not self.path:
+            self.carrot = None
+            return None
+        self.state = self.plan_state
         if self.carrot is None:
             self.carrot = (car.x, car.z)
         if self.path:
@@ -167,9 +302,13 @@ class Navigator:
             move = min(gap, SPEED * dt)
             if gap > 1e-9:
                 self.carrot = (self.carrot[0] + dx / gap * move, self.carrot[1] + dz / gap * move)
-            if math.hypot(goal[0] - car.x, goal[2] - car.z) < 0.15:
-                self.state = "У цели"
         return {"position": (self.carrot[0], goal[1], self.carrot[1])}
+
+    def progress(self, car):
+        """Report distance to the destination, even while tracking an intermediate setpoint."""
+        distance = math.hypot(self.goal[0] - car.x, self.goal[2] - car.z)
+        self.state = "У цели" if distance < 0.15 and abs(car.speed) < 0.05 else self.plan_state
+        return distance
 
     def _ahead(self, car):
         """The point LOOKAHEAD along the plan past the plan's point nearest to the car."""

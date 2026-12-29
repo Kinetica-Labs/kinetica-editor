@@ -13,17 +13,39 @@
   <a href="docs/constitution.md">Конституция</a>
 </p>
 
-<p align="center">
-  <a href="https://kinetica-labs.github.io/kinetica-docs/"><img src="docs/images/showcase.gif" alt="Рука UR5e крутит ферзя кистью и ставит мат, шар на маятнике сносит башню из брусков: формулы, текстуры и свет в одной сцене" width="640"></a><br>
-  <sub>▶ <a href="https://kinetica-labs.github.io/kinetica-docs/">Фильм целиком, 29 с</a> — сцена плагина <a href="https://github.com/Kinetica-Labs/kinetica-plugins/tree/main/showcase">showcase</a>, снятая самим редактором</sub>
-</p>
+## Терминал DEPZ · четыре робота в одном заезде
+
+[![Husky везёт Go2 и E58, дрон взлетает, Go2 сходит на площадку, Люми едет последним](docs/media/depz-terminal.gif)](https://raw.githubusercontent.com/Kinetica-Labs/kinetica-editor/refs/heads/demo/depz-terminal/docs/media/DEPZ-Detour-RU.mp4)
+
+**[Смотреть фильм · 72 с, русский звук](https://raw.githubusercontent.com/Kinetica-Labs/kinetica-editor/refs/heads/demo/depz-terminal/docs/media/DEPZ-Detour-RU.mp4)** · [Открыть сцену](examples/scenes/DEPZ-Detour.kscene) · [Контроллер](examples/plugins/depz_yard/plugin.py) · [Как повторить эксперимент](examples/ros2/depz_yard/README.md)
+
+Husky объезжает ящик по маршруту Nav2. На крыше едут дрон E58 и четвероногий Go2.
+На **00:30** передняя лапа уже касается площадки, пока задняя опирается на крышу.
+На **00:45** стартует Люми. Все четыре робота движутся за счёт приводов и контактов
+в одной физической симуляции на CPU. Для объезда используется заранее известная карта.
+
+### Запустить у себя на Linux
+
+Нужны Git, CMake 3.22+, Ninja, компилятор C++17, Python 3.10+ и Qt 6 с модулями
+OpenGLWidgets, Svg, LinguistTools и заголовками GuiPrivate.
+Для Qt вне `~/Qt/6.7.3/gcc_64` задайте `CMAKE_PREFIX_PATH`.
+При первом запуске скрипт скачает зависимости и соберёт редактор. Маршрут уже рассчитан.
+
+```sh
+git clone --depth 1 --branch demo/depz-terminal https://github.com/Kinetica-Labs/kinetica-editor.git kinetica-terminal
+cd kinetica-terminal
+bash examples/ros2/depz_yard/run.sh
+```
+
+В редакторе выберите **Плагины → Автооператор**, затем **Пуск**. Кнопка **Ручная камера**
+возвращает управление. Для проверки без съёмки выполните `bash examples/ros2/depz_yard/run.sh --check`.
 
 # Kinetica Editor
 
 Редактор робототехники на C++17 и Qt 6: рука-манипулятор, дрон, колёсный робот, их суставы, приводы и
-неидеальные датчики (энкодеры, IMU, сонар, стереокамера). Физика твёрдых тел — готовый движок
-[Box3D](https://github.com/erincatto/box3d) за тонкой границей `src/physics/PhysicsWorld.h`
-([docs/box3d-backend.md](docs/box3d-backend.md)).
+неидеальные датчики (энкодеры, IMU, сонар, стереокамера). В этой сборке доступны Kinetica Physics и
+[Box3D](https://github.com/erincatto/box3d). Редактор вызывает выбранный движок через
+[PhysicsWorld](src/physics/PhysicsWorld.h).
 
 Каждое действие в окне — операция API и строка Python в консоли: то же самое делают скрипт и ИИ-агент
 по сети (`--api`, MCP). **Скрипты** — сцена кодом: файл Python строит или меняет сцену и
@@ -37,7 +59,7 @@ Python, `@command` становится кнопкой, строкой конс�
 (`python3 examples/python/01_hello.py` — первая из девяти ступеней: от падающего куба до дрона и анимации, `docs/scripts.md`) или `ke::Scene` в C++ (`examples/cpp/hello.cpp`); начать с неё —
 [docs/scripts.md](docs/scripts.md), «Без окна».
 
-Состояние: готовы ядро, модель сцены робота, физика на Box3D, мир робота с суставами, приводами, датчиками и питанием, ИК,
+Состояние: готовы ядро, модель сцены робота, два физических движка, мир робота с суставами, приводами, датчиками и питанием, ИК,
 окно редактора, плагины, импорт URDF и glTF. Пример — UR5e с целью ИК, схватом и кубиками (`examples/scenes/ur5e.kscene`).
 
 ### Пять демонстрационных сцен
@@ -57,6 +79,11 @@ Python, `@command` становится кнопкой, строкой конс�
 В галерее также доступны исходные примеры Husky и X500.
 
 ## Как это выглядит
+
+<p align="center">
+  <a href="https://kinetica-labs.github.io/kinetica-docs/"><img src="docs/images/showcase.gif" alt="Рука UR5e крутит ферзя кистью и ставит мат, шар на маятнике сносит башню из брусков: формулы, текстуры и свет в одной сцене" width="640"></a><br>
+  <sub>▶ <a href="https://kinetica-labs.github.io/kinetica-docs/">Фильм целиком, 29 с</a> — сцена плагина <a href="https://github.com/Kinetica-Labs/kinetica-plugins/tree/main/showcase">showcase</a>, снятая самим редактором</sub>
+</p>
 
 Окно — девять групп: 1 создание («Фигура», «Свет», «Камера»), 2 запуск («Пуск», «Запись», «Пауза», «Стоп»),
 3 что действует на тело («Магнит», «Сила», «Добавить датчик»), 4 «Отменить» и «Повторить», 5 полка инструментов слева, 6 3D-вид, 7 инспектор справа,

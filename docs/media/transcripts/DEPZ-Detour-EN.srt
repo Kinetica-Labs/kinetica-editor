@@ -1,0 +1,69 @@
+1
+00:00:00,400 --> 00:00:05,080
+Four robots. Kinetica's physics engine
+calculates how they move.
+
+2
+00:00:05,200 --> 00:00:06,651
+Two passengers ride on the roof.
+
+3
+00:00:08,000 --> 00:00:13,499
+The direct route is blocked. Nav2 planned
+a detour using a map of the yard.
+
+4
+00:00:14,200 --> 00:00:17,102
+Friction keeps both passengers on the roof.
+
+5
+00:00:18,000 --> 00:00:21,580
+Steps ahead. The carrier stops here.
+
+6
+00:00:21,700 --> 00:00:24,880
+Go2 stands up. The drone is ready for takeoff.
+
+7
+00:00:25,000 --> 00:00:27,496
+The blue lines show lidar rays.
+
+8
+00:00:29,033 --> 00:00:33,480
+Watch the gap. One foot is on the platform,
+another is still on the roof.
+
+9
+00:00:33,600 --> 00:00:38,047
+The red dots show where the robot's feet
+touch the steps.
+
+10
+00:00:39,100 --> 00:00:41,503
+Go2 heads for the orange marker.
+
+11
+00:00:45,400 --> 00:00:48,205
+The signal is in. It's Lumi's turn.
+
+12
+00:00:49,400 --> 00:00:53,622
+Two wheels. Lumi constantly adjusts
+to stay upright.
+
+13
+00:00:55,000 --> 00:00:58,506
+Just over three metres from start to finish.
+
+14
+00:00:59,300 --> 00:01:02,946
+The gyroscope measures how fast
+Lumi's tilt changes.
+
+15
+00:01:03,600 --> 00:01:06,897
+Lumi brakes and holds its balance.
+
+16
+00:01:08,750 --> 00:01:10,201
+All four robots have reached their targets.

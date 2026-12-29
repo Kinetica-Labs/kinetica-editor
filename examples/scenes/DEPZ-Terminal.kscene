@@ -1,0 +1,1988 @@
+# Kinetica scene (Kinetica 0.3.1)
+world gravity 0 -9.81 0 size 20 8 16 duration 120
+physics engine kinetica-physics substeps 32 sleeping 0 continuous 1 solver box_step
+entity "Терминал · бетон"
+  object id 1 visible 1 locked 1
+  shape plane size 50 0.02 50 position 0 -0.011 0 rotation 0 0 0 color 0.65 0.72 0.81
+  texture kind image repeats 0.28 file "../models/depz-yard/concrete.jpg"
+  collider kind auto fit 1 size 1 1 1 offset 0 0 0 rotation 0 0 0
+end
+entity "Husky · посадочная палуба"
+  object id 1080 visible 1 locked 0
+  shape box size 1.18 0.036 0.68 position -3.42 0.458 -2.55 rotation 0 0 0 color .09 .18 .23
+  collider kind box fit 1 size 1.18 .036 .68 offset 0 0 0 rotation 0 0 0
+  rigid density 100 friction 1.2 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 2.95
+end
+joint "Husky · крепление палубы"
+  object id 1081
+  link a 1080 b 1032 anchor_a 0 0 0 frame_a 0 0 0 anchor_b -.07 .182 0 frame_b 0 0 0
+end
+sensor "Husky · RTK"
+  object id 1075 visible 1 locked 0 parent 1032
+  pose position 0 .29 0 rotation 0 90 90 color .8 .84 .9
+  gnss noise 1 seed 337
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m .011 v_acc_m .011 vel_acc_m_s .05 corr_s 60 ttff_s 2 mass_kg 0
+end
+entity "Палуба · бортовой огонь"
+  object id 1085 visible 1 locked 0 parent 1080
+  shape box size 1.15 .004 .016 position 0 .018 -0.32 rotation 0 0 0 color .12 .85 1
+  emission color .12 .85 1 intensity 2
+end
+entity "Палуба · бортовой огонь"
+  object id 1087 visible 1 locked 0 parent 1080
+  shape box size 1.15 .004 .016 position 0 .018 0.32 rotation 0 0 0 color .12 .85 1
+  emission color .12 .85 1 intensity 2
+end
+entity "Приёмная эстакада"
+  object id 150 visible 1 locked 1
+  shape box size 3.78 .458 4.18 position 2.19 .229 -1.39 rotation 0 0 0 color .21 .31 .38
+  collider kind box fit 1 size 3.78 .458 4.18 offset 0 0 0 rotation 0 0 0
+  rigid density 500 friction .7 restitution 0 fixed 1 velocity 0 0 0 angular_velocity 0 0 0
+end
+entity "Husky · опоры грузовой платформы"
+  object id 1088 visible 1 locked 0 parent 1080
+  shape mesh file "../models/depz-terminal/roof.obj" size 1.02 .043 .48 position 0 -.039 0 rotation 0 0 0 color .14 .23 .29
+end
+entity "Шасси"
+  object id 1032 visible 1 locked 0
+  shape box size .86 .22 .40 position -3.35 .276 -2.55 rotation 0 0 0 color 0.38 0.64 0.69 opacity 0
+  rigid density 500 friction 0.8 restitution 0.05 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 44
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+  component depz_yard.path_follower body_length 1.18 body_width .68 front_left 1050 front_right 1052 goal 1060 imu 1058 rear_left 1054 rear_right 1056 lidar 0 gnss 1075 wheel_scale 0.96399999999999997
+end
+entity "Ступица — передняя правая"
+  object id 1033 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position -3.094 0.1778 -2.375 rotation 90 0 0 color 0.88 0.48 0.17 opacity 0
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица — передняя левая"
+  object id 1035 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position -3.094 0.1778 -2.725 rotation -90 0 0 color 0.88 0.48 0.17 opacity 0
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица — задняя правая"
+  object id 1037 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position -3.606 0.1778 -2.375 rotation 90 0 0 color 0.88 0.48 0.17 opacity 0
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Ступица — задняя левая"
+  object id 1039 visible 1 locked 0
+  shape box size 0.08 0.08 0.08 position -3.606 0.1778 -2.725 rotation -90 0 0 color 0.88 0.48 0.17 opacity 0
+  rigid density 500 friction 0.5 restitution 0.02 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.55
+  collider kind box fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — переднее правое"
+  object id 1041 visible 1 locked 0
+  shape cylinder size 0.355598 0.1143 0.355598 position -3.094 0.1778 -2.275 rotation 90 0 0 color 0.23 0.285 0.34 opacity 0
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — переднее левое"
+  object id 1043 visible 1 locked 0
+  shape cylinder size 0.355598 0.1143 0.355598 position -3.094 0.1778 -2.825 rotation -90 0 0 color 0.23 0.285 0.34 opacity 0
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — заднее правое"
+  object id 1045 visible 1 locked 0
+  shape cylinder size 0.355598 0.1143 0.355598 position -3.606 0.1778 -2.275 rotation 90 0 0 color 0.23 0.285 0.34 opacity 0
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Колесо — заднее левое"
+  object id 1047 visible 1 locked 0
+  shape cylinder size 0.355598 0.1143 0.355598 position -3.606 0.1778 -2.825 rotation -90 0 0 color 0.23 0.285 0.34 opacity 0
+  rigid density 500 friction 0.82 restitution 0.025 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.95
+  collider kind cylinder fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+entity "Кузов Husky A200"
+  object id 1063 visible 1 locked 0 parent 1032
+  tags body_shell
+  shape mesh file "../models/husky-a200/body.obj" size 0.9854 .254568 .59 position 0 0 0 rotation 0 0 0 color 0.72 0.47 0.88
+end
+entity "Шина Husky · ПЛ"
+  object id 1064 visible 1 locked 0 parent 1043
+  shape mesh file "../models/husky-a200/wheel.obj" size .355598 .1143 .355598 position 0 0 0 rotation 0 0 0 color 0.33 0.8 0.8
+end
+entity "Шина Husky · ПП"
+  object id 1065 visible 1 locked 0 parent 1041
+  shape mesh file "../models/husky-a200/wheel.obj" size .355598 .1143 .355598 position 0 0 0 rotation 0 0 0 color 0.93 0.42 0.55
+end
+entity "Шина Husky · ЗЛ"
+  object id 1066 visible 1 locked 0 parent 1047
+  shape mesh file "../models/husky-a200/wheel.obj" size .355598 .1143 .355598 position 0 0 0 rotation 0 0 0 color 0.91 0.5 0.28
+end
+entity "Шина Husky · ЗП"
+  object id 1067 visible 1 locked 0 parent 1045
+  shape mesh file "../models/husky-a200/wheel.obj" size .355598 .1143 .355598 position 0 0 0 rotation 0 0 0 color 0.31 0.59 0.92
+end
+joint "Подвеска — передняя правая"
+  object id 1034
+  link a 1033 b 1032 anchor_a 0 -.04 0 frame_a 0 -90.00001 180 anchor_b 0.256 -0.0982 0.135 frame_b 0 -90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 12000 damping 320 target 0 velocity 0
+end
+joint "Подвеска — передняя левая"
+  object id 1036
+  link a 1035 b 1032 anchor_a 0 -.04 0 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b 0.256 -0.0982 -0.135 frame_b 0 90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 12000 damping 320 target 0 velocity 0
+end
+joint "Подвеска — задняя правая"
+  object id 1038
+  link a 1037 b 1032 anchor_a 0 -.04 0 frame_a 0 -90.00001 180 anchor_b -0.256 -0.0982 0.135 frame_b 0 -90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 12000 damping 320 target 0 velocity 0
+end
+joint "Подвеска — задняя левая"
+  object id 1040
+  link a 1039 b 1032 anchor_a 0 -.04 0 frame_a -6.1066647e-13 90.000015 -179.99998 anchor_b -0.256 -0.0982 -0.135 frame_b 0 90 90
+  limit tx lower -0.06 upper 0.06
+  drive tx stiffness 12000 damping 320 target 0 velocity 0
+end
+joint "Ось — передняя правая"
+  object id 1042
+  link a 1041 b 1033 anchor_a 0 -.06 0 frame_a 0 -90 90 anchor_b 0 0.04 0 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось — передняя левая"
+  object id 1044
+  link a 1043 b 1035 anchor_a 0 -.06 0 frame_a -1.0245283e-05 -90.00001 -89.99999 anchor_b 0 0.04 0 frame_b 0 -90 -90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось — задняя правая"
+  object id 1046
+  link a 1045 b 1037 anchor_a 0 -.06 0 frame_a 0 -90 90 anchor_b 0 0.04 0 frame_b 0 -90 90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+joint "Ось — задняя левая"
+  object id 1048
+  link a 1047 b 1039 anchor_a 0 -.06 0 frame_a -1.0245283e-05 -90.00001 -89.99999 anchor_b 0 0.04 0 frame_b 0 -90 -90
+  free rx
+  dcmotor rx voltage 12 resistance 0.82 constant 1.15
+end
+battery "Батарея 1"
+  object id 1049
+  cells series 3 parallel 1 capacity 2.5 r0 0.03 r1 0.015 c1 2000 cutoff 3 soc 1
+end
+driver "Драйвер 1"
+  object id 1050
+  bridge joint 1044 dof rx battery 1049 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 2"
+  object id 1052
+  bridge joint 1042 dof rx battery 1049 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 3"
+  object id 1054
+  bridge joint 1048 dof rx battery 1049 duty 0 switches 0.1 limit 9 stop brake
+end
+driver "Драйвер 4"
+  object id 1056
+  bridge joint 1046 dof rx battery 1049 duty 0 switches 0.1 limit 9 stop brake
+end
+sensor "Энкодер 1"
+  object id 1051 visible 1 locked 0 parent 1044
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 2"
+  object id 1053 visible 1 locked 0 parent 1042
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 3"
+  object id 1055 visible 1 locked 0 parent 1048
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер 4"
+  object id 1057 visible 1 locked 0 parent 1046
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "IMU 1"
+  object id 1058 visible 1 locked 0 parent 1032
+  pose position 0 0 0 rotation -90 0 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 250 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 0 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+entity "Цель · Husky"
+  object id 1060 visible 0 locked 1
+  shape box size 1.04 1.04 1.04 position -0.2 0.53 -2.55 rotation 0 0 0 color 0.12 0.8 1 opacity 0.18
+  goal effector 1032
+end
+entity "Корпус"
+  object id 2002 visible 1 locked 0
+  shape box size 0.376 0.114 0.196 position -3.52 0.57385 -2.55 rotation 0 0 0 color 0.2 0.2 0.22 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 4.8137 center_of_mass 0 0 0 inertia 0.0155493 0.0662823 0.0582847 0 0 0
+  collider kind box fit 0 size 0.46 0.1857 0.194 offset 0.102 -0.004 0.0002 rotation 0 0 0
+end
+entity "FL_hip"
+  object id 2003 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -3.3319 0.57385 -2.63675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset -0.0106 -0.0001 0.0405 rotation 0 0 0
+end
+entity "FL_thigh"
+  object id 2004 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -3.436904228 0.5560634314542712 -2.67675 rotation 0 0 -80.3859786568545 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0968 0.2779 0.0734 offset 0 0.0181 0.0201 rotation 0 0 0
+end
+entity "FL_calf"
+  object id 2005 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -3.436904228 0.5204902943628137 -2.67675 rotation 0 0 80.3859786568545 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0585 0.267 0.0585 offset 0.0032 0.0041 -0.0001 rotation 0 0 0
+end
+entity "FR_hip"
+  object id 2009 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -3.3319 0.57385 -2.46325 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 -0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset -0.0106 0.0001 -0.0405 rotation 0 0 0
+end
+entity "FR_thigh"
+  object id 2010 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -3.436904228 0.5560634314542712 -2.42325 rotation 0 0 -80.3859786568545 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 -0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0969 0.2779 0.0733 offset 0 0.0181 -0.0202 rotation 0 0 0
+end
+entity "FR_calf"
+  object id 2011 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -3.436904228 0.5204902943628137 -2.42325 rotation 0 0 80.3859786568545 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0584 0.267 0.0584 offset 0.0032 0.0041 0.0001 rotation 0 0 0
+end
+entity "RL_hip"
+  object id 2015 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -3.7081 0.57385 -2.63675 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset 0.0106 0.0001 0.0405 rotation 0 0 0
+end
+entity "RL_thigh"
+  object id 2016 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -3.813104228 0.5560634314542712 -2.67675 rotation 0 0 -80.3859786568545 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0968 0.2779 0.0734 offset 0 0.0181 0.0201 rotation 0 0 0
+end
+entity "RL_calf"
+  object id 2017 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -3.813104228 0.5204902943628137 -2.67675 rotation 0 0 80.3859786568545 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0585 0.267 0.0585 offset 0.0032 0.0041 -0.0001 rotation 0 0 0
+end
+entity "RR_hip"
+  object id 2021 visible 1 locked 0
+  shape cylinder size 0.092 0.04 0.092 position -3.7081 0.57385 -2.46325 rotation 0 0 0 color 0.15 0.15 0.16 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.629 center_of_mass 0 0 -0.04
+  collider kind box fit 0 size 0.1181 0.0985 0.0756 offset 0.0106 -0.0001 -0.0405 rotation 0 0 0
+end
+entity "RR_thigh"
+  object id 2022 visible 1 locked 0
+  shape box size 0.03 0.213 0.034 position -3.813104228 0.5560634314542712 -2.42325 rotation 0 0 -80.3859786568545 color 0.85 0.85 0.87 opacity 0
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.933325 center_of_mass 0 0.0759996 -0.019315 inertia 0.00442813 0.000656073 0.00426335 0 0 0
+  collider kind box fit 0 size 0.0969 0.2779 0.0733 offset 0 0.0181 -0.0202 rotation 0 0 0
+end
+entity "RR_calf"
+  object id 2023 visible 1 locked 0
+  shape cylinder size 0.04 0.213 0.04 position -3.813104228 0.5204902943628137 -2.42325 rotation 0 0 80.3859786568545 color 0.12 0.12 0.12 opacity 0
+  rigid density 500 friction 0.8 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.181172 center_of_mass 0 -0.039697 0 inertia 0.00138534 3.31545e-05 0.00137333 0 0 0
+  collider kind capsule fit 0 size 0.0584 0.267 0.0584 offset 0.0032 0.0041 0.0001 rotation 0 0 0
+end
+entity "Go2 base"
+  object id 2061 visible 1 locked 0 parent 2002
+  shape mesh file "../models/depz-go2/base.obj" size 0.459956 0.459956 0.459956 position 0.10198 -0.0040025115 0.000223 rotation -90 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_hip"
+  object id 2064 visible 1 locked 0 parent 2003
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position -0.010576993 -0.00014650822 0.0405335 rotation -90 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_thigh"
+  object id 2065 visible 1 locked 0 parent 2004
+  shape mesh file "../models/depz-go2/thigh.obj" size 0.277931 0.277931 0.277931 position 3.490597e-05 0.018111572 0.020087503 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FL_calf"
+  object id 2066 visible 1 locked 0 parent 2005
+  shape mesh file "../models/depz-go2/calf.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519097 0.004262801 -0.00020208955 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FL_foot"
+  object id 2069 visible 1 locked 0 parent 2005
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033761896 -0.11001921 -2.7492642e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FR_hip"
+  object id 2070 visible 1 locked 0 parent 2009
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position -0.010576993 0.00014647841 -0.04053351 rotation 89.98021 0 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FR_thigh"
+  object id 2071 visible 1 locked 0 parent 2010
+  shape mesh file "../models/depz-go2/thigh_mirror.obj" size 0.277931 0.277931 0.277931 position 3.490597e-05 0.018111572 -0.020087406 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 FR_calf"
+  object id 2072 visible 1 locked 0 parent 2011
+  shape mesh file "../models/depz-go2/calf_mirror.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519097 0.004262801 0.00020200014 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 FR_foot"
+  object id 2075 visible 1 locked 0 parent 2011
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033761896 -0.11001921 -2.7507544e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RL_hip"
+  object id 2076 visible 1 locked 0 parent 2015
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position 0.010576993 0.0001474917 0.0405335 rotation 89.98021 179.99997 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RL_thigh"
+  object id 2077 visible 1 locked 0 parent 2016
+  shape mesh file "../models/depz-go2/thigh.obj" size 0.277931 0.277931 0.277931 position 3.500469e-05 0.0181116 0.020087503 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RL_calf"
+  object id 2078 visible 1 locked 0 parent 2017
+  shape mesh file "../models/depz-go2/calf.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519144 0.0042627947 -0.00020208955 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RL_foot"
+  object id 2081 visible 1 locked 0 parent 2017
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033760704 -0.11001924 -2.7492642e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RR_hip"
+  object id 2082 visible 1 locked 0 parent 2021
+  shape mesh file "../models/depz-go2/hip.obj" size 0.118078 0.118078 0.118078 position 0.010576993 -0.00014549494 -0.04053351 rotation -90 179.99997 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RR_thigh"
+  object id 2083 visible 1 locked 0 parent 2022
+  shape mesh file "../models/depz-go2/thigh_mirror.obj" size 0.277931 0.277931 0.277931 position 3.500469e-05 0.0181116 -0.020087406 rotation -90 7.2445096e-06 0 color 0.1233 0.1233 0.1233
+end
+entity "Go2 RR_calf"
+  object id 2084 visible 1 locked 0 parent 2023
+  shape mesh file "../models/depz-go2/calf_mirror.obj" size 0.2666529 0.2666529 0.2666529 position 0.0032519144 0.0042627947 0.00020200014 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "Go2 RR_foot"
+  object id 2087 visible 1 locked 0 parent 2023
+  shape mesh file "../models/depz-go2/foot.obj" size 0.0453079 0.0453079 0.0453079 position -0.0033760704 -0.11001924 -2.7507544e-05 rotation -90 -4.8296733e-06 0 color 0.04 0.04 0.04
+end
+entity "DEPZ Minima"
+  object id 2114 visible 1 locked 0 parent 2002
+  shape mesh file "../models/depz/depz-minima.obj" size 0.0823 0.0823 0.0823 position 0.3005 0.005 0 rotation -90 0 0 color 1 1 1
+end
+joint "FL_hip_joint"
+  object id 2006
+  link a 2003 b 2002 anchor_a 0 0 0.04 frame_a 0 0 0 anchor_b 0.1881 0 -0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "FL_thigh_joint"
+  object id 2007
+  link a 2004 b 2003 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 -0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 1.403 velocity 0 force 23.7
+end
+joint "FL_calf_joint"
+  object id 2008
+  link a 2005 b 2004 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -2.806 velocity 0 force 35.55
+end
+joint "FR_hip_joint"
+  object id 2012
+  link a 2009 b 2002 anchor_a 0 0 -0.04 frame_a 0 0 0 anchor_b 0.1881 0 0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "FR_thigh_joint"
+  object id 2013
+  link a 2010 b 2009 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 1.403 velocity 0 force 23.7
+end
+joint "FR_calf_joint"
+  object id 2014
+  link a 2011 b 2010 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -2.806 velocity 0 force 35.55
+end
+joint "RL_hip_joint"
+  object id 2018
+  link a 2015 b 2002 anchor_a 0 0 0.04 frame_a 0 0 0 anchor_b -0.1881 0 -0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "RL_thigh_joint"
+  object id 2019
+  link a 2016 b 2015 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 -0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 1.403 velocity 0 force 23.7
+end
+joint "RL_calf_joint"
+  object id 2020
+  link a 2017 b 2016 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -2.806 velocity 0 force 35.55
+end
+joint "RR_hip_joint"
+  object id 2024
+  link a 2021 b 2002 anchor_a 0 0 -0.04 frame_a 0 0 0 anchor_b -0.1881 0 0.04675 frame_b 0 0 0
+  limit rx lower -0.863 upper 0.863
+  drive rx stiffness 100 damping 1 target 0 velocity 0 force 23.7
+end
+joint "RR_thigh_joint"
+  object id 2025
+  link a 2022 b 2021 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 0 0.04 frame_b 0 90 0
+  limit rx lower -0.686 upper 4.501
+  drive rx stiffness 100 damping 2 target 1.403 velocity 0 force 23.7
+end
+joint "RR_calf_joint"
+  object id 2026
+  link a 2023 b 2022 anchor_a 0 0.1065 0 frame_a 0 90 0 anchor_b 0 -0.1065 0 frame_b 0 90 0
+  limit rx lower -2.818 upper -0.888
+  drive rx stiffness 100 damping 2 target -2.806 velocity 0 force 35.55
+end
+sensor "FL_hip_joint_encoder"
+  object id 2027 visible 1 locked 0 parent 2006
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "FL_thigh_joint_encoder"
+  object id 2028 visible 1 locked 0 parent 2007
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 1.403
+end
+sensor "FL_calf_joint_encoder"
+  object id 2029 visible 1 locked 0 parent 2008
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -2.806
+end
+sensor "FR_hip_joint_encoder"
+  object id 2030 visible 1 locked 0 parent 2012
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "FR_thigh_joint_encoder"
+  object id 2031 visible 1 locked 0 parent 2013
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 1.403
+end
+sensor "FR_calf_joint_encoder"
+  object id 2032 visible 1 locked 0 parent 2014
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -2.806
+end
+sensor "RL_hip_joint_encoder"
+  object id 2033 visible 1 locked 0 parent 2018
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "RL_thigh_joint_encoder"
+  object id 2034 visible 1 locked 0 parent 2019
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 1.403
+end
+sensor "RL_calf_joint_encoder"
+  object id 2035 visible 1 locked 0 parent 2020
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -2.806
+end
+sensor "RR_hip_joint_encoder"
+  object id 2036 visible 1 locked 0 parent 2024
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 0
+end
+sensor "RR_thigh_joint_encoder"
+  object id 2037 visible 1 locked 0 parent 2025
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference 1.403
+end
+sensor "RR_calf_joint_encoder"
+  object id 2038 visible 1 locked 0 parent 2026
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1000 dof rx reference -2.806
+end
+sensor "imu"
+  object id 2039 visible 1 locked 0 parent 2002
+  pose position 0 0.057 0 rotation -90 -90 0 color 0.8 0.8 0.8
+  imu noise 1 seed 4012
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 8 gyro_range_dps 2000 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 2 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "gnss"
+  object id 2040 visible 1 locked 0 parent 2002
+  pose position 0 0.057 0 rotation 0 90 90 color 0.8 0.8 0.8
+  gnss noise 1 seed 4013
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "lidar"
+  object id 2041 visible 1 locked 0 parent 2002
+  pose position 0.28945 -0.046819 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 4014
+  model "Unitree L1"
+  spec rays_h 180 fov_h_deg 180 rays_v 15 fov_v_deg 180 min_m 0.05 max_m 30 accuracy_mm 20 accuracy_pct 0 rate_hz 8 mass_kg 0.23
+end
+sensor "Камера спереди 1"
+  object id 2059 visible 1 locked 0 parent 2002
+  pose position 0.3095 0.005 0 rotation -90 0 0 color 0.8 0.8 0.8
+  camera width 640 height 360 fov 120 noise 1 seed 0
+end
+sensor "DEPZ Minima стерео"
+  object id 2116 visible 1 locked 0 parent 2002
+  pose position 0.3095 0.005 0 rotation -90 0 0 color 0.8 0.8 0.8
+  stereo width 640 height 400 fov 90 baseline 0.063 projector 0 noise 1 seed 0
+end
+entity "Цель · Go2"
+  object id 2043 visible 1 locked 0
+  shape box size 0.62 0.62 0.62 position 3.4 0.77 0.14 rotation 0 0 0 color 1 0.51 0.06 opacity 0.18
+  goal effector 2002
+end
+entity "Контур · Go2"
+  object id 2900 visible 1 locked 0 parent 2043
+  shape mesh file "../models/depz-yard/cube_edges.obj" size 0.6262 0.6262 0.6262 position 0 0 0 rotation 0 0 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 1.25
+end
+entity "Люми · шасси"
+  object id 3003 visible 1 locked 0
+  shape box size 0.145 0.058 0.1 position -1.65 0.0535 1.57 rotation 0 0 0 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 0.025 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.86 center_of_mass 0 0 -0.00223135
+  collider kind box fit 0 size 0.16 0.084 0.096 offset 0 0 0 rotation 0 0 0
+  component depz_yard.lumi_follow goal 3030 fix 3033 imu 3029 right 3015 left 3016 right_encoder 3017 left_encoder 3018 neck 3011 jack 3125
+end
+entity "Корпус"
+  object id 3004 visible 1 locked 0 parent 3003
+  shape mesh file "../models/lumi/case.obj" size 0.184 0.118 0.132 position 0 0.0165 0.001 rotation 0 0 0 color 1 1 1
+end
+entity "Голова"
+  object id 3005 visible 1 locked 0
+  shape box size 0.181 0.113 0.11 position -1.65 0.1995 1.57 rotation 0 0 0 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 0.4 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.285
+  collider kind box fit 0 size 0.232 0.142 0.146 offset 0 0 0 rotation 0 0 0
+end
+entity "Маска и антенна"
+  object id 3006 visible 1 locked 0 parent 3005
+  shape mesh file "../models/lumi/SeaGlass-head-display.obj" size 0.278 0.1953403 0.16375 position 0 0.0266701 0.00375 rotation 0 0 0 color 1 1 1
+end
+entity "Колесо · правое"
+  object id 3007 visible 1 locked 0
+  shape cylinder size 0.095 0.034 0.095 position -1.761 0.0535 1.57 rotation 0 0 -90 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 1.1 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.105
+  collider kind sphere fit 0 size 0.106 0.106 0.106 offset 0 0 0 rotation 0 0 0
+end
+entity "Шина · правое"
+  object id 3009 visible 1 locked 0 parent 3007
+  shape mesh file "../models/lumi/SeaGlass-wheel.obj" size 0.106 0.059 0.106 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "Колесо · левое"
+  object id 3008 visible 1 locked 0
+  shape cylinder size 0.095 0.034 0.095 position -1.539 0.0535 1.57 rotation 0 0 -90 color 0.16 0.21 0.27 opacity 0
+  rigid density 500 friction 1.1 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.105
+  collider kind sphere fit 0 size 0.106 0.106 0.106 offset 0 0 0 rotation 0 0 0
+end
+entity "Шина · левое"
+  object id 3010 visible 1 locked 0 parent 3008
+  shape mesh file "../models/lumi/SeaGlass-wheel.obj" size 0.106 0.059 0.106 position 0 0 0 rotation 0 0 0 color 1 1 1
+end
+entity "DEPZ Minima"
+  object id 3025 visible 1 locked 0
+  shape mesh file "../models/lumi/minima-pro.obj" size 0.0823 0.0823 0.0823 position -1.65 0.0345 1.63081736 rotation -90 -90 0 color 0.05 0.05 0.05
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.05
+  collider kind box fit 0 size 0.0169 0.0823 0.021 offset 0 0 0 rotation 0 0 0
+end
+entity "DEPZ · защитная оптика"
+  object id 3032 visible 1 locked 0 parent 3025
+  shape mesh file "../models/lumi/minima-glass.obj" size 0.06706 0.06706 0.06706 position 0.008225 0 0 rotation 0 0 0 color 0.105 0.3 0.51 opacity 0.43
+end
+entity "Дисплей · лицо Люми"
+  object id 3034 visible 1 locked 0 parent 3005
+  shape mesh file "../models/lumi/screen.obj" size 0.193 0.101 0.008 position 0 -0.001 0.081375 rotation 0 0 0 color 1 1 1
+  emission color 1 1 1 intensity 1.25
+end
+entity "DEPZ · логотип на крышке"
+  object id 3036 visible 1 locked 0 parent 3005
+  shape mesh file "../models/lumi/DEPZ-carbon.obj" size 0.082 0.01530667 0.0007 position 0 0.0075 -0.0749 rotation 0 0 0 color 1 1 1
+end
+entity "Индикатор · правый"
+  object id 3037 visible 1 locked 0 parent 3004
+  shape mesh file "../models/lumi/indicator.obj" size 0.016 0.02 0.003 position -0.06 -0.0035 0.0625 rotation 0 0 0 color 1 1 1
+  emission color 1 0.47 0.065 intensity 2.35
+end
+entity "Индикатор · левый"
+  object id 3038 visible 1 locked 0 parent 3004
+  shape mesh file "../models/lumi/indicator.obj" size 0.016 0.02 0.003 position 0.06 -0.0035 0.0625 rotation 0 0 0 color 1 1 1
+  emission color 1 0.47 0.065 intensity 2.35
+end
+entity "Люми · откидной упор"
+  object id 3124 visible 1 locked 0
+  shape box size 0.065 0.070 0.009 position -1.65 0.0705 1.519 rotation 0 0 0 color 0.14 0.21 0.24
+  rigid density 500 friction 0.6 restitution 0 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.022
+  collider kind box fit 1 size 0.065 0.070 0.009 offset 0 0 0 rotation 0 0 0
+end
+joint "Подъём · сервопривод"
+  object id 3125
+  link a 3124 b 3003 anchor_a 0 -0.035 0 frame_a 0 0 0 anchor_b 0 -0.018 -0.051 frame_b 0 0 0
+  limit rx lower -2.3 upper 0.01
+  drive rx stiffness 20 damping 0.35 target 0 velocity 0 force 1.5
+end
+joint "Поворот головы"
+  object id 3011
+  link a 3005 b 3003 anchor_a 0 -0.073 0 frame_a 0 0 90 anchor_b 0 0.073 0 frame_b 0 0 90
+  limit rx lower -1.38 upper 1.38
+  drive rx stiffness 1.9 damping 0.108 target 0 velocity 0
+end
+joint "Ось правая"
+  object id 3012
+  link a 3007 b 3003 anchor_a 0 0 0 frame_a 0 0 90 anchor_b -0.111 0 0 frame_b 0 0 0
+  free rx
+  dcmotor rx voltage 7.4 resistance 8 constant 0.52
+end
+joint "Ось левая"
+  object id 3013
+  link a 3008 b 3003 anchor_a 0 0 0 frame_a 0 0 90 anchor_b 0.111 0 0 frame_b 0 0 0
+  free rx
+  dcmotor rx voltage 7.4 resistance 8 constant 0.52
+end
+joint "Крепление DEPZ к шасси"
+  object id 3027
+  link a 3025 b 3003 anchor_a -0.00845 0 0 frame_a 90 0 0 anchor_b 0 -0.019 0.05236736 frame_b 0 -90.00001 0
+end
+battery "Батарея"
+  object id 3014
+  cells series 2 parallel 1 capacity 2.5 r0 0.03 r1 0.015 c1 2000 cutoff 3 soc 1
+end
+driver "Драйвер правый"
+  object id 3015
+  bridge joint 3012 dof rx battery 3014 duty 0 switches 0.1 limit 1 stop brake
+end
+driver "Драйвер левый"
+  object id 3016
+  bridge joint 3013 dof rx battery 3014 duty 0 switches 0.1 limit 1 stop brake
+end
+sensor "Энкодер правый"
+  object id 3017 visible 1 locked 0 parent 3012
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "Энкодер левый"
+  object id 3018 visible 1 locked 0 parent 3013
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  encoder lines 1024 dof rx
+end
+sensor "DEPZ Minima: стереопара"
+  object id 3026 visible 1 locked 0 parent 3025
+  pose position 0.00945 0 0 rotation 0 0 0 color 0.8 0.8 0.8
+  stereo width 1280 height 720 fov 50.869164 baseline 0.06067 projector 0 noise 1 seed 0
+end
+sensor "IMU · ориентация шасси"
+  object id 3029 visible 1 locked 0 parent 3003
+  pose position 0 0 0 rotation -90 0 0 color 0.2 0.9 1
+  imu noise 1 seed 42
+  model "ICM-20948"
+  spec rate_hz 1000 bandwidth_hz 42 accel_range_g 4 gyro_range_dps 500 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 0 gyro_offset_dps 0 scale_error_pct 0 cross_axis_pct 0 latency_ms 0 mag_rate_hz 100 mag_range_ut 4900 mag_bits 16 mag_noise_ut 0.18 mag_offset_ut 0 mass_kg 0
+end
+sensor "RTK · положение шасси"
+  object id 3033 visible 1 locked 0 parent 3003
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  gnss noise 1 seed 73
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "Ток · левый мотор"
+  object id 3111 visible 1 locked 0 parent 3013
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  current dof rx noise 0 seed 7
+  spec rate_hz 1000 range_a 5 noise_a 0 offset_a 0 step_a 0.0001 mass_kg 0
+end
+sensor "Ток · правый мотор"
+  object id 3112 visible 1 locked 0 parent 3012
+  pose position 0 0 0 rotation 0 0 0 color 0.8 0.84 0.9
+  current dof rx noise 0 seed 8
+  spec rate_hz 1000 range_a 5 noise_a 0 offset_a 0 step_a 0.0001 mass_kg 0
+end
+entity "Цель · Lumi"
+  object id 3030 visible 0 locked 1
+  shape box size 0.38 0.38 0.38 position 1.05 0.19 3.13 rotation 0 0 0 color 0.12 1 0.6 opacity 0.18
+  goal effector 3003
+end
+entity "Рама X500"
+  object id 4003 visible 1 locked 0
+  shape mesh file "../models/depz-e58/legs.obj" size 0.192 0.192 0.192 position -2.95 0.495 -2.55 rotation 0 0 0 color 0.085 0.09 0.1
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.677 center_of_mass -7.0833376e-05 0.058126457 -0.00014367812 inertia 0.0023074 0.0045133 0.0023074 0 0 0
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 4 concavity 0.025
+  component depz_yard.attitude_hold feedback LQR goal 0 imu 4029 thrust_labels 0 moment_1 4025 moment_2 4026 moment_3 4027 moment_4 4028 pitch 0 roll 0 thrust_1 4021 thrust_2 4022 thrust_3 4023 thrust_4 4024 yaw 0
+  component depz_yard.position_hold gnss 4032 goal 4030 tilt_limit 5
+end
+entity "Корпус DEPZ"
+  object id 4205 visible 1 locked 0 parent 4003
+  shape mesh file "../models/depz-e58/e58_depz.obj" size 0.2309 0.2309 0.2309 position 0 0.035 0 rotation 0 0 0 color 1 1 1
+end
+entity "DEPZ Minima"
+  object id 4201 visible 1 locked 0 parent 4003
+  shape mesh file "../models/depz/depz-minima.obj" size 0.0823 0.0823 0.0823 position 0.09 0.044 0 rotation -90 0 0 color 1 1 1
+end
+entity "Винт 1 · CW"
+  object id 4004 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-cw.stl" size 0.16825813 0.014588859 0.025302276 position -3.05007081 0.578226 -2.65015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+  component depz_yard.rotor drag 4025 shaft 4016 thrust 4021
+end
+entity "Статор 1"
+  object id 4005 visible 0 locked 0 parent 4003
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position -0.100070834 0.070183925 -0.10014368 rotation 0 0 0 color 0.12 0.12 0.13
+end
+entity "Колокол 1"
+  object id 4006 visible 1 locked 0 parent 4004
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.74 0.78
+end
+entity "Винт 2 · CCW"
+  object id 4007 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-ccw.stl" size 0.16825813 0.014588859 0.025302276 position -2.85007081 0.578226 -2.65015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+  component depz_yard.rotor drag 4026 shaft 4017 thrust 4022
+end
+entity "Статор 2"
+  object id 4008 visible 0 locked 0 parent 4003
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position 0.09992917 0.070183925 -0.10014368 rotation 0 0 0 color 0.12 0.12 0.13
+end
+entity "Колокол 2"
+  object id 4009 visible 1 locked 0 parent 4007
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.74 0.78
+end
+entity "Винт 3 · CW"
+  object id 4010 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-cw.stl" size 0.16825813 0.014588859 0.025302276 position -2.85007081 0.578226 -2.45015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+  component depz_yard.rotor drag 4027 shaft 4018 thrust 4023
+end
+entity "Статор 3"
+  object id 4011 visible 0 locked 0 parent 4003
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position 0.09992917 0.070183925 0.099856324 rotation 0 0 0 color 0.12 0.12 0.13
+end
+entity "Колокол 3"
+  object id 4012 visible 1 locked 0 parent 4010
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.74 0.78
+end
+entity "Винт 4 · CCW"
+  object id 4013 visible 1 locked 0
+  shape mesh file "../models/px4-x500/prop-ccw.stl" size 0.16825813 0.014588859 0.025302276 position -3.05007081 0.578226 -2.45015114 rotation 0 0 0 color 0.24 0.25 0.26
+  rigid density 500 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0 mass 0.001 center_of_mass -2.5159379e-08 0.0019009728 7.4594877e-06
+  collider kind convex_parts fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0 hulls 6 concavity 0.025
+  component depz_yard.rotor drag 4028 shaft 4019 thrust 4024
+end
+entity "Статор 4"
+  object id 4014 visible 0 locked 0 parent 4003
+  shape mesh file "../models/px4-x500/motor-base.obj" size 0.018341022 0.010344832 0.018341022 position -0.100070834 0.070183925 0.099856324 rotation 0 0 0 color 0.12 0.12 0.13
+end
+entity "Колокол 4"
+  object id 4015 visible 1 locked 0 parent 4013
+  shape mesh file "../models/px4-x500/motor-bell.obj" size 0.033908047 0.012068973 0.033908047 position -2.6464827e-08 -0.010455351 7.4594877e-06 rotation 0 0 0 color 0.72 0.74 0.78
+end
+entity "Ножка 1"
+  object id 4440 visible 1 locked 0 parent 4003
+  shape cylinder size 0.008 0.06 0.008 position -0.092 0.012 -0.092 rotation 0 0 0 color 0.085 0.09 0.1
+end
+entity "Пятка 1"
+  object id 4441 visible 1 locked 0 parent 4003
+  shape cylinder size 0.014 0.006 0.014 position -0.092 -0.015 -0.092 rotation 0 0 0 color 0.04 0.04 0.045
+end
+entity "Ножка 2"
+  object id 4442 visible 1 locked 0 parent 4003
+  shape cylinder size 0.008 0.06 0.008 position 0.092 0.012 -0.092 rotation 0 0 0 color 0.085 0.09 0.1
+end
+entity "Пятка 2"
+  object id 4443 visible 1 locked 0 parent 4003
+  shape cylinder size 0.014 0.006 0.014 position 0.092 -0.015 -0.092 rotation 0 0 0 color 0.04 0.04 0.045
+end
+entity "Ножка 3"
+  object id 4444 visible 1 locked 0 parent 4003
+  shape cylinder size 0.008 0.06 0.008 position 0.092 0.012 0.092 rotation 0 0 0 color 0.085 0.09 0.1
+end
+entity "Пятка 3"
+  object id 4445 visible 1 locked 0 parent 4003
+  shape cylinder size 0.014 0.006 0.014 position 0.092 -0.015 0.092 rotation 0 0 0 color 0.04 0.04 0.045
+end
+entity "Ножка 4"
+  object id 4446 visible 1 locked 0 parent 4003
+  shape cylinder size 0.008 0.06 0.008 position -0.092 0.012 0.092 rotation 0 0 0 color 0.085 0.09 0.1
+end
+entity "Пятка 4"
+  object id 4447 visible 1 locked 0 parent 4003
+  shape cylinder size 0.014 0.006 0.014 position -0.092 -0.015 0.092 rotation 0 0 0 color 0.04 0.04 0.045
+end
+entity "Livox · DEPZ по кругу"
+  object id 4460 visible 1 locked 0 parent 4003
+  shape mesh file "../models/depz-e58/livox_depz.obj" size 0.06618 0.06618 0.06618 position 0 0.078 0 rotation 0 0 0 color 0.86 0.87 0.89
+end
+entity "Livox · DEPZ сверху"
+  object id 4461 visible 1 locked 0 parent 4003
+  shape mesh file "../models/depz-husky/depz_wordmark.obj" size 0.044 0.044 0.044 position 0 0.11931 0 rotation -90 -90 0 color 0.86 0.87 0.89
+end
+entity "Livox · корпус"
+  object id 4417 visible 1 locked 0 parent 4003
+  shape cylinder size 0.065 0.04 0.065 position 0 0.07799995 0 rotation 0 0 0 color 0.2 0.205 0.215
+end
+entity "Livox · окно"
+  object id 4418 visible 1 locked 0 parent 4003
+  shape cylinder size 0.062 0.018 0.062 position 0 0.10699999 0 rotation 0 0 0 color 0.03 0.03 0.035
+end
+entity "Livox · крышка"
+  object id 4419 visible 1 locked 0 parent 4003
+  shape cylinder size 0.065 0.003 0.065 position 0 0.11749995 0 rotation 0 0 0 color 0.2 0.205 0.215
+end
+entity "Корпус · коллайдер"
+  object id 4464 visible 1 locked 0
+  shape box size 0.13 0.055 0.075 position -2.95 0.525 -2.55 rotation 0 0 0 color 0.93 0.42 0.55 opacity 0
+  rigid density 10 friction 0.5 restitution 0.2 fixed 0 velocity 0 0 0 angular_velocity 0 0 0
+  collider kind auto fit 1 size 0.2 0.2 0.2 offset 0 0 0 rotation 0 0 0
+end
+joint "Вал 1"
+  object id 4016
+  link a 4004 b 4003 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b -0.100070834 0.08512646 -0.10014368 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 2"
+  object id 4017
+  link a 4007 b 4003 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b 0.09992917 0.08512646 -0.10014368 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 3"
+  object id 4018
+  link a 4010 b 4003 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b 0.09992917 0.08512646 0.099856324 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Вал 4"
+  object id 4019
+  link a 4013 b 4003 anchor_a -2.5159379e-08 0.0019009728 7.4594877e-06 frame_a 0 0 90 anchor_b -0.100070834 0.08512646 0.099856324 frame_b 0 0 90
+  free rx
+  drive rx stiffness 0 damping 0 target 0 velocity 0 force 0.22
+end
+joint "Корпус · сварка"
+  object id 4465
+  link a 4464 b 4003 anchor_a 0 0 0 frame_a 0 -90 -90 anchor_b 0 0.030000001 0 frame_b 0 -90 -90
+end
+sensor "IMU 1"
+  object id 4029 visible 1 locked 0 parent 4003
+  pose position -7.0833376e-05 0.058126457 -0.00014367812 rotation -90 0 0 color 0.8 0.8 0.8
+  imu noise 1 seed 0
+  model "MPU-6050"
+  spec rate_hz 1000 bandwidth_hz 260 accel_range_g 2 gyro_range_dps 1000 bits 16 accel_noise_ug_rthz 400 gyro_noise_dps_rthz 0.005 accel_offset_mg 50 gyro_offset_dps 20 scale_error_pct 3 cross_axis_pct 0 latency_ms 0 mag_rate_hz 0 mag_range_ut 0 mag_bits 16 mag_noise_ut 0 mag_offset_ut 0 mass_kg 0
+end
+sensor "GNSS RTK"
+  object id 4032 visible 1 locked 0 parent 4003
+  pose position -7.0833376e-05 0.08 -0.00014367812 rotation 0 90 90 color 0.8 0.8 0.8
+  gnss noise 1 seed 0
+  model "ZED-F9P RTK"
+  spec rate_hz 7 h_acc_m 0.011 v_acc_m 0.011 vel_acc_m_s 0.05 corr_s 60 ttff_s 2 mass_kg 0
+end
+sensor "FPV-камера"
+  object id 4031 visible 1 locked 0 parent 4003
+  pose position 0.113630325 0 0 rotation -100 90 -90 color 0.8 0.8 0.8
+  camera width 640 height 360 fov 160 noise 1 seed 0 distortion 0.02 -0.005 0 0
+end
+sensor "Livox Mid-360"
+  object id 4420 visible 1 locked 0 parent 4003
+  pose position 0 0.107 0 rotation -90 0 0 color 0.8 0.8 0.8
+  lidar noise 1 seed 0
+  model "Livox Mid-360"
+  spec rays_h 180 fov_h_deg 360 rays_v 16 fov_v_deg 59 min_m 0.1 max_m 40 accuracy_mm 20 accuracy_pct 0 rate_hz 10 mass_kg 0.265
+end
+force "Тяга 1"
+  object id 4021 visible 1 locked 0 parent 4003
+  pose position -0.100070834 0.08512646 -0.10014368 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 2"
+  object id 4022 visible 1 locked 0 parent 4003
+  pose position 0.09992917 0.08512646 -0.10014368 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 3"
+  object id 4023 visible 1 locked 0 parent 4003
+  pose position 0.09992917 0.08512646 0.099856324 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Тяга 4"
+  object id 4024 visible 1 locked 0 parent 4003
+  pose position -0.100070834 0.08512646 0.099856324 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 1.5 shape directional mode constant strength 0
+end
+force "Момент 1"
+  object id 4025 visible 1 locked 0 parent 4004
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 2"
+  object id 4026 visible 1 locked 0 parent 4007
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 3"
+  object id 4027 visible 1 locked 0 parent 4010
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+force "Момент 4"
+  object id 4028 visible 1 locked 0 parent 4013
+  pose position -2.5159379e-08 0.0019009728 7.4594877e-06 rotation 0 0 0 color 0.59 0.41 0.94
+  effect radius 0 shape torque mode constant strength 0
+end
+entity "Цель · E58"
+  object id 4030 visible 0 locked 1
+  shape box size 0.56 0.56 0.56 position 2.35 1.76 1.2 rotation 0 0 0 color 1 0.26 0.61 opacity 0.18
+  goal effector 4003
+end
+entity "Контейнер · 1.1"
+  object id 100 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position -3.08 1.295 -5.58 rotation 0 0 0 color 0.66 0.86 1
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Контейнер · 1.2"
+  object id 101 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position -3.08 3.885 -5.58 rotation 0 0 0 color 0.66 0.86 1
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Контейнер · 2.1"
+  object id 102 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position 3.08 1.295 -5.58 rotation 0 0 0 color 1 0.58 0.26
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Контейнер · 3.1"
+  object id 104 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position -6.54 1.295 -0.45 rotation 0 90 0 color 0.25 0.72 0.81
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Контейнер · 4.1"
+  object id 106 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position 6.54 1.295 -0.45 rotation 0 90 0 color 1 0.65 0.29
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Контейнер · 4.2"
+  object id 107 visible 1 locked 1
+  shape mesh file "../models/depz-yard/container.obj" size 6.08 6.08 6.08 position 6.54 3.885 -0.45 rotation 0 90 0 color 1 0.65 0.29
+  texture kind image repeats 1 file "../models/depz-yard/container.jpg" normal_file "../models/depz-yard/container_normal.jpg" uv 1
+  collider kind box fit 0 size 6.08 2.59 2.44 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 5.1"
+  object id 108 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.9 0.9 0.9 position 0 0.45 -0.43 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.9 0.9 0.9 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 6.1"
+  object id 110 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.8 0.8 0.8 position -4.58 0.4 2.08 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.8 0.8 0.8 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 7.1"
+  object id 112 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.86 0.86 0.86 position 4.54 0.43 -0.58 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.86 0.86 0.86 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 8.1"
+  object id 114 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.86 0.86 0.86 position 4.55 0.43 0.33 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.86 0.86 0.86 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 9.1"
+  object id 116 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.54 0.54 0.54 position -4.88 0.27 -3.76 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.54 0.54 0.54 offset 0 0 0 rotation 0 0 0
+end
+entity "Ящик DEPZ · 9.2"
+  object id 117 visible 1 locked 1
+  shape mesh file "../models/depz-crates/1_crate.obj" size 0.54 0.54 0.54 position -4.88 0.81 -3.76 rotation 0 0 0 color 1 1 1
+  texture kind image repeats 1 file "../models/depz-crates/crate.png" uv 1
+  collider kind box fit 0 size 0.54 0.54 0.54 offset 0 0 0 rotation 0 0 0
+end
+light "Свет · 1"
+  object id 200 visible 1 locked 1
+  pose position 0 5 0 rotation 45 -135 -25 color .92 .90 1
+  kind sun intensity 1.48 range 16 cone 40 softness 14 shadows 1
+end
+light "Свет · 2"
+  object id 201 visible 1 locked 1
+  pose position 0 5 0 rotation 38 32 0 color .57 .79 1
+  kind sun intensity 0.92 range 16 cone 40 softness 14 shadows 0
+end
+entity "Граница дока"
+  object id 5193 visible 1 locked 1
+  shape box size 10.15 0.002 0.055 position 0 0.001 -4.02 rotation 0 0 0 color 1 0.61 0.08
+  emission color 1 0.61 0.08 intensity 0.32
+end
+entity "Штрих"
+  object id 5194 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.95 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5195 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.62 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5196 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.29 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5197 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.96 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5198 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.6300000000000003 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5199 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.3000000000000003 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5200 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.97 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5201 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.64 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5202 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.31 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5203 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.98 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5204 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.6500000000000001 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5205 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.32 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5206 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.99 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5207 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.66 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5208 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.33 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5209 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.0 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5210 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.33 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5211 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.66 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5212 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.99 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5213 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.32 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5214 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.6500000000000001 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5215 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.98 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5216 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.31 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5217 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.64 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5218 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.97 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5219 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.3000000000000003 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5220 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.6300000000000003 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5221 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.96 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5222 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.29 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5223 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.62 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5224 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.95 0.001 -3.8799999999999994 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Граница дока"
+  object id 5225 visible 1 locked 1
+  shape box size 10.15 0.002 0.055 position 0 0.001 4.2 rotation 0 0 0 color 1 0.61 0.08
+  emission color 1 0.61 0.08 intensity 0.32
+end
+entity "Штрих"
+  object id 5226 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.95 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5227 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.62 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5228 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -4.29 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5229 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.96 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5230 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.6300000000000003 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5231 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -3.3000000000000003 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5232 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.97 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5233 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.64 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5234 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -2.31 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5235 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.98 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5236 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.6500000000000001 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5237 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -1.32 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5238 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.99 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5239 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.66 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5240 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position -0.33 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5241 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.0 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5242 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.33 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5243 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.66 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5244 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 0.99 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5245 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.32 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5246 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.6500000000000001 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5247 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 1.98 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5248 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.31 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5249 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.64 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5250 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 2.97 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5251 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.3000000000000003 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5252 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.6300000000000003 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5253 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 3.96 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5254 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.29 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5255 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.62 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Штрих"
+  object id 5256 visible 1 locked 1
+  shape box size 0.055 0.002 0.21 position 4.95 0.001 4.34 rotation 0 -35 0 color 1 0.65 0.09
+  emission color 1 0.65 0.09 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5257 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -3.35 0.001 -2.55 rotation 0 -18.434818024874495 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5258 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -3.0249998960644007 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5259 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -2.624999890103936 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5260 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -2.2249998841434717 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5261 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -1.8249998781830072 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5262 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -1.4249998722225428 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5263 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -1.0249998662620783 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Husky"
+  object id 5264 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.6249998603016138 0.001 -2.5250001568347216 rotation 0 0.0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Док · Husky"
+  object id 5265 visible 1 locked 1
+  shape box size 0.036 0.002 1.3728 position -0.8864000000000001 0.001 -2.55 rotation 0 0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Док · Husky"
+  object id 5266 visible 1 locked 1
+  shape box size 1.3728 0.002 0.036 position -0.2 0.001 -3.2363999999999997 rotation 0 0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Док · Husky"
+  object id 5267 visible 1 locked 1
+  shape box size 0.036 0.002 1.3728 position 0.4864 0.001 -2.55 rotation 0 0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Док · Husky"
+  object id 5268 visible 1 locked 1
+  shape box size 1.3728 0.002 0.036 position -0.2 0.001 -1.8636 rotation 0 0 0 color 0.12 0.8 1
+  emission color 0.12 0.8 1 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5269 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.37 0.001 -2.55 rotation 0 -44.752868881964744 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5270 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.02499985136091709 0.001 -2.298221208837527 rotation 0 -33.00907362454611 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5271 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.3750001545995474 0.459 -2.0688766047466998 rotation 0 -19.243142992151213 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5272 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.7750001605600119 0.459 -1.9498541525792314 rotation 0 -20.38379693793656 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5273 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.1750001665204763 0.459 -1.7427498815357911 rotation 0 -40.302785482779555 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5274 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.5750001724809408 0.459 -1.3742343230601317 rotation 0 -44.880243664738735 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5275 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.9750001784414053 0.459 -0.974993804646974 rotation 0 -44.99843397265248 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5276 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 2.3750001844018698 0.459 -0.5750652961924793 rotation 0 -44.938929765838786 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5277 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 2.7750001903623343 0.459 -0.18077132812884678 rotation 0 -41.41088872942798 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Go2"
+  object id 5278 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 3.1750001963227987 0.459 0.09001506624057547 rotation 0 -10.948189388155548 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Док · Go2"
+  object id 5279 visible 1 locked 1
+  shape box size 0.036 0.002 0.8184 position 2.9908 0.459 0.14 rotation 0 0 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Док · Go2"
+  object id 5280 visible 1 locked 1
+  shape box size 0.8184 0.002 0.036 position 3.4 0.459 -0.2692 rotation 0 0 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Док · Go2"
+  object id 5281 visible 1 locked 1
+  shape box size 0.036 0.002 0.8184 position 3.8091999999999997 0.459 0.14 rotation 0 0 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Док · Go2"
+  object id 5282 visible 1 locked 1
+  shape box size 0.8184 0.002 0.036 position 3.4 0.459 0.5492 rotation 0 0 0 color 1 0.51 0.06
+  emission color 1 0.51 0.06 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5283 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -1.65 0.001 1.57 rotation 0 -54.462063813243894 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5284 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -1.3249998707324266 0.001 1.924980807576948 rotation 0 -44.98091111822954 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5285 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.9249998647719622 0.001 2.3229543811082083 rotation 0 -43.5534876673793 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5286 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.5249998588114977 0.001 2.6504026429751084 rotation 0 -18.890071832500116 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5287 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position -0.12499985285103321 0.001 2.7264928108509667 rotation 0 -4.600399170092349 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5288 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.27500015310943127 0.001 2.798313659057201 rotation 0 -21.128423846913503 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · Lumi"
+  object id 5289 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.6750001590698957 0.001 2.9644825101670635 rotation 0 -24.636006857423407 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Док · Lumi"
+  object id 5290 visible 1 locked 1
+  shape box size 0.036 0.002 0.5016 position 0.7992 0.001 3.13 rotation 0 0 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Док · Lumi"
+  object id 5291 visible 1 locked 1
+  shape box size 0.5016 0.002 0.036 position 1.05 0.001 2.8792 rotation 0 0 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Док · Lumi"
+  object id 5292 visible 1 locked 1
+  shape box size 0.036 0.002 0.5016 position 1.3008000000000002 0.001 3.13 rotation 0 0 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Док · Lumi"
+  object id 5293 visible 1 locked 1
+  shape box size 0.5016 0.002 0.036 position 1.05 0.001 3.3808 rotation 0 0 0 color 0.12 1 0.6
+  emission color 0.12 1 0.6 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5294 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.2 0.001 -2.55 rotation 0 -51.49898745474516 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5295 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.524996569083156 0.001 -2.2963522067924473 rotation 0 -34.76722270719539 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5296 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 0.9245598754176605 0.001 -2.003437263631103 rotation 0 -42.239074581499885 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5297 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.3029034795340233 0.001 -1.624526060045793 rotation 0 -53.70126671580889 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5298 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.5329163846071012 0.001 -1.2249961624217847 rotation 0 -75.23053591717503 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5299 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.6117790399790637 0.001 -0.8250001101225476 rotation 0 -85.95886673883963 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5300 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.6388526422051977 0.001 -0.4250001254527865 rotation 0 -79.0126535842451 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5301 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.7610546400569829 0.001 -0.025000119581499596 rotation 0 -66.70302676155339 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5302 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 1.9383446112346407 0.001 0.37499988637864673 rotation 0 -65.1000519970236 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Путь · E58"
+  object id 5303 visible 1 locked 1
+  shape box size 0.145 0.002 0.037 position 2.1189900441868663 0.001 0.7749998923391104 rotation 0 -65.54203344369694 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Док · E58"
+  object id 5304 visible 1 locked 1
+  shape box size 0.036 0.002 0.7392000000000001 position 1.9804 0.001 1.2 rotation 0 0 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Док · E58"
+  object id 5305 visible 1 locked 1
+  shape box size 0.7392000000000001 0.002 0.036 position 2.35 0.001 0.8303999999999999 rotation 0 0 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Док · E58"
+  object id 5306 visible 1 locked 1
+  shape box size 0.036 0.002 0.7392000000000001 position 2.7196000000000002 0.001 1.2 rotation 0 0 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Док · E58"
+  object id 5307 visible 1 locked 1
+  shape box size 0.7392000000000001 0.002 0.036 position 2.35 0.001 1.5695999999999999 rotation 0 0 0 color 1 0.26 0.61
+  emission color 1 0.26 0.61 intensity 0.32
+end
+entity "Опора"
+  object id 6308 visible 1 locked 1
+  shape box size 0.095 3.1 0.095 position -4.9 1.55 -4.15 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Плафон"
+  object id 6309 visible 1 locked 1
+  shape box size 0.22 0.13 1.1 position -4.9 3.1 -4.15 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Фонарь"
+  object id 6310 visible 1 locked 1
+  shape box size 0.21 0.024 1.02 position -4.9 3.028 -4.15 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 2.3
+end
+entity "Маяк"
+  object id 6311 visible 1 locked 1
+  shape box size 0.104 1.05 0.104 position -4.9 2.25 -4.15 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 1.25
+end
+light "Док · прожектор 1"
+  object id 210 visible 1 locked 1
+  pose position -3.9690000000000007 2.85 -3.5690000000000004 rotation 0 0 0 color 1 0.44 0.055
+  kind point intensity 2.9 range 6 cone 40 softness 10 shadows 0
+end
+entity "Опора"
+  object id 6313 visible 1 locked 1
+  shape box size 0.095 3.1 0.095 position 4.9 1.55 -4.15 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Плафон"
+  object id 6314 visible 1 locked 1
+  shape box size 0.22 0.13 1.1 position 4.9 3.1 -4.15 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Фонарь"
+  object id 6315 visible 1 locked 1
+  shape box size 0.21 0.024 1.02 position 4.9 3.028 -4.15 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 2.3
+end
+entity "Маяк"
+  object id 6316 visible 1 locked 1
+  shape box size 0.104 1.05 0.104 position 4.9 2.25 -4.15 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 1.25
+end
+light "Док · прожектор 2"
+  object id 211 visible 1 locked 1
+  pose position 3.9690000000000007 2.85 -3.5690000000000004 rotation 0 0 0 color 0.2 0.91 1
+  kind point intensity 2.9 range 6 cone 40 softness 10 shadows 0
+end
+entity "Опора"
+  object id 6318 visible 1 locked 1
+  shape box size 0.095 3.1 0.095 position -5.25 1.55 2.9 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Плафон"
+  object id 6319 visible 1 locked 1
+  shape box size 0.22 0.13 1.1 position -5.25 3.1 2.9 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Фонарь"
+  object id 6320 visible 1 locked 1
+  shape box size 0.21 0.024 1.02 position -5.25 3.028 2.9 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 2.3
+end
+entity "Маяк"
+  object id 6321 visible 1 locked 1
+  shape box size 0.104 1.05 0.104 position -5.25 2.25 2.9 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 1.25
+end
+light "Док · прожектор 3"
+  object id 212 visible 1 locked 1
+  pose position -4.2525 2.85 2.4939999999999998 rotation 0 0 0 color 0.2 0.91 1
+  kind point intensity 2.9 range 6 cone 40 softness 10 shadows 0
+end
+entity "Опора"
+  object id 6323 visible 1 locked 1
+  shape box size 0.095 3.1 0.095 position 5.25 1.55 2.9 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Плафон"
+  object id 6324 visible 1 locked 1
+  shape box size 0.22 0.13 1.1 position 5.25 3.1 2.9 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Фонарь"
+  object id 6325 visible 1 locked 1
+  shape box size 0.21 0.024 1.02 position 5.25 3.028 2.9 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 2.3
+end
+entity "Маяк"
+  object id 6326 visible 1 locked 1
+  shape box size 0.104 1.05 0.104 position 5.25 2.25 2.9 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 1.25
+end
+light "Док · прожектор 4"
+  object id 213 visible 1 locked 1
+  pose position 4.2525 2.85 2.4939999999999998 rotation 0 0 0 color 1 0.44 0.055
+  kind point intensity 2.9 range 6 cone 40 softness 10 shadows 0
+end
+entity "Козловой кран"
+  object id 6328 visible 1 locked 1
+  shape box size 0.48 7.1 0.56 position -4.5 3.55 -7.5 rotation 0 0 0 color 1 0.44 0.055
+end
+entity "Сигнал"
+  object id 6329 visible 1 locked 1
+  shape box size 0.18 0.18 0.18 position -4.5 7.46 -7.5 rotation 0 0 0 color 1 0.04 0.015
+  emission color 1 0.04 0.015 intensity 2
+end
+entity "Козловой кран"
+  object id 6330 visible 1 locked 1
+  shape box size 0.48 7.1 0.56 position 4.5 3.55 -7.5 rotation 0 0 0 color 1 0.44 0.055
+end
+entity "Сигнал"
+  object id 6331 visible 1 locked 1
+  shape box size 0.18 0.18 0.18 position 4.5 7.46 -7.5 rotation 0 0 0 color 1 0.04 0.015
+  emission color 1 0.04 0.015 intensity 2
+end
+entity "Ферма"
+  object id 6332 visible 1 locked 1
+  shape box size 12.6 0.56 0.55 position 0 7.06 -7.5 rotation 0 0 0 color 1 0.44 0.055
+end
+entity "Рельс"
+  object id 6333 visible 1 locked 1
+  shape box size 12.6 0.12 0.48 position 0 6.73 -7.5 rotation 0 0 0 color 0.12 0.18 0.23
+end
+entity "Линия крана"
+  object id 6334 visible 1 locked 1
+  shape box size 1.4 0.07 0.03 position -4.8 7.05 -7.205 rotation 0 0 0 color 0.99 0.89 0.58
+  emission color 0.99 0.89 0.58 intensity 1.5
+end
+entity "Линия крана"
+  object id 6335 visible 1 locked 1
+  shape box size 1.4 0.07 0.03 position -2.4 7.05 -7.205 rotation 0 0 0 color 0.99 0.89 0.58
+  emission color 0.99 0.89 0.58 intensity 1.5
+end
+entity "Линия крана"
+  object id 6336 visible 1 locked 1
+  shape box size 1.4 0.07 0.03 position 0 7.05 -7.205 rotation 0 0 0 color 0.99 0.89 0.58
+  emission color 0.99 0.89 0.58 intensity 1.5
+end
+entity "Линия крана"
+  object id 6337 visible 1 locked 1
+  shape box size 1.4 0.07 0.03 position 2.4 7.05 -7.205 rotation 0 0 0 color 0.99 0.89 0.58
+  emission color 0.99 0.89 0.58 intensity 1.5
+end
+entity "Линия крана"
+  object id 6338 visible 1 locked 1
+  shape box size 1.4 0.07 0.03 position 4.8 7.05 -7.205 rotation 0 0 0 color 0.99 0.89 0.58
+  emission color 0.99 0.89 0.58 intensity 1.5
+end
+entity "Световая полоса"
+  object id 6339 visible 1 locked 1
+  shape box size 0.035 0.06 5.95 position -5.3 0.07 -0.43 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 1.1
+end
+entity "Габариты"
+  object id 6340 visible 1 locked 1
+  shape box size 5.78 0.055 0.05 position -3.08 2.31 -4.33 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 1.4
+end
+entity "Световая полоса"
+  object id 6341 visible 1 locked 1
+  shape box size 0.035 0.06 5.95 position 5.3 0.07 -0.43 rotation 0 0 0 color 0.2 0.91 1
+  emission color 0.2 0.91 1 intensity 1.1
+end
+entity "Габариты"
+  object id 6342 visible 1 locked 1
+  shape box size 5.78 0.055 0.05 position 3.08 2.31 -4.33 rotation 0 0 0 color 1 0.44 0.055
+  emission color 1 0.44 0.055 intensity 1.4
+end
+entity "Дальний склад"
+  object id 6343 visible 1 locked 1
+  shape box size 3.32 4 2 position -19 2 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6344 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -19 3.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6345 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -19 2.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6346 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -19 1.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6347 visible 1 locked 1
+  shape box size 3.32 6 2 position -15.6 3 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6348 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -15.6 5.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6349 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -15.6 4.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6350 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -15.6 3.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6351 visible 1 locked 1
+  shape box size 3.32 8 2 position -12.2 4 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6352 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -12.2 7.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6353 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -12.2 6.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6354 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -12.2 5.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6355 visible 1 locked 1
+  shape box size 3.32 5 2 position -8.8 2.5 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6356 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -8.8 4.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6357 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -8.8 3.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6358 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -8.8 2.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6359 visible 1 locked 1
+  shape box size 3.32 7 2 position -5.4 3.5 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6360 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -5.4 6.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6361 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -5.4 5.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6362 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -5.4 4.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6363 visible 1 locked 1
+  shape box size 3.32 4 2 position -2 2 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6364 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -2 3.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6365 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -2 2.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6366 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position -2 1.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6367 visible 1 locked 1
+  shape box size 3.32 6 2 position 1.4 3 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6368 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 1.4 5.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6369 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 1.4 4.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6370 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 1.4 3.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6371 visible 1 locked 1
+  shape box size 3.32 8 2 position 4.8 4 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6372 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 4.8 7.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6373 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 4.8 6.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6374 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 4.8 5.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6375 visible 1 locked 1
+  shape box size 3.32 5 2 position 8.2 2.5 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6376 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 8.2 4.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6377 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 8.2 3.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6378 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 8.2 2.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6379 visible 1 locked 1
+  shape box size 3.32 7 2 position 11.6 3.5 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6380 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 11.6 6.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6381 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 11.6 5.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6382 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 11.6 4.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6383 visible 1 locked 1
+  shape box size 3.32 4 2 position 15 2 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6384 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 15 3.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6385 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 15 2.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6386 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 15 1.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Дальний склад"
+  object id 6387 visible 1 locked 1
+  shape box size 3.32 6 2 position 18.4 3 -15 rotation 0 0 0 color 0.08 0.115 0.16
+end
+entity "Окна"
+  object id 6388 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 18.4 5.4 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6389 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 18.4 4.6 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
+entity "Окна"
+  object id 6390 visible 1 locked 1
+  shape box size 2.75 0.095 0.025 position 18.4 3.8 -13.99 rotation 0 0 0 color 0.33 0.57 0.74
+  emission color 0.33 0.57 0.74 intensity 0.72
+end
