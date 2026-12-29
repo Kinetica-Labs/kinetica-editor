@@ -100,13 +100,14 @@ void testWorldOpsNeedAWorld() {
         {"robot_command", "{\"commands\":{\"1\":{\"force\":[0,1,0]}}}", "the scene is not running: ▶ or sim_step first - commands drive a running world"},
         {"sim_impulse", "{\"body\":1,\"impulse\":[0,1,0]}", "the scene is not running: play or step it first"},
         {"force_fire", "{\"id\":1}", "the scene is not running: play or step it first"},
+        {"sim_contacts", "{}", "the scene is not running: play or step it first"},
         {"sim_measure", "{\"scene\":true}", "the scene is not running: play or step it first"},
     };
     for (const auto& c : cases) {
         const Result r = call(nullptr, c.op, c.args);
         CHECK(!r.ok && r.error == c.text, "%s with no world says '%s'", c.op, r.error.c_str());
     }
-    CHECK(worldOps().size() == 6, "six world operations, not %zu", worldOps().size());
+    CHECK(worldOps().size() == 7, "seven world operations, not %zu", worldOps().size());
     Simulation empty;
     CHECK(call(&empty, "controller_input", "{\"values\":{\"jog\":1}}", 8).error == "the scene is not built", "a world that holds no scene");
 }
@@ -331,6 +332,15 @@ void testWorldOpsLiveState() {
     build(s, 5);
     const Value state = liveState(s);
     CHECK(state["time"].number() == double(s.time()) && state["frame"].number() == double(s.frame()) && !state.has("ok"), "time and frame are the Simulation's");
+    const Result all = call(&s, "sim_contacts", "{}");
+    CHECK(all.ok && toJson(all.answer["contacts"]) == toJson(state["contacts"]), "contacts agree with the live state");
+    const Result selected = call(&s, "sim_contacts", R"({"ids":[0],"other":[6]})");
+    const Result reverse = call(&s, "sim_contacts", R"({"ids":[6,6],"other":[0]})");
+    CHECK(selected.ok && selected.answer["touching"].truth() && selected.answer["contacts"].size() == 1 &&
+          toJson(selected.answer) == toJson(reverse.answer), "contact pair filtering is symmetric and deduplicated");
+    CHECK(!call(&s, "sim_contacts", R"({"ids":[4],"other":[6]})").answer["touching"].truth(), "separate bodies");
+    for (const char* bad : {R"({"ids":[]})", R"({"other":[-1]})", R"({"ids":[1.1]})", R"({"ids":[3]})"})
+        CHECK(!call(&s, "sim_contacts", bad).ok, "invalid filter refused: %s", bad);
     const Value* falling = shapeOf(state, 4);
     const Vector3 at = s.physics()->state(s.robot()->bodyOf(4)).position;
     CHECK(falling && (*falling)["position"].items()[1].number() == double(at.y) && (*falling)["position"].items()[0].number() == double(at.x), "the falling box is where the engine has it");

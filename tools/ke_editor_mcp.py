@@ -91,7 +91,8 @@ COMPACT = {
     "sim_measure": "Измерить объекты или суставы с единицами. Только для проверки.",
     "sim_stop": "Завершить прогон и вернуть исходную сцену. Временные правки исчезнут.",
 }
-AGENT = {"assembly_list", "assembly_describe", "assembly_add", "assembly_save", "assembly_joint", "assembly_actuator", "assembly_drive", "assembly_power", "assembly_sensor",
+AGENT = {"scene_bounds", "sim_contacts", "view_get", "view_look", "view_through", "view_show", "view_debug",
+         "assembly_list", "assembly_describe", "assembly_add", "assembly_save", "assembly_joint", "assembly_actuator", "assembly_drive", "assembly_power", "assembly_sensor",
          "assembly_goal", "controller_add", "terrain_make", "scene_batch",
          "scene_get", "scene_list", "scene_new", "scene_delete", "scene_set", "sim_play", "sim_step", "sim_measure", "sim_stop",
          "controller_input", "view_screenshot", "view_follow", "view_draw", "view_get_layout", "view_set_layout", "graph_get", "graph_edit", "graph_compile",

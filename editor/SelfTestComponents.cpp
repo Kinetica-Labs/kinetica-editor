@@ -1127,6 +1127,16 @@ void testLidarDrawings(Checker& c, QMainWindow& w, SceneBuilder& b, Viewport* v)
     const bool beam = beams(true);
     ops->runNow("view_show", {{"signals", false}});
     const bool gate = beams(false) && !w.findChild<QAction*>("toolSignals")->isChecked();
+    const auto debug = ops->runNow("view_debug", {{"colliders", true}, {"contacts", true}, {"sensors", true}, {"stride", 2}});
+    const bool shot = debug["ok"].toBool() && drawn(true, true) && beams(true) && !v->colliderGuides().empty()
+        && !v->marksVisible() && !v->signalsShown() && v->debugLayers().contacts;
+    const auto bad = ops->runNow("view_debug", {{"sensors", false}, {"stride", 0}});
+    const auto current = ops->runNow("view_debug", {});
+    ops->runNow("view_debug", {{"colliders", false}, {"contacts", false}, {"sensors", false}, {"stride", 1}});
+    c.check(shot && !bad["ok"].toBool() && current["sensors"].toBool() && current["stride"].toInt() == 2 &&
+            drawn(false, false) && beams(false) && !v->debugLayers().colliders && !v->debugLayers().contacts &&
+            b.graph().save().find("hits 0 rays 0") != std::string::npos,
+            "view_debug adds shot layers without changing the sensor settings, the marks or the signal gate; invalid stride is atomic");
     ops->runNow("view_show", {{"signals", true}});
     b.select(sonar);
     pump(30);

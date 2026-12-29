@@ -70,6 +70,7 @@ MainWindow::MainWindow() {
     ctrl_ = std::make_unique<SimController>();
 
     view_ = new Viewport(this);
+    connect(view_, &Viewport::contactDemandChanged, this, &MainWindow::updateChannelRequests);
     auto* workspace = new QWidget(this);
     auto* workspaceLayout = new QVBoxLayout(workspace);
     workspaceLayout->setContentsMargins(0, 0, 0, 0); workspaceLayout->setSpacing(0);

@@ -189,6 +189,15 @@ class View:
         """The eye at `eye`, looking at `target`."""
         self.scene._call("view_look", f"editor.view.look({_t(eye)}, {_t(target)})", eye=list(eye), target=list(target))
 
+    def through(self, camera=None):
+        """Look through a scene camera or a mounted eye. No camera restores the editor view."""
+        return self.scene._call("view_through", camera=getattr(camera, "id", camera) if camera is not None else 0)
+
+    def debug(self, *, colliders=None, contacts=None, sensors=None, stride=None):
+        """Read or change only the extra capture layers. The stride subsamples lidar drawings."""
+        options = {"colliders": colliders, "contacts": contacts, "sensors": sensors, "stride": stride}
+        return self.scene._call("view_debug", **{k: v for k, v in options.items() if v is not None})
+
     def frame(self, obj=None):
         """The object in view, selected - or the whole scene."""
         self.scene._call("view_frame", f"editor.view.frame({obj.ref if obj else ''})", **({"id": obj.id} if obj else {}))
@@ -477,6 +486,16 @@ class Scene:
         """`seconds` of simulation (whole frames, at least one, at most 100 s per call), then paused; the state after them."""
         frames = max(1, round(seconds * 60))
         return self._call("sim_step", f"scene.run({seconds})", frames=frames)
+
+    def bounds(self, ids):
+        """Authored mesh bounds in metres (world axes) of the given entities, individually and together."""
+        return self._call("scene_bounds", ids=[getattr(obj, "id", obj) for obj in ids])
+
+    def contacts(self, ids=None, other=None):
+        """Last physics substep, optionally filtered to pairs touching or crossing sets. For verification only."""
+        groups = {"ids": ids, "other": other}
+        return self._call("sim_contacts", **{key: [getattr(obj, "id", obj) for obj in group]
+                                            for key, group in groups.items() if group is not None})
 
     def measure(self, scene=False, objects=(), group=(), joints=(), goals=()):
         """The plots' channels measured now - the physics engine's truth, for checks, not a robot's sensors: the scene's

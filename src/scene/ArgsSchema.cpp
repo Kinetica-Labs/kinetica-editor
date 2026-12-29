@@ -333,8 +333,9 @@ Value typed(std::string t) {
             c.ws();
             return c.end();
         };
-        if (inner == "int") {
+        if (inner == "int" || (items.size() == 2 && trim(items[0]) == "int" && trim(items[1]) == "...")) {
             p.set("items", onlyType("integer"));
+            if (items.size() == 2) p.set("minItems", 1);
         } else if (!inner.empty() && inner[0] == '[') {
             p.set("items", onlyType("array"));
         } else if (items.size() >= 2 && items.size() <= 4 && std::all_of(items.begin(), items.end(), letters)) {
@@ -423,7 +424,10 @@ void fieldsOf(const std::string& piece, std::vector<Field>& out, bool inGroup) {
         std::string name;
         bool optional;
         if (nameHead(c, name, optional) && (c.end() || c.peek() == ':')) {
-            out.push_back({name, inGroup && alternatives.size() == 1 && !optional && name != "ids", typeOf(c.end() ? std::string() : a.substr(c.i + 1))});
+            const Value type = typeOf(c.end() ? std::string() : a.substr(c.i + 1));
+            // Legacy ids allow the editor selection. A nonempty list explicitly opts out.
+            const bool selection = name == "ids" && !type.has("minItems");
+            out.push_back({name, inGroup && alternatives.size() == 1 && !optional && !selection, type});
             continue;
         }
         for (const auto& [n, end] : optionalNames(a, false)) out.push_back({n, false, Value::map()});
@@ -555,7 +559,9 @@ std::string fieldProblem(const std::string& key, const Value& v, const Value& pr
     const bool low = f.contains("minimum"), high = f.contains("maximum");
     if (v.type() == Value::Type::Number && ((low && v.number() < f["minimum"].number()) || (high && v.number() > f["maximum"].number())))
         return key + ": " + numberG(v.number()) + " вне " + numberG(f["minimum"].number()) + "…" + numberG(f["maximum"].number());
-    if (v.type() == Value::Type::List && f.contains("minItems") && (int(v.items().size()) < f["minItems"].integer() || int(v.items().size()) > f["maxItems"].integer()))
+    if (v.type() == Value::Type::List && f.contains("minItems") && !f.contains("maxItems") && int(v.items().size()) < f["minItems"].integer())
+        return key + ": ожидался непустой список";
+    if (v.type() == Value::Type::List && f.contains("maxItems") && (int(v.items().size()) < f["minItems"].integer() || int(v.items().size()) > f["maxItems"].integer()))
         return key + ": ожидалось " + std::to_string(f["minItems"].integer()) + " числа";
     if (v.type() == Value::Type::List && f.contains("items")) {
         const Value& item = f["items"];

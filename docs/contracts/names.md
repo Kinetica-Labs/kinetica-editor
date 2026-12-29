@@ -117,7 +117,7 @@
 Второе слово имени новой операции. Стандартные - как в API, которые живут десятилетиями: `get` - одно, `list` -
 много, `add` - создать, `set` - изменить, `remove` и `delete` - убрать. Остальные - действия своих областей.
 
-`add` `aim` `attach` `build` `check` `clear` `compile` `configure` `connect` `delete` `describe` `disconnect` `draw` `duplicate` `edit` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pack` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
+`add` `aim` `attach` `bounds` `build` `check` `clear` `compile` `configure` `connect` `contacts` `debug` `delete` `describe` `disconnect` `draw` `duplicate` `edit` `fire` `follow` `frame` `get` `grip` `group` `import` `list` `look` `measure` `mirror` `move` `new` `note` `open` `pack` `pause` `play` `preview` `project` `put` `quit` `reach` `read` `record` `redo` `reload` `remove` `render` `restore` `run` `save` `scale` `scan` `seek` `set` `show` `snap` `step` `stop` `suggest` `tag` `trigger` `turn` `type` `undo` `ungroup` `watch`
 
 ## 6. Словарь аргументов
 
@@ -145,6 +145,7 @@
 | `baseline`             | `number` | база стереокамеры - расстояние между объективами, м                                                                             | stable   |            |
 | `basis`                | `[[]]`   | поворот строками матрицы 3x3                                                                                                    | stable   |            |
 | `battery`              | `int`    | батарея                                                                                                                         | stable   |            |
+| `new_battery` | `bool` | создать отдельную батарею 3S при подключении привода через `assembly_power` | testing | |
 | `block`                | `str`    | кусок файла сцены - строки одного объекта                                                                                       | stable   |            |
 | `body`                 | `int`    | тело                                                                                                                            | stable   |            |
 | `box`                  | `{}`     | коробка рисунка `{centre, size}`, м                                                                                             | stable   |            |
@@ -161,6 +162,8 @@
 | `channels`             | `[]`     | величины графиков по их id (`plots_get` channels)                                                                               | stable   |            |
 | `chase`                | `bool`   | камера преследования: позади тела по его курсу, догоняет с запаздыванием (`view_follow`)                                        | stable   |            |
 | `close`                | `bool`   | закрыть схват; false - открыть                                                                                                  | stable   |            |
+| `colliders` | `bool` | каркасы коллайдеров при съёмке (`view_debug`) | testing | |
+| `contacts` | `bool` | точки контактов при съёмке (`view_debug`) | testing | |
 | `color`                | `[3]`    | цвет [r, g, b], каждое 0-1 - слово файла сцены и всех стандартов 3D                                                             | stable   |            |
 | `colour`               | `[3]`    | цвет [r, g, b], каждое 0-1                                                                                                      | obsolete | `color`    |
 | `commands`             | `{}`     | команды исполнителям робота по их id: `{"7": {...}}`                                                                            | stable   |            |
@@ -335,6 +338,7 @@
 | `session`              | `str`    | сессия журнала                                                                                                                  | stable   |            |
 | `set`                  | `str`    | что задать: targets - уставки приводов, pose - позу сразу                                                                       | stable   |            |
 | `shape`                | `str`    | форма; значения - у операции                                                                                                    | stable   |            |
+| `sensors` | `bool` | показания датчиков при съёмке (`view_debug`) | testing | |
 | `signals`              | `bool`   | ворота сигналов датчиков в виде (лучи и точки лидаров, луч сонара, сила касания); false - не рисует ни один                     | testing  |            |
 | `side`                 | `str`    | сторона колеса, выбор портов графа (`in`, `out`, `all`) или положение инспектора сети (`left`, `right`) | stable   |            |
 | `size`                 | `number` | размер точки или текста рисунка, пикселей                                                                                       | stable   |            |
@@ -355,6 +359,9 @@
 | `stroke_width`         | `number` | ширина обводки, в единицах рисунка                                                                                              | stable   |            |
 | `suspension`           | `bool`   | колесо на подвеске                                                                                                              | stable   |            |
 | `tag`                  | `str`    | метка                                                                                                                           | stable   |            |
+| `page` | `str` | вкладка инспектора графа (`properties`, `node`, `graph`) | testing | |
+| `other` | `[int]` | второй набор тел для проверки контактов между группами | testing | |
+| `stride` | `int` | каждый N-й луч и отклик лидара при съёмке, от 1 до 256 | testing | |
 | `target`               | `int`    | объект, к которому или на который действие: тело для привязки, объект, за которым следят                                        | stable   |            |
 | `target`               | `number` | уставка привода, рад или м                                                                                                      | stable   |            |
 | `target`               | `[3]`    | точка, на которую смотрят, м                                                                                                    | stable   |            |
@@ -400,7 +407,7 @@
 
 ### testing
 
-`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `game_build` `graph_compile` `graph_edit` `graph_get` `plots_watch` `scene_import` `scene_mirror` `scene_pack` `scene_set_parent` `settings_get` `settings_set` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `sim_preview` `ui_show_signals` `view_get_layout` `view_set_layout` `view_set_quality`
+`assembly_connect` `assistant_connect` `assistant_disconnect` `assistant_list` `game_build` `graph_compile` `graph_edit` `graph_get` `plots_watch` `scene_bounds` `scene_import` `scene_mirror` `scene_pack` `scene_set_parent` `scene_suggest` `sensor_frame` `sensor_watch` `sequence_preview` `sequence_render` `settings_get` `settings_set` `sim_contacts` `sim_preview` `ui_show_signals` `view_debug` `view_get_layout` `view_set_layout` `view_set_quality`
 
 ### obsolete
 
@@ -463,7 +470,9 @@
 | `components` | компоненты `[{id, type, values}]` | stable |  |
 | `concavity` | насколько выпуклая часть движущейся сетки может выступать в воздух, доля диагонали тела (`scene_collider`) | stable  |  |
 | `connected` | сервер Kinetica (ke-editor) вписан в ассистента (`assistant_list`, `assistant_connect`) | testing |  |
-| `contacts` | касания тел `[{a, b, depth, force, points}]` | stable |  |
+| `contacts` | касания тел `[{a, b, depth, force, points}]`, `force` — сумма нормальных сил в Н в конце шага или средняя по импульсу. При отсутствии измерения равна `null` | stable |  |
+| `colliders` | каркасы коллайдеров при съёмке | testing |  |
+| `stride` | шаг прореживания лучей и откликов лидара при съёмке | testing |  |
 | `coordinates` | координаты сустава по шести степеням свободы, м и рад | stable |  |
 | `count` | счёт: энкодера, сколько чего | stable |  |
 | `current` | ток мотора, А | stable |  |
@@ -904,6 +913,9 @@ by Kinetica X, newer than this program (Y)…».
 | `stone` | texture | камень | stable |  |
 | `stop` | bridge | как мост стоит при нуле: coast или brake | stable |  |
 | `strength` | effect | сила поля: м/с у толчка, м/с² у постоянной | stable |  |
+| `soft` | physics solver | Realtime в Kinetica Physics, ранее K | testing | |
+| `box_step` | physics solver | Realtime в Kinetica Physics, ранее M | testing | |
+| `exact` | physics solver | точный шаг Kinetica Physics | testing | |
 | `solver` | physics | режим Kinetica Physics — soft (K), box_step (M), exact или mass | testing | |
 | `substeps` | physics | подшагов решателя на кадр | stable |  |
 | `sun` | kind | солнце - свет издалека | stable |  |
@@ -1076,6 +1088,8 @@ by Kinetica X, newer than this program (Y)…».
 | `Scene.group` | сгруппировать - `scene_group` | stable |
 | `Scene.key` | ключ секвенции - `sequence_key` | stable |
 | `Scene.make_array` | массив копий - `scene_array` | stable |
+| `Scene.bounds` | габариты геометрии в метрах — `scene_bounds` | testing |
+| `Scene.contacts` | касания тел на последнем подшаге — `sim_contacts` | testing |
 | `Scene.measure` | каналы замера - `sim_measure` | stable |
 | `Scene.move` | сдвинуть объекты, м - `scene_move` | stable |
 | `Scene.native` | независимая сцена в процессе Python через фасад C | testing |
@@ -1148,7 +1162,9 @@ by Kinetica X, newer than this program (Y)…».
 | `ui.value` | показываемое значение | stable |
 | `ui.vector` | поле [x, y, z] | stable |
 | `View` | камера вида - `view_get`, `view_look`, `view_frame` | stable |
+| `View.debug` | слои диагностики при съёмке — `view_debug` | testing |
 | `View.frame` | объект или вся сцена в кадре - `view_frame` | stable |
+| `View.through` | вид через камеру сцены или датчик — `view_through` | testing |
 | `View.look` | глаз в `eye`, взгляд на `target` - `view_look` | stable |
 | `WheelModule` | части колёсного модуля | stable |
 | `WheelModule.duty` | скважность драйвера -1..1 | stable |

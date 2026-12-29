@@ -535,7 +535,8 @@ void Viewport::drawSensors(const QMatrix4x4& vp) {
 // surface it lies on does not cut it.
 void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
     signalRays_ = signalHits_ = signalBeams_ = 0;
-    if (!signalsShown_) return;
+    if (!signalsShown_ && !debugLayers_.sensors) return;
+    const size_t stride = debugLayers_.sensors ? size_t(std::max(1, debugLayers_.stride)) : 1;
     std::vector<float> rays, dots, beams, faint;
     const GizmoView view = gizmoView();
     const Vector3 eye = view.eye();
@@ -544,7 +545,7 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
     for (const auto& s : snap_->sensors) {
         if (lookThrough_ && s.id == throughSensor_) continue;
         const auto at = sensorSignals_.find(s.id);
-        const SensorSignal shown = at == sensorSignals_.end() ? SensorSignal{} : at->second;
+        const SensorSignal shown = debugLayers_.sensors || at == sensorSignals_.end() ? SensorSignal{} : at->second;
         const bool sonar = s.kind == int(ke::SensorKind::Sonar), touch = s.kind == int(ke::SensorKind::Touch);
         if ((sonar && shown.beam) || (touch && shown.force)) {
             SensorGlyphLines l;
@@ -558,16 +559,19 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
         if (s.kind != int(ke::SensorKind::Lidar) || (!hits && !ray)) continue;
         SensorGlyphLines l;
         appendSensorGlyph(l, s, false, rawLidars_.count(s.id) != 0);
-        if (ray) rays.insert(rays.end(), l.ray.begin(), l.ray.end()), signalRays_ += l.ray.size() / 8;
+        if (ray) for (size_t i = 0; i + 7 < l.ray.size(); i += 8 * stride) {
+            rays.insert(rays.end(), l.ray.begin() + i, l.ray.begin() + i + 8);
+            ++signalRays_;
+        }
         if (!hits) continue;
-        for (size_t i = 0; i + 3 < l.hits.size(); i += 4) {
+        for (size_t i = 0; i + 3 < l.hits.size(); i += 4 * stride) {
             Vector3 at(l.hits[i], l.hits[i + 1], l.hits[i + 2]);
             const float w = 3.0f * view.worldPerPixel(at);
             if (ke::length(eye - at) > 1e-6f) at = at + ke::normalize(eye - at) * (w + 0.02f);
             const Vector3 to = at + up * w;
             dots.insert(dots.end(), {at.x, at.y, at.z, 0.0f, to.x, to.y, to.z, 0.0f});
+            ++signalHits_;
         }
-        signalHits_ += l.hits.size() / 4;
     }
     if (rays.empty() && dots.empty() && beams.empty() && faint.empty()) return;
     glEnable(GL_DEPTH_TEST);
@@ -575,8 +579,8 @@ void Viewport::drawSensorSignals(const QMatrix4x4& vp) {
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    drawLines(rays, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.16f));
-    drawThick(dots, vp, QVector4D(0.55f, 1.0f, 0.6f, 0.9f), 3.0f);
+    drawLines(rays, GL_LINES, vp, debugLayers_.sensors ? QVector4D(0.18f, 0.86f, 1.0f, 0.32f) : QVector4D(0.45f, 0.95f, 0.55f, 0.16f));
+    drawThick(dots, vp, debugLayers_.sensors ? QVector4D(0.45f, 0.97f, 1.0f, 0.96f) : QVector4D(0.55f, 1.0f, 0.6f, 0.9f), 3.0f);
     drawLines(beams, GL_LINES, vp, QVector4D(0.45f, 0.95f, 0.55f, 0.8f));
     drawLines(faint, GL_LINES, vp, QVector4D(0.6f, 0.62f, 0.66f, 0.35f));
     glDisable(GL_BLEND);
@@ -951,7 +955,7 @@ void Viewport::paintGL() {
     if (layout_.frame) drawOverlayLines(vp);
     else if (marksDrawn()) drawOverlays3D(vp);
     else {
-        if (marksVisible_) drawColliderGuides(vp); // through a camera too: «Коллайдеры всех тел» is asked for by name
+        if (marksVisible_ || debugLayers_.colliders) drawColliderGuides(vp);
         drawOverlayLines(vp); // a plugin's or an agent's lines are the scene's
         if (!gizmoHidden_) drawGizmo(vp); // and the gizmo is the hand's: the eye of the debug render does not take it
     }
@@ -963,6 +967,7 @@ void Viewport::paintGL() {
     else { // the view's own words are off: a plugin's or an agent's pictures are the scene's and stay
         QPainter p(this);
         if (marksDrawn() && !layout_.frame) drawJointTies(p);
+        if (debugLayers_.contacts && !layout_.frame) drawContactDots(p);
         drawOverlayFills(p);
         drawOverlayMarks(p);
     }

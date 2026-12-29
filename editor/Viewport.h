@@ -180,6 +180,18 @@ public:
     // the gate over them all: off, no sensor draws its signal (the shelf's eye «Сигналы датчиков», view_show signals).
     void setSignalsShown(bool on) { signalsShown_ = on; update(); }
     bool signalsShown() const { return signalsShown_; }
+    // Extra layers for an operator's shot, including clean screenshots. Never sensor input.
+    struct DebugLayers {
+        bool colliders = false, contacts = false, sensors = false;
+        int stride = 1;
+    };
+    DebugLayers debugLayers() const { return debugLayers_; }
+    void setDebugLayers(DebugLayers layers) {
+        const bool changed = debugLayers_.contacts != layers.contacts;
+        debugLayers_ = layers;
+        if (changed) emit contactDemandChanged();
+        update();
+    }
     void setSensorSignals(SensorSignals shown) { sensorSignals_ = std::move(shown); update(); }
     size_t signalRaysDrawn() const { return signalRays_; } // what the last frame drew of them: rays, echoes, beams (a check reads them)
     size_t signalHitsDrawn() const { return signalHits_; }
@@ -413,6 +425,7 @@ public:
     const std::vector<int>& lightsWithoutShadow() const { return shadowLess_; }
 
 signals:
+    void contactDemandChanged();
     void titleEnds(int x); // where the scene's name in the corner ends, when that changes: the camera list stands beside it
     void stereoPair(quint64 ticket, QImage left, QImage right, double ms); // a pair asked for by requestStereo, from a frame of the window: connect it queued
     void grabStarted(int body, ke::Vector3 point);    // play: the left button took a body (its engine index)
@@ -711,6 +724,7 @@ private:
     SensorSignals sensorSignals_;
     size_t signalRays_ = 0, signalHits_ = 0, signalBeams_ = 0;
     bool signalsShown_ = true;
+    DebugLayers debugLayers_;
     uint32_t selectedSensor_ = 0;  // the sensor selected (or the eyes of the housing selected): its glyph's numbers
     uint32_t throughSensor_ = 0;   // the camera sensor looked through: not drawn (its lens's grid alone when throughGrid_)
     bool throughGrid_ = false;

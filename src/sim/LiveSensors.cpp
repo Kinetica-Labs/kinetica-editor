@@ -237,7 +237,7 @@ public:
     enum class What { Coordinate, Wrench, Effort, Current };
     JointProbe(uint32_t joint, int dof, What what) : joint_(joint), dof_(dof), what_(what) {}
     bool sense(const PhysicsWorld& physics, const RobotWorld& robot, Real, int64_t, SensorValues& truth, std::string& problem) override {
-        if (what_ == What::Wrench) return robot.jointWrench(physics, joint_, truth.a, truth.b) || (problem = "its joint is not built", false);
+        if (what_ == What::Wrench) return robot.jointWrench(physics, joint_, truth.a, truth.b) || (problem = "joint reaction unavailable", false);
         if (what_ == What::Effort) return truth.value = robot.jointEffort(physics, joint_), true;
         if (what_ == What::Current) return robot.motorCurrent(joint_, truth.value) || (problem = "its joint has no DC motor: no winding, no current", false);
         Real x[6];
@@ -284,7 +284,7 @@ private:
 };
 
 // A touch pad on a face: the normal force of the contacts through it - the points whose outward normal lies within 45
-// degrees of the pad's x - and how many, from the engine's contacts of the last substep (impulse over its length).
+// degrees of the pad's x - and how many. Use a force sample or an interval mean, depending on the engine.
 class TouchProbe : public SensorProbe {
 public:
     explicit TouchProbe(const Mount& m) : mount_(m) {}
@@ -295,11 +295,15 @@ public:
         mount_.pose(physics, p, q);
         const Vector3 x = q.rotate(Vector3(1, 0, 0));
         truth.value = 0, truth.count = 0;
+        bool known = true;
         for (const ContactPoint& c : physics.contactsOf(mount_.body)) { // its body's alone: a pile of a thousand touches elsewhere costs nothing
             const Vector3 out = c.a == mount_.body ? c.normal : -c.normal;
             if (dot(out, x) < ke::cos(kPi / 4)) continue;
-            truth.value += h > 0 ? c.normalImpulse / h : 0, ++truth.count;
+            ++truth.count;
+            if (const auto force = c.normalForce(h)) truth.value += *force;
+            else known = false;
         }
+        if (!known) return problem = "contact force unavailable for this step", false;
         return true;
     }
 

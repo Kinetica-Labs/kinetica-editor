@@ -320,7 +320,7 @@ void RobotWorld::build(PhysicsWorld& physics) {
 bool RobotWorld::jointWrench(const PhysicsWorld& physics, uint32_t joint, Vector3& force, Vector3& torque) const {
     for (const LiveJoint& j : joints_) {
         if (j.spec.id != joint || !physics.jointAlive(j.joint)) continue;
-        physics.reaction(j.joint, force, torque); // world, at frame a's origin
+        if (!physics.tryReaction(j.joint, force, torque)) return false;
         const Quaternion frame = (physics.state(j.a).rotation * eulerTurn(j.spec.frameA)).conjugate();
         force = frame.rotate(force), torque = frame.rotate(torque);
         return true;
@@ -369,14 +369,18 @@ void RobotWorld::buildJoint(PhysicsWorld& physics, const JointObject& j) {
     d.anchorA = j.anchorA, d.anchorB = j.anchorB;
     d.frameA = eulerTurn(j.frameA), d.frameB = eulerTurn(j.frameB);
     d.collide = j.collide;
-    for (int k = 0; k < 6; ++k)
-        if (d.type == JointType::Generic && j.dof[k].motion != JointMotion::Locked) d.free |= uint8_t(1 << k);
+    if (d.type == JointType::Generic) {
+        for (int k = 0; k < 6; ++k) {
+            if (j.dof[k].motion != JointMotion::Locked) d.free |= uint8_t(1 << k);
+            if (j.dof[k].motion == JointMotion::Limited) d.limited = true;
+        }
+    }
     if (d.type == JointType::Distance) { // the engine holds a rope's length, our code pulls a spring
         d.limited = j.distance.motion == JointMotion::Limited, d.lower = 0, d.upper = j.distance.upper;
         live.ownDrive = live.spec.distance.drive.enabled;
     } else if (live.dof >= 0) {
         const JointFreedom& f = live.spec.dof[live.dof];
-        d.limited = f.motion == JointMotion::Limited;
+        d.limited = d.limited || f.motion == JointMotion::Limited;
         d.lower = f.lower, d.upper = f.upper;
         const JointDrive& v = f.drive;
         const bool velocityMotor = v.enabled && v.stiffness == 0 && v.damping == 0 && v.constant == 0 && v.effort == 0;
@@ -1085,7 +1089,8 @@ void RobotWorld::fill(const PhysicsWorld& physics, Frame& out, bool contacts) co
         }
     }
     if (contacts || Probe::layerOn(DrawLayer::ContactPoints))
-        for (const ContactPoint& c : contactsNow(physics)) out.contacts.push_back({c.point, c.normal, c.depth, c.normalImpulse, c.a, c.b});
+        for (const ContactPoint& c : contactsNow(physics))
+            out.contacts.push_back({c.point, c.normal, c.depth, c.normalImpulse, c.a, c.b, c.impulseKnown, c.endNormalForce});
     describeLights(live_, out);
     describeCameras(out);
     for (const std::string& n : notes_) out.info.push_back({"Не построено", n});
@@ -1183,7 +1188,8 @@ void RobotWorld::drawLayers(const PhysicsWorld& physics, Real substepDt) const {
     for (const ContactPoint& c : contactsNow(physics)) {
         Probe::point(L::ContactPoints, c.point, {1, 0.3_r, 0.2_r}, 0.012_r);
         Probe::arrow(L::ContactNormals, c.point, c.normal * 0.1_r, {1, 0.6_r, 0.2_r});
-        if (substepDt > 0) Probe::arrow(L::ContactImpulses, c.point, c.normal * (c.normalImpulse / substepDt * Probe::kForceScale), {1, 1, 0.3_r});
+        if (const auto force = c.normalForce(substepDt))
+            Probe::arrow(L::ContactImpulses, c.point, c.normal * (*force * Probe::kForceScale), {1, 1, 0.3_r});
         if (c.depth > 0) Probe::line(L::PenetrationDepth, c.point, c.point - c.normal * c.depth, {1, 0.1_r, 0.1_r});
     }
     for (const Entity& e : flat_) {

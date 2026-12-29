@@ -852,19 +852,24 @@ impl Operation for AssemblyPath {
     }
 }
 
-/// `assembly_power`: A joint's DC motor fed from a battery: a driver at duty 0 - still until its duty is set (scene_set, robot_command, a controller's duty action, the card's slider); battery 0: the scene's first, or a new 3S pack. Answers the driver's id and its battery's
+/// `assembly_power`: Power a DC motor with a driver at duty 0. Default: first battery or a new 3S pack. Pass battery for an existing pack or new_battery=true for a separate one. Returns id and battery.
 #[derive(Clone, Debug)]
 pub struct AssemblyPower {
     pub joint: i64,
     pub battery: Option<i64>,
+    pub new_battery: Option<bool>,
 }
 
 impl AssemblyPower {
     pub fn new(joint: i64) -> Self {
-        AssemblyPower { joint: joint, battery: None }
+        AssemblyPower { joint: joint, battery: None, new_battery: None }
     }
     pub fn battery(mut self, v: i64) -> Self {
         self.battery = Some(v);
+        self
+    }
+    pub fn new_battery(mut self, v: bool) -> Self {
+        self.new_battery = Some(v);
         self
     }
 }
@@ -875,6 +880,7 @@ impl Operation for AssemblyPower {
         let mut o = json::Object::default();
         o.int("joint", self.joint);
         if let Some(v) = &self.battery { o.int("battery", *v); }
+        if let Some(v) = &self.new_battery { o.bool("new_battery", *v); }
         o.end()
     }
 }
@@ -2004,6 +2010,28 @@ impl Operation for SceneBatch {
     fn args_json(&self) -> String {
         let mut o = json::Object::default();
         o.json("ops", &self.ops);
+        o.end()
+    }
+}
+
+/// `scene_bounds`: Measure the authored meshes of explicit entities in metres: local_size, world-axis bounds per entity and their union. No implicit children, no live poses or collider approximation.
+#[derive(Clone, Debug)]
+pub struct SceneBounds {
+    /// [int, ...]
+    pub ids: Vec<i64>,
+}
+
+impl SceneBounds {
+    pub fn new(ids: impl Into<Vec<i64>>) -> Self {
+        SceneBounds { ids: ids.into() }
+    }
+}
+
+impl Operation for SceneBounds {
+    const NAME: &'static str = "scene_bounds";
+    fn args_json(&self) -> String {
+        let mut o = json::Object::default();
+        o.ints("ids", &self.ids);
         o.end()
     }
 }
@@ -3230,6 +3258,39 @@ impl Operation for SequenceSet {
         if let Some(v) = &self.play { o.bool("play", *v); }
         if let Some(v) = &self.sequence { o.int("sequence", *v); }
         if let Some(v) = &self.speed { o.real("speed", *v); }
+        o.end()
+    }
+}
+
+/// `sim_contacts`: Last substep contacts, optionally touching ids or between ids and other in either order. 0 is the floor. Reports points, depth in m and normal force in N or null. Verification only.
+#[derive(Clone, Debug, Default)]
+pub struct SimContacts {
+    /// [int, ...]
+    pub ids: Option<Vec<i64>>,
+    /// [int, ...]
+    pub other: Option<Vec<i64>>,
+}
+
+impl SimContacts {
+    pub fn new() -> Self {
+        SimContacts { ids: None, other: None }
+    }
+    pub fn ids(mut self, v: impl Into<Vec<i64>>) -> Self {
+        self.ids = Some(v.into());
+        self
+    }
+    pub fn other(mut self, v: impl Into<Vec<i64>>) -> Self {
+        self.other = Some(v.into());
+        self
+    }
+}
+
+impl Operation for SimContacts {
+    const NAME: &'static str = "sim_contacts";
+    fn args_json(&self) -> String {
+        let mut o = json::Object::default();
+        if let Some(v) = &self.ids { o.ints("ids", v); }
+        if let Some(v) = &self.other { o.ints("other", v); }
         o.end()
     }
 }

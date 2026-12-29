@@ -97,6 +97,7 @@ void testPhysicsPendulum();
 void testPhysicsHingeConventions();
 void testPhysicsRays();
 void testPhysicsWeightOnContacts();
+void testPhysicsEndForces();
 void testPhysicsJointReaction();
 void testPhysicsHingeCoasts();
 void testPhysicsCantileverSag();

@@ -264,24 +264,69 @@ void testPhysicsRays() {
     CHECK(!w->castRay({5, 3, 0}, {5, -3, 0}, none), "a ray past everything met something");
 }
 
+#ifdef KE_KP_POINT_FORCES
+void testPhysicsEndForces() {
+    for (const std::string solver : {"box_step", "exact"}) {
+        PhysicsSettings settings = on();
+        settings.solver = solver;
+        settings.sleeping = true;
+        auto w = makePhysicsWorld(settings, Vector3(0.0_r));
+        body(*w, {0, -0.5_r, 0}, {box({5, 0.5_r, 5})}, BodyDesc::Type::Static);
+        const int crate = body(*w, {0, 0.2_r, 0}, {box({0.2_r, 0.2_r, 0.2_r})});
+        const auto check = [&](bool available, Real expected) {
+            const auto points = w->contactsOf(crate);
+            CHECK(points.size() == 4, "%s: expected four support points, got %zu", solver.c_str(), points.size());
+            Real total = 0;
+            for (const auto& c : points) {
+                CHECK(!c.impulseKnown && c.endNormalForce.has_value() == available, "%s: wrong load kind", solver.c_str());
+                total += c.endNormalForce.value_or(0);
+            }
+            if (available)
+                CHECK(std::fabs(total - expected) < 0.01_r, "%s: %g N, expected %g N", solver.c_str(), double(total), double(expected));
+        };
+        check(false, 0);
+        w->step(kDt);
+        check(true, 0);
+        w->setGravity(kGravity);
+        for (int k = 0; k < 120; ++k) w->step(kDt);
+        CHECK(!w->state(crate).awake, "%s: the box never slept", solver.c_str());
+        check(solver == "box_step", 64 * 9.81_r);
+        CHECK(!w->state(crate).awake, "a force query woke the sleeping body");
+        w->setPose(crate, {0, 1, 0}, Quaternion());
+        CHECK(w->contactsOf(crate).empty(), "stale support after moving the box");
+    }
+}
+#endif
+
 void testPhysicsWeightOnContacts() {
     auto w = world();
     body(*w, {0, -0.5_r, 0}, {box({5, 0.5_r, 5})}, BodyDesc::Type::Static);
     const int crate = body(*w, {0, 0.2_r, 0}, {box({0.2_r, 0.2_r, 0.2_r})});
     for (int k = 0; k < 120; ++k) w->step(kDt);
-    Real impulse = 0;
+    Real support = 0;
     int points = 0;
-    for (const ContactPoint& c : w->contacts())
-        if (c.a == crate || c.b == crate) impulse += c.normalImpulse, ++points;
+    bool known = true;
+    for (const ContactPoint& c : w->contacts()) {
+        if (c.a != crate && c.b != crate) continue;
+        if (const auto force = c.normalForce(kDt)) support += *force;
+        else known = false;
+        ++points;
+    }
     Real own = 0;
     int ownPoints = 0;
-    for (const ContactPoint& c : w->contactsOf(crate)) own += c.normalImpulse, ++ownPoints;
+    for (const ContactPoint& c : w->contactsOf(crate)) {
+        if (const auto force = c.normalForce(kDt)) own += *force;
+        else known = false;
+        ++ownPoints;
+    }
+    CHECK(ownPoints == points && std::fabs(own - support) < 1e-4_r, "contactsOf(crate) is not the crate's share of contacts()");
+    CHECK(points >= 3, "%d contact points under a box at rest", points);
+    CHECK(known, "the engine does not publish loads for the %d support points", points);
+    if (!known) return;
     const Real weight = w->state(crate).mass * 9.81_r;
     std::printf("  a crate of %.2f kg at rest: %d contact points carry %.4f N (m g = %.4f N); its own contacts: %d points, %.4f N\n",
-                double(w->state(crate).mass), points, double(impulse / kDt), double(weight), ownPoints, double(own / kDt));
-    CHECK(ownPoints == points && std::fabs(own - impulse) < 1e-6_r, "contactsOf(crate) is not the crate's share of contacts()");
-    CHECK(points >= 3, "%d contact points under a box at rest", points);
-    CHECK(std::fabs(impulse / kDt / weight - 1) < 0.01_r, "the contacts carry %f N, not m g = %f N", double(impulse / kDt), double(weight));
+                double(w->state(crate).mass), points, double(support), double(weight), ownPoints, double(own));
+    CHECK(std::fabs(support / weight - 1) < 0.01_r, "the contacts carry %f N, not m g = %f N", double(support), double(weight));
 }
 
 void testPhysicsJointReaction() {
@@ -430,14 +475,18 @@ void testPhysicsHand() {
         const int hand = w->addHand(h, error);
         const Vector3 up = h.point + Vector3(0, 0.5_r, 0), target = up + Vector3(0.3_r, 0, 0);
         for (int k = 0; k < 180; ++k) w->moveHand(hand, up, kDt), w->step(kDt);
-        for (int k = 1; k <= 120; ++k) w->moveHand(hand, up + (target - up) * std::min(1.0_r, Real(k) / 60), kDt), w->step(kDt);
-        const BodyState s = w->state(b);
-        const Vector3 held = s.position + s.rotation.rotate(Vector3(0, 0.1_r, 0));
+        const BodyState rest = w->state(b);
         Lift out;
-        out.sag = target.y - held.y, out.aside = std::fabs(target.x - held.x);
+        out.sag = up.y - (rest.position + rest.rotation.rotate(Vector3(0, 0.1_r, 0))).y;
         Vector3 force, torque;
         w->reaction(hand, force, torque);
         out.pull = length(force) / weight;
+        for (int k = 1; k <= 120; ++k) w->moveHand(hand, up + (target - up) * std::min(1.0_r, Real(k) / 60), kDt), w->step(kDt);
+        const BodyState s = w->state(b);
+        const Vector3 held = s.position + s.rotation.rotate(Vector3(0, 0.1_r, 0));
+        out.aside = std::fabs(target.x - held.x);
+        w->reaction(hand, force, torque);
+        std::printf("  after the lateral move: %.4f m g at %.3f rad/s\n", double(length(force) / weight), double(length(s.angularVelocity)));
         w->removeJoint(hand);
         for (int k = 0; k < 120; ++k) w->step(kDt);
         out.fallen = w->state(b).position.y;
@@ -446,7 +495,7 @@ void testPhysicsHand() {
     };
     const Lift strong = lift(100), weak = lift(0.5_r);
     const Real omega = 2 * kPi * HandDesc().hertz, expected = 9.81_r / (omega * omega);
-    std::printf("  lifted by its top, held 3 s, led 0.3 m aside: %.2f mm under the target (g / w^2 %.2f mm), %.2f mm aside, the pull %.3f m g; let go: at %.4f m\n",
+    std::printf("  held 3 s: %.3f mm under target (g / w^2 %.3f mm), lateral tracking error %.2f mm, static pull %.4f m g; released: %.4f m\n",
                 double(strong.sag * 1000), double(expected * 1000), double(strong.aside * 1000), double(strong.pull), double(strong.fallen));
     std::printf("  a hand of half the weight: the box %.1f cm under the target, the pull %.2f m g\n", double(weak.sag * 100), double(weak.pull));
     CHECK(std::fabs(strong.sag - expected) < 0.1_r * expected, "the held box hangs %f m under the target, not g / w^2 = %f m", double(strong.sag), double(expected));

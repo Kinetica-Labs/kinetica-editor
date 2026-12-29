@@ -15,7 +15,10 @@ std::map<ContactPair, ContactSample> RobotWorld::contactPairs(const PhysicsWorld
         }
         ++hit.points;
         hit.depth = std::max(hit.depth, double(c.depth));
-        hit.impulse += double(c.normalImpulse);
+        hit.impulseKnown &= c.impulseKnown;
+        if (c.impulseKnown) hit.impulse += double(c.normalImpulse);
+        else if (c.endNormalForce) hit.endNormalForce += double(*c.endNormalForce);
+        else hit.forceKnown = false;
     }
     return pairs;
 }

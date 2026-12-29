@@ -511,9 +511,10 @@ void testSimForceOnBody() {
 // nothing. In each engine of the build.
 void testRocketBurn() {
     const double g0 = 9.80665, mdot = 1000 / (30 * g0), burn = 300 / mdot, dv = 30 * g0 * std::log(4.0);
-    for (const std::string& engine : physicsEngines()) {
+    const auto checkBurn = [&](const std::string& engine, const std::string& solver, bool capped) {
         SceneGraph g = calm();
         g.world.physics.engine = engine;
+        g.world.physics.solver = solver;
         Entity stage = solid(1, "Ступень", Vector3(0.5_r, 2, 0.5_r), Vector3(0, 3, 0), false); // above the floor
         stage.rigid.mass = 100, stage.rigid.propellant = 300;
         g.entities.push_back(stage);
@@ -535,19 +536,42 @@ void testRocketBurn() {
         Simulation s;
         s.load(g);
         const double m0 = massOf(s, 1);
-        double half = 0;
+        double half = 0, halfwaySpeed = 0;
         int frames = 0;
         for (; frames < 60 * 100; ++frames) {
             s.stepFrame();
-            if (frames + 1 == 60 * 44) half = massOf(s, 1);
+            if (frames + 1 == 60 * 44) {
+                half = massOf(s, 1);
+                halfwaySpeed = velocityOf(s, 1).y;
+            }
         }
         const double v = velocityOf(s, 1).y, m1 = massOf(s, 1), sledV = velocityOf(s, 3).y, tankM = massOf(s, 2);
         const double expectHalf = 400 - mdot * 44, expectTank = 50 - 20 / (30 * g0) * 100;
         std::printf("  %s: %.2f kg at the start (400), %.2f after 44 s (%.2f), %.3f after the burn (100); %.2f m/s at 100 s (Tsiolkovsky %.2f, burn %.2f s); "
-                    "fed from another body: it %.3f kg (%.3f), the sled %.3f m/s (20 N / 20 kg for 100 s: 100)\n", engine.c_str(), m0, half,
+                    "fed from another body: it %.3f kg (%.3f), the sled %.3f m/s (20 N / 20 kg for 100 s: 100)\n", s.physics()->engine().c_str(), m0, half,
                     expectHalf, m1, v, dv, burn, tankM, expectTank, sledV);
         CHECK(std::fabs(m0 - 400) < 1e-3 && std::fabs(half - expectHalf) < 0.05 && std::fabs(m1 - 100) < 1e-3, "%s: the stage weighs %f, %f, %f", engine.c_str(), m0, half, m1);
-        CHECK(std::fabs(v - dv) < 0.005 * dv, "%s: %f m/s against Tsiolkovsky's %f", engine.c_str(), v, dv);
+        const double expectedSpeed = 30 * g0 * std::log(400 / expectHalf);
+        CHECK(std::fabs(halfwaySpeed - expectedSpeed) < 0.005 * expectedSpeed, "%s: at 44 s got %f m/s, expected %f",
+              engine.c_str(), halfwaySpeed, expectedSpeed);
+        if (capped) {
+            CHECK(s.physics()->engine() == "kinetica-physics (CPU: Realtime)" && std::fabs(v - 400) < 0.001,
+                  "Realtime must enforce its 400 m/s cap, got %f", v);
+        } else {
+            CHECK(std::fabs(v - dv) < 0.005 * dv, "%s: %f m/s against Tsiolkovsky's %f", engine.c_str(), v, dv);
+        }
         CHECK(std::fabs(tankM - expectTank) < 0.01 && std::fabs(sledV - 100) < 0.5, "%s: the fed tank %f kg, the sled %f m/s", engine.c_str(), tankM, sledV);
+    };
+    for (const std::string& engine : physicsEngines()) {
+#ifdef KE_KP_STEP_METHOD
+        if (engine == "kinetica-physics") {
+            // PoseIntegration.hpp caps Realtime at 400 m/s. Exercise the full
+            // burn above that speed with Exact, as well as the default step.
+            checkBurn(engine, "", true);
+            checkBurn(engine, "exact", false);
+            continue;
+        }
+#endif
+        checkBurn(engine, "", false);
     }
 }

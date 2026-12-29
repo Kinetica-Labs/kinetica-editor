@@ -174,14 +174,15 @@ void reverseDrives(SceneGraph& g, const std::vector<Attached>& links) {
 
 } // namespace
 
-uint32_t powerMotor(SceneGraph& g, uint32_t joint, uint32_t battery) {
+uint32_t powerMotor(SceneGraph& g, uint32_t joint, uint32_t battery, bool newBattery) {
+    if (newBattery && battery) return 0;
     const JointObject* j = findJoint(g, joint);
     const auto wheel = std::find_if(g.wheels.begin(), g.wheels.end(), [&](const WheelObject& w) { return w.id == joint && w.constant > 0; });
     int dof = wheel != g.wheels.end() ? int(DofRx) : -1; // a point wheel's motor turns it about its axle
     for (int k = 0; j && k < 6 && dof < 0; ++k)
         if (j->dof[k].drive.enabled && j->dof[k].drive.constant > 0) dof = k;
     if (dof < 0) return 0;
-    if (battery == 0 && !g.batteries.empty()) battery = g.batteries.front().id;
+    if (!newBattery && battery == 0 && !g.batteries.empty()) battery = g.batteries.front().id;
     if (battery == 0) {
         BatteryObject pack;
         pack.id = battery = nextId(g);

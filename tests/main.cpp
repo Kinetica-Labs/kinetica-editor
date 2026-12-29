@@ -88,10 +88,20 @@ int main() {
     run("devices: a sensor's datasheet from its model's table row, kept in the scene file, set by the API", testSensorDatasheet);
     // The laws an engine does not hold yet, by its word: run and said, not counted (docs/physics-manifest.md, «Результаты»).
     const std::set<std::pair<std::string, std::string>> gaps = {
-        {"kinetica-physics", "a hanging bob's joint pulls it up with m g"},                     // the engine tells no joint's force
+#ifndef KE_KP_JOINT_REACTION
+        {"kinetica-physics", "a hanging bob's joint pulls it up with m g"},
+#endif
         {"kinetica-physics", "a welded cantilever sags less with stiffer joints and more substeps"}, // its weld is exact: no sag at all
-        {"kinetica-physics", "the mouse's hand holds a body at its spring's sag g / w^2 and pulls no more than it may"}, // no ceiling, no pull told
+#ifndef KE_KP_TETHER_LIMIT
+        {"kinetica-physics", "the mouse's hand holds a body at its spring's sag g / w^2 and pulls no more than it may"},
+#endif
+#ifdef KE_KP_STEP_METHOD
+#ifndef KE_KP_POINT_FORCES
+        {"kinetica-physics", "a box at rest is carried by contacts summing to m g"},
+#endif
+#else
         {"kinetica-physics", "rest - a pyramid of 406 cubes stands"},                            // its fast step: springs past 512 points
+#endif
         {"mujoco", "an impulse is momentum at once and wakes a body, a force acts over one step and adds up"}, // stage 1: bodies, forces, rays and contacts only
         {"mujoco", "a pendulum's period is the compound pendulum's"}, // stage 1: bodies, forces, rays and contacts only
         {"mujoco", "a hinge's limit and motor act the way our coordinate counts"}, // stage 1: bodies, forces, rays and contacts only
@@ -119,6 +129,10 @@ int main() {
         run((on + "a hinge's limit and motor act the way our coordinate counts").c_str(), testPhysicsHingeConventions);
         run((on + "a ray meets the nearest body, or the one past an ignored body").c_str(), testPhysicsRays);
         run((on + "a box at rest is carried by contacts summing to m g").c_str(), testPhysicsWeightOnContacts);
+#ifdef KE_KP_POINT_FORCES
+        if (engine == "kinetica-physics")
+            run((on + "end forces distinguish unloaded points, sleeping supports and unsampled poses").c_str(), testPhysicsEndForces);
+#endif
         run((on + "a hanging bob's joint pulls it up with m g").c_str(), testPhysicsJointReaction);
         run((on + "a body coasting on a hinge keeps its spin").c_str(), testPhysicsHingeCoasts);
         run((on + "a welded cantilever sags less with stiffer joints and more substeps").c_str(), testPhysicsCantileverSag);

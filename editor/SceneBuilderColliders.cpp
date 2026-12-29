@@ -48,12 +48,20 @@ void SceneBuilder::setShowAllColliders(bool on) {
     refreshColliderGuides();
 }
 
+void SceneBuilder::setCaptureColliders(bool on, const Frame* frame) {
+    if (captureColliders_ == on) return;
+    captureColliders_ = on;
+    if (editing()) refreshColliderGuides();
+    else if (frame) playColliderGuides(*frame);
+}
+
 void SceneBuilder::refreshColliderGuides() {
+    const bool all = showAllColliders_ || captureColliders_;
     std::vector<float> lines;
     if (!editing()) return; // play mode: the next snapshot brings them (playColliderGuides)
     for (const Entity& w : worldEntities(graph_)) { // world poses: groups composed, instances resolved, array copies
         // «Коллайдеры всех тел» means all: the locked too (a wall, a container - what a robot hits), but a floor's plane
-        if (!w.visible || !w.collider.enabled || w.shape == ShapeKind::Plane || (w.locked && !showAllColliders_) || (!showAllColliders_ && !drawnSelected(w.id))) continue;
+        if (!w.visible || !w.collider.enabled || w.shape == ShapeKind::Plane || (w.locked && !all) || (!all && !drawnSelected(w.id))) continue;
         std::string key;
         const std::vector<ShapeDesc>& shapes = colliderOf(w, &key);
         const bool moves = w.rigid.enabled && !w.rigid.fixed;
@@ -68,10 +76,11 @@ void SceneBuilder::refreshColliderGuides() {
 // builds the body at its entity's pose, the collider in the entity's frame); only the bodies of the
 // selected object unless all are asked for.
 void SceneBuilder::playColliderGuides(const Frame& s) {
+    const bool all = showAllColliders_ || captureColliders_;
     // Nothing to draw - the wireframes of all bodies are off and nothing is selected: no pass over the bodies. The scene's array
     // expands to an entity a copy (worldEntities), and a hundred thousand of them a frame held the window at half a frame a second.
     constexpr size_t kGuidedBodiesMost = 5000; // past it a body's wireframe is no guide, and a pass a frame over them held the window at half a frame a second
-    if ((!showAllColliders_ && selection_.empty()) || s.bodies.size() > kGuidedBodiesMost) {
+    if ((!all && selection_.empty()) || s.bodies.size() > kGuidedBodiesMost) {
         if (guidesDrawn_) guidesDrawn_ = false, emit colliderGuides({});
         return;
     }
@@ -82,9 +91,9 @@ void SceneBuilder::playColliderGuides(const Frame& s) {
     for (const Entity& w : world) drawn[w.id] = &w;
     for (const Frame::Body& body : s.bodies) {
         const auto w = drawn.find(body.object);
-        if (body.body < 0 || w == drawn.end() || (!showAllColliders_ && !drawnSelected(body.object))) continue;
+        if (body.body < 0 || w == drawn.end() || (!all && !drawnSelected(body.object))) continue;
         const Entity& e = *w->second;
-        if (!e.collider.enabled || e.shape == ShapeKind::Plane || (e.locked && !showAllColliders_)) continue;
+        if (!e.collider.enabled || e.shape == ShapeKind::Plane || (e.locked && !all)) continue;
         const ColliderGuides::State state = !body.movable ? ColliderGuides::Static
                                             : body.sleeping ? ColliderGuides::Sleeping
                                                             : ColliderGuides::Dynamic;

@@ -38,6 +38,9 @@ struct ContactSample {
     int points = 0;
     double impulse = 0, depth = 0;
     Vector3 point{}, normal{};
+    bool impulseKnown = true;
+    double endNormalForce = 0;
+    bool forceKnown = true;
 };
 using ContactPair = std::pair<uint32_t, uint32_t>;
 
@@ -116,7 +119,7 @@ public:
     // plots and checks (a robot reads it through an encoder). 0: none.
     Real jointSpeed(const PhysicsWorld& physics, uint32_t joint) const;
     const JointObject* jointSpec(uint32_t joint) const; // the joint as the world runs it (null: none)
-    // The load a joint passes to its link a over the last substep, in the joint's frame on a about its anchor: N, N m.
+    // Last substep's load on a about its anchor in the joint frame (N, N m). False if the load is unavailable.
     bool jointWrench(const PhysicsWorld& physics, uint32_t joint, Vector3& force, Vector3& torque) const;
     // The scene's sensors as the world runs them (LiveSensors.h), sampled after every substep on the world's clock:
     // what a robot reads, and the truth beside it for the privileged loop. Null: none (a stereo camera's is on request).

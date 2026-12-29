@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,13 +59,19 @@ struct State {
 };
 
 struct Hit { int body = -1; double distance = 0; Vec point, normal; };
-// A touching point after a step: bodies a and b, the normal from a to b, how deep, the normal impulse of the step.
-struct Contact { int a = -1, b = -1; Vec point, normal; double depth = 0, impulse = 0; };
+// A step integral and a final force sample are distinct observables.
+struct Contact {
+    int a = -1, b = -1;
+    Vec point, normal;
+    double depth = 0, impulse = 0;
+    bool impulseKnown = true;
+    std::optional<double> endNormalForce = std::nullopt;
+};
 
 // A joint between body a and body b (-1: the world) by its frames on them; its coordinate is frame a relative to frame
-// b. Hinge: a turn about the frames' x; Slider: a travel along x; Ball: three turns; Fixed: none.
+// b. Cylinder: travel and turn about x. Cardan: turns about y and z, with the cross axes perpendicular.
 struct Joint {
-    enum class Kind { Hinge, Slider, Ball, Fixed } kind = Kind::Hinge;
+    enum class Kind { Hinge, Slider, Ball, Fixed, Cylinder, Cardan } kind = Kind::Hinge;
     int a = -1, b = -1;
     Vec anchorA, anchorB; // in each body's frame, the world's for -1
     Turn frameA, frameB;
@@ -74,7 +81,11 @@ struct Joint {
     double speed = 0, maxForce = 0;
 };
 // The mouse's hand: a spring of `hertz` and `dampingRatio` from `point` on a moving body to a target led by moveHand.
-struct Hand { int body = -1; Vec point; double hertz = 7.5, dampingRatio = 1; };
+struct Hand {
+    int body = -1;
+    Vec point;
+    double hertz = 7.5, dampingRatio = 1, maxForce = 0, maxTorque = 0;
+};
 
 struct Settings {
     int substeps = 4;
@@ -83,6 +94,7 @@ struct Settings {
     bool gpu = false;
     double jointHertz = 60, jointDamping = 2;
     std::string solver;
+    int threads = 1;
 };
 
 class World {
@@ -90,6 +102,7 @@ public:
     World(const Settings& settings, const Vec& gravity);
     ~World();
     std::string engine() const;
+    int workerCount() const;
     static bool gpuAvailable();
     bool massMode() const;
 
@@ -112,12 +125,21 @@ public:
     bool jointAlive(int joint) const;
     void setMotor(int joint, bool on, double speed, double maxForce);
     int addHand(const Hand& hand, std::string& error);
+    // Last step's wrench on our body a at its joint anchor, in world axes.
+    bool tryReaction(int joint, Vec& force, Vec& torque) const;
     void moveHand(int joint, const Vec& target, double dt);
 
     bool castRay(const Vec& from, const Vec& to, Hit& hit, int ignore) const;
     std::vector<Contact> contacts(int body) const; // -1: the world's, each pair once
     void setGravity(const Vec& gravity);
     void step(double dt, int substeps);
+#ifdef KE_KP_STEP_METHOD
+    struct StepInfo {
+        int segments; // completed Realtime substeps or Exact segments
+        double jointHertz, jointDamping; // Realtime settings
+    };
+    StepInfo stepInfo() const;
+#endif
 
 private:
     struct Inside; // the engine's world and each body's place in it

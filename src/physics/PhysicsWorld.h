@@ -17,6 +17,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -106,7 +107,7 @@ struct JointDesc {
     int a = -1, b = -1;
     Vector3 anchorA{0.0_r}, anchorB{0.0_r};
     Quaternion frameA, frameB;
-    bool limited = false;
+    bool limited = false;        // Generic: a stop on any of its axes, including a secondary one
     Real lower = 0, upper = 0;
     bool motor = false;
     Real motorSpeed = 0, maxMotorForce = 0;
@@ -130,18 +131,26 @@ struct BodyHit {
     Vector3 point{0.0_r}, normal{0.0_r};
 };
 
-// A contact point after a step: between bodies a and b, the normal from a to b, how deep, and the
-// normal impulse of the whole step (over the step's length: the mean normal force).
+// A force sampled at the end of a step cannot recover an impact earlier in that step.
 struct ContactPoint {
     int a = -1, b = -1;
     Vector3 point{0.0_r}, normal{0.0_r};
     Real depth = 0, normalImpulse = 0;
+    bool impulseKnown = true; // integral over the whole step, N s
+    std::optional<Real> endNormalForce = std::nullopt; // N, including a measured zero
+
+    std::optional<Real> normalForce(Real dt) const {
+        if (endNormalForce) return endNormalForce;
+        if (impulseKnown && dt > 0) return normalImpulse / dt;
+        return std::nullopt;
+    }
 };
 
 class PhysicsWorld {
 public:
     virtual ~PhysicsWorld() = default;
     virtual std::string engine() const = 0; // "Box3D 0.2.0"
+    virtual int workerCount() const { return 0; } // CPU pool size including the caller, 0 if not reported
 
     // A body of convex shapes (none: a body of no collision). -1 and `error` when it cannot be made.
     virtual int addBody(const BodyDesc& body, const std::vector<ShapeDesc>& shapes, std::string& error) = 0;
@@ -173,6 +182,16 @@ public:
     virtual Real motorForce(int joint) const = 0; // what the motor put out over the last step, N m or N
     // What the joint passes to body a over the last step, world, at frame a's origin: N and N m.
     virtual void reaction(int joint, Vector3& force, Vector3& torque) const = 0;
+    // A sensor must distinguish an unavailable reaction from a measured zero. Override when the
+    // engine can omit the last step's load on a live joint. Existing adapters report every live joint.
+    virtual bool tryReaction(int joint, Vector3& force, Vector3& torque) const {
+        if (!jointAlive(joint)) {
+            force = torque = Vector3(0.0_r);
+            return false;
+        }
+        reaction(joint, force, torque);
+        return true;
+    }
     virtual int addHand(const HandDesc& hand, std::string& error) = 0;
     virtual void moveHand(int joint, const Vector3& target, Real dt) = 0; // the target walks there over the next dt seconds
 

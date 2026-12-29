@@ -149,6 +149,7 @@ void addSensor(std::vector<Measurement>& out, const LiveSensor& x) {
         axes("gyro", KE_UI_LABEL("Kinetica", "рад/с"), KE_UI_LABEL("Kinetica", "Гироскоп"), r.b, t.b);
         break;
     case SensorKind::Wrench:
+        if (!r.problem.empty() || r.sampleNs < 0) break; // no force sample to plot
         axes("force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила"), r.a, t.a);
         axes("torque", KE_UI_LABEL("Kinetica", "Н·м"), KE_UI_LABEL("Kinetica", "Момент"), r.b, t.b);
         break;
@@ -157,7 +158,10 @@ void addSensor(std::vector<Measurement>& out, const LiveSensor& x) {
         add("echoes", KE_UI_LABEL("Kinetica", "шт"), KE_UI_LABEL("Kinetica", "Лучей с эхом"), echoes(r.ranges), echoes(t.ranges));
         break;
     case SensorKind::Sonar: add("distance", KE_UI_LABEL("Kinetica", "м"), KE_UI_LABEL("Kinetica", "Расстояние (-1: нет эха)"), double(r.value), double(t.value)); break;
-    case SensorKind::Touch: add("force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила касания"), double(r.value), double(t.value)); break;
+    case SensorKind::Touch:
+        if (r.problem.empty() && r.sampleNs >= 0)
+            add("force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила касания"), double(r.value), double(t.value));
+        break;
     case SensorKind::Effort: add("effort", turn ? KE_UI_LABEL("Kinetica", "Н·м") : KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Усилие сустава"), double(r.value), double(t.value)); break;
     case SensorKind::Barometer: add("pressure", KE_UI_LABEL("Kinetica", "Па"), KE_UI_LABEL("Kinetica", "Давление"), double(r.value), double(t.value)); break;
     case SensorKind::Current: add("current", KE_UI_LABEL("Kinetica", "А"), KE_UI_LABEL("Kinetica", "Ток мотора"), double(r.value), double(t.value)); break;
@@ -243,18 +247,22 @@ std::vector<Measurement> measureObject(const Simulation& sim, const ObjectRef& o
     if (!physics || body < 0 || !physics->alive(body)) return out;
     const BodyState s = physics->state(body);
     addTotals(out, o.label, ChannelGroup::Object, bodyTotals(*physics, body, gravityOf(sim)));
-    // The normal force of its contacts: each point's impulse over the engine's last step - the frame's last
-    // substep (RobotWorld::step drives the joints between substeps) - from a to b. A sleeping body is not
-    // solved: sleep means the forces on it balance, so its contacts hold exactly its weight, -m g.
-    const double h = double(sim.frameDt) / sim.robot()->engineSteps(sim.robot()->graph().world.physics.substeps);
+    // Add the actual normal loads. A sleeping body can carry other bodies as well as its own weight.
+    const Real h = sim.frameDt / Real(sim.robot()->engineSteps(sim.robot()->graph().world.physics.substeps));
     Double3 F;
+    bool forceKnown = true, hasEndForce = false;
     int points = 0;
     for (const ContactPoint& c : sim.robot()->contactsNow(*physics)) {
         if (c.a != body && c.b != body) continue;
         ++points;
-        F += Double3(c.normal) * (double(c.normalImpulse) / h * (c.b == body ? 1.0 : -1.0));
+        hasEndForce |= c.endNormalForce.has_value();
+        if (const auto force = c.normalForce(h))
+            F += Double3(c.normal) * (double(*force) * (c.b == body ? 1.0 : -1.0));
+        else forceKnown = false;
     }
-    if (!s.awake && s.mass > 0) F = Double3(gravityOf(sim)) * -double(s.mass);
+    // Preserve the resting estimate for impulse backends that stop solving sleeping bodies.
+    if (!s.awake && s.mass > 0 && !hasEndForce && forceKnown)
+        F = Double3(gravityOf(sim)) * -double(s.mass);
     auto add = [&](const char* quantity, const char* unit, const char* name, double value) {
         out.push_back(measured(o.label + "/" + quantity, unit, name, ChannelGroup::Object, value));
     };
@@ -269,10 +277,12 @@ std::vector<Measurement> measureObject(const Simulation& sim, const ObjectRef& o
     add("angular velocity y", KE_UI_LABEL("Kinetica", "рад/с"), KE_UI_LABEL("Kinetica", "Угловая скорость, y"), double(s.angularVelocity.y));
     add("angular velocity z", KE_UI_LABEL("Kinetica", "рад/с"), KE_UI_LABEL("Kinetica", "Угловая скорость, z"), double(s.angularVelocity.z));
     add("asleep", KE_UI_LABEL("Kinetica", "да/нет"), KE_UI_LABEL("Kinetica", "Спит (1) или движется (0)"), s.awake ? 0.0 : 1.0);
-    add("contact force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов |F| (нормальная)"), F.length());
-    add("contact force x", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, x"), F.x);
-    add("contact force y", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, y"), F.y);
-    add("contact force z", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, z"), F.z);
+    if (forceKnown) {
+        add("contact force", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов |F| (нормальная)"), F.length());
+        add("contact force x", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, x"), F.x);
+        add("contact force y", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, y"), F.y);
+        add("contact force z", KE_UI_LABEL("Kinetica", "Н"), KE_UI_LABEL("Kinetica", "Сила контактов, z"), F.z);
+    }
     add("contacts", KE_UI_LABEL("Kinetica", "шт"), KE_UI_LABEL("Kinetica", "Точек контакта"), points);
     return out;
 }

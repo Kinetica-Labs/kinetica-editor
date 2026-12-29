@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace ke {
 
@@ -622,6 +623,46 @@ AABB collisionBounds(const SceneGraph& g, const Entity& e) {
     return world;
 }
 
+// Authored geometry, including transforms and instances. Missing meshes must not
+// quietly turn into plausible measurements of the renderer's placeholder box.
+bool measureEntityBounds(const SceneGraph& graph, const Value& args, Value& answer, std::string& error) {
+    std::set<uint32_t> requested;
+    if (args["ids"].type() != Value::Type::List || !args["ids"].size())
+        return error = "ids must be a nonempty list of entity IDs", false;
+    for (const Value& raw : args["ids"].items()) {
+        const double id = raw.number(-1);
+        if (!(id > 0 && id <= UINT32_MAX && id == std::floor(id)))
+            return error = "expected a positive integer entity ID", false;
+        requested.insert(uint32_t(id));
+    }
+    auto describe = [](const AABB& box) {
+        Value row = Value::map();
+        row.set("min", vectorValue(box.lo)), row.set("max", vectorValue(box.hi));
+        row.set("size", vectorValue(box.extent())), row.set("center", vectorValue(box.center()));
+        return row;
+    };
+    Value objects = Value::list();
+    AABB total;
+    for (const Entity& entity : worldEntities(graph)) {
+        if (!requested.erase(entity.id)) continue;
+        const TriMesh mesh = entityLocalMesh(entity, graph.baseDirectory, &error);
+        if (mesh.positions.empty() || !error.empty()) {
+            error = "cannot measure entity " + std::to_string(entity.id) + ": " + error;
+            return false;
+        }
+        const Quaternion rotation = entityRotation(entity);
+        AABB box;
+        for (const Vector3& p : mesh.positions) box.expand(entity.position + rotation.rotate(p));
+        total.expand(box);
+        Value row = describe(box);
+        row.set("id", entity.id), row.set("local_size", vectorValue(mesh.bounds().extent()));
+        objects.push(row);
+    }
+    if (!requested.empty()) return error = "not an entity: " + std::to_string(*requested.begin()), false;
+    answer.set("objects", objects), answer.set("bounds", describe(total)), answer.set("unit", "m");
+    return true;
+}
+
 SceneOp checkOp() {
     return {"assembly_check", "The mechanism checked before it plays (the scene untouched): a joint whose links are not where it holds "
                               "them (a locked freedom off zero: its coordinate, mm or degrees), a joint with a link gone, bodies of a "
@@ -780,6 +821,8 @@ SceneOp checkOp() {
 
 std::vector<SceneOp> assemblySceneOps() {
     std::vector<SceneOp> ops = presetOps();
+    ops.push_back({"scene_bounds", "Measure the authored meshes of explicit entities in metres: local_size, world-axis bounds per entity and their union. No implicit children, no live poses or collider approximation.",
+                   "{ids: [int, ...]}", measureEntityBounds, {}});
     ops.push_back(checkOp());
     ops.push_back({"assembly_snap", "Where a link of `size` goes against a face of the target (a face, or the one nearest a world point)",
                    "{target: int, face?: '+x'..'-z', point?: [x,y,z], normal?: [x,y,z], size?: [x,y,z]}", [](const SceneGraph& g, const Value& a, Value& r, std::string& e) {
@@ -967,12 +1010,15 @@ std::vector<SceneOp> assemblySceneOps() {
     ops.push_back(wheelModuleOp());
     ops.push_back(driveSceneOp());
     ops.push_back(gripSceneOp());
-    ops.push_back({"assembly_power", "A joint's DC motor fed from a battery: a driver at duty 0 - still until its duty is set (scene_set, robot_command, a controller's duty action, the card's slider); battery 0: the scene's first, or a new 3S pack. Answers the driver's id and its battery's",
-                   "{joint: int, battery?: int}", {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
+    ops.push_back({"assembly_power", "Power a DC motor with a driver at duty 0. Default: first battery or a new 3S pack. "
+                                    "Pass battery for an existing pack or new_battery=true for a separate one. Returns id and battery.",
+                   "{joint: int, battery?: int, new_battery?: bool}", {}, [](SceneGraph& g, const Value& a, Value& r, std::string& e) {
         const uint32_t battery = uint32_t(a["battery"].integer(0));
+        const bool newBattery = a["new_battery"].truth();
+        if (newBattery && battery) return e = "choose battery or new_battery, not both", false;
         if (battery && std::none_of(g.batteries.begin(), g.batteries.end(), [&](const BatteryObject& b) { return b.id == battery; }))
             return e = std::to_string(battery) + " is no battery (scene_list {kind: battery} names them; 0: the scene's first, or a new 3S pack)", false;
-        const uint32_t id = powerMotor(g, uint32_t(a["joint"].integer()), battery);
+        const uint32_t id = powerMotor(g, uint32_t(a["joint"].integer()), battery, newBattery);
         for (const DriverObject& d : g.drivers)
             if (d.id == id) r.set("battery", d.battery); // the pack it draws on - a new one, or the scene's first
         return r.set("id", id), id != 0 || (e = "joint " + std::to_string(a["joint"].integer()) + " has no DC motor: give it one first - assembly_drive {joint, kind: 'dcmotor', voltage, resistance, constant}", false);

@@ -180,6 +180,10 @@ Value sensorValues(SensorKind kind, const SensorValues& v, bool referenced, bool
 Value sensorReading(const LiveSensor& x) {
     const SensorReading& r = x.reading();
     Value out = sensorValues(x.spec().kind, r, r.referenced, false);
+    if (x.spec().kind == SensorKind::Touch && !r.problem.empty()) {
+        out.set("force", Value{});
+        out.set("points", Value{}), out.set("count", Value{});
+    }
     out.set("id", x.spec().id);
     out.set("kind", sensorKindKey(x.spec().kind));
     if (!x.spec().model.empty()) out.set("model", x.spec().model);
@@ -200,7 +204,9 @@ Value sensorReading(const LiveSensor& x) {
 // One sensor now: what the robot reads, and beside it the truth of its probe - the privileged loop's, for checks.
 Value sensorState(const LiveSensor& x) {
     Value out = sensorReading(x);
-    out.set("truth", sensorValues(x.spec().kind, x.truth(), true, true));
+    Value truth = sensorValues(x.spec().kind, x.truth(), true, true);
+    if (x.spec().kind == SensorKind::Touch && !x.reading().problem.empty()) truth.set("force", Value{});
+    out.set("truth", std::move(truth));
     return out;
 }
 
@@ -275,6 +281,52 @@ bool robotCommand(Simulation* world, uint32_t, const Value& a, Value& answer, st
     error = applyCommands(*world, a["commands"], &note);
     if (!note.empty()) answer.set("note", note);
     return error.empty();
+}
+
+Value contactRows(const Simulation& s, const std::set<uint32_t>& ids, const std::set<uint32_t>& other) {
+    const RobotWorld* robot = s.robot();
+    const PhysicsWorld* physics = s.physics();
+    Value contacts = Value::list();
+    // The contact points of the last substep by the pair of entities they join (0: the floor), their normal
+    // force (the impulse over that substep) and the deepest overlap.
+    const double h = double(s.frameDt) / robot->engineSteps(robot->graph().world.physics.substeps);
+    for (const auto& [pair, hit] : robot->contactPairs(*physics)) {
+        if (!ids.empty()) {
+            const auto matches = [&](uint32_t a, uint32_t b) {
+                return ids.count(a) && (other.empty() || other.count(b));
+            };
+            if (!matches(pair.first, pair.second) && !matches(pair.second, pair.first)) continue;
+        }
+        Value c = Value::map();
+        c.set("a", pair.first), c.set("b", pair.second), c.set("points", hit.points), c.set("count", hit.points);
+        c.set("force", hit.forceKnown ? Value(hit.endNormalForce + hit.impulse / h) : Value{}), c.set("depth", hit.depth);
+        contacts.push(c);
+    }
+    return contacts;
+}
+
+bool contactsQuery(Simulation* world, uint32_t, const Value& args, Value& answer, std::string& error) {
+    if (!world) return fail(error, "the scene is not running: play or step it first");
+    if (!world->robot() || !world->physics()) return fail(error, "the scene is not built");
+    std::set<uint32_t> ids, other;
+    for (const char* key : {"ids", "other"}) {
+        if (!args.has(key)) continue;
+        if (qtItems(args[key]).empty()) return fail(error, std::string(key) + " must be a nonempty list");
+        auto& selected = key[0] == 'i' ? ids : other;
+        for (const Value& raw : qtItems(args[key])) {
+            const double id = raw.number(-1);
+            if (!(id >= 0 && id <= UINT32_MAX && id == std::floor(id))) return fail(error, "expected a body ID or 0 for the floor");
+            const int body = world->robot()->bodyOf(uint32_t(id));
+            if (id && (body < 0 || !world->physics()->alive(body)))
+                return fail(error, "not a live body: " + std::to_string(uint32_t(id)));
+            selected.insert(uint32_t(id));
+        }
+    }
+    if (ids.empty()) ids.swap(other);
+    const Value contacts = contactRows(*world, ids, other);
+    answer.set("frame", double(world->frame())), answer.set("time", double(world->time()));
+    answer.set("contacts", contacts), answer.set("touching", contacts.size() != 0);
+    return true;
 }
 
 bool measure(Simulation* world, uint32_t, const Value& a, Value& answer, std::string& error) {
@@ -366,6 +418,9 @@ std::vector<WorldOp> makeOps() {
         {"force_fire",
          "Fires an impulse force now in the running world, as the «Сработать» button does; a constant force acts on its own",
          "{id: int}", "window", forceFire},
+        {"sim_contacts",
+         "Last substep contacts, optionally touching ids or between ids and other in either order. 0 is the floor. Reports points, depth in m and normal force in N or null. Verification only.",
+         "{ids?: [int, ...], other?: [int, ...]}", "query", contactsQuery},
         {"sim_measure",
          "The plots' channels measured now (the physics engine's truth, for checks): scene - energy of motion, rotation and "
          "height, momentum, angular momentum, the deepest contact; objects - each body by entity id: mass, centre, height, "
@@ -463,7 +518,8 @@ Value contactEvents(const RobotWorld& world) {
         using Phase = ContactEvent::Phase;
         row.set("phase", e.phase == Phase::Begin ? "begin" : e.phase == Phase::Stay ? "stay" : "end");
         row.set("a", e.pair.first), row.set("b", e.pair.second), row.set("time", double(e.timeNs) * 1e-9);
-        row.set("points", e.sample.points), row.set("impulse", e.sample.impulse), row.set("depth", e.sample.depth);
+        row.set("points", e.sample.points), row.set("depth", e.sample.depth);
+        row.set("impulse", e.sample.impulseKnown ? Value(e.sample.impulse) : Value{});
         if (e.sample.points) {
             row.set("point", listOf(e.sample.point));
             row.set("normal", listOf(e.sample.normal));
@@ -497,15 +553,7 @@ Value liveState(const Simulation& s, const Value& ids) {
     }
     if (!only.empty()) return out.set("shapes", shapes), out;
     for (const JointObject& j : robot->graph().joints) joints.push(jointState(s, j));
-    // The contact points of the last substep by the pair of entities they join (0: the floor), their normal
-    // force (the impulse over that substep) and the deepest overlap.
-    const double h = double(s.frameDt) / robot->engineSteps(robot->graph().world.physics.substeps);
-    for (const auto& [pair, hit] : robot->contactPairs(*physics)) {
-        Value c = Value::map();
-        c.set("a", pair.first), c.set("b", pair.second), c.set("points", hit.points), c.set("count", hit.points);
-        c.set("force", hit.impulse / h), c.set("depth", hit.depth);
-        contacts.push(c);
-    }
+    contacts = contactRows(s, {}, {});
     for (const std::string& n : robot->notes()) notes.push(n);
     out.set("shapes", shapes);
     out.set("joints", joints);

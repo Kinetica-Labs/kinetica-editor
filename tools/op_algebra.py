@@ -529,9 +529,8 @@ def create(ed, b, given, folder, scene):
         # a weld - no freedom of its own -, then each freedom its block has is a line Set adds
         return ed.assembly_joint(a=given[key_of(b, "link", "a")], b=other, type="weld", **({} if other else {"anchor": [0, 0, 0]}))
     if k == "wheel":
-        r = ed.assembly_wheel(target=par, side="left", model="point")  # a module: its encoder and driver are blocks of
-        ed.scene_delete(ids=[r["encoder"], r["driver"]])  # their own in the scene, made by their own creators
-        return r
+        # Encoders, drivers and batteries have their own blocks. Avoid creating a spare pack with the wheel.
+        return ed.assembly_wheel(target=par, side="left", model="point", encoder=0, power=False)
     if k == "sensor":
         kind = next(l.split()[0] for l in b["lines"] if l.split()[0] in sensor_kinds(ed))
         if kind == "encoder":
@@ -547,7 +546,11 @@ def create(ed, b, given, folder, scene):
         battery = key_of(b, "bridge", "battery")
         joint = given[key_of(b, "bridge", "joint")]
         dof = after(w("bridge"), "dof")
-        power = lambda: ed.assembly_power(joint=joint, **({"battery": given[battery]} if battery in given else {}))
+        # Each authored pack is allocated once, then shared only by its own drives.
+        def power():
+            if battery in given:
+                return ed.assembly_power(joint=joint, battery=given[battery])
+            return ed.assembly_power(joint=joint, new_battery=bool(battery))
         try:
             r = power()
         except ke.OperationError:  # an older scene keeps a driver on a joint whose motor was removed: wire it to a

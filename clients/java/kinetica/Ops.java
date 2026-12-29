@@ -476,17 +476,20 @@ public final class Ops {
         }
     }
 
-    /** <code>assembly_power</code>: A joint's DC motor fed from a battery: a driver at duty 0 - still until its duty is set (scene_set, robot_command, a controller's duty action, the card's slider); battery 0: the scene's first, or a new 3S pack. Answers the driver's id and its battery's */
+    /** <code>assembly_power</code>: Power a DC motor with a driver at duty 0. Default: first battery or a new 3S pack. Pass battery for an existing pack or new_battery=true for a separate one. Returns id and battery. */
     public static final class AssemblyPower implements Operation {
         public long joint;
         public Long battery;
+        public Boolean newBattery;
         public AssemblyPower(long joint) { this.joint = joint; }
         public AssemblyPower battery(long v) { this.battery = v; return this; }
+        public AssemblyPower newBattery(boolean v) { this.newBattery = v; return this; }
         @Override public String opName() { return "assembly_power"; }
         @Override public String argsJson() {
             Json o = new Json();
             o.put("joint", joint);
             o.put("battery", battery);
+            o.put("new_battery", newBattery);
             return o.end();
         }
     }
@@ -1106,6 +1109,19 @@ public final class Ops {
         @Override public String argsJson() {
             Json o = new Json();
             o.put("ops", ops, true);
+            return o.end();
+        }
+    }
+
+    /** <code>scene_bounds</code>: Measure the authored meshes of explicit entities in metres: local_size, world-axis bounds per entity and their union. No implicit children, no live poses or collider approximation. */
+    public static final class SceneBounds implements Operation {
+        /** [int, ...] */
+        public long[] ids;
+        public SceneBounds(long[] ids) { this.ids = ids; }
+        @Override public String opName() { return "scene_bounds"; }
+        @Override public String argsJson() {
+            Json o = new Json();
+            o.put("ids", ids);
             return o.end();
         }
     }
@@ -1776,6 +1792,24 @@ public final class Ops {
             o.put("play", play);
             o.put("sequence", sequence);
             o.put("speed", speed);
+            return o.end();
+        }
+    }
+
+    /** <code>sim_contacts</code>: Last substep contacts, optionally touching ids or between ids and other in either order. 0 is the floor. Reports points, depth in m and normal force in N or null. Verification only. */
+    public static final class SimContacts implements Operation {
+        /** [int, ...] */
+        public long[] ids;
+        /** [int, ...] */
+        public long[] other;
+        public SimContacts() {}
+        public SimContacts ids(long... v) { this.ids = v; return this; }
+        public SimContacts other(long... v) { this.other = v; return this; }
+        @Override public String opName() { return "sim_contacts"; }
+        @Override public String argsJson() {
+            Json o = new Json();
+            o.put("ids", ids);
+            o.put("other", other);
             return o.end();
         }
     }

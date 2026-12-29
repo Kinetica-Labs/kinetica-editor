@@ -170,11 +170,10 @@ uint32_t attachEncoder(SceneGraph& g, uint32_t joint, int lines = 500);
 // A force sensor on a joint (SensorKind): a wrench - the force and torque it passes to its link a - or an
 // effort - its drive's force along freedom `dof` (-1: the main one). Its id (0: no such joint).
 uint32_t attachJointSensor(SceneGraph& g, uint32_t joint, SensorKind kind, int dof = -1);
-// A joint's DC motor fed from a battery (AssemblyPresets.cpp): a driver at full duty, signed as the
-// motor's own voltage, on the first freedom with a DC motor, from `battery` - 0: the scene's first,
-// or a 3S pack of 18650 cells made when there is none - or a point wheel's motor (WheelObject). Returns
-// the driver's id (0: no DC motor there).
-uint32_t powerMotor(SceneGraph& g, uint32_t joint, uint32_t battery = 0);
+// A zero-duty driver for a joint's first DC motor or a point wheel. By default use the
+// first pack, creating one if needed. newBattery requests a separate 3S pack. A specific
+// battery and newBattery are mutually exclusive. Returns 0 without edits on failure.
+uint32_t powerMotor(SceneGraph& g, uint32_t joint, uint32_t battery = 0, bool newBattery = false);
 
 // Ready links for building quickly (AssemblyPresets.cpp), in the order of the editor's pie menu -
 // clockwise from the top; the places never change, so the hand learns them:

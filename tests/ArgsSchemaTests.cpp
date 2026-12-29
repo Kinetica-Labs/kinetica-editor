@@ -48,6 +48,11 @@ void testArgsRefusalsFrozenFixture() {
 }
 
 void testArgsGrammarCases() {
+    const char* sets = "{ids: [int, ...], other?: [int, ...]}";
+    CHECK(!problem(sets, "{}").empty() && !problem(sets, R"({"ids":[]})").empty(), "explicit selection required");
+    CHECK(problem(sets, R"({"ids":[1,2,3,4,5]})").empty(), "nonempty list has no upper bound");
+    CHECK(!problem(sets, R"({"ids":[1],"other":[]})").empty(), "optional filter cannot be empty");
+    CHECK(!problem(sets, R"({"ids":[1.5]})").empty(), "integer list rejects fractions");
     const char* line = "{id: int, size?: [x,y,z], face?: '+x'..'-z', kind?: 'a'|'b', n?: number (0.5), ids2?: [int], pick?: ['p'|'q'], values?: {}}";
     CHECK(problem(line, R"({"id": 1})").empty(), "a field required is given");
     CHECK(problem(line, "{}") == "нет обязательного поля «id»", "a field required is missing");

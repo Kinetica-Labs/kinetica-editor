@@ -54,10 +54,11 @@ set_target_properties(vterm PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE O
 # kinetica-physics builds only its library, and only its facade sees the engine's headers: they are named as ours
 # (<math/Quaternion.h>), so the facade is a library of its own between the two (plugins/physics/kinetica/KpFacade.h).
 find_package(Threads REQUIRED)
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extern/kinetica-physics/src/CMakeLists.txt")
+set(kp_root "${CMAKE_CURRENT_SOURCE_DIR}/extern/kinetica-physics")
+if(NOT EXISTS "${kp_root}/src/CMakeLists.txt")
   message(FATAL_ERROR "extern/kinetica-physics is empty: git submodule update --init")
 endif()
-add_subdirectory(extern/kinetica-physics/src ${CMAKE_CURRENT_BINARY_DIR}/kinetica-physics)
+add_subdirectory("${kp_root}/src" ${CMAKE_CURRENT_BINARY_DIR}/kinetica-physics)
 if(MSVC) # its flags are GCC's and Clang's (MSVC stops at -Wextra); its sources and headers are UTF-8; a lambda of it reads
   # a constexpr it does not capture (the standard lambda processor, /Zc:lambda, allows it); a builtin it calls (KpMsvc.h)
   set_target_properties(kinetica-physics PROPERTIES INTERFACE_COMPILE_OPTIONS "/utf-8"
@@ -65,9 +66,34 @@ if(MSVC) # its flags are GCC's and Clang's (MSVC stops at -Wextra); its sources 
 endif()
 add_library(ke_kp_facade STATIC plugins/physics/kinetica/KpFacade.h plugins/physics/kinetica/KpFacade.cpp)
 target_link_libraries(ke_kp_facade PRIVATE kinetica-physics)
-option(KE_KP_GPU "Build the optional kinetica-physics CUDA backend (clang PTX)" OFF)
-if(KE_KP_GPU)
-  include(plugins/physics/kinetica/Gpu.cmake)
+# Older engine revisions lack the reaction API. Keep the known gap only for those builds.
+if(EXISTS "${kp_root}/src/joints/JointReaction.hpp" OR EXISTS "${kp_root}/include/joints/JointReaction.h")
+  set_property(SOURCE plugins/physics/kinetica/KpFacade.cpp tests/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS KE_KP_JOINT_REACTION)
+endif()
+if(EXISTS "${kp_root}/include/kphysics.hpp")
+  # dev_clear and the legacy mass solver export incompatible definitions in namespace kp.
+  set(KE_KP_STEP_METHOD ON)
+  target_compile_definitions(ke_kp_facade PRIVATE KE_KP_STEP_METHOD)
+  # The published dev_clear snapshot predates the force API. Reconfigure on a submodule switch.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${kp_root}/src/world/World.hpp" "${kp_root}/src/joints/TetherJoint.hpp")
+  file(STRINGS "${kp_root}/src/world/World.hpp" kp_point_forces REGEX "contactForces[(]const World")
+  file(STRINGS "${kp_root}/src/joints/TetherJoint.hpp" kp_tether_limit REGEX "Real maxForce")
+  if(kp_point_forces)
+    set_property(SOURCE plugins/physics/kinetica/KpFacade.cpp tests/main.cpp tests/PhysicsTests.cpp tests/SensorSimTests.cpp editor/SelfTestLab.cpp
+      APPEND PROPERTY COMPILE_DEFINITIONS KE_KP_POINT_FORCES)
+  endif()
+  if(kp_tether_limit)
+    set_property(SOURCE plugins/physics/kinetica/KpFacade.cpp tests/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS KE_KP_TETHER_LIMIT)
+  endif()
+  if(KE_KP_GPU)
+    message(WARNING "This kinetica-physics revision is CPU-only. Ignoring the legacy KE_KP_GPU setting.")
+  endif()
+else()
+  option(KE_KP_GPU "Build the optional kinetica-physics CUDA backend (clang PTX)" OFF)
+  if(KE_KP_GPU)
+    include(plugins/physics/kinetica/Gpu.cmake)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -153,6 +179,9 @@ add_library(kecore STATIC
 configure_file(src/Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/ke/Config.h)
 target_include_directories(kecore PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(kecore PUBLIC Threads::Threads PRIVATE box3d::box3d ke_kp_facade)
+if(KE_KP_STEP_METHOD)
+  target_compile_definitions(kecore PUBLIC KE_KP_STEP_METHOD)
+endif()
 # The engine lab (dev-physics only, docs/physics-manifest.md): MuJoCo and PhysX, each built when its folder is given.
 set(KE_MUJOCO_DIR "" CACHE PATH "Folder with include/mujoco and libmujoco.so: builds the MuJoCo engine (plugins/physics/mujoco)")
 set(KE_PHYSX_LIB_DIR "" CACHE PATH "Folder with PhysX's static libraries (extern/physx built by its CMake): builds the PhysX engine (plugins/physics/physx)")

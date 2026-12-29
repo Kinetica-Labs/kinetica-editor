@@ -1,7 +1,7 @@
 // The physics plugin on kinetica-physics (extern/kinetica-physics) for the contract src/physics/PhysicsWorld.h: the
 // boundary's calls in Kinetica's types turned into the facade's plain ones (KpFacade.h), which alone meets the engine.
-// What the engine does not do is said, not faked: a joint's force and its motor's are not told (zero), a hand pulls
-// without its ceiling, zones are not there (docs/physics-manifest.md, «Результаты»).
+// Joint loads come from the engine when available. Its combined impulse along a degree of freedom
+// does not isolate the motor from a limit, friction or a spring.
 #include "physics/PhysicsWorld.h"
 #include "spatial/HullPoints.h"
 #include "KpFacade.h"
@@ -21,8 +21,9 @@ kpf::Shape shapeOf(const ShapeDesc& s, bool massMode, bool& simplified) {
              : s.kind == ShapeDesc::Kind::Capsule ? kpf::Shape::Kind::Capsule : s.kind == ShapeDesc::Kind::Hull ? kpf::Shape::Kind::Hull
              : kpf::Shape::Kind::Mesh;
     out.half = fv(s.halfExtents), out.radius = double(s.radius), out.halfHeight = double(s.halfHeight);
-    // CubeSystem builds its own 16-sided prism. A generic 24-sided hull exceeds its 32-vertex limit.
-    if (massMode && s.cylinder) out.kind = kpf::Shape::Kind::Cylinder;
+    // Preserve the analytic wheel for the CPU solvers. CubeSystem makes its own
+    // bounded approximation instead of receiving a generic 48-vertex hull.
+    if (s.cylinder) out.kind = kpf::Shape::Kind::Cylinder;
     else if (massMode && s.kind == ShapeDesc::Kind::Hull && s.points.size() > 18) {
         // A convex polyhedron has at most 2V - 4 faces. Keep each piece of
         // a concave collider separate and within the mass solver's 32 faces.
@@ -39,10 +40,11 @@ kpf::Shape shapeOf(const ShapeDesc& s, bool massMode, bool& simplified) {
 
 class KineticaWorld final : public PhysicsWorld {
 public:
-    KineticaWorld(const PhysicsSettings& s, const Vector3& gravity)
+    KineticaWorld(const PhysicsSettings& s, const Vector3& gravity, int threads)
         : world_({s.substeps, double(s.contactHertz), double(s.contactDamping), s.sleeping,
-                  s.gpu, double(s.jointHertz), double(s.jointDamping), s.solver}, fv(gravity)) {}
+                  s.gpu, double(s.jointHertz), double(s.jointDamping), s.solver, threads}, fv(gravity)) {}
 
+    int workerCount() const override { return world_.workerCount(); }
     std::string engine() const override { return world_.engine() + (simplified_ ? " (simplified hulls)" : ""); }
 
     int addBody(const BodyDesc& d, const std::vector<ShapeDesc>& shapes, std::string& error) override {
@@ -95,6 +97,15 @@ public:
         case JointType::Slider: j.kind = kpf::Joint::Kind::Slider; break;
         case JointType::Ball: j.kind = kpf::Joint::Kind::Ball; break;
         case JointType::Fixed: j.kind = kpf::Joint::Kind::Fixed; break;
+#ifdef KE_KP_STEP_METHOD
+        case JointType::Generic:
+            if (d.free == ((1 << DofTx) | (1 << DofRx))) j.kind = kpf::Joint::Kind::Cylinder;
+            else if (d.free == ((1 << DofRy) | (1 << DofRz))) j.kind = kpf::Joint::Kind::Cardan;
+            else return error = "kinetica-physics has no joint with this mix of free turns and travels", -1;
+            if (d.limited || d.motor)
+                return error = "the cylinder and universal joints do not support stops or velocity motors", -1;
+            break;
+#endif
         default: return error = "kinetica-physics has no joint with this mix of free turns and travels", -1;
         }
         j.a = d.a, j.b = d.b;
@@ -107,9 +118,18 @@ public:
     bool jointAlive(int joint) const override { return world_.jointAlive(joint); }
     void setMotor(int joint, bool on, Real speed, Real maxForce) override { world_.setMotor(joint, on, double(speed), double(maxForce)); }
     Real motorForce(int) const override { return 0; } // the engine does not tell it
-    void reaction(int, Vector3& force, Vector3& torque) const override { force = torque = Vector3(0.0_r); } // nor this
+    void reaction(int joint, Vector3& force, Vector3& torque) const override {
+        tryReaction(joint, force, torque);
+    }
+    bool tryReaction(int joint, Vector3& force, Vector3& torque) const override {
+        kpf::Vec f, t;
+        const bool known = world_.tryReaction(joint, f, t);
+        force = kev(f), torque = kev(t);
+        return known;
+    }
     int addHand(const HandDesc& h, std::string& error) override {
-        return world_.addHand({h.body, fv(h.point), double(h.hertz), double(h.dampingRatio)}, error);
+        return world_.addHand({h.body, fv(h.point), double(h.hertz), double(h.dampingRatio),
+                               double(h.maxForce), double(h.maxTorque)}, error);
     }
     void moveHand(int joint, const Vector3& target, Real dt) override { world_.moveHand(joint, fv(target), double(dt)); }
 
@@ -130,7 +150,7 @@ private:
     std::vector<ContactPoint> points(int body) const {
         std::vector<ContactPoint> out;
         for (const kpf::Contact& c : world_.contacts(body))
-            out.push_back({c.a, c.b, kev(c.point), kev(c.normal), Real(c.depth), Real(c.impulse)});
+            out.push_back({c.a, c.b, kev(c.point), kev(c.normal), Real(c.depth), Real(c.impulse), c.impulseKnown, c.endNormalForce});
         return out;
     }
     kpf::World world_;
@@ -141,8 +161,8 @@ private:
 
 bool kineticaGpuAvailable() { return kpf::World::gpuAvailable(); }
 
-std::unique_ptr<PhysicsWorld> makeKineticaWorld(const PhysicsSettings& settings, const Vector3& gravity, int) {
-    return std::make_unique<KineticaWorld>(settings, gravity);
+std::unique_ptr<PhysicsWorld> makeKineticaWorld(const PhysicsSettings& settings, const Vector3& gravity, int threads) {
+    return std::make_unique<KineticaWorld>(settings, gravity, threads);
 }
 
 } // namespace ke

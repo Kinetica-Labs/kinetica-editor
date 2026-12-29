@@ -40,7 +40,8 @@ void Viewport::drawLabMarker(QPainter& p) {
 // The frame's contact points while the probe's layer "ContactPoints" is on: a dot a few pixels wide on
 // a dark rim, seen through the bodies. A crowd of them (a heap of bodies) is left out.
 void Viewport::drawContactDots(QPainter& p) {
-    if (!ke::Probe::layerOn(ke::DrawLayer::ContactPoints) || snap_->contacts.empty() || snap_->contacts.size() > kContactDotsMost) return;
+    if ((!debugLayers_.contacts && !ke::Probe::layerOn(ke::DrawLayer::ContactPoints)) ||
+        snap_->contacts.empty() || snap_->contacts.size() > kContactDotsMost) return;
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(QPen(QColor(0, 0, 0, 180), 1.5));

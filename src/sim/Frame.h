@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,6 +58,8 @@ struct Frame {
         Vector3 position{0.0_r}, normal{0.0_r}; // normal: from body a to body b
         Real depth = 0, normalImpulse = 0;      // m; N s over the step
         int bodyA = -1, bodyB = -1;
+        bool impulseKnown = true;
+        std::optional<Real> endNormalForce = std::nullopt; // N, independent of the step impulse
     };
     std::vector<ContactInfo> contacts; // listed when they are read (Simulation::frameContacts, the contact-points layer)
 

@@ -29,6 +29,7 @@ struct SceneOp {
 const std::vector<SceneOp>& sceneOps();
 const SceneOp* findSceneOp(const std::string& name);
 
+// scene_bounds requests explicit entity IDs and reports authored local and world mesh extents in metres.
 // The pieces of the list (SceneOps.cpp, SceneOpsActions.cpp, SceneOpsAssembly.cpp...).
 std::vector<SceneOp> coreSceneOps();       // list, get, put, set, remove, the world, a batch
 std::vector<SceneOp> actionSceneOps();     // add, delete, duplicate, group, roles, move, turn, scale

@@ -430,11 +430,12 @@ public static class Ops
         }
     }
 
-    /// <summary><c>assembly_power</c>: A joint's DC motor fed from a battery: a driver at duty 0 - still until its duty is set (scene_set, robot_command, a controller's duty action, the card's slider); battery 0: the scene's first, or a new 3S pack. Answers the driver's id and its battery's</summary>
+    /// <summary><c>assembly_power</c>: Power a DC motor with a driver at duty 0. Default: first battery or a new 3S pack. Pass battery for an existing pack or new_battery=true for a separate one. Returns id and battery.</summary>
     public sealed class AssemblyPower : Operation
     {
         public long Joint { get; set; }
         public long? Battery { get; set; }
+        public bool? NewBattery { get; set; }
         public AssemblyPower(long joint) { Joint = joint; }
         public override string OpName => "assembly_power";
         public override string ArgsJson()
@@ -442,6 +443,7 @@ public static class Ops
             var o = new Json();
             o.Put("joint", Joint);
             o.Put("battery", Battery);
+            o.Put("new_battery", NewBattery);
             return o.End();
         }
     }
@@ -1030,6 +1032,21 @@ public static class Ops
         {
             var o = new Json();
             o.PutJson("ops", Ops);
+            return o.End();
+        }
+    }
+
+    /// <summary><c>scene_bounds</c>: Measure the authored meshes of explicit entities in metres: local_size, world-axis bounds per entity and their union. No implicit children, no live poses or collider approximation.</summary>
+    public sealed class SceneBounds : Operation
+    {
+        /// <summary>[int, ...]</summary>
+        public long[] Ids { get; set; }
+        public SceneBounds(long[] ids) { Ids = ids; }
+        public override string OpName => "scene_bounds";
+        public override string ArgsJson()
+        {
+            var o = new Json();
+            o.Put("ids", Ids);
             return o.End();
         }
     }
@@ -1703,6 +1720,24 @@ public static class Ops
             o.Put("play", Play);
             o.Put("sequence", Sequence);
             o.Put("speed", Speed);
+            return o.End();
+        }
+    }
+
+    /// <summary><c>sim_contacts</c>: Last substep contacts, optionally touching ids or between ids and other in either order. 0 is the floor. Reports points, depth in m and normal force in N or null. Verification only.</summary>
+    public sealed class SimContacts : Operation
+    {
+        /// <summary>[int, ...]</summary>
+        public long[]? Ids { get; set; }
+        /// <summary>[int, ...]</summary>
+        public long[]? Other { get; set; }
+        public SimContacts() { }
+        public override string OpName => "sim_contacts";
+        public override string ArgsJson()
+        {
+            var o = new Json();
+            o.Put("ids", Ids);
+            o.Put("other", Other);
             return o.End();
         }
     }

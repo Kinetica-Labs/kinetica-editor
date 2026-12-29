@@ -661,6 +661,24 @@ void EditorOps::addViewOps() {
                    {"gpu_ms", double(view_->gpuMs())}, {"gpu_shadow_ms", double(view_->gpuShadowMs())},
                    {"realtime", view_->realtime()}, {"renderer", view_->renderer()}});
     });
+    addSync("view_debug", "Extra viewport layers, also in clean screenshots. Collider wireframes, contact dots and sensor signals "
+                          "(lidar rays and hits, sonar beams, touch forces). stride samples every Nth lidar ray and hit, 1..256. "
+                          "Independent of view_show and sensor settings. No arguments reads the current layers. Does not change sensor frames.",
+            "{colliders?: bool, contacts?: bool, sensors?: bool, stride?: int}", [this](const QJsonObject& a) {
+        auto layers = view_->debugLayers();
+        if (!a.isEmpty()) {
+            const int stride = a.value("stride").toInt(a.contains("stride") ? 0 : layers.stride);
+            if (stride < 1 || stride > 256) return error("stride must be an integer from 1 to 256");
+            layers.stride = stride;
+            layers.colliders = a.value("colliders").toBool(layers.colliders);
+            layers.contacts = a.value("contacts").toBool(layers.contacts);
+            layers.sensors = a.value("sensors").toBool(layers.sensors);
+            builder_->setCaptureColliders(layers.colliders, view_->snapshot().get());
+            view_->setDebugLayers(layers);
+        }
+        return ok({{"colliders", layers.colliders}, {"contacts", layers.contacts},
+                   {"sensors", layers.sensors}, {"stride", layers.stride}});
+    });
     addSync("view_show", "What the view shows besides the scene, by kind: cards - what plugins and "
                          "agents stand in the frame (view_draw: a step's card, a title, an object's glow); labels - what they stand in "
                          "the scene (formulas, leaders, words over the parts, a plugin's lines); drawings - both; marks - the editor's "

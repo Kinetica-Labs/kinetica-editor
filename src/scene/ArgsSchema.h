@@ -8,6 +8,7 @@
 //   int · number · str · bool · a unit word (m, s, rad, degrees, px, N s...) - a number
 //   'a'|'b'|c       one of these words               '+x'..'-z'     a face (tx..rz: a freedom)
 //   [x,y,z]         three numbers                     [int]          integers       {…}  an object
+//   [int, ...]      one or more integers (explicit even for ids, unless marked optional with ?)
 //   (0.10)          the default
 //   {…} | {…}       a call takes one shape or the other
 //

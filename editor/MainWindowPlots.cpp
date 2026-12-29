@@ -110,10 +110,11 @@ void MainWindow::recordFrames(const std::vector<SimController::Reading>& reading
 
 // The scene's channels (its energy, momentum, the deepest contact) are measured while someone looks:
 // the plots or the Laboratory open. The frame's contact points - a click in the Laboratory picks one - are listed
-// while the Laboratory is open.
+// while the Laboratory is open or the camera requests a contact overlay.
 void MainWindow::updateChannelRequests() {
     const bool lab = labAct_ && labAct_->isChecked(), on = lab || (graphsAct_ && graphsAct_->isChecked());
-    ctrl_->post([on, lab](ke::Simulation& sim) { sim.channels.scene = on, sim.frameContacts = lab; });
+    const bool contacts = lab || view_->debugLayers().contacts;
+    ctrl_->post([on, contacts](ke::Simulation& sim) { sim.channels.scene = on, sim.frameContacts = contacts; });
 }
 
 // The name a body's channels go under: the name of the object it is in the scene (an array's copy: the

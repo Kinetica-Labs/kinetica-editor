@@ -81,6 +81,36 @@ class EditorMcp(unittest.TestCase):
         self.assertFalse(failed)
         self.assertEqual(json.loads(parts[0]["text"])["op"], "scene_add")
 
+    def test_agent_placement_and_contact_contract(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "tests", "data", "ops-list.json"), encoding="utf-8") as f:
+            catalog = json.load(f)
+        mcp.FAMILIES = ["agent"]
+        with patch.object(self.editor, "plugin_list", create=True, return_value={"plugins": []}), \
+             patch.object(self.editor, "ops_list", return_value=catalog):
+            tools = self.tools()
+        for op in ("view_debug", "view_show", "view_look", "view_through", "view_get"):
+            self.assertIn(op, tools)
+        props = tools["view_debug"]["inputSchema"]["properties"]
+        self.assertEqual(props["stride"]["type"], "integer")
+        for key in ("colliders", "contacts", "sensors"):
+            self.assertEqual(props[key]["type"], "boolean")
+        for op in ("scene_bounds", "sim_contacts"):
+            self.assertTrue(tools[op]["annotations"]["readOnlyHint"])
+            schema = tools[op]["inputSchema"]
+            self.assertEqual(schema.get("required", []), ["ids"] if op == "scene_bounds" else [])
+            for field in schema["properties"].values():
+                self.assertEqual(field["items"]["type"], "integer")
+                self.assertEqual(field["minItems"], 1)
+            args = {"ids": [17, 29]}
+            with patch.object(self.editor, "call", wraps=self.editor.call) as call:
+                mcp.call_tool(op, args)
+                mcp.FAMILIES = ["compact"]
+                mcp.call_tool("editor_call", {"op": op, "args": args})
+                self.assertEqual([c.args for c in call.call_args_list if c.args[0] == op], [(op,), (op,)])
+                call.assert_called_with(op, **args)
+                mcp.FAMILIES = ["agent"]
+
     def test_compact_cold_start(self):
         mcp.FAMILIES = ["compact"]
         with patch.object(ke_editor, "reachable", return_value=False):

@@ -217,7 +217,7 @@ void testSceneApiOperationsList() {
     const Value sim = call(scene, "ops_list", R"({"families": ["sim"]})");
     std::vector<std::string> names;
     for (const Value& op : sim["ops"].items()) names.push_back(op["name"].text());
-    CHECK((names == std::vector<std::string>{"sim_impulse", "sim_measure", "sim_preview", "sim_state", "sim_step", "sim_stop"}), "the sim family is six operations (%zu)", names.size());
+    CHECK((names == std::vector<std::string>{"sim_contacts", "sim_impulse", "sim_measure", "sim_preview", "sim_state", "sim_step", "sim_stop"}), "the sim family is seven operations (%zu)", names.size());
     CHECK(call(scene, "ops_list", R"({"families": ["edit", "scene_x"]})")["ops"].items().size() == 2, "a family is the text before the first underscore: edit_undo, edit_redo");
     const auto brief = call(scene, "ops_list", R"({"families":["sim"],"names":["sim_step","sim_step","scene_add","sim_"],"brief":true})");
     const auto& hits = brief["ops"].items();
@@ -238,6 +238,12 @@ void testSceneApiBuiltWorld() {
     const std::string id = std::to_string(box["id"].integer());
     const std::string lightId = std::to_string(light["id"].integer());
 
+    const std::string boundsArgs = "{\"ids\":[" + id + "," + id + "]}";
+    const Value envelope = call(scene, "scene_bounds", boundsArgs.c_str());
+    CHECK(envelope["objects"].size() == 1 && envelope["unit"].text() == "m" &&
+          envelope["bounds"]["center"].items().at(1).number() == 1, "bounds measure a box once in world metres");
+    for (const char* bad : {"{}", R"({"ids":[]})", R"({"ids":[-1]})", R"({"ids":[1.2]})", R"({"ids":[999]})"})
+        CHECK(!call(scene, "scene_bounds", bad)["ok"].truth(), "invalid bounds input refused: %s", bad);
     const Value stepped = call(scene, "sim_step", R"({"frames": 3})");
     CHECK(stepped["ok"].truth() && stepped["frame"].integer() == 3 && scene.mode() == PlayMode::Paused && scene.simulation(), "a step builds the world and steps it in place");
     const Value state = call(scene, "sim_state");
@@ -403,6 +409,26 @@ void testSceneApiHyperOperations() {
     const Value notPack = scene.call("assembly_power", parseJson("{\"joint\": " + std::to_string(scene.graph().drivers[0].joint) + ", \"battery\": " + drivers + "}"));
     CHECK(!notPack["ok"].truth() && notPack["error"].text().find("is no battery") != std::string::npos, "a driver's id given for a battery is refused: %s",
           notPack["error"].text("").c_str());
+    {
+        const auto packs = scene.graph().batteries.size();
+        const auto motors = scene.graph().drivers.size();
+        const std::string start = "{\"joint\":" + std::to_string(scene.graph().drivers[0].joint);
+        const auto wire = [&](const std::string& args) { return scene.call("assembly_power", parseJson(start + args + "}")); };
+        const Value own = wire(",\"new_battery\":true");
+        const int fresh = own["battery"].integer();
+        CHECK(own["ok"].truth() && fresh > 0 && scene.graph().batteries.size() == packs + 1 &&
+              int(scene.graph().batteries.back().id) == fresh && int(scene.graph().drivers.back().battery) == fresh,
+              "a second robot gets an independent pack");
+        const std::string use = ",\"battery\":" + std::to_string(fresh);
+        CHECK(!wire(use + ",\"new_battery\":true")["ok"].truth() && scene.graph().drivers.size() == motors + 1 &&
+              scene.graph().batteries.size() == packs + 1, "conflicting battery selectors leave no extra pack or driver");
+        CHECK(wire(use)["battery"].integer() == fresh && scene.graph().batteries.size() == packs + 1,
+              "another motor can share the new pack");
+        CHECK(wire("")["battery"].integer() == int(scene.graph().batteries.front().id), "default still selects the first pack");
+        for (int i = 0; i < 3; ++i) call(scene, "edit_undo");
+        CHECK(scene.graph().batteries.size() == packs && scene.graph().drivers.size() == motors,
+              "undo removes just the created drivers and their new pack");
+    }
     const Value listed = call(scene, "assembly_list");
     bool found = false;
     for (const Value& a : listed["assemblies"].items()) found = found || a["name"].text() == "Спорткар";

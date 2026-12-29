@@ -222,6 +222,7 @@ public:
     void frameAll() { frameObjects(); } // Home
     // The collider wireframes of all objects (the toolbar's "Коллайдеры"); the selected one always.
     void setShowAllColliders(bool on);
+    void setCaptureColliders(bool on, const ke::Frame* frame);
     // The first-minute hint and the like: one sentence and a button that fixes the cause.
     void showBanner(const QString& text, const QString& buttonText = {}, std::function<void()> fix = {});
 
@@ -658,6 +659,7 @@ private:
 
     ColliderGuides guides_;
     bool showAllColliders_ = false;
+    bool captureColliders_ = false;
     // The collider mode: the shape whose collider the gizmo holds, and a drag of it under way - its numbers, the scene and
     // the points when it began.
     uint32_t colliderEdit_ = 0;
